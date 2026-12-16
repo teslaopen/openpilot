@@ -7,6 +7,7 @@ from openpilot.common.params import Params
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.ui.onroad.cabin_camera_dialog import CabinCameraDialog
 from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot.selfdrive.ui.layouts.ap1_setup import AP1SetupGuide
 from openpilot.selfdrive.ui.layouts.training_guide import TrainingGuide
 from openpilot.selfdrive.ui.widgets.pairing_dialog import PairingDialog
 from openpilot.system.ui.lib.application import FontWeight, gui_app
@@ -24,6 +25,7 @@ DESCRIPTIONS = {
   'cabin_camera': tr_noop("Preview the cabin camera to ensure that driver monitoring has good visibility. (vehicle must be off)"),
   'reset_calibration': tr_noop("openpilot requires the device to be mounted within 4° left or right and within 5° up or 9° down."),
   'review_guide': tr_noop("Review the rules, features, and limitations of openpilot"),
+  'ap1_setup': tr_noop("Set up a Tesla Model S or X with AP1, Tesla's first Autopilot hardware, one step at a time. (car must be off)"),
 }
 
 
@@ -54,6 +56,8 @@ class DeviceLayout(Widget):
                                            left_callback=self._reboot_prompt, right_callback=self._power_off_prompt)
 
     items = [
+      button_item(lambda: tr("Tesla AP1 Setup"), lambda: tr("START"), lambda: tr(DESCRIPTIONS['ap1_setup']),
+                  callback=lambda: gui_app.push_widget(AP1SetupGuide()), enabled=ui_state.is_offroad),
       text_item(lambda: tr("Dongle ID"), self._params.get("DongleId") or (lambda: tr("N/A"))),
       text_item(lambda: tr("Serial"), self._params.get("HardwareSerial") or (lambda: tr("N/A"))),
       self._pair_device_btn,

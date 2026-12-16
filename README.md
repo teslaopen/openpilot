@@ -1,3 +1,5 @@
+> **Tesla AP1 (Model S/X) on openpilot 1.0? Start with [AP1.md](AP1.md)** — supported cars, install, and safety gates for this branch.
+
 <div align="center" style="text-align: center;">
 
 <h1>openpilot</h1>
