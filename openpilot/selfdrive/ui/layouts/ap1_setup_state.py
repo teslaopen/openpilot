@@ -7,9 +7,13 @@ Engagement facts below were checked against this tree, not assumed:
 - openpilot engages on the rising edge of the car's cruise control
   (selfdrive/car/car_events.py, pcmEnable) and disengages when cruise is
   off (pcmDisable) or the brake is pressed (selfdrived.py, pedalPressed).
-- Holding the steering wheel firmly is an override, not an off switch:
-  steeringPressed adds steerOverride (OVERRIDE_LATERAL in
-  selfdrived/events.py), so steering can come back when you let go.
+- The wheel has two tiers, neither a reliable off switch: a light hold is
+  an override (steeringPressed, OVERRIDE_LATERAL in selfdrived/events.py)
+  and steering can come back, but a hard hands-on level is a user disable
+  in openpilot and an exit in panda, off until cruise is engaged again.
+- A dirty radar shows no openpilot warning in the default steering-only
+  mode (selfdrived.py gates radar errors on openpilot longitudinal); a
+  missing radar faults as a communication issue instead.
 - Regular stalk commands stay factory. Comma is chosen only by pressing
   the cruise stalk down twice starting disengaged; panda safety arbitrates
   in opendbc tesla_legacy.h and carstate mirrors it.
@@ -63,20 +67,23 @@ STEPS = (
   Step("Does it know your car?",
        "openpilot checks the car's electronic ID (called a fingerprint) "
        "against the cars it knows.\n\n"
-       "If the screen says the car is unrecognized, or only records video, "
+       "If the screen says \"Car Unrecognized\" or \"Dashcam Mode\", "
        "stop there. Do not drive with it. The last step of this guide tells "
        "you how to report it so your car can be added."),
   Step("Two checks, still parked",
        "The front sensor (the radar, which sees the car ahead) can take a "
-       "few seconds to wake up. A lasting front-sensor warning means stop "
-       "and check the plugs.\n\n"
+       "few seconds to wake up. Clean it first: in the safest mode a dirty "
+       "one may show no warning at all. A lasting \"Communication Issue "
+       "Between Processes\" can mean it is not seen, so stop and check "
+       "the plugs.\n\n"
        "Autosteer is Tesla's own steering. It still works the normal way. "
        "The next steps explain how to choose Tesla or openpilot."),
   Step("Let it learn the camera",
        "Calibration means openpilot learning exactly where the camera sits. "
        "It happens by itself while you drive straight.\n\n"
        "Until it finishes, openpilot will not steer. That is normal on the "
-       "first drive. Do not move the device afterwards."),
+       "first drive. \"Calibration Invalid\" means the mount must move; "
+       "the numbers on that screen say how far off it is."),
   Step("Your first drive",
        "Empty, straight road. Clear lane lines. Daylight, dry, and slow. "
        "No passengers, no kids, no curves or intersections, no cars near you.\n\n"
@@ -86,11 +93,12 @@ STEPS = (
        "Tesla, the normal way: pull the cruise lever (the stalk) once for "
        "Tesla cruise, or twice for Tesla's own steering. openpilot stays out.\n\n"
        "openpilot: with cruise off, press the stalk DOWN twice, then pull "
-       "it toward you once if cruise has not started. Give it about two "
-       "seconds; openpilot's screen on means openpilot is steering. "
-       "Tesla's dashboard steering wheel means Tesla is.\n\n"
+       "it once if cruise has not started. Give it about two "
+       "seconds; openpilot's screen on means openpilot, Tesla's "
+       "dashboard wheel means Tesla.\n\n"
        "Off: press the brake, or cancel cruise. To switch, cancel first. "
-       "Holding the wheel only pauses steering; it can come back."),
+       "A light hold only pauses steering and it can come back; a firm "
+       "takeover turns it off until cruise restarts."),
   Step("If something is wrong",
        "Turn it off and leave it off. Any warning you do not understand, "
        "any steering that feels wrong, or a car that is not recognized "

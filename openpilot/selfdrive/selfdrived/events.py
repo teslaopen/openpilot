@@ -382,7 +382,15 @@ def personality_changed_alert(CP: car.CarParams, CS: car.CarState, sm: messaging
   return NormalPermanentAlert(f"Driving Personality: {personality}", duration=1.5)
 
 
+# Tesla AP1 (opendbc car/tesla/values.py platform names). On these cars this
+# event is not a setting at all: Tesla's steering request appeared after
+# openpilot was chosen, so neither system steers until cruise is cancelled.
+TESLA_HW1_FINGERPRINTS = ("TESLA_MODEL_S_HW1", "TESLA_MODEL_X_HW1")
+
+
 def invalid_lkas_setting_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  if CP.carFingerprint in TESLA_HW1_FINGERPRINTS:
+    return NormalPermanentAlert("Tesla and openpilot both requested", "Cancel cruise, then choose again")
   text = "Toggle stock LKAS on or off to engage"
   if CP.brand == "tesla":
     text = "Switch to Traffic-Aware Cruise Control to engage"
@@ -391,6 +399,12 @@ def invalid_lkas_setting_alert(CP: car.CarParams, CS: car.CarState, sm: messagin
   elif CP.brand == "nissan":
     text = "Disable your car's stock LKAS to engage"
   return NormalPermanentAlert("Invalid LKAS setting", text)
+
+
+def invalid_lkas_no_entry_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  if CP.carFingerprint in TESLA_HW1_FINGERPRINTS:
+    return NoEntryAlert("Cancel cruise, then choose again", alert_text_1="Tesla and openpilot both requested")
+  return NoEntryAlert("Invalid LKAS setting")
 
 
 
@@ -461,7 +475,7 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
 
   EventName.invalidLkasSetting: {
     ET.PERMANENT: invalid_lkas_setting_alert,
-    ET.NO_ENTRY: NoEntryAlert("Invalid LKAS setting"),
+    ET.NO_ENTRY: invalid_lkas_no_entry_alert,
   },
 
   EventName.cruiseMismatch: {

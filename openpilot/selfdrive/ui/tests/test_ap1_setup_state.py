@@ -38,9 +38,21 @@ def test_exact_on_off_matches_code():
   assert "DOWN twice" in text and "normal way" in text
   assert "cancel first" in text
   assert "press the brake, or cancel cruise" in text
-  # steering pressed is an override in this tree, never sold as an off switch
+  # two wheel tiers in this tree, neither sold as the off switch: a light
+  # hold is an override that can come back, a hard hands-on level disables
   assert "only pauses steering" in text
+  assert "a firm takeover turns it off until cruise restarts" in text
   assert "steer firmly to turn" not in text.lower()
+
+
+def test_exact_screen_text_and_no_false_radar_promise():
+  text = all_beginner_text()
+  # exact alert names where a step already covers the fault, no table dump
+  for exact in ('"Car Unrecognized"', '"Dashcam Mode"', '"Communication Issue Between Processes"', '"Calibration Invalid"'):
+    assert exact in text, exact
+  # a dirty radar is silent in the default mode; never promise a warning
+  assert "a dirty one may show no warning at all" in text
+  assert "front-sensor warning" not in text
 
 
 def test_safest_default_and_first_drive():
