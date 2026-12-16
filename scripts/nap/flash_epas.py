@@ -23,6 +23,9 @@ import time
 import struct
 import hashlib
 import binascii
+import datetime
+
+from openpilot.common.nap_setup_state import EPAS_REQUIRED_MESSAGES, epas_preflight_errors
 
 # ============================================
 # Firmware Constants
@@ -44,6 +47,15 @@ RISK_ACK_PARAM_KEY = "NAPEpasRiskAccepted"
 # Panda connection
 PANDA_CONNECT_RETRIES = 5
 PANDA_CONNECT_DELAY = 2.0
+
+EPAS_PATCHES = [
+  # load 1 instead of extracting EPB_epasEACAllow
+  (0x031750, b"\x80\xff\x74\x2b", b"\x20\x56\x01\x00"),
+  # load 1 instead of extracting GTW_epasControlType
+  (0x031892, b"\x80\xff\x32\x2a", b"\x20\x56\x01\x00"),
+  # load 1 instead of extracting GTW_epasLDWEnable
+  (0x031974, b"\x80\xff\x50\x29", b"\x20\x56\x01\x00"),
+]
 
 
 def p(msg="", end="\n"):
@@ -234,14 +246,7 @@ def update_checksums(fw, offset, restore=False):
 
 def patch_firmware(fw, offset, restore=False):
   """Apply or revert EPAS firmware patches."""
-  mods = [
-    # load 1 instead of extracting EPB_epasEACAllow
-    [0x031750, b"\x80\xff\x74\x2b", b"\x20\x56\x01\x00"],
-    # load 1 instead of extracting GTW_epasControlType
-    [0x031892, b"\x80\xff\x32\x2a", b"\x20\x56\x01\x00"],
-    # load 1 instead of extracting GTW_epasLDWEnable
-    [0x031974, b"\x80\xff\x50\x29", b"\x20\x56\x01\x00"],
-  ]
+  mods = [list(mod) for mod in EPAS_PATCHES]
 
   for addr, old_val, new_val in mods:
     idx = addr - offset
@@ -395,6 +400,74 @@ def flash_firmware(uds_client, fw_slice, start_addr, end_addr):
   p("  Firmware flashed successfully!")
 
 
+def detect_patch_state(fw, offset=FW_START_ADDR):
+  states = []
+  for addr, stock, patched in EPAS_PATCHES:
+    value = fw[addr - offset:addr - offset + len(stock)]
+    states.append("stock" if value == stock else "patched" if value == patched else "unknown")
+  return states[0] if len(set(states)) == 1 else "mixed"
+
+
+def _atomic_write(path, data):
+  os.makedirs(os.path.dirname(path), exist_ok=True)
+  tmp = path + ".tmp"
+  with open(tmp, "wb") as f:
+    f.write(data)
+    f.flush()
+    os.fsync(f.fileno())
+  os.replace(tmp, path)
+
+
+def _record_setup(state=None, error=None, backup=None):
+  try:
+    from openpilot.common.params import Params
+    params = Params()
+    if state is not None:
+      params.put("NAPSetupEpasState", state)
+    if error is not None:
+      params.put("NAPSetupLastError", error)
+    if backup is not None:
+      params.put("NAPSetupEpasBackup", backup)
+  except Exception:
+    pass
+
+
+def check_vehicle_preflight(panda, bus, label):
+  """Authoritative interlock, from direct CAN after pandad has stopped.
+
+  The UI cannot see the real brake switch (pre-AP carstate suppresses it)
+  or per-message freshness, and aggregate canValid can fail for unrelated
+  messages.  Require exactly the messages EPAS service depends on.
+  """
+  from opendbc.can import CANParser
+  parser = CANParser("tesla_preap", [(name, 0) for name in EPAS_REQUIRED_MESSAGES], bus)
+  addresses = {parser.dbc.name_to_msg[name].address: name for name in EPAS_REQUIRED_MESSAGES}
+  last_seen = {}
+  deadline = time.monotonic() + 2.0
+  while time.monotonic() < deadline:
+    frames = panda.can_recv()
+    now = time.monotonic()
+    if frames:
+      parser.update([(int(now * 1e9), frames)])
+      for addr, _dat, src in frames:
+        if src == bus and addr in addresses:
+          last_seen[addresses[addr]] = now
+    time.sleep(0.02)
+  now = time.monotonic()
+  fresh = {name for name, seen in last_seen.items() if now - seen < 1.0}
+  vl = parser.vl
+  voltage = panda.health().get("voltage")
+  errors = epas_preflight_errors(
+    fresh, int(vl["DI_torque2"]["DI_gear"]), vl["ESP_B"]["ESP_vehicleSpeed"],
+    int(vl["BrakeMessage"]["driverBrakeStatus"]), vl["GTW_status"]["GTW_driveRailReq"] == 1, voltage)
+  p(f"  {label}: fresh={sorted(fresh)} gear={vl['DI_torque2']['DI_gear']} "
+    f"speed_kph={vl['ESP_B']['ESP_vehicleSpeed']} brake={vl['BrakeMessage']['driverBrakeStatus']} "
+    f"drive_rail={vl['GTW_status']['GTW_driveRailReq']} voltage_mv={voltage} "
+    f"epas_fault={vl['EPAS_sysStatus']['EPAS_steeringFault']}")
+  if errors:
+    raise Exception("EPAS service refused: " + "; ".join(errors))
+
+
 def connect_panda():
   """Connect to Panda with retries."""
   from panda import Panda
@@ -466,13 +539,13 @@ def main(cli_args=None):
   bootloader_path = args.bootloader
   if not os.path.isabs(bootloader_path):
     bootloader_path = os.path.join(firmware_dir, bootloader_path)
-  fw_fn = os.path.join(firmware_dir, f"epas-firmware-{hex(FW_START_ADDR)}-{hex(FW_END_ADDR)}.bin")
 
   if not args.extract_only and not os.path.exists(bootloader_path):
     p(f"\nERROR: Bootloader not found at: {bootloader_path}")
     return 1
 
   panda = None
+  write_started = False
   try:
     # Allow time for manager to see NAPScriptRunning and stop pandad
     p("\nWaiting for pandad to release Panda USB...")
@@ -491,6 +564,7 @@ def main(cli_args=None):
     time.sleep(0.1)
     panda.can_recv()
 
+    check_vehicle_preflight(panda, args.can_bus, "preflight")
     uds_client = UdsClient(panda, args.can_addr, bus=args.can_bus, timeout=1)
     p(f"  UDS client: addr=0x{args.can_addr:03X}, bus={args.can_bus}")
 
@@ -499,107 +573,70 @@ def main(cli_args=None):
     p("STEP 1: Extract Firmware")
     p("=" * 40)
 
-    fw_slice = None
-    if args.extract_only or not os.path.exists(fw_fn):
-      fw_slice = extract_firmware(uds_client, FW_START_ADDR, FW_END_ADDR)
-      # Undo any previous patches to get clean firmware
-      fw_slice = patch_firmware(fw_slice, FW_START_ADDR, restore=True)
-      fw_slice = update_checksums(fw_slice, FW_START_ADDR, restore=True)
-      p(f"  Saving backup: {fw_fn}")
-      os.makedirs(os.path.dirname(fw_fn), exist_ok=True)
-      with open(fw_fn, "wb") as f:
-        f.write(fw_slice)
-    else:
-      p(f"  Loading cached firmware: {fw_fn}")
-      with open(fw_fn, "rb") as f:
-        fw_slice = f.read()
-      md5 = hashlib.md5(fw_slice).hexdigest()
-      if md5 != FW_MD5SUM or len(fw_slice) != FW_SIZE:
-        p(f"  Cached firmware invalid (md5={md5}), re-extracting...")
-        fw_slice = extract_firmware(uds_client, FW_START_ADDR, FW_END_ADDR)
-        # Undo any previous patches to get clean firmware
-        fw_slice = patch_firmware(fw_slice, FW_START_ADDR, restore=True)
-        fw_slice = update_checksums(fw_slice, FW_START_ADDR, restore=True)
-        p(f"  Saving backup: {fw_fn}")
-        os.makedirs(os.path.dirname(fw_fn), exist_ok=True)
-        with open(fw_fn, "wb") as f:
-          f.write(fw_slice)
+    # Always read the connected ECU.  The repository ships a valid stock
+    # image, so the old cached-file path could flash/restore without ever
+    # identifying the car in front of it.
+    raw_fw = extract_firmware(uds_client, FW_START_ADDR, FW_END_ADDR)
+    patch_state = detect_patch_state(raw_fw)
+    backup_dir = os.environ.get("NAP_EPAS_BACKUP_DIR") or ("/data/nap/epas_backups" if os.path.isdir("/data") else os.path.join(firmware_dir, "backups"))
+    stamp = datetime.datetime.now().strftime("%Y%m%dT%H%M%S")
+    raw_fn = os.path.join(backup_dir, f"epas-{stamp}-raw-{patch_state}.bin")
+    _atomic_write(raw_fn, raw_fw)
+    p(f"  Connected EPAS patch state: {patch_state}")
+    p(f"  Raw image: {raw_fn} sha256={hashlib.sha256(raw_fw).hexdigest()}")
+    if patch_state not in ("stock", "patched"):
+      raise Exception(f"unsupported EPAS patch state {patch_state!r}; raw image saved, nothing written")
 
-    # Step 2: Verify firmware
-    p("\n" + "=" * 40)
-    p("STEP 2: Verify Firmware")
-    p("=" * 40)
-
+    fw_slice = update_checksums(patch_firmware(raw_fw, FW_START_ADDR, restore=True), FW_START_ADDR, restore=True)
     md5 = hashlib.md5(fw_slice).hexdigest()
-    p(f"  Size: {len(fw_slice)} bytes (expected {FW_SIZE})")
-    p(f"  MD5:  {md5}")
+    p(f"  Normalized stock size={len(fw_slice)} md5={md5} sha256={hashlib.sha256(fw_slice).hexdigest()}")
+    if len(fw_slice) != FW_SIZE or md5 != FW_MD5SUM:
+      raise Exception(f"unsupported EPAS firmware (expected {FW_SIZE} bytes, md5 {FW_MD5SUM}); nothing written")
 
-    if len(fw_slice) != FW_SIZE:
-      p("\nERROR: Firmware size mismatch!")
-      return 1
-
-    if md5 != FW_MD5SUM:
-      p("\nERROR: Firmware checksum mismatch!")
-      p(f"  Expected: {FW_MD5SUM}")
-      p(f"  Got:      {md5}")
-      return 1
-
-    p("  Firmware verified OK")
+    # Only a verified image becomes a backup, and never by overwriting the
+    # previous one in place.
+    backup_fn = os.path.join(backup_dir, f"epas-{stamp}-stock-verified.bin")
+    _atomic_write(backup_fn, fw_slice)
+    _atomic_write(backup_fn + ".sha256", f"{hashlib.sha256(fw_slice).hexdigest()}  {os.path.basename(backup_fn)}\n".encode())
+    _record_setup(state="flashed" if patch_state == "patched" else "backup_verified", error="", backup=backup_fn)
+    p(f"  Verified backup: {backup_fn}")
 
     if args.extract_only:
-      p("\n" + "=" * 60)
-      p("EXTRACT COMPLETE")
-      p("=" * 60)
-      p(f"Backup saved to: {fw_fn}")
+      p("\nEXTRACT COMPLETE (read-only; no firmware written)")
+      return 0
+    if not args.restore and patch_state == "patched":
+      p("\nEPAS is already patched; no firmware written.")
+      return 0
+    if args.restore and patch_state == "stock":
+      p("\nEPAS is already stock; no firmware written.")
       return 0
 
-    # Step 3: Patch or Restore firmware payload
-    p("\n" + "=" * 40)
-    p("STEP 3: Prepare Firmware Payload")
-    p("=" * 40)
+    if not args.restore:
+      fw_slice = update_checksums(patch_firmware(fw_slice, FW_START_ADDR), FW_START_ADDR)
 
-    if args.restore:
-      p("Restore mode enabled: flashing stock firmware image.")
-    else:
-      p("Applying patches...")
-      fw_slice = patch_firmware(fw_slice, FW_START_ADDR)
-      p("Updating checksums...")
-      fw_slice = update_checksums(fw_slice, FW_START_ADDR)
-      mod_fn = os.path.join(firmware_dir, f"{FW_MD5SUM}.modified.bin")
-      p(f"  Saving modified firmware: {mod_fn}")
-      with open(mod_fn, "wb") as f:
-        f.write(fw_slice)
-
-    # Step 4: Flash
-    p("\n" + "=" * 40)
-    p("STEP 4: Flash Bootloader")
-    p("=" * 40)
-
+    # Extraction takes time and the driver may have released the brake or
+    # shifted.  This is the last gate before programming session/erase.
+    check_vehicle_preflight(panda, args.can_bus, "final preflight")
+    write_started = True
     flash_bootloader(uds_client, bootloader_path, BOOTLOADER_ADDR)
-
-    p("\n" + "=" * 40)
-    p("STEP 5: Flash Firmware")
-    p("=" * 40)
-
     flash_firmware(uds_client, fw_slice, FW_START_ADDR, FW_END_ADDR)
 
-    p("\n" + "=" * 60)
-    p("EPAS FLASH COMPLETE!")
-    p("=" * 60)
-    p("")
-    if args.restore:
-      p("The stock EPAS firmware image has been restored.")
-    else:
-      p("The EPAS firmware has been patched for openpilot steering control.")
-    p("Please restart the vehicle to apply changes.")
-
+    p("\nReading firmware back for verification...")
+    readback = extract_firmware(uds_client, FW_START_ADDR, FW_END_ADDR)
+    if readback != fw_slice:
+      raise Exception("post-flash readback does not match the intended image")
+    _record_setup(state="backup_verified" if args.restore else "flashed", error="", backup=backup_fn)
+    p("\nEPAS WRITE VERIFIED BY READBACK")
+    p("Restart the vehicle, then check steering while parked before driving.")
     return 0
 
   except KeyboardInterrupt:
+    _record_setup(state="recovery_required" if write_started else None,
+                  error="Steering service was interrupted" + (" during the write." if write_started else " before any write."))
     p("\nFlashing interrupted!")
-    p("WARNING: If interrupted during flash, the EPAS may need recovery.")
     return 1
   except Exception as e:
+    _record_setup(state="recovery_required" if write_started else None, error=str(e))
     p(f"\nERROR: {e}")
     import traceback
     traceback.print_exc()

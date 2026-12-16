@@ -1,0 +1,81 @@
+from dataclasses import replace
+
+from openpilot.common.nap_setup_state import (
+  EPAS_BACKUP_VERIFIED, EPAS_FLASHED, EPAS_RECOVERY_REQUIRED, EPAS_REQUIRED_MESSAGES,
+  PEDAL_INSTALLED, PEDAL_NONE, PREAP_FINGERPRINT, SetupSnapshot, epas_preflight_errors,
+  epas_ui_ready, next_setup_step,
+)
+
+
+PARKED = SetupSnapshot(
+  panda_connected=True, ignition_can=True, voltage_mv=13500, car_state_fresh=True,
+  fingerprint=PREAP_FINGERPRINT, gear="park", speed_mps=0.0, gas_pressed=False,
+  can_valid=True,
+)
+
+
+def test_one_step_at_a_time_happy_path():
+  assert next_setup_step(SetupSnapshot()).step_id == "connect"
+  assert next_setup_step(replace(PARKED, ignition_can=False)).step_id == "wake"
+  assert next_setup_step(PARKED).primary_action == "backup_epas"
+  assert next_setup_step(replace(PARKED, epas_state=EPAS_BACKUP_VERIFIED)).primary_action == "flash_epas"
+  flashed = replace(PARKED, epas_state=EPAS_FLASHED)
+  assert next_setup_step(flashed).step_id == "pedal_choice"
+  assert next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE)).step_id == "camera"
+  assert next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE, camera_calibration="calibrated")).step_id == "ready"
+
+
+def test_moving_and_gear_never_offer_epas():
+  for snapshot in (
+    replace(PARKED, speed_mps=2.0),
+    replace(PARKED, gear="drive"),
+    replace(PARKED, gear="reverse"),
+    replace(PARKED, gear="neutral"),
+    replace(PARKED, engaged=True),
+    replace(PARKED, gas_pressed=True),
+  ):
+    assert not epas_ui_ready(snapshot)
+    assert next_setup_step(snapshot).primary_action not in ("backup_epas", "flash_epas")
+
+
+def test_missing_stale_or_wrong_car_fails_closed():
+  assert next_setup_step(replace(PARKED, car_state_fresh=False)).step_id == "waiting_can"
+  assert next_setup_step(replace(PARKED, fingerprint="TESLA_MODEL_S_HW1")).step_id == "wrong_car"
+  assert not epas_ui_ready(replace(PARKED, speed_mps=None))
+  assert not epas_ui_ready(replace(PARKED, voltage_mv=11000))
+
+
+def test_backup_required_before_flash_and_can_error_is_explicit():
+  step = next_setup_step(replace(PARKED, can_valid=False))
+  assert step.primary_action == "backup_epas"
+  assert "verify the steering ECU specifically" in step.body
+
+
+def test_failure_and_recovery():
+  failed = next_setup_step(replace(PARKED, last_error="EPAS did not answer."))
+  assert (failed.step_id, failed.primary_action) == ("failed", "clear_error")
+  recovery = next_setup_step(replace(PARKED, epas_state=EPAS_RECOVERY_REQUIRED, last_error="write interrupted"))
+  assert recovery.step_id == "recovery"
+  assert recovery.primary_action == ""
+
+
+def test_pedal_path():
+  flashed = replace(PARKED, epas_state=EPAS_FLASHED, pedal_choice=PEDAL_INSTALLED)
+  assert next_setup_step(flashed).primary_action == "calibrate_pedal"
+  assert next_setup_step(replace(flashed, gear="drive")).step_id == "pedal_park"
+  assert next_setup_step(replace(flashed, pedal_calibrated=True, camera_calibration="invalid")).step_id == "camera_invalid"
+
+
+def test_direct_can_preflight():
+  good = (set(EPAS_REQUIRED_MESSAGES), 1, 0.0, 2, True, 13500)
+  assert epas_preflight_errors(*good) == []
+  cases = [
+    (set(EPAS_REQUIRED_MESSAGES) - {"EPAS_sysStatus"}, 1, 0.0, 2, True, 13500),
+    (set(EPAS_REQUIRED_MESSAGES), 4, 0.0, 2, True, 13500),
+    (set(EPAS_REQUIRED_MESSAGES), 2, 0.0, 2, True, 13500),
+    (set(EPAS_REQUIRED_MESSAGES), 1, 3.0, 2, True, 13500),
+    (set(EPAS_REQUIRED_MESSAGES), 1, 0.0, 1, True, 13500),
+    (set(EPAS_REQUIRED_MESSAGES), 1, 0.0, 2, False, 13500),
+    (set(EPAS_REQUIRED_MESSAGES), 1, 0.0, 2, True, 11000),
+  ]
+  assert all(epas_preflight_errors(*case) for case in cases)

@@ -68,6 +68,9 @@ def manager_init() -> None:
   # NAP: ensure Pre-AP fingerprint is forced on first boot
   if params.get("NAPForcePreAP") is None:
     params.put_bool("NAPForcePreAP", True)
+  # Guided setup stores the hardware choice persistently; the driving-stack
+  # enable is clear-on-manager-start, so re-apply it only after calibration.
+  params.put_bool("NAPPedalEnabled", params.get("NAPSetupPedalChoice") == "pedal" and params.get_bool("NAPPedalCalibDone"))
 
   # set dongle id
   reg_res = register(show_spinner=True)
@@ -159,7 +162,7 @@ def manager_thread() -> None:
     nap_ignore = []
     if params.get_bool("NAPScriptRunning"):
       nap_ignore = ["pandad", "card", "controlsd", "selfdrived", "plannerd", "radard",
-                     "calibrationd", "torqued", "locationd", "modeld", "dmonitoringmodeld"]
+                     "calibrationd", "torqued", "locationd", "modeld", "dmonitoringmodeld", "updated"]
 
     ensure_running(managed_processes.values(), started, params=params, CP=sm['carParams'], not_run=ignore + nap_ignore)
 
