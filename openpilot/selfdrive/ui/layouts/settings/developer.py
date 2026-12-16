@@ -20,9 +20,10 @@ DESCRIPTIONS = {
     "other than your own. A comma employee will NEVER ask you to add their GitHub username."
   ),
   'alpha_longitudinal': tr_noop(
-    "<b>WARNING: openpilot longitudinal control is in alpha for this car and may disable Automatic Emergency Braking (AEB).</b><br><br>" +
-    "On this car, openpilot defaults to the car's built-in ACC instead of openpilot's longitudinal control. " +
-    "Enable this to switch to openpilot longitudinal control. " +
+    "<b>Experimental: let openpilot control your speed, including gas and braking.</b><br><br>" +
+    "Off (the default): Tesla's cruise control controls your speed, and openpilot only steers.<br><br>" +
+    "On: openpilot controls your speed too, including Autospeed (slowing for curves and traffic, and stopping and going). " +
+    "This is not proven on this car yet, and it may affect automatic emergency braking, so stay ready to brake yourself at all times. " +
     "Changing this setting will restart openpilot if the car is powered on."
   ),
 }
@@ -75,7 +76,7 @@ class DeveloperLayout(Widget):
     )
 
     self._alpha_long_toggle = toggle_item(
-      lambda: tr("openpilot Longitudinal Control (Alpha)"),
+      lambda: tr("openpilot Speed Control (Experimental)"),
       description=lambda: tr(DESCRIPTIONS["alpha_longitudinal"]),
       initial_state=self._params.get_bool("AlphaLongitudinalEnabled"),
       callback=self._on_alpha_long_enabled,
