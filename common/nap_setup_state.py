@@ -50,6 +50,7 @@ class SetupSnapshot:
   pedal_choice: str = ""
   pedal_calibrated: bool = False
   camera_calibration: str = "unknown"
+  safety_pages_seen: int = 0
 
 
 @dataclass(frozen=True)
@@ -89,86 +90,103 @@ def epas_preflight_errors(fresh_messages, gear, speed_kph, brake_status, drive_r
   errors = []
   missing = [name for name in EPAS_REQUIRED_MESSAGES if name not in fresh_messages]
   if missing:
-    errors.append("missing fresh CAN: " + ", ".join(missing))
+    errors.append("the comma can't hear everything it needs from the car (missing: " + ", ".join(missing) + ")")
   if gear != DI_GEAR_PARK:
-    errors.append(f"gear is not Park (DI_gear={gear!r})")
+    errors.append(f"the car is not in Park (details: DI_gear={gear!r})")
   if speed_kph is None or not math.isfinite(speed_kph) or abs(speed_kph) > MAX_STATIONARY_KPH:
-    errors.append(f"vehicle is not stationary (ESP speed={speed_kph!r} kph)")
+    errors.append(f"the car is moving, or its speed is unknown (details: ESP speed={speed_kph!r} kph)")
   if brake_status != BRAKE_PRESSED:
-    errors.append(f"brake pedal is not pressed (driverBrakeStatus={brake_status!r})")
+    errors.append(f"your foot is not on the brake (details: driverBrakeStatus={brake_status!r})")
   if drive_rail_requested is not True:
-    errors.append("gateway drive rail is not requested; power the car on")
+    errors.append("the car is not fully on; wake it with the key fob inside and your foot on the brake")
   if voltage_mv is None or not MIN_EPAS_VOLTAGE_MV <= voltage_mv <= MAX_EPAS_VOLTAGE_MV:
-    errors.append(f"12 V supply is outside {MIN_EPAS_VOLTAGE_MV}-{MAX_EPAS_VOLTAGE_MV} mV ({voltage_mv!r} mV)")
+    errors.append(f"the small 12-volt battery is outside the safe range ({voltage_mv!r} mV; needs {MIN_EPAS_VOLTAGE_MV}-{MAX_EPAS_VOLTAGE_MV} mV)")
   return errors
 
 
 def next_setup_step(s: SetupSnapshot) -> SetupStep:
+  # Common language on purpose: a new user should never need to know what
+  # CAN, a panda, or flashing means. EPAS is defined where it first appears
+  # in the normal flow (the save-a-copy step); technical detail only follows
+  # a plain sentence, under "Details:".
   if s.epas_state in (EPAS_RECOVERY_REQUIRED, EPAS_WRITE_IN_PROGRESS):
-    return SetupStep("recovery", "Steering needs recovery",
-                     "A steering write may not have finished. Do not drive. Save logs and ask a maintainer. " + s.last_error, 2)
+    return SetupStep("recovery", "Steering needs help",
+                     "The steering software update may not have finished. Do not drive. Ask the Project Delta team for help. Details: " + s.last_error, 2)
   if not s.panda_connected:
     return SetupStep("connect", "Connect the comma",
-                     "Plug the comma into the Project Delta harness. This screen will update by itself.", 1)
+                     "Make sure the cables between the comma and the car are plugged in firmly. This screen will update by itself.", 1)
   if not (s.ignition_line or s.ignition_can):
     return SetupStep("wake", "Power the car on",
                      "Key fob inside, foot on the brake, and leave the car in Park.", 1)
   if not s.car_state_fresh:
     return SetupStep("waiting_can", "Waiting for the car",
-                     "The comma sees power but no fresh car data yet. Keep the car on in Park and check the harness CAN connection if this does not clear.", 1)
+                     "The comma has power but can\'t hear the car yet. Keep the car on in Park. If this stays, push each cable plug in firmly.", 1)
   if s.fingerprint not in (None, PREAP_FINGERPRINT):
-    return SetupStep("wrong_car", "This is not a pre-AP Model S",
-                     f"The car was recognized as {s.fingerprint}. Guided pre-AP setup has stopped; no steering operation is available.", 1)
+    return SetupStep("wrong_car", "This car isn\'t supported",
+                     f"This is only for an early Model S built before Autopilot (pre-AP). Nothing was changed. Details: {s.fingerprint}", 1)
   if s.engaged:
-    return SetupStep("engaged", "Disengage first", "Cancel openpilot, stop, and shift to Park.", 1)
+    return SetupStep("engaged", "Turn openpilot off first", "Cancel openpilot, stop, and shift to Park.", 1)
   if not _stationary(s):
-    return SetupStep("moving", "Stop the car", "Setup and steering service are unavailable while the car is moving. Stop and shift to Park.", 1)
+    return SetupStep("moving", "Stop the car", "Setup does not run while the car is moving. Stop and shift to Park.", 1)
   if s.gas_pressed:
-    return SetupStep("gas", "Release the accelerator", "Keep the car stopped in Park with your foot on the brake.", 1)
+    return SetupStep("gas", "Foot off the gas", "Keep the car stopped in Park, with your foot on the brake.", 1)
 
   # A failed read or a write that stopped before erase is shown once, with a
   # deliberate retry instead of silently returning to an unexplained button.
   if s.last_error:
     return SetupStep("failed", "That step did not finish",
-                     s.last_error + " Nothing will be written until you choose to try again.", 2,
+                     "Your steering was not changed. Nothing more will happen until you try again. Details: " + s.last_error, 2,
                      "Continue", "clear_error")
 
   if s.epas_state != EPAS_FLASHED:
     if s.gear != "park":
-      return SetupStep("park", "Shift to Park", "Steering service requires Park, zero speed, and your foot on the brake.", 2)
+      return SetupStep("park", "Shift to Park", "Stay stopped in Park, with your foot on the brake, for the steering steps.", 2)
     if s.voltage_mv is not None and not MIN_EPAS_VOLTAGE_MV <= s.voltage_mv <= MAX_EPAS_VOLTAGE_MV:
-      return SetupStep("voltage", "Check 12 V power",
-                       f"The comma sees {s.voltage_mv / 1000:.1f} V. Charge or repair the 12 V supply before steering service.", 2)
-    can_missing = s.can_valid is False
+      return SetupStep("voltage", "Check the 12-volt battery",
+                       f"The comma sees {s.voltage_mv / 1000:.1f} volts. Get the small 12-volt battery checked before changing steering software.", 2)
     if s.epas_state == EPAS_BACKUP_VERIFIED:
-      return SetupStep("flash", "Enable steering",
-                       "Backup verified. Stay in Park, hold the brake, do not power off." +
-                       (" Some messages missing; script re-reads EPAS and stops before writing if unreachable." if can_missing else ""), 2,
-                       "Flash steering", "flash_epas")
-    return SetupStep("backup", "Back up steering",
-                     "Read-only: identifies EPAS and saves a verified backup. Stay in Park, hold the brake." +
-                     (" Some messages missing; this verifies EPAS and stops if unreachable." if can_missing else ""), 2,
-                     "Check steering", "backup_epas")
+      body = ("Saved copy ready, but the comma can\'t hear everything yet. It checks again and stops before changing anything if needed. Park, hold the brake."
+              if s.can_valid is False else
+              "Saved copy ready, so this can be undone. This changes steering software so openpilot can turn the wheel. Park, hold the brake, don\'t turn the car off.")
+      return SetupStep("flash", "Let openpilot steer?", body, 2,
+                       "Update steering software", "flash_epas")
+    body = ("EPAS is your electric power steering. The comma can\'t hear everything yet. This only reads and saves a copy, or stops. Park, hold the brake."
+            if s.can_valid is False else
+            "EPAS is your car\'s electric power steering. This only reads its software and saves a copy. Stay in Park, hold the brake.")
+    return SetupStep("backup", "Save a copy first", body, 2,
+                     "Save a copy", "backup_epas")
 
   if s.gear != "park" and (s.pedal_choice not in (PEDAL_NONE, PEDAL_INSTALLED) or (s.pedal_choice == PEDAL_INSTALLED and not s.pedal_calibrated)):
-    return SetupStep("pedal_park", "Stop in Park", "Setup choices and pedal calibration start in Park.", 3)
+    return SetupStep("pedal_park", "Stop in Park", "The next setup choices start with the car stopped in Park.", 3)
   if s.pedal_choice not in (PEDAL_NONE, PEDAL_INSTALLED):
-    return SetupStep("pedal_choice", "Comma pedal installed?",
-                     "Most cars: No pedal, use Tesla cruise. Pedal only if interceptor is installed.", 3,
+    return SetupStep("pedal_choice", "Do you have a comma pedal?",
+                     "Speed is separate from steering. Most people have no pedal box and use Tesla cruise. A pedal box only works gas and regen, not brakes.", 3,
                      "No pedal", "choose_no_pedal", "I have a pedal", "choose_pedal")
   if s.pedal_choice == PEDAL_INSTALLED and not s.pedal_calibrated:
     if s.gear not in ("park", "neutral"):
-      return SetupStep("pedal_park", "Stop in Park", "Pedal calibration starts from a stopped car; its instructions will tell you when to select Neutral.", 3)
-    return SetupStep("pedal_calibration", "Calibrate the pedal",
-                     "Follow the calibration screen exactly. Do not press the accelerator unless it asks you to.", 3,
-                     "Calibrate pedal", "calibrate_pedal")
+      return SetupStep("pedal_park", "Stop in Park", "Start stopped in Park. The next screen will tell you when to shift to Neutral.", 3)
+    return SetupStep("pedal_calibration", "Teach the pedal",
+                     "This teaches the comma how far your gas pedal moves. Follow the next screen; don\'t press the gas unless it asks.", 3,
+                     "Start pedal setup", "calibrate_pedal")
+  # Before any first drive: where, then exactly how to turn it on and off.
+  # Verified in docs-nap/engagement.md + engagement.py: double-pull is
+  # always on, first pull is steering only, stalk cancel or firm steering
+  # stops everything, and the brake alone can leave steering on.
+  if s.safety_pages_seen < 1:
+    return SetupStep("first_drive", "Your first drive",
+                     "Empty, straight road, clear lane lines. Daylight, dry, slow. No kids or passengers, curves, or intersections. You are still the driver.", 4,
+                     "Got it", "safety_next")
+  if s.safety_pages_seen < 2:
+    return SetupStep("controls", "Turning it on and off",
+                     "Engage means turn it on: pull the cruise stalk once, steering only. It can steer wrong. Steer firmly or cancel on the stalk to stop it; brake alone may not.", 4,
+                     "Got it", "safety_next")
   if s.camera_calibration == "invalid":
     return SetupStep("camera_invalid", "Check the comma mount",
-                     "Camera calibration is invalid. Straighten the mount, then reset calibration in Device settings.", 4)
+                     "The camera view looks wrong. Straighten the comma, then reset calibration (camera learning) in Device settings.", 4)
   if s.camera_calibration != "calibrated":
-    return SetupStep("camera", "Ready for calibration drive",
-                     "Steering is set up. Drive straight on a clear road to calibrate. Do not engage until ready.", 4,
+    return SetupStep("camera", "Let the camera learn",
+                     "Drive straight on a clear road so the camera can learn. Don't turn it on yet. If anything feels wrong later, turn it off and get help.", 4,
                      "Done", "exit")
   return SetupStep("ready", "Ready",
-                   "Steering, longitudinal choice, and camera calibration are complete. Engage only when it is safe, and keep your hands on the wheel.", 5,
+                   "Hands on the wheel. If it steers wrong, steer firmly yourself, turn it off, and get help before trying again.", 5,
                    "Done", "exit")

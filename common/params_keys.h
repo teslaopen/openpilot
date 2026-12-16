@@ -153,6 +153,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPSetupLastError", {PERSISTENT, STRING}},
     {"NAPSetupPedalChoice", {PERSISTENT, STRING}},
     {"NAPSetupEpasBackup", {PERSISTENT, STRING}},
+    {"NAPSetupSafetyPages", {PERSISTENT, STRING, "0"}},
     {"TermsVersion", {PERSISTENT, STRING}},
     {"TrainingVersion", {PERSISTENT, STRING}},
 };

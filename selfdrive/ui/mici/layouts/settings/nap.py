@@ -56,32 +56,32 @@ class NAPLayoutMici(NavScroller):
 
     guided_btn = BigButton("guided setup", "start here")
     guided_btn.set_click_callback(lambda: gui_app.push_widget(GuidedSetup({
-      "backup_epas": lambda: launch_script("Backup EPAS Firmware", BACKUP_EPAS_INSTRUCTIONS, "scripts.nap.extract_epas"),
-      "flash_epas": lambda: _confirm_then_flash("slide to\nflash epas", "Flash EPAS Firmware", FLASH_EPAS_INSTRUCTIONS, "scripts.nap.flash_epas"),
-      "calibrate_pedal": lambda: launch_script("Pedal Calibration", CALIBRATE_PEDAL_INSTRUCTIONS, "scripts.nap.calibrate_pedal"),
+      "backup_epas": lambda: launch_script("Save a copy of the steering software", BACKUP_EPAS_INSTRUCTIONS, "scripts.nap.extract_epas"),
+      "flash_epas": lambda: _confirm_then_flash("slide to\nupdate steering", "Update the steering software", FLASH_EPAS_INSTRUCTIONS, "scripts.nap.flash_epas"),
+      "calibrate_pedal": lambda: launch_script("Teach the comma pedal", CALIBRATE_PEDAL_INSTRUCTIONS, "scripts.nap.calibrate_pedal"),
     })))
 
     # ── Advanced ─────────────────────────────────────
-    backup_epas_btn = BigButton("backup epas", "extract")
+    backup_epas_btn = BigButton("save steering copy", "changes nothing")
     backup_epas_btn.set_click_callback(
-      lambda: launch_script("Backup EPAS Firmware", BACKUP_EPAS_INSTRUCTIONS,
+      lambda: launch_script("Save a copy of the steering software", BACKUP_EPAS_INSTRUCTIONS,
                             "scripts.nap.extract_epas",
                             ))
     backup_epas_btn.set_enabled(self._setup.epas_ready)
 
-    flash_epas_btn = BigButton("flash epas", "flash")
+    flash_epas_btn = BigButton("update steering", "software")
     flash_epas_btn.set_click_callback(
       lambda: _confirm_then_flash(
-        "slide to\nflash epas",
-        "Flash EPAS Firmware", FLASH_EPAS_INSTRUCTIONS, "scripts.nap.flash_epas",
+        "slide to\nupdate steering",
+        "Update the steering software", FLASH_EPAS_INSTRUCTIONS, "scripts.nap.flash_epas",
       ))
     flash_epas_btn.set_enabled(self._setup.epas_ready)
 
-    restore_epas_btn = BigButton("restore epas", "restore")
+    restore_epas_btn = BigButton("undo steering", "put original back")
     restore_epas_btn.set_click_callback(
       lambda: _confirm_then_flash(
-        "slide to\nrestore epas",
-        "Restore EPAS Firmware", RESTORE_EPAS_INSTRUCTIONS, "scripts.nap.restore_epas",
+        "slide to\nundo steering",
+        "Put the original software back", RESTORE_EPAS_INSTRUCTIONS, "scripts.nap.restore_epas",
       ))
     restore_epas_btn.set_enabled(self._setup.epas_ready)
 

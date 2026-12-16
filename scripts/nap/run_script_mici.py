@@ -57,11 +57,11 @@ class _NAPMiciRunner:
       )
     except Exception as e:
       self._params.put_bool("NAPScriptRunning", False)
-      self._app.append_output(f"Error starting script: {e}")
+      self._app.append_output(f"Could not start: {e}")
       self._app.set_state(ScriptState.ERROR)
       return
 
-    self._app.append_output("Starting script...")
+    self._app.append_output("Starting...")
     self._app.set_state(ScriptState.RUNNING)
     self._reader_thread = threading.Thread(target=self._read_output, daemon=True)
     self._reader_thread.start()
@@ -110,7 +110,7 @@ class _NAPMiciRunner:
           try:
             self._process.wait(timeout=2)
           except subprocess.TimeoutExpired:
-            self._app.append_output("[ERROR] script did not exit; manager will stay paused")
+            self._app.append_output("[ERROR] this step did not stop cleanly; restart the comma")
             self._app.append_output("Reboot the device to recover.")
             self._app.set_state(ScriptState.ERROR)
             return

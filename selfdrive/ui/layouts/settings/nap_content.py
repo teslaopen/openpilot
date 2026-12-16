@@ -21,24 +21,22 @@ RADAR_OFFSET_MAX = 2.0
 
 
 CALIBRATE_PEDAL_INSTRUCTIONS = """\
-NAP Pedal Calibrator
+Teach the comma pedal
 
-This script calibrates the comma pedal interceptor for your pre-AP Tesla Model S.
+This teaches the comma how far your gas pedal moves, so it can
+control speed smoothly. Only do this if you installed the extra
+comma pedal box.
 
-PRECONDITIONS:
-  1. Car must be ON
-  2. Gear must be in NEUTRAL
-  3. Brake pedal must be PRESSED and held
-  4. Do NOT press the accelerator pedal during calibration
+BEFORE YOU START:
+  1. Car on
+  2. Shift to NEUTRAL
+  3. Keep your foot on the brake
+  4. Do NOT press the gas pedal
 
-The calibration process will:
-  - Detect pedal zero position
-  - Detect pedal maximum position
-  - Fine-tune the scale factor
-  - Validate the calibration values
-  - Save calibration to params
+It will measure the pedal, check the numbers make sense, and
+save them.
 
-Press START when ready to begin calibration."""
+Press START when ready."""
 
 
 CALIBRATE_RADAR_INSTRUCTIONS = """\
@@ -78,91 +76,74 @@ Press START to begin the radar test."""
 
 
 FLASH_EPAS_INSTRUCTIONS = """\
-EPAS Firmware Flash
+Update the steering software
 
-KEEP THE CAR ON, IN PARK, BRAKE HELD:
+EPAS is your car's electric power steering - the motor that
+helps turn the wheel. As built, it will not take steering
+requests from openpilot.
+
+WHAT THIS DOES:
+  1. Reads the steering software in your car right now
+  2. Saves a copy of the original and checks the copy is good
+  3. Changes the software so openpilot can ask the wheel to turn
+  4. Reads it back to prove the change landed correctly
+You can undo this later with "Put the original software back".
+
+KEEP THE CAR ON, IN PARK, FOOT ON THE BRAKE:
   - Key fob inside the car
-  - Foot on the brake
-  - Car should be in Park and stay there
-  - Do not drive
-  (The EPAS ECU only responds when the car is on.)
+  - Do not drive, shift, turn the car off, or unplug anything
+    until it says it is finished
+  - The small 12-volt battery must be healthy and charged.
+    Do not start if the car has been sitting cold and weak.
 
-WARNING: This will modify your steering system firmware!
+THE RISK, PLAINLY:
+  - This changes software inside your steering, not just the comma
+  - Losing power partway through can leave the steering not
+    working until someone who knows this system fixes it
+  - It may void warranties
 
-POWER REQUIREMENTS:
-  - 12V battery must be healthy and at a normal charge
-  - Do NOT start the flash if the car has been sitting cold
-    with marginal voltage
-  - Power loss DURING the flash will brick the EPAS module
-
-RISKS:
-  - Incorrect firmware can disable power steering
-  - Interrupted flash can brick the EPAS module
-  - This modification may void warranties
-
-Only proceed if you:
-  - Fully understand the implications
-  - The connected EPAS will be read and backed up first
-  - Are comfortable with the risks involved
-
-Press START only if you accept these risks."""
+It checks the car again before changing anything, and stops if
+anything is wrong. Press START only if you accept the risk above."""
 
 
 BACKUP_EPAS_INSTRUCTIONS = """\
-EPAS Firmware Backup
+Save a copy of the steering software
 
-KEEP THE CAR ON, IN PARK, BRAKE HELD:
+EPAS is your car's electric power steering - the motor that
+helps turn the wheel.
+
+This step only reads that software and saves a copy on the
+comma. It changes nothing in your car. The copy is what lets
+you put the original software back later.
+
+KEEP THE CAR ON, IN PARK, FOOT ON THE BRAKE:
   - Key fob inside the car
-  - Foot on the brake
-  - Car should be in Park and stay there
-  - Do not drive
-  (The EPAS ECU only responds when the car is on. If the car
-   is not on, the script will time out.)
+  - Do not drive or turn the car off until it finishes
+  - The steering only answers while the car is on
 
-This action only reads the stock EPAS firmware and saves it.
-No flashing or firmware modifications are performed.
-
-Run this before any Flash operation so you have a local backup.
-
-PRECONDITIONS:
-  - Stable 12V power
-  - Do not power-cycle during extraction
-
-Press START to extract the EPAS firmware backup."""
+Press START to save the copy."""
 
 
 RESTORE_EPAS_INSTRUCTIONS = """\
-EPAS Firmware Restore
+Put the original steering software back
 
-KEEP THE CAR ON, IN PARK, BRAKE HELD:
+EPAS is your car's electric power steering. This undoes the
+openpilot steering change and puts the original software back.
+Openpilot will no longer
+be able to turn the wheel.
+
+KEEP THE CAR ON, IN PARK, FOOT ON THE BRAKE:
   - Key fob inside the car
-  - Foot on the brake
-  - Car should be in Park and stay there
-  - Do not drive
-  (The EPAS ECU only responds when the car is on.)
+  - Do not drive, shift, turn the car off, or unplug anything
+    until it says it is finished
+  - The small 12-volt battery must be healthy and charged
 
-WARNING: This will reflash your steering system firmware!
+It reads your car first and stops if the software is not one it
+knows. This may take several minutes. Losing power partway
+through can leave the steering not working until someone who
+knows this system fixes it.
 
-POWER REQUIREMENTS:
-  - 12V battery must be healthy and at a normal charge
-  - Do NOT start the restore if the car has been sitting cold
-    with marginal voltage
-  - Power loss DURING the restore will brick the EPAS module
-
-This operation:
-  - Reads the connected EPAS first and refuses an unsupported image
-  - May take several minutes to complete
-  - Should NOT be interrupted once started
-
-RISKS:
-  - Interrupted flash can brick the EPAS module
-  - Incorrect image can disable power steering
-
-Only proceed if you:
-  - Need to return to stock EPAS firmware
-  - Understand and accept the risks
-
-Press START only if you accept these risks."""
+Press START only if you accept that risk."""
 
 
 ACKNOWLEDGMENTS_INTRO = "Special thanks to the following members. This project wouldn't be possible without you:"

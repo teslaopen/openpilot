@@ -21,8 +21,10 @@ def test_one_step_at_a_time_happy_path():
   assert next_setup_step(replace(PARKED, epas_state=EPAS_BACKUP_VERIFIED)).primary_action == "flash_epas"
   flashed = replace(PARKED, epas_state=EPAS_FLASHED)
   assert next_setup_step(flashed).step_id == "pedal_choice"
-  assert next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE)).step_id == "camera"
-  assert next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE, camera_calibration="calibrated")).step_id == "ready"
+  assert next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE)).step_id == "first_drive"
+  assert next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE, safety_pages_seen=1)).step_id == "controls"
+  assert next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE, safety_pages_seen=2)).step_id == "camera"
+  assert next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE, safety_pages_seen=2, camera_calibration="calibrated")).step_id == "ready"
 
 
 def test_moving_and_gear_never_offer_epas():
@@ -48,7 +50,7 @@ def test_missing_stale_or_wrong_car_fails_closed():
 def test_backup_required_before_flash_and_can_error_is_explicit():
   step = next_setup_step(replace(PARKED, can_valid=False))
   assert step.primary_action == "backup_epas"
-  assert "verifies EPAS" in step.body
+  assert "EPAS is your electric power steering" in step.body and "CAN" not in step.body
 
 
 def test_failure_and_recovery():
@@ -63,7 +65,7 @@ def test_pedal_path():
   flashed = replace(PARKED, epas_state=EPAS_FLASHED, pedal_choice=PEDAL_INSTALLED)
   assert next_setup_step(flashed).primary_action == "calibrate_pedal"
   assert next_setup_step(replace(flashed, gear="drive")).step_id == "pedal_park"
-  assert next_setup_step(replace(flashed, pedal_calibrated=True, camera_calibration="invalid")).step_id == "camera_invalid"
+  assert next_setup_step(replace(flashed, pedal_calibrated=True, camera_calibration="invalid", safety_pages_seen=2)).step_id == "camera_invalid"
 
 
 def test_direct_can_preflight():
@@ -87,4 +89,25 @@ def test_round2_hardening():
   assert not epas_ui_ready(replace(PARKED, ignition_can=False, ignition_line=False))
   assert not epas_ui_ready(replace(PARKED, voltage_mv=0))
   assert next_setup_step(replace(PARKED, epas_state=EPAS_WRITE_IN_PROGRESS)).step_id == "recovery"
-  assert "read-only check" not in next_setup_step(replace(PARKED, epas_state=EPAS_BACKUP_VERIFIED, can_valid=False)).body
+  assert "only reads" not in next_setup_step(replace(PARKED, epas_state=EPAS_BACKUP_VERIFIED, can_valid=False)).body
+
+def test_guided_language_is_common():
+  steps = [next_setup_step(SetupSnapshot()), next_setup_step(PARKED),
+           next_setup_step(replace(PARKED, car_state_fresh=False)),
+           next_setup_step(replace(PARKED, epas_state=EPAS_BACKUP_VERIFIED)),
+           next_setup_step(replace(PARKED, epas_state=EPAS_FLASHED))]
+  # EPAS is defined the first time the normal flow shows it, and the update
+  # button says what happens instead of "flash".
+  assert "EPAS is your car's electric power steering" in steps[1].body
+  assert steps[3].primary_label == "Update steering software"
+  for step in steps:
+    text = f"{step.title} {step.body} {step.primary_label} {step.secondary_label}".lower()
+    assert not any(w in text for w in ("can connection", "panda", "flash", "uds", "ecu", "fingerprint", "interceptor", "longitudinal"))
+
+def test_first_drive_safety_and_pedal_truth():
+  flashed = replace(PARKED, epas_state=EPAS_FLASHED)
+  assert "not brakes" in next_setup_step(flashed).body  # pedal = gas/regen only
+  first = next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE))
+  controls = next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE, safety_pages_seen=1))
+  assert "No kids" in first.body and "still the driver" in first.body
+  assert "Engage means turn it on" in controls.body and "brake alone may not" in controls.body

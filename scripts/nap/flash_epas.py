@@ -108,8 +108,8 @@ def _ensure_risk_ack(args) -> bool:
 
   p("")
   p("RISK ACKNOWLEDGMENT REQUIRED")
-  p("- Flashing/restoring EPAS firmware modifies a safety-critical steering ECU.")
-  p("- While unlikely, interruption/power loss or wrong image can brick EPAS.")
+  p("- This changes software inside your electric power steering (EPAS).")
+  p("- Losing power partway through can leave the steering not working.")
   p("- By proceeding, you assume this risk.")
   p("")
   p("Re-run with --accept-risk to continue from CLI,")
@@ -183,7 +183,7 @@ def wait_for_ecu(uds_client):
         p(".", end="")
   finally:
     uds_client.timeout = prev_timeout
-  raise Exception("ECU did not respond after reboot!")
+  raise Exception("the steering did not answer after restarting")
 
 
 def extract_firmware(uds_client, start_addr, end_addr):
@@ -434,11 +434,11 @@ def _load_verified_backup():
   from openpilot.common.params import Params
   path = Params().get("NAPSetupEpasBackup")
   if not path or not os.path.isfile(path):
-    raise Exception("no verified EPAS backup is recorded; nothing written")
+    raise Exception("no good saved copy of the steering software was found, so nothing was changed")
   with open(path, "rb") as f:
     fw = f.read()
   if len(fw) != FW_SIZE or hashlib.md5(fw).hexdigest() != FW_MD5SUM:
-    raise Exception("recorded EPAS backup failed integrity check; nothing written")
+    raise Exception("the saved copy of the steering software did not check out, so nothing was changed")
   return path, fw
 
 
@@ -476,7 +476,7 @@ def check_vehicle_preflight(panda, bus, label):
     f"drive_rail={vl['GTW_status']['GTW_driveRailReq']} voltage_mv={voltage} " +
     f"epas_fault={vl['EPAS_sysStatus']['EPAS_steeringFault']}")
   if errors:
-    raise Exception("EPAS service refused: " + "; ".join(errors))
+    raise Exception("stopped before changing anything: " + "; ".join(errors))
 
 
 def connect_panda():
@@ -523,22 +523,22 @@ def main(cli_args=None):
   args = parse_args(cli_args)
 
   p("=" * 60)
-  p("EPAS FIRMWARE FLASHER")
+  p("STEERING SOFTWARE (EPAS = your electric power steering)")
   p("=" * 60)
   p("")
   p("This tool will:")
-  p("  1. Extract the current EPAS firmware")
-  p("  2. Verify the firmware checksum")
+  p("  1. Read the steering software in your car right now")
+  p("  2. Save a copy of the original and check the copy is good")
   if args.extract_only:
-    p("  3. Save backup image and exit")
+    p("  3. Stop there - nothing in your car is changed")
   elif args.restore:
-    p("  3. Flash stock firmware image")
+    p("  3. Put the original steering software back")
   else:
-    p("  3. Apply steering control patches")
-    p("  4. Flash the patched firmware")
+    p("  3. Change the software so openpilot can turn the wheel")
+    p("  4. Read it back to prove the change landed correctly")
   p("")
-  p("WARNING: This permanently modifies the EPAS firmware.")
-  p("A backup of the original firmware will be saved.")
+  p("Do not turn the car off or unplug anything until it finishes.")
+  p("A copy of the original software is saved first, so this can be undone.")
   p("=" * 60)
 
   if not _ensure_risk_ack(args):
@@ -563,10 +563,10 @@ def main(cli_args=None):
   write_started = False
   try:
     # Allow time for manager to see NAPScriptRunning and stop pandad
-    p("\nWaiting for pandad to release Panda USB...")
+    p("\nGetting ready to talk to the car...")
     time.sleep(2)
 
-    p("Connecting to Panda...")
+    p("Connecting to the car...")
     panda = connect_panda()
     p("  Connected")
 
@@ -611,7 +611,7 @@ def main(cli_args=None):
         fw_slice = stock
     if fw_slice is None:
       if not args.restore:
-        raise Exception(f"unsupported EPAS image ({patch_state}); raw image saved, nothing written")
+        raise Exception(f"this steering software is not one setup knows, so nothing was changed (details: {patch_state})")
       # Recovery: a partial/mixed ECU that still answers UDS and passes
       # preflight can be restored only from its hash-verified backup.
       backup_fn, fw_slice = _load_verified_backup()
@@ -625,13 +625,13 @@ def main(cli_args=None):
       p(f"  Verified backup: {backup_fn}")
 
     if args.extract_only:
-      p("\nEXTRACT COMPLETE (read-only; no firmware written)")
+      p("\nCOPY SAVED. Nothing in your car was changed.")
       return 0
     if not args.restore and patch_state == "patched":
-      p("\nEPAS is already patched; no firmware written.")
+      p("\nYour steering software already lets openpilot steer. Nothing was changed.")
       return 0
     if args.restore and patch_state == "stock":
-      p("\nEPAS is already stock; no firmware written.")
+      p("\nYour steering software is already the original. Nothing was changed.")
       return 0
 
     if not args.restore:
@@ -640,7 +640,7 @@ def main(cli_args=None):
     # Extraction takes time and the driver may have released the brake or
     # shifted.  Last gate before programming session; bootloader then runs.
     check_vehicle_preflight(panda, args.can_bus, "final preflight")
-    _record_setup(state="write_in_progress", error="EPAS write started; completion not yet verified.", backup=backup_fn, required=True)
+    _record_setup(state="write_in_progress", error="the steering software update started but was not proven finished.", backup=backup_fn, required=True)
     write_started = True
     flash_bootloader(uds_client, bootloader, BOOTLOADER_ADDR)
     flash_firmware(uds_client, fw_slice, FW_START_ADDR, FW_END_ADDR)
@@ -651,16 +651,16 @@ def main(cli_args=None):
       readback_fn = os.path.join(backup_dir, f"epas-{stamp}-readback-mismatch.bin")
       _atomic_write(readback_fn, readback)
       diff = sum(a != b for a, b in zip(readback, fw_slice, strict=False)) + abs(len(readback) - len(fw_slice))
-      raise Exception(f"post-flash readback mismatch ({diff} bytes); saved {readback_fn} sha256={hashlib.sha256(readback).hexdigest()}")
+      raise Exception(f"the steering software did not check out after the update (details: {diff} bytes differ; saved {readback_fn})")
     _record_setup(state="backup_verified" if args.restore else "flashed", error="", backup=backup_fn)
-    p("\nEPAS WRITE VERIFIED BY READBACK")
-    p("Restart the vehicle, then check steering while parked before driving.")
+    p("\nDONE, AND CHECKED. The steering software in the car matches what was sent.")
+    p("Turn the car off and back on, then check the steering while parked before driving.")
     return 0
 
   except KeyboardInterrupt:
     _record_setup(state="recovery_required" if write_started else None,
-                  error="Steering service was interrupted" + (" during the write." if write_started else " before any write."))
-    p("\nFlashing interrupted!")
+                  error="the steering step was interrupted" + (" during the update." if write_started else " before anything was changed."))
+    p("\nInterrupted!")
     return 1
   except Exception as e:
     _record_setup(state="recovery_required" if write_started else None, error=f"{type(e).__name__}: {e}")
@@ -677,7 +677,7 @@ def main(cli_args=None):
       finally:
         try:
           panda.close()
-          p("\nPanda connection closed.")
+          p("\nConnection to the car closed.")
         except Exception:
           pass
 

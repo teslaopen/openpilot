@@ -120,7 +120,7 @@ class ScriptRunnerApp:
       return
 
     self._state = ScriptState.RUNNING
-    self._output_lines = ["Starting script...", ""]
+    self._output_lines = ["Starting...", ""]
 
     # Set NAPScriptRunning before spawn so manager stops pandad before
     # the child process tries to open Panda USB.
@@ -142,7 +142,7 @@ class ScriptRunnerApp:
 
     except Exception as e:
       self._params.put_bool("NAPScriptRunning", False)
-      self._output_lines.append(f"Error starting script: {e}")
+      self._output_lines.append(f"Could not start: {e}")
       self._state = ScriptState.ERROR
 
   def _read_output(self):
@@ -193,7 +193,7 @@ class ScriptRunnerApp:
             # the exact dual-owner state this runner is meant to
             # prevent. Surface an error and keep the runner up.
             self._output_lines.append(
-              "[ERROR] script did not exit; manager will stay paused")
+              "[ERROR] this step did not stop cleanly; restart the comma")
             self._output_lines.append("Reboot the device to recover.")
             self._state = ScriptState.ERROR
             return

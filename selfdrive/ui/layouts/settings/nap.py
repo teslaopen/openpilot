@@ -98,7 +98,7 @@ class NAPLayout(Widget):
     self._all_items.append(section_header_item("Start here"))
     self._all_items.append(button_item(
       "Guided setup", "Start",
-      description="One step at a time: car connection, steering backup/flash, pedal choice, and camera calibration.",
+      description="One step at a time, in plain words, including EPAS (your electric power steering). Start here.",
       callback=self._on_guided_setup,
     ))
 
@@ -107,27 +107,27 @@ class NAPLayout(Widget):
     self._all_items.append(section_header_item("Advanced"))
 
     self._backup_epas_btn = button_item(
-      "Backup EPAS",
-      "Extract",
-      description="Extract and save stock EPAS firmware image without flashing.",
+      "Save steering copy (EPAS)",
+      "Save a copy",
+      description="EPAS is your electric power steering. Read its software and save a copy; changes nothing.",
       callback=self._on_backup_epas,
     )
     self._backup_epas_btn.action_item.set_enabled(self._setup.epas_ready)
     self._all_items.append(self._backup_epas_btn)
 
     self._flash_epas_btn = button_item(
-      "Flash EPAS",
-      "Flash",
-      description="Flash the EPAS (Electric Power Assisted Steering) firmware.",
+      "Update steering software (EPAS)",
+      "Update",
+      description="Change the steering software so openpilot can turn the wheel. A copy is saved first.",
       callback=self._on_flash_epas,
     )
     self._flash_epas_btn.action_item.set_enabled(self._setup.epas_ready)
     self._all_items.append(self._flash_epas_btn)
 
     self._restore_epas_btn = button_item(
-      "Restore EPAS",
-      "Restore",
-      description="Restore stock EPAS firmware image.",
+      "Put the original software back",
+      "Undo",
+      description="Undo the steering change and put the original software back. Openpilot will no longer steer.",
       callback=self._on_restore_epas,
     )
     self._restore_epas_btn.action_item.set_enabled(self._setup.epas_ready)
@@ -136,7 +136,7 @@ class NAPLayout(Widget):
     self._emergency_disable_btn = button_item(
       "Emergency Disable",
       "Disable",
-      description="Immediately disable pedal interceptor and clear calibration. Restart required.",
+      description="Turn the extra comma pedal box off and forget what it learned. Restart required.",
       callback=self._on_emergency_disable,
     )
     self._all_items.append(self._emergency_disable_btn)
@@ -203,28 +203,28 @@ class NAPLayout(Widget):
 
   def _on_calibrate_pedal(self):
     self._show_script_runner(
-      title="Pedal Calibration",
+      title="Teach the comma pedal",
       instructions=CALIBRATE_PEDAL_INSTRUCTIONS,
       script_module="scripts.nap.calibrate_pedal",
     )
 
   def _on_flash_epas(self):
     self._show_script_runner(
-      title="Flash EPAS Firmware",
+      title="Update the steering software",
       instructions=FLASH_EPAS_INSTRUCTIONS,
       script_module="scripts.nap.flash_epas",
     )
 
   def _on_backup_epas(self):
     self._show_script_runner(
-      title="Backup EPAS Firmware",
+      title="Save a copy of the steering software",
       instructions=BACKUP_EPAS_INSTRUCTIONS,
       script_module="scripts.nap.extract_epas",
     )
 
   def _on_restore_epas(self):
     self._show_script_runner(
-      title="Restore EPAS Firmware",
+      title="Put the original software back",
       instructions=RESTORE_EPAS_INSTRUCTIONS,
       script_module="scripts.nap.restore_epas",
     )
@@ -248,7 +248,7 @@ class NAPLayout(Widget):
 
     content = (
       "<h1>Emergency Disable</h1><br>"
-      + "<p>This will disable the pedal interceptor and clear calibration. "
+      + "<p>This will turn the extra comma pedal box off and forget what it learned. "
       + "You will need to restart the device for changes to take effect.</p>"
     )
     dlg = ConfirmDialog(content, "Disable", rich=True, callback=confirm_callback)

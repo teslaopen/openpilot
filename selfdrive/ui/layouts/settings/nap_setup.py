@@ -40,6 +40,7 @@ class SetupAdapter:
       "pedal_choice": self.params.get("NAPSetupPedalChoice") or "",
       "pedal_calibrated": self.params.get_bool("NAPPedalCalibDone"),
       "camera_calibration": calibration,
+      "safety_pages_seen": int(self.params.get("NAPSetupSafetyPages") or 0),
     }
 
   def snapshot(self) -> SetupSnapshot:
@@ -106,6 +107,9 @@ class GuidedSetup(Widget):
     params = self._adapter.params
     if action == "exit":
       self._close()
+    elif action == "safety_next":
+      params.put("NAPSetupSafetyPages", str(min(int(params.get("NAPSetupSafetyPages") or 0) + 1, 2)))
+      self._adapter._cached_at = 0.0
     elif action == "clear_error":
       params.put("NAPSetupLastError", "")
       self._adapter._cached_at = 0.0
