@@ -49,6 +49,10 @@ turn it off and leave it off.
   the harness ever meets the car. That includes the defog passthrough: if it
   is open, Tesla's camera can fog in winter and stock cruise will refuse for
   a reason that looks like an openpilot bug.
+- The camera defog can draw about 10A; thin harness wire in series is not
+  acceptable. Tinkla specifies #18 wire for its pins 6/7 — verify against
+  your actual connector/readings before acting, check continuity, keep the
+  fuse unchanged. (https://tinkla.us/index.php/AP1_Harness)
 
 ### Before you install anything
 
@@ -60,7 +64,16 @@ without the comma connected:
   doors or frunk open, valet mode, low speed, and blocked camera or radar
   all refuse cruise on their own.
 - Record the Tesla firmware version from the touchscreen. Every later report
-  is worth much more with it.
+  is worth much more with it. OTA 2026.26.1 was reported to break AP1
+  visuals/driving with and without comma. Autopark may be lost with comma
+  plugged in on some setups — test stock first, unplug to A/B, and report
+  the route; this branch's Autopark handling is unproven on a car.
+- Verify steering-rack bolt recall 18V204000 completion by VIN before the
+  first steering test; heavy steering or EPAS_w001 = stop, stock repair.
+- A misaligned radar can latch cruise/Autopilot off for weeks (DI_w124,
+  APP_w010) and looks like "comma won't engage". Photograph Service Mode
+  radar status; alignment is a Tesla service procedure, not a toggle. A
+  swapped/donor Bosch radar may have learned another VIN and be unreadable.
 - Clean the radar face (low in the front bumper) and the camera area of the
   windshield. Early Bosch radars may have no heater (the -A variant, versus
   -B), so a late-2014 car can lose radar to snow or ice that a newer car
@@ -181,7 +194,8 @@ turned on, so it can never cover the driving screen.
   is type 1. If any differ, stop — the signal assumption is wrong. Also log
   the steering (EPAS) status and error codes at idle, engaged, and through
   one gentle override, plus the first steering command after the decision
-  window.
+  window. Also capture `0x488` gaps and EAC status/error across single-down,
+  double-down, decision-window timeout and cancel.
 - **Radar, honestly:** the Bosch radar can take a few seconds to wake after
   ignition. In the default steering-only mode a dirty or faulted radar
   shows **no openpilot warning at all** — that alert only exists when
