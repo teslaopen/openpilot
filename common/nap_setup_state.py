@@ -6,6 +6,7 @@ decides the one thing the user should do next.  The EPAS script uses
 :func:`epas_preflight_errors` with signals it read directly from CAN, so the
 UI check is never the final authorization for a firmware operation.
 """
+import math
 from dataclasses import dataclass
 
 PREAP_FINGERPRINT = "TESLA_MODEL_S_PREAP"
@@ -18,6 +19,7 @@ EPAS_UNKNOWN = "unknown"
 EPAS_BACKUP_VERIFIED = "backup_verified"
 EPAS_FLASHED = "flashed"
 EPAS_RECOVERY_REQUIRED = "recovery_required"
+EPAS_WRITE_IN_PROGRESS = "write_in_progress"
 
 PEDAL_NONE = "none"
 PEDAL_INSTALLED = "pedal"
@@ -41,6 +43,7 @@ class SetupSnapshot:
   speed_mps: float | None = None
   gas_pressed: bool | None = None
   engaged: bool = False
+  started: bool = False
   can_valid: bool | None = None
   epas_state: str = EPAS_UNKNOWN
   last_error: str = ""
@@ -63,20 +66,21 @@ class SetupStep:
 
 
 def _stationary(snapshot: SetupSnapshot) -> bool:
-  return snapshot.speed_mps is not None and abs(snapshot.speed_mps) <= MAX_STATIONARY_MPS
+  return snapshot.speed_mps is not None and math.isfinite(snapshot.speed_mps) and abs(snapshot.speed_mps) <= MAX_STATIONARY_MPS
 
 
 def epas_ui_ready(snapshot: SetupSnapshot) -> bool:
   """Preliminary UI gate only; flash_epas.py rechecks direct CAN."""
   return (
     snapshot.panda_connected
+    and (snapshot.ignition_line or snapshot.ignition_can)
     and snapshot.car_state_fresh
     and snapshot.fingerprint in (None, PREAP_FINGERPRINT)
     and not snapshot.engaged
     and snapshot.gear == "park"
     and _stationary(snapshot)
     and snapshot.gas_pressed is not True
-    and (snapshot.voltage_mv is None or MIN_EPAS_VOLTAGE_MV <= snapshot.voltage_mv <= MAX_EPAS_VOLTAGE_MV)
+    and snapshot.voltage_mv is not None and MIN_EPAS_VOLTAGE_MV <= snapshot.voltage_mv <= MAX_EPAS_VOLTAGE_MV
   )
 
 
@@ -88,7 +92,7 @@ def epas_preflight_errors(fresh_messages, gear, speed_kph, brake_status, drive_r
     errors.append("missing fresh CAN: " + ", ".join(missing))
   if gear != DI_GEAR_PARK:
     errors.append(f"gear is not Park (DI_gear={gear!r})")
-  if speed_kph is None or abs(speed_kph) > MAX_STATIONARY_KPH:
+  if speed_kph is None or not math.isfinite(speed_kph) or abs(speed_kph) > MAX_STATIONARY_KPH:
     errors.append(f"vehicle is not stationary (ESP speed={speed_kph!r} kph)")
   if brake_status != BRAKE_PRESSED:
     errors.append(f"brake pedal is not pressed (driverBrakeStatus={brake_status!r})")
@@ -100,10 +104,9 @@ def epas_preflight_errors(fresh_messages, gear, speed_kph, brake_status, drive_r
 
 
 def next_setup_step(s: SetupSnapshot) -> SetupStep:
-  if s.epas_state == EPAS_RECOVERY_REQUIRED:
+  if s.epas_state in (EPAS_RECOVERY_REQUIRED, EPAS_WRITE_IN_PROGRESS):
     return SetupStep("recovery", "Steering needs recovery",
-                     "A steering write did not finish cleanly. Do not drive. Keep the car in Park, save the logs, "
-                     "and ask a Project Delta maintainer before using Advanced restore. " + s.last_error, 2)
+                     "A steering write may not have finished. Do not drive. Save logs and ask a maintainer. " + s.last_error, 2)
   if not s.panda_connected:
     return SetupStep("connect", "Connect the comma",
                      "Plug the comma into the Project Delta harness. This screen will update by itself.", 1)
@@ -128,7 +131,7 @@ def next_setup_step(s: SetupSnapshot) -> SetupStep:
   if s.last_error:
     return SetupStep("failed", "That step did not finish",
                      s.last_error + " Nothing will be written until you choose to try again.", 2,
-                     "Try again", "clear_error")
+                     "Continue", "clear_error")
 
   if s.epas_state != EPAS_FLASHED:
     if s.gear != "park":
@@ -136,20 +139,22 @@ def next_setup_step(s: SetupSnapshot) -> SetupStep:
     if s.voltage_mv is not None and not MIN_EPAS_VOLTAGE_MV <= s.voltage_mv <= MAX_EPAS_VOLTAGE_MV:
       return SetupStep("voltage", "Check 12 V power",
                        f"The comma sees {s.voltage_mv / 1000:.1f} V. Charge or repair the 12 V supply before steering service.", 2)
-    can_note = "" if s.can_valid is not False else (" Some car messages are missing, so the read-only check will verify "
-                                                     "the steering ECU specifically and stop if it is unreachable.")
+    can_missing = s.can_valid is False
     if s.epas_state == EPAS_BACKUP_VERIFIED:
-      return SetupStep("flash", "Enable steering control",
-                       "A verified backup is saved. Stay in Park, hold the brake, and do not power the car off during the write." + can_note, 2,
+      return SetupStep("flash", "Enable steering",
+                       "Backup verified. Stay in Park, hold the brake, do not power off." +
+                       (" Some messages missing; script re-reads EPAS and stops before writing if unreachable." if can_missing else ""), 2,
                        "Flash steering", "flash_epas")
-    return SetupStep("backup", "Check and back up steering",
-                     "This read-only step identifies the steering firmware and saves a verified backup. "
-                     "It also detects a car that was already flashed. Stay in Park and hold the brake." + can_note, 2,
+    return SetupStep("backup", "Back up steering",
+                     "Read-only: identifies EPAS and saves a verified backup. Stay in Park, hold the brake." +
+                     (" Some messages missing; this verifies EPAS and stops if unreachable." if can_missing else ""), 2,
                      "Check steering", "backup_epas")
 
+  if s.gear != "park" and (s.pedal_choice not in (PEDAL_NONE, PEDAL_INSTALLED) or (s.pedal_choice == PEDAL_INSTALLED and not s.pedal_calibrated)):
+    return SetupStep("pedal_park", "Stop in Park", "Setup choices and pedal calibration start in Park.", 3)
   if s.pedal_choice not in (PEDAL_NONE, PEDAL_INSTALLED):
-    return SetupStep("pedal_choice", "Do you have a comma pedal?",
-                     "Most cars should choose No pedal and use the Tesla's stock cruise control. Choose Pedal only if the interceptor is installed.", 3,
+    return SetupStep("pedal_choice", "Comma pedal installed?",
+                     "Most cars: No pedal, use Tesla cruise. Pedal only if interceptor is installed.", 3,
                      "No pedal", "choose_no_pedal", "I have a pedal", "choose_pedal")
   if s.pedal_choice == PEDAL_INSTALLED and not s.pedal_calibrated:
     if s.gear not in ("park", "neutral"):
@@ -162,8 +167,7 @@ def next_setup_step(s: SetupSnapshot) -> SetupStep:
                      "Camera calibration is invalid. Straighten the mount, then reset calibration in Device settings.", 4)
   if s.camera_calibration != "calibrated":
     return SetupStep("camera", "Ready for calibration drive",
-                     "Steering is set up. Camera calibration finishes while you drive straight on a clear road; "
-                     "do not engage until openpilot says it is ready.", 4,
+                     "Steering is set up. Drive straight on a clear road to calibrate. Do not engage until ready.", 4,
                      "Done", "exit")
   return SetupStep("ready", "Ready",
                    "Steering, longitudinal choice, and camera calibration are complete. Engage only when it is safe, and keep your hands on the wheel.", 5,

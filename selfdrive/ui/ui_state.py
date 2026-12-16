@@ -109,7 +109,7 @@ class UIState:
     if not self.nap_setup_active:
       return False
     if not self.sm.seen["carState"] or time.monotonic() - self.sm.recv_time["carState"] >= 1.0:
-      return True
+      return not self.started and not self.engaged
     return abs(self.sm["carState"].vEgoRaw) <= 0.1 and not self.engaged
 
   def update(self) -> None:

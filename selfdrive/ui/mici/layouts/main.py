@@ -80,6 +80,9 @@ class MiciMainLayout(Scroller):
   def _handle_transitions(self):
     # Don't pop if onboarding or stationary guided pre-AP setup
     if gui_app.widget_in_stack(self._onboarding_window) or ui_state.nap_setup_holds_navigation():
+      self._prev_onroad = ui_state.started
+      self._prev_standstill = ui_state.sm["carState"].standstill
+      self._onroad_time_delay = None
       return
 
     if ui_state.started != self._prev_onroad:

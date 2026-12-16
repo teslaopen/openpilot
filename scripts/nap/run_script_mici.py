@@ -45,6 +45,7 @@ class _NAPMiciRunner:
 
   def _on_start(self) -> None:
     self._params.put_bool("NAPScriptRunning", True)
+    self._params.put_bool("NAPEpasRiskAccepted", self._module in ("scripts.nap.flash_epas", "scripts.nap.restore_epas"))
     try:
       self._process = subprocess.Popen(
         ["python", "-m", self._module],

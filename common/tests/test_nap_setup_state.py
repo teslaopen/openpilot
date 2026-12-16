@@ -48,7 +48,7 @@ def test_missing_stale_or_wrong_car_fails_closed():
 def test_backup_required_before_flash_and_can_error_is_explicit():
   step = next_setup_step(replace(PARKED, can_valid=False))
   assert step.primary_action == "backup_epas"
-  assert "verify the steering ECU specifically" in step.body
+  assert "verifies EPAS" in step.body
 
 
 def test_failure_and_recovery():
@@ -79,3 +79,12 @@ def test_direct_can_preflight():
     (set(EPAS_REQUIRED_MESSAGES), 1, 0.0, 2, True, 11000),
   ]
   assert all(epas_preflight_errors(*case) for case in cases)
+
+
+def test_round2_hardening():
+  from openpilot.common.nap_setup_state import EPAS_WRITE_IN_PROGRESS
+  assert epas_preflight_errors(set(EPAS_REQUIRED_MESSAGES), 1, float("nan"), 2, True, 13500)
+  assert not epas_ui_ready(replace(PARKED, ignition_can=False, ignition_line=False))
+  assert not epas_ui_ready(replace(PARKED, voltage_mv=0))
+  assert next_setup_step(replace(PARKED, epas_state=EPAS_WRITE_IN_PROGRESS)).step_id == "recovery"
+  assert "read-only check" not in next_setup_step(replace(PARKED, epas_state=EPAS_BACKUP_VERIFIED, can_valid=False)).body

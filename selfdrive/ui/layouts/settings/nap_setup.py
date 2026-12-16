@@ -50,18 +50,19 @@ class SetupAdapter:
     panda = pandas[0] if len(pandas) else None
     fresh_car = sm.seen["carState"] and now - sm.recv_time["carState"] < 1.0
     cs = sm["carState"] if fresh_car else None
-    cp = sm["carParams"] if sm.seen["carParams"] and sm["carParams"].carFingerprint else ui_state.CP
+    cp = sm["carParams"] if sm.seen["carParams"] and now - sm.recv_time["carParams"] < 60.0 else None  # never authorize from a previous car
     return SetupSnapshot(
       panda_connected=panda is not None,
       ignition_line=bool(panda.ignitionLine) if panda else None,
       ignition_can=bool(panda.ignitionCan) if panda else None,
-      voltage_mv=int(panda.voltage) if panda and panda.voltage else None,
+      voltage_mv=int(panda.voltage) if panda else None,
       car_state_fresh=fresh_car,
       fingerprint=cp.carFingerprint if cp and cp.carFingerprint else None,
       gear=GEARS.get(cs.gearShifter) if cs else None,
       speed_mps=float(cs.vEgoRaw) if cs else None,
       gas_pressed=bool(cs.gasPressed) if cs else None,
       engaged=ui_state.engaged,
+      started=ui_state.started,
       can_valid=bool(cs.canValid) if cs else None,
       **self._persistent,
     )
@@ -79,9 +80,13 @@ class GuidedSetup(Widget):
     self._actions = actions
     self._step = next_setup_step(SetupSnapshot())
     big = gui_app.big_ui()
-    self._primary = Button("", self._run_primary, font_size=52 if big else 28, button_style=ButtonStyle.PRIMARY)
-    self._secondary = Button("", self._run_secondary, font_size=44 if big else 24)
-    self._exit = Button("Exit setup", self._close, font_size=40 if big else 22)
+    self._launched = False
+    pad = 20 if big else 6
+    self._primary = self._child(Button("", self._run_primary, font_size=52 if big else 24, button_style=ButtonStyle.PRIMARY, text_padding=pad))
+    self._secondary = self._child(Button("", self._run_secondary, font_size=44 if big else 20, text_padding=pad))
+    self._exit = self._child(Button("Exit setup", self._close, font_size=40 if big else 20, text_padding=pad))
+    for button in (self._primary, self._secondary, self._exit):
+      button.set_enabled(lambda: self.enabled)  # mici renders us under dialogs
 
   def show_event(self):
     super().show_event()
@@ -92,8 +97,9 @@ class GuidedSetup(Widget):
     super().hide_event()
 
   def _close(self):
-    ui_state.nap_setup_active = False
-    gui_app.pop_widget()
+    if gui_app.get_active_widget() is self:
+      ui_state.nap_setup_active = False
+      gui_app.pop_widget()
 
   def _dispatch(self, action: str):
     params = self._adapter.params
@@ -107,7 +113,8 @@ class GuidedSetup(Widget):
       params.put("NAPSetupPedalChoice", choice)
       params.put_bool("NAPPedalEnabled", choice == PEDAL_INSTALLED and params.get_bool("NAPPedalCalibDone"))
       self._adapter._cached_at = 0.0
-    elif action in self._actions:
+    elif action in self._actions and not self._launched:
+      self._launched = True
       self._actions[action]()
 
   def _run_primary(self):
@@ -117,12 +124,19 @@ class GuidedSetup(Widget):
     self._dispatch(self._step.secondary_action)
 
   def _render(self, rect):
-    self._step = next_setup_step(self._adapter.snapshot())
+    snapshot = self._adapter.snapshot()
+    # Main layouts do not run while we are on top (big UI), and mici edge
+    # detectors freeze while held: dismiss ourselves when the car moves.
+    if self.enabled and (snapshot.engaged or (snapshot.speed_mps is not None and abs(snapshot.speed_mps) > 0.1)
+                         or (snapshot.started and not snapshot.car_state_fresh)):
+      self._close()
+      return
+    self._step = next_setup_step(snapshot)
     step = self._step
     big = gui_app.big_ui()
     margin = 90 if big else 24
-    title_size = 76 if big else 34
-    body_size = 46 if big else 22
+    title_size = 76 if big else 30
+    body_size = 46 if big else 20
     button_h = 130 if big else 52
     rl.draw_rectangle_rec(rect, rl.Color(18, 18, 18, 255))
     width = rect.width - margin * 2
@@ -137,13 +151,13 @@ class GuidedSetup(Widget):
     lines = body.splitlines()
     max_lines = 7 if big else 4
     if len(lines) > max_lines:
-      lines = lines[:max_lines - 1] + [lines[max_lines - 1].rstrip() + "…"]
-    gui_label(rl.Rectangle(rect.x + margin, rect.y + (235 if big else 84), width, 430 if big else 88),
+      lines = lines[:max_lines - 1] + [lines[max_lines - 1].rstrip()[:-3] + "..."]
+    gui_label(rl.Rectangle(rect.x + margin, rect.y + (235 if big else 78), width, 430 if big else 88),
               "\n".join(lines), font_size=body_size, color=rl.Color(205, 205, 205, 255),
               alignment_vertical=rl.GuiTextAlignmentVertical.TEXT_ALIGN_TOP, elide_right=False)
 
     y = rect.y + rect.height - margin // 2 - button_h
-    exit_w = 300 if big else 112
+    exit_w = 300 if big else 124
     self._exit.render(rl.Rectangle(rect.x + margin, y, exit_w, button_h))
     x = rect.x + margin + exit_w + (30 if big else 10)
     available = rect.x + rect.width - margin - x

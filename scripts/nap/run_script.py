@@ -125,6 +125,7 @@ class ScriptRunnerApp:
     # Set NAPScriptRunning before spawn so manager stops pandad before
     # the child process tries to open Panda USB.
     self._params.put_bool("NAPScriptRunning", True)
+    self._params.put_bool("NAPEpasRiskAccepted", self._script_module in ("scripts.nap.flash_epas", "scripts.nap.restore_epas"))
 
     try:
       self._process = subprocess.Popen(
