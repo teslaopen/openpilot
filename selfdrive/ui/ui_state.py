@@ -72,6 +72,7 @@ class UIState:
     self.is_release = self.params.get_bool("IsReleaseBranch")
     self.always_on_dm: bool = self.params.get_bool("AlwaysOnDM")
     self.started: bool = False
+    self.nap_setup_active: bool = False
     self.ignition: bool = False
     self.recording_audio: bool = False
     self.panda_type: log.PandaState.PandaType = log.PandaState.PandaType.unknown
@@ -102,6 +103,14 @@ class UIState:
 
   def is_offroad(self) -> bool:
     return not self.started
+
+  def nap_setup_holds_navigation(self) -> bool:
+    """Keep guided setup open through ignition/timeout transitions, never while moving."""
+    if not self.nap_setup_active:
+      return False
+    if not self.sm.seen["carState"] or time.monotonic() - self.sm.recv_time["carState"] >= 1.0:
+      return True
+    return abs(self.sm["carState"].vEgoRaw) <= 0.1 and not self.engaged
 
   def update(self) -> None:
     self.prime_state.start()  # start thread after manager forks ui

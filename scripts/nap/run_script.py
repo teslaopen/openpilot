@@ -8,10 +8,10 @@ Launched as a separate process to take over the display.
 Usage:
     ./run_script.py "Title" "module.path.to.script" "Instructions text..."
 
-The settings-panel button is offroad-gated, which forces the user to be
-parked when they tap. After the runner opens, the user is expected to
-turn the car on (brake + power button — Tesla pre-AP wake) before
-pressing Start, so the ECU being targeted is electrically active.
+EPAS entry is gated on a live, parked, stationary car rather than
+offroad, because the ECU only answers when the car is on. The EPAS script
+rechecks Park, speed, brake, gateway, EPAS CAN, and voltage directly
+before acting and again before a write.
 """
 
 import signal

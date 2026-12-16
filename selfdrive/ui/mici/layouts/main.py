@@ -78,8 +78,8 @@ class MiciMainLayout(Scroller):
     super()._render(self._rect)
 
   def _handle_transitions(self):
-    # Don't pop if onboarding
-    if gui_app.widget_in_stack(self._onboarding_window):
+    # Don't pop if onboarding or stationary guided pre-AP setup
+    if gui_app.widget_in_stack(self._onboarding_window) or ui_state.nap_setup_holds_navigation():
       return
 
     if ui_state.started != self._prev_onroad:
@@ -104,8 +104,8 @@ class MiciMainLayout(Scroller):
     self._prev_standstill = CS.standstill
 
   def _on_interactive_timeout(self):
-    # Don't pop if onboarding
-    if gui_app.widget_in_stack(self._onboarding_window):
+    # Don't pop if onboarding or stationary guided pre-AP setup
+    if gui_app.widget_in_stack(self._onboarding_window) or ui_state.nap_setup_holds_navigation():
       return
 
     if ui_state.started:

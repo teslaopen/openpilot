@@ -21,6 +21,7 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
 )
 from opendbc.car.tesla.preap.nap_params import NAPParamKeys, DEFAULTS
 from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot.selfdrive.ui.layouts.settings.nap_setup import GuidedSetup, SetupAdapter
 
 
 class SectionHeader(Widget):
@@ -85,6 +86,7 @@ class NAPLayout(Widget):
   def __init__(self):
     super().__init__()
     self._params = Params()
+    self._setup = SetupAdapter()
     self._build_items()
     self._scroller = Scroller(self._all_items, line_separator=True, spacing=0)
 
@@ -93,8 +95,16 @@ class NAPLayout(Widget):
     self._all_items = []
     self._toggle_map = {}  # param_key -> ListItem (for refresh)
 
-    # ── Section 6: Actions ──
-    self._all_items.append(section_header_item("Actions"))
+    self._all_items.append(section_header_item("Start here"))
+    self._all_items.append(button_item(
+      "Guided setup", "Start",
+      description="One step at a time: car connection, steering backup/flash, pedal choice, and camera calibration.",
+      callback=self._on_guided_setup,
+    ))
+
+    # Manual tools remain available, with the same preliminary parked-car
+    # gate as guided setup. flash_epas.py rechecks direct CAN before acting.
+    self._all_items.append(section_header_item("Advanced"))
 
     self._backup_epas_btn = button_item(
       "Backup EPAS",
@@ -102,7 +112,7 @@ class NAPLayout(Widget):
       description="Extract and save stock EPAS firmware image without flashing.",
       callback=self._on_backup_epas,
     )
-    self._backup_epas_btn.action_item.set_enabled(ui_state.is_offroad)
+    self._backup_epas_btn.action_item.set_enabled(self._setup.epas_ready)
     self._all_items.append(self._backup_epas_btn)
 
     self._flash_epas_btn = button_item(
@@ -111,7 +121,7 @@ class NAPLayout(Widget):
       description="Flash the EPAS (Electric Power Assisted Steering) firmware.",
       callback=self._on_flash_epas,
     )
-    self._flash_epas_btn.action_item.set_enabled(ui_state.is_offroad)
+    self._flash_epas_btn.action_item.set_enabled(self._setup.epas_ready)
     self._all_items.append(self._flash_epas_btn)
 
     self._restore_epas_btn = button_item(
@@ -120,7 +130,7 @@ class NAPLayout(Widget):
       description="Restore stock EPAS firmware image.",
       callback=self._on_restore_epas,
     )
-    self._restore_epas_btn.action_item.set_enabled(ui_state.is_offroad)
+    self._restore_epas_btn.action_item.set_enabled(self._setup.epas_ready)
     self._all_items.append(self._restore_epas_btn)
 
     self._emergency_disable_btn = button_item(
@@ -183,6 +193,13 @@ class NAPLayout(Widget):
       )
 
   # ── Action button callbacks ──
+
+  def _on_guided_setup(self):
+    gui_app.push_widget(GuidedSetup({
+      "backup_epas": self._on_backup_epas,
+      "flash_epas": self._on_flash_epas,
+      "calibrate_pedal": self._on_calibrate_pedal,
+    }))
 
   def _on_calibrate_pedal(self):
     self._show_script_runner(

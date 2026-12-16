@@ -15,8 +15,9 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   BACKUP_EPAS_INSTRUCTIONS,
   FLASH_EPAS_INSTRUCTIONS,
   RESTORE_EPAS_INSTRUCTIONS,
+  CALIBRATE_PEDAL_INSTRUCTIONS,
 )
-from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot.selfdrive.ui.layouts.settings.nap_setup import GuidedSetup, SetupAdapter
 from opendbc.car.tesla.preap.nap_params import NAPParamKeys
 
 
@@ -47,21 +48,26 @@ class NAPLayoutMici(NavScroller):
   def __init__(self):
     super().__init__()
     self._params = Params()
+    self._setup = SetupAdapter()
     self._params.put_bool(NAPParamKeys.FORCE_PRE_AP, True)
 
-    # set_enabled accepts bool | Callable[[], bool]. Pass methods directly
-    # (e.g. ui_state.is_offroad), NOT lambdas-wrapping-methods. The form
-    # `lambda: ui_state.is_offroad` returns the bound method object —
-    # always truthy — and silently leaves destructive actions clickable
-    # while onroad.
+    # EPAS is gated on live Park/zero-speed state, not offroad: the ECU
+    # only answers when the car is on. The script rechecks direct CAN.
 
-    # ── Actions ──────────────────────────────────────
+    guided_btn = BigButton("guided setup", "start here")
+    guided_btn.set_click_callback(lambda: gui_app.push_widget(GuidedSetup({
+      "backup_epas": lambda: launch_script("Backup EPAS Firmware", BACKUP_EPAS_INSTRUCTIONS, "scripts.nap.extract_epas"),
+      "flash_epas": lambda: _confirm_then_flash("slide to\nflash epas", "Flash EPAS Firmware", FLASH_EPAS_INSTRUCTIONS, "scripts.nap.flash_epas"),
+      "calibrate_pedal": lambda: launch_script("Pedal Calibration", CALIBRATE_PEDAL_INSTRUCTIONS, "scripts.nap.calibrate_pedal"),
+    })))
+
+    # ── Advanced ─────────────────────────────────────
     backup_epas_btn = BigButton("backup epas", "extract")
     backup_epas_btn.set_click_callback(
       lambda: launch_script("Backup EPAS Firmware", BACKUP_EPAS_INSTRUCTIONS,
                             "scripts.nap.extract_epas",
                             ))
-    backup_epas_btn.set_enabled(ui_state.is_offroad)
+    backup_epas_btn.set_enabled(self._setup.epas_ready)
 
     flash_epas_btn = BigButton("flash epas", "flash")
     flash_epas_btn.set_click_callback(
@@ -69,7 +75,7 @@ class NAPLayoutMici(NavScroller):
         "slide to\nflash epas",
         "Flash EPAS Firmware", FLASH_EPAS_INSTRUCTIONS, "scripts.nap.flash_epas",
       ))
-    flash_epas_btn.set_enabled(ui_state.is_offroad)
+    flash_epas_btn.set_enabled(self._setup.epas_ready)
 
     restore_epas_btn = BigButton("restore epas", "restore")
     restore_epas_btn.set_click_callback(
@@ -77,9 +83,10 @@ class NAPLayoutMici(NavScroller):
         "slide to\nrestore epas",
         "Restore EPAS Firmware", RESTORE_EPAS_INSTRUCTIONS, "scripts.nap.restore_epas",
       ))
-    restore_epas_btn.set_enabled(ui_state.is_offroad)
+    restore_epas_btn.set_enabled(self._setup.epas_ready)
 
     self._scroller.add_widgets([
+      guided_btn,
       backup_epas_btn,
       flash_epas_btn,
       restore_epas_btn,

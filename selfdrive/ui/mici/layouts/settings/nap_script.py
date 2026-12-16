@@ -5,10 +5,8 @@ the comma tmux session, takes over the screen with its own pyray window,
 and uses the NAPScriptRunning param to gate manager.py into stopping
 pandad/card/controlsd/etc. for the duration.
 
-The settings-panel button is offroad-gated, which forces the user to be
-parked when they tap. After the runner opens, the user wakes the car
-(brake + power button) and then taps Start — same flow as the tici
-panel that's been shipping on nap-release.
+EPAS entry is gated on a live, parked, stationary car rather than
+offroad; flash_epas.py rechecks direct CAN before acting.
 """
 import os
 import subprocess

@@ -80,7 +80,7 @@ Press START to begin the radar test."""
 FLASH_EPAS_INSTRUCTIONS = """\
 EPAS Firmware Flash
 
-STEP 1 — POWER THE CAR ON NOW:
+KEEP THE CAR ON, IN PARK, BRAKE HELD:
   - Key fob inside the car
   - Foot on the brake
   - Car should be in Park and stay there
@@ -102,7 +102,7 @@ RISKS:
 
 Only proceed if you:
   - Fully understand the implications
-  - Have backup EPAS firmware available
+  - The connected EPAS will be read and backed up first
   - Are comfortable with the risks involved
 
 Press START only if you accept these risks."""
@@ -111,7 +111,7 @@ Press START only if you accept these risks."""
 BACKUP_EPAS_INSTRUCTIONS = """\
 EPAS Firmware Backup
 
-STEP 1 — POWER THE CAR ON NOW:
+KEEP THE CAR ON, IN PARK, BRAKE HELD:
   - Key fob inside the car
   - Foot on the brake
   - Car should be in Park and stay there
@@ -134,7 +134,7 @@ Press START to extract the EPAS firmware backup."""
 RESTORE_EPAS_INSTRUCTIONS = """\
 EPAS Firmware Restore
 
-STEP 1 — POWER THE CAR ON NOW:
+KEEP THE CAR ON, IN PARK, BRAKE HELD:
   - Key fob inside the car
   - Foot on the brake
   - Car should be in Park and stay there
@@ -150,7 +150,7 @@ POWER REQUIREMENTS:
   - Power loss DURING the restore will brick the EPAS module
 
 This operation:
-  - Uses the extracted stock EPAS firmware image
+  - Reads the connected EPAS first and refuses an unsupported image
   - May take several minutes to complete
   - Should NOT be interrupted once started
 

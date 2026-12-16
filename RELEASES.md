@@ -1,5 +1,6 @@
 Version 0.11.1 (2026-04-08)
 ========================
+* Pre-AP guided setup with parked-car EPAS service interlocks and verified backups
 * New driver monitoring model
 * Improved image processing pipeline for driver camera
 
