@@ -23,11 +23,25 @@ turn it off and leave it off.
   disabled or never purchased (some early cars have the hardware and safety
   features only, with no TACC), pre-AP cars (different fork and harness),
   and the comma three (deprecated). Check that stock TACC works before you
-  buy anything.
+  buy anything. That includes cars **software-disabled later** — reported
+  after an MCU swap, and after Tesla's servers ("the mothership") turned
+  AP1 off. Such a car may still be *recognized* and simply never engage,
+  because this branch starts from factory cruise. No setting here fixes
+  that. ACC-only cars (cruise but no Autosteer) are untested, and plain
+  fixed-speed cruise is unsupported. Reports exist of other, older
+  projects doing longitudinal-only work on a software-disabled car; that
+  is not this branch, and it is not proven full steering support either.
+- **Leave Tesla Autosteer enabled in the car's settings.** Unlike newer
+  Teslas, do not set an AP1 car to TACC-only for openpilot: this branch has
+  no such settings lockout, regular stalk commands are supposed to stay
+  factory, and Autopark needs Autosteer enabled. There is no driver-profile
+  workaround here.
 
 ## What you need
 
 - A comma 3X (the primary target; the setup guide is built for its screen).
+  The comma four is **not validated** on this branch, whatever other forks
+  report.
 - An AP1 harness that intercepts both the camera and radar wiring:
   - **Bought:** the xnor AP1 harness (the easy route).
   - **DIY:** the Tesla ends are TE MQS 0.63 mm, keying B, 2.54 mm pitch —
@@ -35,7 +49,16 @@ turn it off and leave it off.
     Pitch alone does not make a generic kit mate; the keying has to match.
     Use locking connectors, not screw blocks (vibration). The defog pins are
     passthrough and IGN is unused.
-- A USB 3.1 Gen 2 cable to the OBD-C port.
+- A USB 3.1 Gen 2 cable to the OBD-C port. A cable that is not really
+  USB 3.1 Gen 2 is a prime suspect for a car that is not seen at all.
+- Not interchangeable: the Tinkla OBD-C harness is a **pre-AP** part and is
+  incompatible with AP1. Clone comma/panda hardware is unsupported. A DIY
+  harness built to the connector spec above is a different thing from a
+  clone device, and it is on you to meter-verify it.
+- Model X reports mention a different adapter and dual-CAN/dual-panda
+  setups on some cars. This branch treats X like S, on one panda. Do not
+  assume an S harness fits your X, and do not force a fingerprint to make
+  it look recognized.
 - Wi-Fi, steady power, storage headroom, and time. Spare mount/adhesive.
 
 ### Harness pitfalls
@@ -65,9 +88,12 @@ without the comma connected:
   all refuse cruise on their own.
 - Record the Tesla firmware version from the touchscreen. Every later report
   is worth much more with it. OTA 2026.26.1 was reported to break AP1
-  visuals/driving with and without comma. Autopark may be lost with comma
-  plugged in on some setups — test stock first, unplug to A/B, and report
-  the route; this branch's Autopark handling is unproven on a car.
+  visuals/driving with and without comma. Autopark and Summon are reported
+  lost with comma plugged in on other setups, maintainer-confirmed there.
+  This branch is built so that cruise-off is the stock car (see Driving
+  it), but that is code-checked, **not a claim Autopark or Summon works**:
+  test stock first in a safe empty area, A/B plugged against unplugged,
+  and report the route either way.
 - Verify steering-rack bolt recall 18V204000 completion by VIN before the
   first steering test; heavy steering or EPAS_w001 = stop, stock repair.
 - A misaligned radar can latch cruise/Autopilot off for weeks (DI_w124,
@@ -75,10 +101,19 @@ without the comma connected:
   radar status; alignment is a Tesla service procedure, not a toggle. A
   swapped/donor Bosch radar may have learned another VIN and be unreadable.
 - Clean the radar face (low in the front bumper) and the camera area of the
-  windshield. Early Bosch radars may have no heater (the -A variant, versus
-  -B), so a late-2014 car can lose radar to snow or ice that a newer car
-  melts off. Check the part label if you ever have it exposed; do not take
-  the bumper off just to look.
+  windshield. Early Bosch radars may have no heater, so a late-2014 car can
+  lose radar to snow or ice that a newer car melts off. Check the **full**
+  part number, not the A/B suffix: `1038224-00-A` and `1057551-00-B` are
+  both reported no-heater. Check the label if you ever have it exposed; do
+  not take the bumper off just to look. Radar calibration/alignment is a
+  Tesla Toolbox service procedure, not something openpilot can do.
+- `PM_w041_dasMIA` means the DAS (Autopilot) CAN node is missing. It is
+  not a radar-calibration code. If you see it, A/B the car stock,
+  unplugged, before blaming or adjusting anything.
+- Stock AP1 limits, reported by owners and worth knowing before you blame
+  the comma: cruise can turn itself off in bad weather, stopped vehicles
+  are recognized poorly, and the car may read speed signs without changing
+  speed for them.
 
 ## Mounting, with numbers
 
@@ -158,6 +193,18 @@ turned on, so it can never cover the driving screen.
 
 ## Driving it
 
+- **Cruise off is the stock car.** With cruise off, panda forwards the
+  camera's steering and speed messages untouched and openpilot transmits
+  nothing at all — not even an inactive frame or a cancel. Autopark
+  initiation, emergency lane keep, and automatic emergency braking see
+  the car Tesla built. Honest limit: the moment cruise engages, the power
+  steering's frame source switches (stock frames are held back for the
+  decision window), and how a real 2014 EPAS takes that switch is
+  **capture-unproven**. That capture is a gate below, not a detail.
+- Steering authority falls with speed, in openpilot's limits and the
+  car's. There is no fixed "20 degree Tesla limit" to tune around; a curve
+  it cannot hold at speed is a curve you slow down for.
+
 - **Tesla, normal commands:** one pull is stock TACC, two pulls is stock
   Autosteer. openpilot is completely passive — panda forwards the stock
   steering and speed messages and blocks every openpilot transmit.
@@ -195,7 +242,17 @@ turned on, so it can never cover the driving screen.
   the steering (EPAS) status and error codes at idle, engaged, and through
   one gentle override, plus the first steering command after the decision
   window. Also capture `0x488` gaps and EAC status/error across single-down,
-  double-down, decision-window timeout and cancel.
+  double-down, decision-window timeout and cancel. Also inventory
+  `0x209`/`0x399`/`0x389`/`0x218` (present? bus? rate? — none is parsed
+  here, and a 2020 report of a DAS brake request on `0x2b9` on the chassis
+  bus is a thing to cross-check in the capture, not assume), census every
+  `0x488` steering type the camera sends, log the accelerator pedal
+  position at rest (see "Pedal Pressed" below), and check relay continuity
+  with the panda in its no-output state. The key safe AEB check is passive:
+  compare `DI_aebState` plugged against unplugged, parked and in ordinary
+  driving — never by provoking AEB — and stop if plugging in faults it.
+  Log EAC status/error across the cruise-off to decision-window frame
+  switch, and A/B Autopark stock against plugged in a safe empty area.
 - **Radar, honestly:** the Bosch radar can take a few seconds to wake after
   ignition. In the default steering-only mode a dirty or faulted radar
   shows **no openpilot warning at all** — that alert only exists when
@@ -204,6 +261,31 @@ turned on, so it can never cover the driving screen.
   radar that is missing or silent does fault, but under a misleading name:
   "Communication Issue Between Processes" (see Troubleshooting). Never
   ignore or toggle away either one; there is no ignore toggle on purpose.
+
+## Automatic emergency braking — the honest version
+
+Keep Tesla's AEB and forward-collision warning on, and drive as if AEB may
+not happen. Never test it. What the code does, checked in code and **not
+proven on a car**:
+
+- **Default (steering-only):** panda forwards the stock `DAS_control`
+  message at all times in normal operation, cruise off included, so the
+  stock AEB request is never replaced. Once panda has received an
+  AEB-active frame it also blocks openpilot's cruise cancel. There is a
+  fraction-of-a-second race in that cancel: a cancel already on its way
+  before the AEB frame arrives is not recalled.
+- openpilot steering does **not** switch itself off during stock AEB while
+  comma is chosen; you get the critical "BRAKE!" alert and you are the
+  driver. Tesla's emergency lane keep is forwarded with cruise off and in
+  factory mode, but not while comma is chosen — comma is the steering then.
+- **Experimental speed control:** the stock message is replaced only while
+  comma is latched, and forwarded again only once an AEB-active frame has
+  been received. Whether that first AEB frame itself gets through depends
+  on hook ordering in panda firmware, unproven here, so it may be lost. An
+  AEB *fault* event is suppressed while comma is latched. Whether the car
+  accepts AEB again mid-engagement is unproven. openpilot cannot command
+  AEB (panda refuses any AEB event from it) and its braking is limited.
+  That is a NO-GO, stated plainly, not a tuning note.
 
 ## Autospeed / openpilot speed control — the honest version
 
@@ -219,7 +301,14 @@ has a demonstrated AP1 longitudinal drive behind its numbers. Specifically:
   Steering-only is unaffected.
 - No hold command is sent: the car may creep or roll back at a stop, and
   resume may need the stalk or gas. Jerk recovery after a gas override can
-  take about 20 seconds. It may affect automatic emergency braking.
+  take about 20 seconds. It may affect automatic emergency braking — see
+  the AEB section above; that alone is a NO-GO until captured and proven.
+- If the experimental toggle **turned itself off**, that is the safe
+  direction, not a fault to defeat: the code removes it when the
+  recognized car says alpha longitudinal is unavailable, and on release
+  builds. This branch has no separate "legacy HW1 mode" toggle to enable
+  first (HW1 is fingerprinted), so there is no toggle-order ritual here.
+  Leave it off.
 - Only after parked and steering-only checks pass and logs are reviewed,
   parked when you flip it, empty road, in order: highway follow, slow for a
   lead, stop behind a lead, hold, resume, lights/stop signs last. Stay ready
@@ -272,7 +361,8 @@ comes back, stop and log it instead of retrying.
 |---|---|---|
 | "Dashcam Mode" / "Car Unrecognized" | The car was not identified: unseen steering firmware, or zero ECU responses on that boot (wake, heat, plugs). See the section above | Cool, reseat plugs once, retry parked; save logs within minutes. Report the ECU response count. Never force a fingerprint |
 | "Unknown Vehicle Variant" | **Not** an unrecognized car — it was recognized, then a needed CAN message was missing, late, or on the wrong bus (with openpilot speed control on, a silent radar lands here too). Stock Tesla driving may still work while the comma stays faulted | Park, check every plug once, do not touch fingerprints. Report the route and, if you can get it, the log line naming the missing bus and message |
-| "Controls Mismatch" | Panda's safety checks are failing: a required message missing or late (the stalk message counts), the safety model not what openpilot set, or openpilot and panda disagreeing about who was chosen. The screen never names the message | Off, park, save the route with raw CAN. Note whether the car had just slept, woken, or been in Autopark, and the panda safety model in the logs if you can see it |
+| "openpilot Unavailable" / "Waiting to start" | The driving screen has had no selfdrive state for over 10 seconds after going onroad. It is a startup/process symptom, **not a car diagnosis** | Park, give it a minute once, then save the logs and report how long startup took and what else was on screen. Do not touch harness or fingerprints for this alone |
+| "Controls Mismatch" | Panda's safety checks are failing: a required message missing or late (the stalk message counts), the safety model not what openpilot set, openpilot engaged while panda does not allow controls, or openpilot and panda disagreeing about who was chosen. The screen never names the message | Off, park, save the route with raw CAN. Note whether the car had just slept, woken, or been in Autopark, and the panda safety model in the logs if you can see it |
 | "Communication Issue Between Processes" | A catch-all, with the service names under it. In the default steering-only mode a **missing or silent radar also lands here**, not under a radar warning | Photograph the service names first. Parked, check the radar plug and device temperature; do not guess cables at random |
 | "Low Communication Rate Between Processes" | Something is running too slowly: a merge, thermal, or load problem, not a car signal | Stop and log it, with the device temperature. Do not drive through lag |
 | "CAN Bus Disconnected: Likely Faulty Cable" / "CAN Bus Disconnected: Check Connections" | A whole bus is empty: loose plug, wrong 12V, bad cable, or the car side asleep | Meter 12V and ground (never colors), continuity, USB 3.1 Gen 2 cable, plugs clicked in |
@@ -284,7 +374,9 @@ comes back, stop and log it instead of retrying.
 | "Enable Adaptive Cruise to Engage" | Generic upstream wording: cruise is not available at all, not an instruction about the stalk. Seatbelt, doors, frunk, valet mode, low speed, or blocked camera/radar can all cause it | Read Tesla's cluster message and fix that first. Report that message exactly |
 | "Calibration Invalid" / "Remount Device (Pitch: …, Yaw: …)" | The mount is outside the tight limits (yaw about ±3.96°). The numbers are on the screen | Photograph pitch and yaw, then remount with a second person checking level. Do not widen limits in code |
 | "Radar Error: Restart the Car" | Dirty or faulted radar — but this alert **only exists with openpilot speed control on**. In the default mode a dirty radar is silent, so no warning does not mean a healthy radar | Clean the radar face, check for ice, stay steering-only. Report the weather and whether Tesla warned about radar visibility |
-| "Process Not Running" | A software process exited; its name is under the title | Photograph the names, reboot parked once. If it repeats, stop and report the names and route |
+| "Pedal Pressed" | Brake, or the accelerator if "disengage on accelerator" is on. There is **no deadband**: one count of pedal position is "pressed", so a pedal that does not rest at exactly zero can refuse or drop engagement | Foot fully off, check that setting, and report the logged pedal position at rest. Do not add a guessed deadband |
+| "Process Not Running" | A software process exited; its name is under the title (reported examples elsewhere: `dmonitoringmodeld`, `encoderd`) | Photograph the names, reboot parked once. If it repeats, stop and report the names and route |
+| No GPS / wrong position, and no warning | There is no GPS warning to wait for; a coated windshield can block GPS quietly. It does not gate steering here | Note it in the report; do not diagnose the car from it |
 | "Driving Model Lagging" | The driving model is dropping frames, shown as a percentage; usually heat or load | Stop, let it cool, log the percentage and temperature |
 | "Excessive Actuation" | The car moved far harder than it should have while openpilot was active. It also leaves an offroad alert that blocks the next start | Leave it off. Do not clear the alert and retry blindly; save the route the same day and report it first |
 | "Steer ratio mismatch" / "Steering misalignment detected" / "Abnormal tire stiffness" | What openpilot learned about your steering or tires is outside sanity limits: alignment, tire pressure or size, a loose mount, or bad sensor data. The value is on the screen | Photograph the value, check tires, pressure, alignment, and mount. Report tire size and whether the car is S or X |
@@ -301,6 +393,9 @@ Install and other symptoms:
 | Double down does not choose openpilot, or the wrong system engages | Stalk/steering signal assumption wrong on your firmware | Cancel, save the route, report it with the capture-gate signals |
 | Steering came back after you held the wheel, or would not come back | The two wheel tiers above: a light hold pauses, a firm takeover is off until cruise is cycled | Brake or cancel cruise to turn it off; cancel and choose again to restart |
 | Speed control feels wrong, creeps, won't resume | It is experimental and unproven | Turn it off, stay steering-only, report the route |
+| The experimental speed toggle turned itself off | The code removes it when the recognized car says it is unavailable, and on release builds. Safe direction | Leave it off. There is no legacy-HW1 toggle order on this branch |
+| It worked after sitting overnight | An anecdote reported elsewhere (a `0x488` safety alert gone next morning), cause unestablished. Sleep/wake can clear state without fixing anything | Do not call it fixed. Save both routes and report the sleep/wake sequence |
+| "Seizures": frozen or rebooting comma | Multiple reboot reports on other AP1 forks, cause unestablished there and here | Park, photograph the screen, note temperature and power, save logs fast. Do not keep rebooting and driving |
 
 ## Update and rollback
 

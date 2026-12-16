@@ -101,6 +101,16 @@ def test_dynamic_lines_only_where_they_belong():
   assert "is off. Good." in speed_control_text(Snapshot())
 
 
+def test_working_tesla_cruise_before_plugging_in():
+  titles = [s.title for s in STEPS]
+  assert titles[1] == "First, does Tesla cruise work?"
+  assert titles[2] == "Plug everything in"
+  assert "slows for the car ahead" in STEPS[1].body
+  assert "turned off later, stop here" in STEPS[1].body
+  assert "no setting fixes that" in STEPS[1].body
+  assert STEPS[CAR_STEP].title == "Does it know your car?"
+
+
 def test_steps_fit_a_3x_screen():
   # 2160x1080, 165px margins, 48px body text: keep bodies short enough
   # that nothing needs scrolling or shrinking. Render-checked separately.

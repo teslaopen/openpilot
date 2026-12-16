@@ -53,6 +53,13 @@ STEPS = (
        "only steers. That is how you should start.\n\n"
        "Letting openpilot control speed too is an experimental extra. "
        "It is off, it is not proven on these cars, and you do not need it today."),
+  Step("First, does Tesla cruise work?",
+       "Before plugging anything in, drive the car as Tesla built it. "
+       "Tesla's cruise control — the kind that slows for the car ahead — "
+       "must work, and so must Tesla's own steering.\n\n"
+       "If the car never had those features, or they were turned off "
+       "later, stop here. openpilot starts from Tesla cruise, so there "
+       "is nothing for it to start from, and no setting fixes that."),
   Step("Plug everything in",
        "Mount the device high in the middle of the windshield, where it can "
        "see the road clearly.\n\n"
@@ -110,7 +117,7 @@ STEPS = (
 )
 
 # Step index that also shows what was last seen on this device.
-CAR_STEP = 3
+CAR_STEP = 4
 
 
 def should_close(snapshot: Snapshot) -> bool:
