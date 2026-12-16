@@ -73,6 +73,7 @@ class UIState:
     self.always_on_dm: bool = self.params.get_bool("AlwaysOnDM")
     self.started: bool = False
     self.nap_setup_active: bool = False
+    self.nap_setup_stale_since: float | None = None
     self.ignition: bool = False
     self.recording_audio: bool = False
     self.panda_type: log.PandaState.PandaType = log.PandaState.PandaType.unknown
@@ -106,11 +107,21 @@ class UIState:
 
   def nap_setup_holds_navigation(self) -> bool:
     """Keep guided setup open through ignition/timeout transitions, never while moving."""
-    if not self.nap_setup_active:
+    if not self.nap_setup_active or self.engaged:
       return False
     if not self.sm.seen["carState"] or time.monotonic() - self.sm.recv_time["carState"] >= 1.0:
-      return not self.started and not self.engaged
-    return abs(self.sm["carState"].vEgoRaw) <= 0.1 and not self.engaged
+      if not self.started:
+        self.nap_setup_stale_since = None
+        return True
+      # Ignition sets started before card publishes carState, so an instant
+      # dismissal made "Waiting for the car" unreachable and closed setup as
+      # soon as the user powered the car. Hold for a bounded startup grace
+      # only: speed is unknown, so never hold a stale car indefinitely.
+      if self.nap_setup_stale_since is None:
+        self.nap_setup_stale_since = time.monotonic()
+      return time.monotonic() - self.nap_setup_stale_since < 60.0
+    self.nap_setup_stale_since = None
+    return abs(self.sm["carState"].vEgoRaw) <= 0.1
 
   def update(self) -> None:
     self.prime_state.start()  # start thread after manager forks ui

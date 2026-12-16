@@ -91,6 +91,7 @@ class GuidedSetup(Widget):
   def show_event(self):
     super().show_event()
     ui_state.nap_setup_active = True
+    ui_state.nap_setup_stale_since = None
 
   def hide_event(self):
     ui_state.nap_setup_active = False
@@ -116,6 +117,15 @@ class GuidedSetup(Widget):
     elif action in self._actions and not self._launched:
       self._launched = True
       self._actions[action]()
+      # mici flash opens a slide-to-confirm dialog instead of launching.
+      # Swiping it away must re-arm the button, or Flash stays dead for the
+      # rest of this setup session; confirming keeps the one-shot guard.
+      top = gui_app.get_active_widget()
+      if top is not self and hasattr(top, "set_back_callback"):
+        top.set_back_callback(self._launch_cancelled)
+
+  def _launch_cancelled(self):
+    self._launched = False
 
   def _run_primary(self):
     self._dispatch(self._step.primary_action)
@@ -128,7 +138,8 @@ class GuidedSetup(Widget):
     # Main layouts do not run while we are on top (big UI), and mici edge
     # detectors freeze while held: dismiss ourselves when the car moves.
     if self.enabled and (snapshot.engaged or (snapshot.speed_mps is not None and abs(snapshot.speed_mps) > 0.1)
-                         or (snapshot.started and not snapshot.car_state_fresh)):
+                         or (snapshot.started and not snapshot.car_state_fresh
+                             and not ui_state.nap_setup_holds_navigation())):
       self._close()
       return
     self._step = next_setup_step(snapshot)
