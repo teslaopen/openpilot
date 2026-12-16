@@ -10,8 +10,9 @@ Engagement facts below were checked against this tree, not assumed:
 - Holding the steering wheel firmly is an override, not an off switch:
   steeringPressed adds steerOverride (OVERRIDE_LATERAL in
   selfdrived/events.py), so steering can come back when you let go.
-- Tesla's own steering (Autosteer) sets invalidLkasSetting, which blocks
-  entry and shows "Switch to Traffic-Aware Cruise Control to engage".
+- Regular stalk commands stay factory. Comma is chosen only by pressing
+  the cruise stalk down twice starting disengaged; panda safety arbitrates
+  in opendbc tesla_legacy.h and carstate mirrors it.
 """
 from dataclasses import dataclass
 
@@ -69,9 +70,8 @@ STEPS = (
        "The front sensor (the radar, which sees the car ahead) can take a "
        "few seconds to wake up. A lasting front-sensor warning means stop "
        "and check the plugs.\n\n"
-       "Autosteer is Tesla's own steering. Ordinary Tesla cruise must not "
-       "bring up a warning about it. If it does, stop: something is wrong "
-       "for your car."),
+       "Autosteer is Tesla's own steering. It still works the normal way. "
+       "The next steps explain how to choose Tesla or openpilot."),
   Step("Let it learn the camera",
        "Calibration means openpilot learning exactly where the camera sits. "
        "It happens by itself while you drive straight.\n\n"
@@ -82,13 +82,15 @@ STEPS = (
        "No passengers, no kids, no curves or intersections, no cars near you.\n\n"
        "You are still the driver. It can steer wrong the first time, so keep "
        "your hands on the wheel and be ready to brake."),
-  Step("Turning it on and off",
-       "On: pull the cruise lever (the stalk) toward you once, the way you "
-       "start Tesla's cruise control. One pull only. Two pulls starts "
-       "Tesla's own steering, and openpilot will refuse.\n\n"
-       "Off: press the brake, or cancel cruise. Holding the wheel firmly "
-       "only pauses steering while you hold it; it can come back when you "
-       "let go, so use the brake or cancel when you want it off."),
+  Step("Choosing who drives",
+       "Tesla, the normal way: pull the cruise lever (the stalk) once for "
+       "Tesla cruise, or twice for Tesla's own steering. openpilot stays out.\n\n"
+       "openpilot: with cruise off, press the stalk DOWN twice, then pull "
+       "it toward you once if cruise has not started. Give it about two "
+       "seconds; openpilot's screen on means openpilot is steering. "
+       "Tesla's dashboard steering wheel means Tesla is.\n\n"
+       "Off: press the brake, or cancel cruise. To switch, cancel first. "
+       "Holding the wheel only pauses steering; it can come back."),
   Step("If something is wrong",
        "Turn it off and leave it off. Any warning you do not understand, "
        "any steering that feels wrong, or a car that is not recognized "

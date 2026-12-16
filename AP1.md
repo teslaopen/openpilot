@@ -106,9 +106,20 @@ turned on, so it can never cover the driving screen.
 
 ## Driving it
 
-- **On:** one pull of the cruise stalk, the way you start stock TACC.
-  Two pulls is stock Autosteer (Tesla's own steering) and openpilot will
-  refuse with "Switch to Traffic-Aware Cruise Control to engage".
+- **Tesla, normal commands:** one pull is stock TACC, two pulls is stock
+  Autosteer. openpilot is completely passive — panda forwards the stock
+  steering and speed messages and blocks every openpilot transmit.
+- **openpilot:** with cruise off, press the cruise stalk **down twice**
+  within a second, then pull once if cruise has not already started
+  (period manuals say up/down can itself set/engage cruise, and the second
+  down may lower the set speed by 1 mph — check the cluster). Neither
+  system steers for about 1.5 s while panda decides; then openpilot
+  engages. If down does not engage cruise on your firmware, the double
+  down arms openpilot for 10 s and the single pull completes it. No cruise
+  command is ever synthesized. The openpilot screen engaging means comma;
+  Tesla's cluster steering-wheel icon means Tesla. To switch, cancel first.
+  Stalk values (0x045 DN_1ST/DN_2ND) are DBC/manual evidence, **not yet
+  capture-proven on a 2014 car** — see the capture gate below.
 - **Off:** brake, or cancel cruise. Holding the wheel firmly only pauses
   steering while you hold it — it can come back when you let go — so it is
   not an off switch. Gas alone only overrides speed unless "disengage on
@@ -118,9 +129,11 @@ turned on, so it can never cover the driving screen.
   calibration finish on a straight road. Verify in order: engages cleanly,
   steers centered, stock TACC still controls speed, brake and cancel both
   disengage, no faults. Any fault = off, get logs, do not retry blindly.
-- Parked check that matters: ordinary TACC must **not** trigger the
-  Autosteer warning; a double pull should. If ordinary TACC triggers it,
-  stop — the signal assumption is wrong for your car. The Bosch radar can
+- Capture gate before trusting the choice: log stalk 0x045, camera
+  steering 0x488, DAS_control 0x2b9 and cruise 0x368 through single pull,
+  double pull, double down, cancel and brake. Confirm down is 32/8, what
+  the first down does to cruise and set speed, and that factory steering
+  is type 1. If any differ, stop — the signal assumption is wrong. The Bosch radar can
   take a few seconds to wake after ignition; a lasting radar fault is a
   stop, never something to ignore or toggle away.
 
@@ -171,7 +184,7 @@ keep raw CAN, and say exactly what the screen said.
 | Car Unrecognized / dashcam only | Unseen EPS firmware, or harness not seated | Reseat plugs once; then the same-day route flow above. Never force a fingerprint |
 | No car at all | Loose plug, wrong 12V, bad cable | Meter 12V/ground (not colors), continuity, USB 3.1 Gen 2 cable |
 | Radar fault that lasts | Plug, dirty or faulted radar | Stop and check. A dirty radar must fault; there is no ignore toggle here on purpose |
-| Autosteer warning on ordinary TACC | Signal assumption wrong for your car | Stop, save the route, report it |
+| Double down does not choose openpilot, or wrong system engages | Stalk/steering signal assumption wrong | Cancel, save the route, report it |
 | "Unable to calibrate" | Yaw outside ±3.96°, or pitch | Read pitch/yaw from the log, then remount with a second person checking level |
 | Low Communication Rate / lag | Merge or thermal problem | Stop and log; do not guess cables |
 | Steering comes back after you held the wheel | That is an override, not off | Brake or cancel cruise to turn it off |

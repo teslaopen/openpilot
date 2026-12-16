@@ -35,8 +35,8 @@ def test_terms_defined_on_first_use():
 
 def test_exact_on_off_matches_code():
   text = all_beginner_text()
-  assert "One pull only" in text
-  assert "Two pulls starts" in text and "refuse" in text
+  assert "DOWN twice" in text and "normal way" in text
+  assert "cancel first" in text
   assert "press the brake, or cancel cruise" in text
   # steering pressed is an override in this tree, never sold as an off switch
   assert "only pauses steering" in text
