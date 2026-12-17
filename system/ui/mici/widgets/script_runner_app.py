@@ -45,7 +45,7 @@ class ScriptState(enum.IntEnum):
 
 # Mici-scaled constants. The logical canvas is 536x240 on a comma 4 device;
 # anything larger than this stops feeling like a tool.
-MARGIN_X = 16
+MARGIN_X = 20
 MARGIN_TOP = 10
 MARGIN_BOTTOM = 10
 
@@ -176,13 +176,20 @@ class MiciScriptRunnerApp:
     rl.draw_rectangle_rec(rect, rl.Color(20, 20, 20, 255))
 
     title_y = MARGIN_TOP
+    status = _status_text(self._state)
+    status_w = measure_text_cached(self._font, status, STATUS_FONT_SIZE).x if status else 0
+    # Long titles ("Save a copy of the steering software") plus the status
+    # word overflow the 536px canvas at TITLE_FONT_SIZE and clip. Shrink
+    # the title to fit the space left of the status instead.
+    title_size = TITLE_FONT_SIZE
+    title_avail = rect.width - 2 * MARGIN_X - (status_w + 8 if status else 0)
+    while title_size > 15 and measure_text_cached(self._title_font, self._title, title_size).x > title_avail:
+      title_size -= 1
     rl.draw_text_ex(self._title_font, self._title,
                     rl.Vector2(MARGIN_X, title_y),
-                    TITLE_FONT_SIZE, 0, rl.WHITE)
+                    title_size, 0, rl.WHITE)
 
-    status = _status_text(self._state)
     if status:
-      status_w = measure_text_cached(self._font, status, STATUS_FONT_SIZE).x
       status_y = title_y + (TITLE_FONT_SIZE - STATUS_FONT_SIZE) // 2
       rl.draw_text_ex(self._font, status,
                       rl.Vector2(rect.width - MARGIN_X - status_w, status_y),

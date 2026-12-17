@@ -226,13 +226,16 @@ class ScriptRunnerApp:
     content_width = rect.width - MARGIN * 2
     current_y = rect.y + MARGIN
 
-    # Draw title
-    title_size = measure_text_cached(self._title_font, self._title, TITLE_FONT_SIZE)
+    # Draw title, shrinking to fit so long titles never clip
+    title_font_size = TITLE_FONT_SIZE
+    while title_font_size > 40 and measure_text_cached(self._title_font, self._title, title_font_size).x > content_width:
+      title_font_size -= 2
+    title_size = measure_text_cached(self._title_font, self._title, title_font_size)
     rl.draw_text_ex(
       self._title_font,
       self._title,
       rl.Vector2(content_x, current_y),
-      TITLE_FONT_SIZE,
+      title_font_size,
       0,
       rl.WHITE
     )

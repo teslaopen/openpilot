@@ -63,7 +63,7 @@ def p(msg="", end="\n"):
   print(msg, end=end, flush=True)
 
 
-def progress_bar(current, total, prefix="", width=40):
+def progress_bar(current, total, prefix="", width=24):  # fits mici 536px canvas with percent visible
   """Simple text progress bar."""
   pct = current / total if total > 0 else 0
   filled = int(width * pct)
