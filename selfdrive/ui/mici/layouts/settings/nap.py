@@ -9,7 +9,8 @@ from openpilot.common.params import Params
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.widgets.scroller import NavScroller
 from openpilot.selfdrive.ui.mici.widgets.button import BigButton
-from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog
+from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog
+from openpilot.common.extra_cameras import check_extra_cameras
 from openpilot.selfdrive.ui.mici.layouts.settings.nap_script import launch_script
 from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   BACKUP_EPAS_INSTRUCTIONS,
@@ -85,9 +86,17 @@ class NAPLayoutMici(NavScroller):
       ))
     restore_epas_btn.set_enabled(self._setup.epas_ready)
 
+    def _extra_cameras():
+      result = check_extra_cameras()
+      gui_app.push_widget(BigDialog("extra cameras", f"{result.title}. {result.body}\n{result.detail}"))
+
+    extra_cameras_btn = BigButton("extra cameras", "check backup / mirror")
+    extra_cameras_btn.set_click_callback(_extra_cameras)
+
     self._scroller.add_widgets([
       guided_btn,
       backup_epas_btn,
       flash_epas_btn,
       restore_epas_btn,
+      extra_cameras_btn,
     ])

@@ -2,6 +2,7 @@ Version 0.11.1 (2026-04-08)
 ========================
 * Pre-AP guided setup with parked-car EPAS service interlocks and verified backups
 * Pre-AP "Follow the car in front" (opt-in, no pedal box): comma taps cruise up/down to follow traffic up to your set speed; it cannot brake for you
+* Extra cameras check in settings: plug a backup/mirror USB camera into the spare USB-C port and see in plain words whether this comma can use it
 * New driver monitoring model
 * Improved image processing pipeline for driver camera
 

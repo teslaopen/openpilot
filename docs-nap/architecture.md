@@ -83,3 +83,21 @@ alerts are active), prefer one of:
 - dependency provisioning guaranteed by base image/update pipeline before swap.
 
 Never rely on a new internet download at boot to make startup imports succeed.
+
+## Extra cameras (backup / mirror) — check only
+
+Settings (pre-AP) > Advanced > **Extra cameras** (comma 4: "extra cameras"
+in the same list), car off, checks whether this comma can use a cheap
+backup or mirror camera. Plug a USB camera into the spare USB-C port —
+never the car cable port — or an analog (CVBS) camera through a USB
+capture dongle, then check. Three cameras need a powered hub.
+
+- "Camera found and ready" — the comma sees it as a video device.
+- "Camera plugged in, but this comma is missing the driver" — the camera
+  is fine; the comma's system needs the USB camera (uvcvideo) driver
+  added. Send the small line at the bottom of the screen when reporting.
+- "No extra camera found" — nothing camera-like is plugged in.
+
+Read-only sysfs check (`common/extra_cameras.py`); it never opens a
+camera, shows/records/monitors nothing yet, and the driving model cannot
+use rear or side views.

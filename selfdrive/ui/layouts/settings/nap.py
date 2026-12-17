@@ -22,6 +22,7 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
 from opendbc.car.tesla.preap.nap_params import NAPParamKeys, DEFAULTS
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.layouts.settings.nap_setup import GuidedSetup, SetupAdapter
+from openpilot.selfdrive.ui.layouts.settings.extra_cameras import ExtraCamerasCheck
 
 
 class SectionHeader(Widget):
@@ -158,6 +159,14 @@ class NAPLayout(Widget):
     )
     self._reset_defaults_btn.action_item.set_enabled(ui_state.is_offroad)
     self._all_items.append(self._reset_defaults_btn)
+
+    self._all_items.append(button_item(
+      "Extra cameras",
+      "Check",
+      description="Check whether this comma can use a backup or mirror camera plugged into the spare USB-C port. Car must be off.",
+      callback=lambda: gui_app.push_widget(ExtraCamerasCheck()),
+      enabled=ui_state.is_offroad,
+    ))
 
     # ── Acknowledgments ──
     self._all_items.append(section_header_item("Acknowledgments"))
