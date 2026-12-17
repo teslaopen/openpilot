@@ -425,3 +425,19 @@ untested, and openpilot speed control on AP1 is unproven. Nothing here
 recommends steering without stock cruise, ignoring radar or CAN faults,
 bypassing fingerprinting, or weakening driver monitoring. Drive like it can
 be wrong, because it can.
+
+## Extra cameras (backup / mirror) — check only
+
+Settings > Device > **Extra Cameras** (car off) checks whether this comma
+can use a cheap backup or mirror camera. Plug a USB camera into the spare
+USB-C port — never the car cable port — or an analog (CVBS) camera through
+a USB capture dongle, then tap CHECK. Three cameras need a powered hub.
+
+- "Camera found and ready" — the comma sees it as a video device.
+- "Camera plugged in, but this comma is missing the driver" — the camera
+  is fine; the comma's system needs the USB camera driver added. Send the
+  small line at the bottom of the screen when reporting this.
+- "No extra camera found" — nothing camera-like is plugged in.
+
+This check only looks; it does not show, record, or monitor the camera
+yet, and the driving model cannot use rear or side views.

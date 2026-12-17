@@ -8,6 +8,7 @@ from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.ui.onroad.cabin_camera_dialog import CabinCameraDialog
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.layouts.ap1_setup import AP1SetupGuide
+from openpilot.selfdrive.ui.layouts.extra_cameras import ExtraCamerasCheck
 from openpilot.selfdrive.ui.layouts.training_guide import TrainingGuide
 from openpilot.selfdrive.ui.widgets.pairing_dialog import PairingDialog
 from openpilot.system.ui.lib.application import FontWeight, gui_app
@@ -26,6 +27,7 @@ DESCRIPTIONS = {
   'reset_calibration': tr_noop("openpilot requires the device to be mounted within 4° left or right and within 5° up or 9° down."),
   'review_guide': tr_noop("Review the rules, features, and limitations of openpilot"),
   'ap1_setup': tr_noop("Set up a Tesla Model S or X with AP1, Tesla's first Autopilot hardware, one step at a time. (car must be off)"),
+  'extra_cameras': tr_noop("Check whether this comma can use a backup or mirror camera plugged into the spare USB-C port. (car must be off)"),
 }
 
 
@@ -63,6 +65,8 @@ class DeviceLayout(Widget):
       self._pair_device_btn,
       button_item(lambda: tr("Cabin Camera"), lambda: tr("PREVIEW"), lambda: tr(DESCRIPTIONS['cabin_camera']),
                   callback=lambda: gui_app.push_widget(CabinCameraDialog()), enabled=ui_state.is_offroad),
+      button_item(lambda: tr("Extra Cameras"), lambda: tr("CHECK"), lambda: tr(DESCRIPTIONS['extra_cameras']),
+                  callback=lambda: gui_app.push_widget(ExtraCamerasCheck()), enabled=ui_state.is_offroad),
       self._reset_calib_btn,
       button_item(lambda: tr("Review Training Guide"), lambda: tr("REVIEW"), lambda: tr(DESCRIPTIONS['review_guide']),
                   self._on_review_training_guide, enabled=ui_state.is_offroad),
