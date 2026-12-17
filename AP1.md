@@ -5,6 +5,9 @@ is the community xnor AP1 car port merged with upstream openpilot 1.0, with
 plain-language setup and the safest mode as the default:
 
 > **Tesla's cruise control controls speed. openpilot only steers.**
+> In that default comma mode Tesla cruise still slows for the car ahead
+> and speeds back up to the speed you set, exactly as stock TACC does —
+> panda forwards Tesla's speed message untouched.
 > openpilot speed control (Autospeed) is experimental, **off by default**,
 > and not proven on these cars.
 
@@ -291,7 +294,12 @@ proven on a car**:
 
 Off by default, behind Settings → Developer → "openpilot Speed Control
 (Experimental)", and **not proven on AP1**. No source checked for this branch
-has a demonstrated AP1 longitudinal drive behind its numbers. Specifically:
+has a demonstrated AP1 longitudinal drive behind its numbers. In code the
+planner does follow a lead car (radar/vision lead braking wins over the
+cruise-speed target) and caps its target at the cruise set speed it is
+given — but that set-speed signal is the unverified one below, so do not
+read that as a promise it will speed back up to your set maximum.
+Specifically:
 
 - The cruise set-speed signal is **unverified, and the references conflict**:
   Unity and xnor disagree on the bit layout of `DI_state` (0x368) —

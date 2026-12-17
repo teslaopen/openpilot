@@ -58,6 +58,8 @@ def test_exact_screen_text_and_no_false_radar_promise():
 def test_safest_default_and_first_drive():
   text = all_beginner_text()
   assert "Tesla's cruise control controls your speed and openpilot only steers" in text
+  # default comma mode keeps stock lead-following up to the driver's set speed
+  assert "still slows for the car ahead, then speeds back up to the speed you set" in text
   assert "not proven" in text
   for phrase in ("Empty, straight road", "Daylight, dry, and slow", "No passengers, no kids"):
     assert phrase in text

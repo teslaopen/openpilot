@@ -50,7 +50,8 @@ FIRST_BUTTON = "Set up my Tesla"
 STEPS = (
   Step("The safest way to start",
        "By default, Tesla's cruise control controls your speed and openpilot " +
-       "only steers. That is how you should start.\n\n" +
+       "only steers. Tesla cruise still slows for the car ahead, then speeds " +
+       "back up to the speed you set. That is how you should start.\n\n" +
        "Letting openpilot control speed too is an experimental extra. " +
        "It is off, it is not proven on these cars, and you do not need it today."),
   Step("First, does Tesla cruise work?",
