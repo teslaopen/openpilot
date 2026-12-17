@@ -54,7 +54,7 @@ static const CanMsg PREAP_TX_MSGS[] = {
 };
 ```
 
-`0x45` is the stalk-action request message. We spoof it to drive stock Tesla CC when no pedal is installed (see [engagement.md](engagement.md)). There is no relay to hide behind, so every TX address must be explicitly listed.
+`0x45` is the stalk-action request message. We spoof it to drive stock Tesla CC when no pedal is installed (see [engagement.md](engagement.md)). Panda bounds it independently: CANCEL always allowed; the SET_ACCEL engage spoof requires controls allowed; one-unit speed steps (stalk ACC) additionally require `PREAP_FLAG_STALK_ACC`, controls allowed, DI cruise ENABLED, and are rate-limited to one per 200 ms; 5-unit detents and MAIN spoofs are always blocked.
 
 ## GTW radar emulation
 

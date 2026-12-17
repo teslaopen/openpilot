@@ -1,6 +1,6 @@
 # Engagement Flow
 
-Pre-AP has two modes depending on whether a Comma Pedal is installed. Mode is selected by `nap_conf.use_pedal` (NAP settings panel, persisted via Params). Both modes share the same stalk FSM in `engagement.py`.
+Pre-AP has three longitudinal modes: Comma Pedal, stalk-emulated adaptive cruise (no pedal, opt-in), and stock dumb cruise. Pedal takes precedence over stalk ACC. Mode is selected by `nap_conf.use_pedal` (NAP settings panel, persisted via Params). Both modes share the same stalk FSM in `engagement.py`.
 
 ## State vocabulary
 
@@ -35,7 +35,21 @@ Interface flags for this mode: `openpilotLongitudinalControl=True`, `pcmCruise=F
 6. Stalk cancel → `preap_cc_cancel_needed=True` → carcontroller spoofs `CANCEL` stalk → stock CC drops
 7. Driver's own stalk +/- buttons adjust stock CC speed directly (stock CC is on the same CAN bus)
 
-Interface flags for this mode: `openpilotLongitudinalControl=False`, `pcmCruise=True`. Mirrors the honda/hyundai/volkswagen pattern.
+Interface flags for this mode: `openpilotLongitudinalControl=False`, `pcmCruise=True`. Mirrors the honda/hyundai/volkswagen pattern. Stock cruise holds its set speed and does not follow traffic — this is why a no-pedal tester saw no following.
+
+## Stalk-emulated adaptive cruise (no pedal, opt-in)
+
+`use_pedal=False` and `NAPFollowLeadEnabled=True` ("Follow the car in front" in guided setup / NAP settings, restart after changing):
+
+1. Interface flags flip to `openpilotLongitudinalControl=True`, `pcmCruise=False`, and panda gets `PREAP_FLAG_STALK_ACC` (8). The planner runs on the vision lead (optional Bosch radar improves it) with the driver-set maximum as `vCruise`.
+2. Double-pull engages steering and spoofs stock cruise engage as above. Single pull stays steering-only.
+3. `stalk_acc.py` turns planner accel into one-unit stalk steps (`DECEL_SET`/`RES_ACCEL` on `0x45`): down steps at most every 0.5 s (0.25 s under hard planner decel), up steps every 0.7 s, never above the driver-set maximum, never below the stock-cruise minimum (18 mph / 29 kph). Set-speed readback is `DI_cruiseSet`; if steps go unanswered 4 times, stepping pauses 5 s instead of running away.
+4. Driver stalk up/down sets a new maximum and pauses stepping 3 s; our own step echoes are suppressed so they never move the maximum. Gas, brake, cancel, or cruise leaving ENABLED stops stepping immediately.
+5. This emulates the pedal with cruise taps. It cannot use the friction brakes, cannot follow below the cruise minimum, and cannot stop or hold the car. The driver brakes when traffic slows a lot or stops. AP1 stock TACC can friction-brake via its iBooster; pre-AP cannot match that.
+
+Capture gate before first road use on a new car/firmware: confirm `DI_cruiseSet` (DBC bit 32, 9-bit, scale 0.5) is the byte that moves when the driver changes set speed — tesla-unity assumed a post-2019.16 layout with set speed at byte 6. The unanswered-step pause bounds stepping if readback is wrong, but do not road-test following until the readback is proven on that car.
+
+Exact on/off: double-pull = steering + following; single pull = steering only; stalk up/down = top speed; stalk cancel or firm steering = off. Brake alone may leave steering on.
 
 ## Stalk spoofing and echo filters
 

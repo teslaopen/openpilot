@@ -102,6 +102,15 @@ class NAPLayout(Widget):
       callback=self._on_guided_setup,
     ))
 
+    self._all_items.append(section_header_item("Speed"))
+    self._add_toggle(
+      NAPParamKeys.FOLLOW_LEAD_ENABLED,
+      "Follow the car in front",
+      "No pedal box needed: comma taps cruise down and up for you, up to the speed you set. "
+      "It cannot brake for you. Restart after changing. A pedal box, if fitted, takes over instead.",
+      needs_reboot=True,
+    )
+
     # Manual tools remain available, with the same preliminary parked-car
     # gate as guided setup. flash_epas.py rechecks direct CAN before acting.
     self._all_items.append(section_header_item("Advanced"))

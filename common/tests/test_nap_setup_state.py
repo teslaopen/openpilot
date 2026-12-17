@@ -21,10 +21,11 @@ def test_one_step_at_a_time_happy_path():
   assert next_setup_step(replace(PARKED, epas_state=EPAS_BACKUP_VERIFIED)).primary_action == "flash_epas"
   flashed = replace(PARKED, epas_state=EPAS_FLASHED)
   assert next_setup_step(flashed).step_id == "pedal_choice"
-  assert next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE)).step_id == "first_drive"
-  assert next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE, safety_pages_seen=1)).step_id == "controls"
-  assert next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE, safety_pages_seen=2)).step_id == "camera"
-  assert next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE, safety_pages_seen=2, camera_calibration="calibrated")).step_id == "ready"
+  assert next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE)).step_id == "follow_choice"
+  assert next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE, follow_choice="follow")).step_id == "first_drive"
+  assert next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE, follow_choice="hold", safety_pages_seen=1)).step_id == "controls"
+  assert next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE, follow_choice="hold", safety_pages_seen=2)).step_id == "camera"
+  assert next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE, follow_choice="hold", safety_pages_seen=2, camera_calibration="calibrated")).step_id == "ready"
 
 
 def test_moving_and_gear_never_offer_epas():
@@ -108,8 +109,10 @@ def test_guided_language_is_common():
 def test_first_drive_safety_and_pedal_truth():
   flashed = replace(PARKED, epas_state=EPAS_FLASHED)
   assert "not brakes" in next_setup_step(flashed).body  # pedal = gas/regen only
-  first = next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE))
-  controls = next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE, safety_pages_seen=1))
+  follow = next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE))
+  assert "tap cruise" in follow.body and "cannot brake" in follow.body
+  first = next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE, follow_choice="follow"))
+  controls = next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE, follow_choice="hold", safety_pages_seen=1))
   assert "No kids" in first.body and "still the driver" in first.body
   assert "Engage means turn it on" in controls.body and "brake alone may not" in controls.body
 

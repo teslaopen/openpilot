@@ -56,6 +56,7 @@ class SetupSnapshot:
   last_error: str = ""
   pedal_choice: str = ""
   pedal_calibrated: bool = False
+  follow_choice: str = ""  # '', 'follow', 'hold' (no-pedal cars only)
   camera_calibration: str = "unknown"
   safety_pages_seen: int = 0
   # Session-only, never persisted: user confirmed Park on screen because the
@@ -185,6 +186,11 @@ def next_setup_step(s: SetupSnapshot) -> SetupStep:
     return SetupStep("pedal_choice", "Do you have a comma pedal?",
                      "Speed is separate from steering. Most people have no pedal box and use Tesla cruise. A pedal box only works gas and regen, not brakes.", 3,
                      "No pedal", "choose_no_pedal", "I have a pedal", "choose_pedal")
+  if s.pedal_choice == PEDAL_NONE and s.follow_choice not in ("follow", "hold"):
+    return SetupStep("follow_choice", "Follow the car in front?",
+                     "Comma can tap cruise down and up for you, slowing for the car ahead and speeding back up to the speed you set. "
+                     "It cannot brake for you. You brake if traffic stops or slows a lot.", 3,
+                     "Follow the car in front", "choose_follow", "No, hold my speed", "choose_hold")
   if s.pedal_choice == PEDAL_INSTALLED and not s.pedal_calibrated:
     if s.gear not in ("park", "neutral"):
       return SetupStep("pedal_park", "Stop in Park", "Start stopped in Park. The next screen will tell you when to shift to Neutral.", 3)
@@ -200,8 +206,12 @@ def next_setup_step(s: SetupSnapshot) -> SetupStep:
                      "Empty, straight road, clear lane lines. Daylight, dry, slow. No kids or passengers, curves, or intersections. You are still the driver.", 4,
                      "Got it", "safety_next")
   if s.safety_pages_seen < 2:
-    return SetupStep("controls", "Turning it on and off",
-                     "Engage means turn it on: pull the cruise stalk once, steering only. It can steer wrong. Steer firmly or cancel on the stalk to stop it; brake alone may not.", 4,
+    if s.follow_choice == "follow" and s.pedal_choice == PEDAL_NONE:
+      body = ("Pull the cruise stalk twice to turn steering and following on. Pull once for steering only. "
+              "Stalk up/down sets your top speed. Cancel on the stalk or steer firmly to stop it; brake alone may not stop steering.")
+    else:
+      body = "Engage means turn it on: pull the cruise stalk once, steering only. It can steer wrong. Steer firmly or cancel on the stalk to stop it; brake alone may not."
+    return SetupStep("controls", "Turning it on and off", body, 4,
                      "Got it", "safety_next")
   if s.camera_calibration == "invalid":
     return SetupStep("camera_invalid", "Check the comma mount",

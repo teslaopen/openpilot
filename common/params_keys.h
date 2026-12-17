@@ -133,6 +133,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     // NAP (NotAutopilot) Pre-AP Tesla params
     {"NAPBrakeFactor", {CLEAR_ON_MANAGER_START, FLOAT, "1.0"}},
     {"NAPFollowDistance", {CLEAR_ON_MANAGER_START, INT, "5"}},
+    {"NAPFollowLeadEnabled", {PERSISTENT, BOOL}},
     {"NAPForcePreAP", {CLEAR_ON_MANAGER_START, BOOL, "1"}},
     {"NAPiBoosterEnabled", {CLEAR_ON_MANAGER_START, BOOL}},
     {"NAPPedalCalibDone", {PERSISTENT, BOOL}},
@@ -154,6 +155,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPSetupPedalChoice", {PERSISTENT, STRING}},
     {"NAPSetupEpasBackup", {PERSISTENT, STRING}},
     {"NAPSetupSafetyPages", {PERSISTENT, STRING, "0"}},
+    {"NAPSetupFollowChoice", {PERSISTENT, STRING}},
     {"TermsVersion", {PERSISTENT, STRING}},
     {"TrainingVersion", {PERSISTENT, STRING}},
 };

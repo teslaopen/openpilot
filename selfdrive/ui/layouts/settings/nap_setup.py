@@ -39,6 +39,7 @@ class SetupAdapter:
       "last_error": self.params.get("NAPSetupLastError") or "",
       "pedal_choice": self.params.get("NAPSetupPedalChoice") or "",
       "pedal_calibrated": self.params.get_bool("NAPPedalCalibDone"),
+      "follow_choice": self.params.get("NAPSetupFollowChoice") or "",
       "camera_calibration": calibration,
       "safety_pages_seen": int(self.params.get("NAPSetupSafetyPages") or 0),
     }
@@ -119,6 +120,11 @@ class GuidedSetup(Widget):
       self._adapter._cached_at = 0.0
     elif action == "clear_error":
       params.put("NAPSetupLastError", "")
+      self._adapter._cached_at = 0.0
+    elif action in ("choose_follow", "choose_hold"):
+      follow = action == "choose_follow"
+      params.put("NAPSetupFollowChoice", "follow" if follow else "hold")
+      params.put_bool("NAPFollowLeadEnabled", follow)
       self._adapter._cached_at = 0.0
     elif action in ("choose_no_pedal", "choose_pedal"):
       choice = PEDAL_NONE if action == "choose_no_pedal" else PEDAL_INSTALLED
