@@ -142,7 +142,7 @@ Photograph those numbers before you touch the mount.
 
 Custom Software, exactly this string (a typo fails with no warning):
 
-## `therotherman/ap1-autospeed-1.0`
+## `teslaopen/ap1`
 
 Settings → Software → Uninstall, then Custom Software. Uninstall wipes
 settings and calibration, so note your current setup first.
@@ -394,7 +394,7 @@ Install and other symptoms:
 
 | Symptom | Likely cause | Do this |
 |---|---|---|
-| Install does nothing / fails silently | Typo in `owner/branch` | Re-enter `therotherman/ap1-autospeed-1.0` exactly |
+| Install does nothing / fails silently | Typo in `owner/branch` | Re-enter `teslaopen/ap1` exactly |
 | Model file ~130 bytes, or broken/missing UI fonts and icons | Git LFS pointers | `./tools/lfs.sh pull` over SSH, reboot, re-check 69,699,274 bytes and the 41,289,720-byte updater |
 | First boot takes very long, reflashes, or loops on the updater | AGNOS pin (20.8) differs, or the updater is an LFS pointer | Let it finish on steady power; never unplug mid-reflash. Afterwards `cat /VERSION` must say `20.8` |
 | No car at all | Loose plug, wrong 12V, bad cable | Meter 12V/ground (not colors), continuity, USB 3.1 Gen 2 cable |
