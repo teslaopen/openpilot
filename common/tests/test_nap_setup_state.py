@@ -111,3 +111,17 @@ def test_first_drive_safety_and_pedal_truth():
   controls = next_setup_step(replace(flashed, pedal_choice=PEDAL_NONE, safety_pages_seen=1))
   assert "No kids" in first.body and "still the driver" in first.body
   assert "Engage means turn it on" in controls.body and "brake alone may not" in controls.body
+
+
+def test_park_step_says_what_car_reports():
+  drive = next_setup_step(replace(PARKED, gear="drive"))
+  assert "car says it is in Drive" in drive.body and drive.primary_action == ""
+  # Unity-aligned: unknown gear does not dead-end (Unity has no gear gate);
+  # known Drive/Reverse/Neutral still blocks, direct-CAN preflight rechecks.
+  for gear in (None, "unknown"):
+    step = next_setup_step(replace(PARKED, gear=gear))
+    assert step.primary_action == "backup_epas" and "can't confirm the gear" in step.body
+    assert epas_ui_ready(replace(PARKED, gear=gear))
+  for gear in (0, 7, None):
+    assert epas_preflight_errors(set(EPAS_REQUIRED_MESSAGES), gear, 0.0, 2, True, 13500) == []
+  assert epas_preflight_errors(set(EPAS_REQUIRED_MESSAGES), 3, 0.0, 2, True, 13500)

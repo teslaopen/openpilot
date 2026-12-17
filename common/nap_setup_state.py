@@ -27,8 +27,15 @@ PEDAL_INSTALLED = "pedal"
 # DI_torque2.DI_gear and BrakeMessage.driverBrakeStatus values from
 # opendbc/dbc/tesla_preap.dbc.
 DI_GEAR_PARK = 1
+# Known non-Park gears block EPAS service. Unknown gear (0 INVALID, 7 SNA,
+# or DI_torque2 not heard) does not: xnor tesla-unity, proven flashing real
+# pre-AP cars, has no gear interlock at all (only "press the brake" text).
+# Our gate stays stronger than Unity via stationary + brake + drive-rail +
+# voltage + fresh-message direct-CAN preflight below.
+DI_GEAR_NOT_PARK = (2, 3, 4)  # R, N, D
 BRAKE_PRESSED = 2
 EPAS_REQUIRED_MESSAGES = ("DI_torque2", "ESP_B", "BrakeMessage", "GTW_status", "EPAS_sysStatus")
+EPAS_OPTIONAL_MESSAGES = ("DI_torque2",)  # gear unknown must not dead-end; see above
 
 
 @dataclass(frozen=True)
@@ -78,7 +85,7 @@ def epas_ui_ready(snapshot: SetupSnapshot) -> bool:
     and snapshot.car_state_fresh
     and snapshot.fingerprint in (None, PREAP_FINGERPRINT)
     and not snapshot.engaged
-    and snapshot.gear == "park"
+    and snapshot.gear not in ("drive", "reverse", "neutral")
     and _stationary(snapshot)
     and snapshot.gas_pressed is not True
     and snapshot.voltage_mv is not None and MIN_EPAS_VOLTAGE_MV <= snapshot.voltage_mv <= MAX_EPAS_VOLTAGE_MV
@@ -88,10 +95,10 @@ def epas_ui_ready(snapshot: SetupSnapshot) -> bool:
 def epas_preflight_errors(fresh_messages, gear, speed_kph, brake_status, drive_rail_requested, voltage_mv) -> list[str]:
   """Return every failed authoritative, direct-CAN EPAS precondition."""
   errors = []
-  missing = [name for name in EPAS_REQUIRED_MESSAGES if name not in fresh_messages]
+  missing = [name for name in EPAS_REQUIRED_MESSAGES if name not in fresh_messages and name not in EPAS_OPTIONAL_MESSAGES]
   if missing:
     errors.append("the comma can't hear everything it needs from the car (missing: " + ", ".join(missing) + ")")
-  if gear != DI_GEAR_PARK:
+  if gear in DI_GEAR_NOT_PARK:
     errors.append(f"the car is not in Park (details: DI_gear={gear!r})")
   if speed_kph is None or not math.isfinite(speed_kph) or abs(speed_kph) > MAX_STATIONARY_KPH:
     errors.append(f"the car is moving, or its speed is unknown (details: ESP speed={speed_kph!r} kph)")
@@ -139,8 +146,9 @@ def next_setup_step(s: SetupSnapshot) -> SetupStep:
                      "Continue", "clear_error")
 
   if s.epas_state != EPAS_FLASHED:
-    if s.gear != "park":
-      return SetupStep("park", "Shift to Park", "Stay stopped in Park, with your foot on the brake, for the steering steps.", 2)
+    if s.gear in ("drive", "reverse", "neutral"):
+      body = f"The car says it is in {s.gear.capitalize()}, not Park. Stop, shift to Park, and hold the brake. This screen will update by itself."
+      return SetupStep("park", "Shift to Park", body, 2)
     if s.voltage_mv is not None and not MIN_EPAS_VOLTAGE_MV <= s.voltage_mv <= MAX_EPAS_VOLTAGE_MV:
       return SetupStep("voltage", "Check the 12-volt battery",
                        f"The comma sees {s.voltage_mv / 1000:.1f} volts. Get the small 12-volt battery checked before changing steering software.", 2)
@@ -153,6 +161,8 @@ def next_setup_step(s: SetupSnapshot) -> SetupStep:
     body = ("EPAS is your electric power steering. The comma can\'t hear everything yet. This only reads and saves a copy, or stops. Park, hold the brake."
             if s.can_valid is False else
             "EPAS is your car\'s electric power steering. This only reads its software and saves a copy. Stay in Park, hold the brake.")
+    if s.gear != "park":
+      body += " The comma can't confirm the gear, so check the car screen shows P. Details: gear=" + str(s.gear) + ", canValid=" + str(s.can_valid) + ", fingerprint=" + str(s.fingerprint)
     return SetupStep("backup", "Save a copy first", body, 2,
                      "Save a copy", "backup_epas")
 
