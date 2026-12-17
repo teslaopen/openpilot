@@ -384,7 +384,7 @@ def personality_changed_alert(CP: car.CarParams, CS: car.CarState, sm: messaging
 
 # Tesla AP1 (opendbc car/tesla/values.py platform names). On these cars this
 # event is not a setting at all: Tesla's steering request appeared after
-# openpilot was chosen, so neither system steers until cruise is cancelled.
+# openpilot was chosen, so neither system steers until cruise is canceled.
 TESLA_HW1_FINGERPRINTS = ("TESLA_MODEL_S_HW1", "TESLA_MODEL_X_HW1")
 
 

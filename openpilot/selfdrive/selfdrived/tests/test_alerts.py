@@ -79,7 +79,9 @@ class TestAlerts(OpenpilotTestCase):
       CP = car.CarParams.new_message()
       CP.brand = brand
       CP.carFingerprint = fingerprint
-      alerts = [event[et](CP, self.CS, self.sm, False, 0, None) for et in (ET.PERMANENT, ET.NO_ENTRY)]
+      callbacks = [event[et] for et in (ET.PERMANENT, ET.NO_ENTRY)]
+      alerts = [c(CP, self.CS, self.sm, False, 0, None) for c in callbacks if not isinstance(c, Alert)]
+      assert len(alerts) == 2
       return [(a.alert_text_1, a.alert_text_2) for a in alerts]
 
     for fingerprint in ("TESLA_MODEL_S_HW1", "TESLA_MODEL_X_HW1"):

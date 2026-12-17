@@ -20,7 +20,34 @@ def get_expected_signature(panda: Panda) -> bytes:
 def check_panda_support(panda: Panda) -> bool:
   return panda.get_type() in Panda.SUPPORTED_DEVICES
 
-def flash_panda(panda_serial: str) -> Panda:
+def panda_ready() -> bool:
+  """Is a panda up and running the firmware we ship? (used by camerad HW test)"""
+  try:
+    serials = Panda.list()
+    if not serials:
+      cloudlog.warning("no panda found")
+      return False
+    for serial in serials:
+      panda = Panda(serial)
+      if panda.bootstub or panda.get_signature() != get_expected_signature(panda):
+        cloudlog.warning(f"panda {serial} not ready, version {panda.get_version()}")
+        return False
+    return True
+  except Exception:
+    cloudlog.exception("pandad.panda_check_failed")
+    return False
+
+def flash_panda(panda_serial: str | None = None) -> Panda:
+  if panda_serial is None:
+    serials = Panda.list()
+    if not serials:
+      HARDWARE.recover_internal_panda()
+      raise AssertionError("no panda found to flash")
+    panda = None
+    for serial in serials:
+      panda = flash_panda(serial)
+    assert panda is not None
+    return panda
   try:
     panda = Panda(panda_serial)
   except PandaProtocolMismatch:
