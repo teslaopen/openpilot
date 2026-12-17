@@ -1,3 +1,5 @@
+> **Tesla Open pre-AP test branch:** install `teslaopen/preap` in Custom Software (https://installer.comma.ai/teslaopen/preap). The NotAutopilot links below are the upstream project this builds on — they do not include the guided setup, follow-the-car-in-front, or extra-cameras check on this branch.
+
 <div align="center">
 
 <h1>NotAutopilot</h1>
