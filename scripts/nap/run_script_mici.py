@@ -22,6 +22,9 @@ from openpilot.common.params import Params
 from openpilot.system.hardware import HARDWARE, PC
 from openpilot.system.ui.mici.widgets.script_runner_app import MiciScriptRunnerApp, ScriptState
 
+EPAS_MODULES = ("scripts.nap.extract_epas", "scripts.nap.flash_epas", "scripts.nap.restore_epas")
+EPAS_RUNNING_WARNING = "Don't touch anything.\nFoot on the brake. Don't turn the car off."
+
 
 class _NAPMiciRunner:
   def __init__(self, title: str, module: str, instructions: str):
@@ -36,6 +39,7 @@ class _NAPMiciRunner:
       instructions=instructions,
       on_start=self._on_start,
       on_exit=self._on_exit,
+      running_warning=EPAS_RUNNING_WARNING if module in EPAS_MODULES else "",
     )
 
   def run(self) -> None:

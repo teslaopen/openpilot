@@ -73,11 +73,13 @@ class MiciScriptRunnerApp:
     instructions: str,
     on_start: Callable[[], None],
     on_exit: Callable[[], None],
+    running_warning: str = "",
   ):
     self._title = title
     self._instructions = instructions
     self._on_start = on_start
     self._on_exit = on_exit
+    self._running_warning = running_warning
 
     # State owned by the render thread.
     self._state = ScriptState.READY
@@ -203,6 +205,15 @@ class MiciScriptRunnerApp:
     )
 
     body_top = sep_y + 6
+    # Fixed do-not-touch banner while running: the technical output
+    # below is for error reporting; this is what the user must obey.
+    if self._state == ScriptState.RUNNING and self._running_warning:
+      for line in self._running_warning.split("\n"):
+        rl.draw_text_ex(self._title_font, line,
+                        rl.Vector2(MARGIN_X, body_top),
+                        20, 0, rl.Color(255, 200, 100, 255))
+        body_top += 24
+      body_top += 4
     body_bottom = rect.height - BUTTON_BAR_H - 4
     body_rect = rl.Rectangle(MARGIN_X, body_top,
                               rect.width - 2 * MARGIN_X,
@@ -275,7 +286,7 @@ def _line_color(line: str) -> rl.Color:
     return rl.Color(100, 255, 100, 255)
   if line.startswith("***"):
     return rl.Color(100, 200, 255, 255)
-  return rl.WHITE
+  return rl.Color(180, 180, 180, 255)  # technical output: de-emphasized
 
 
 __all__ = ["MiciScriptRunnerApp", "ScriptState"]

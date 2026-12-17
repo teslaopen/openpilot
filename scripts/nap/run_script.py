@@ -41,6 +41,9 @@ BUTTON_WIDTH = 350
 BUTTON_HEIGHT = 110
 BUTTON_SPACING = 30
 
+EPAS_MODULES = ("scripts.nap.extract_epas", "scripts.nap.flash_epas", "scripts.nap.restore_epas")
+EPAS_RUNNING_WARNING = "Don't touch anything.\nFoot on the brake. Don't turn the car off."
+
 
 class ScriptState:
   READY = 0
@@ -250,6 +253,14 @@ class ScriptRunnerApp:
     )
     current_y += MARGIN
 
+    if self._state == ScriptState.RUNNING and self._script_module in EPAS_MODULES:
+      for line in EPAS_RUNNING_WARNING.split("\n"):
+        rl.draw_text_ex(self._title_font, line,
+                        rl.Vector2(content_x, current_y),
+                        55, 0, rl.Color(255, 200, 100, 255))
+        current_y += 65
+      current_y += 10
+
     if self._state == ScriptState.READY:
       self._render_instructions(rect, content_x, content_width, current_y)
     else:
@@ -313,7 +324,7 @@ class ScriptRunnerApp:
       elif line.startswith("***"):
         color = rl.Color(100, 200, 255, 255)
       else:
-        color = rl.WHITE
+        color = rl.Color(180, 180, 180, 255)  # technical output: de-emphasized
 
       rl.draw_text_ex(
         self._font,
