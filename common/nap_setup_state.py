@@ -58,6 +58,10 @@ class SetupSnapshot:
   pedal_calibrated: bool = False
   camera_calibration: str = "unknown"
   safety_pages_seen: int = 0
+  # Session-only, never persisted: user confirmed Park on screen because the
+  # comma can't read the gear. UI resets it on exit/re-entry, known non-Park
+  # gear, movement, or gas, so it must be re-confirmed for each setup run.
+  park_confirmed: bool = False
 
 
 @dataclass(frozen=True)
@@ -86,6 +90,7 @@ def epas_ui_ready(snapshot: SetupSnapshot) -> bool:
     and snapshot.fingerprint in (None, PREAP_FINGERPRINT)
     and not snapshot.engaged
     and snapshot.gear not in ("drive", "reverse", "neutral")
+    and (snapshot.gear == "park" or snapshot.park_confirmed)
     and _stationary(snapshot)
     and snapshot.gas_pressed is not True
     and snapshot.voltage_mv is not None and MIN_EPAS_VOLTAGE_MV <= snapshot.voltage_mv <= MAX_EPAS_VOLTAGE_MV
@@ -149,6 +154,14 @@ def next_setup_step(s: SetupSnapshot) -> SetupStep:
     if s.gear in ("drive", "reverse", "neutral"):
       body = f"The car says it is in {s.gear.capitalize()}, not Park. Stop, shift to Park, and hold the brake. This screen will update by itself."
       return SetupStep("park", "Shift to Park", body, 2)
+    if s.gear != "park" and not s.park_confirmed:
+      # Gear signal missing (Jordan's car): don't dead-end, but make the
+      # driver own the Park check before any steering software step.
+      body = ("The comma can't tell what gear the car is in. Set Park and hold the brake "
+              "before the steering software steps, or damage will occur. "
+              "Check the car screen shows P, then confirm.")
+      return SetupStep("confirm_park", "Put it in Park", body, 2,
+                       "I confirm it's in Park", "confirm_park")
     if s.voltage_mv is not None and not MIN_EPAS_VOLTAGE_MV <= s.voltage_mv <= MAX_EPAS_VOLTAGE_MV:
       return SetupStep("voltage", "Check the 12-volt battery",
                        f"The comma sees {s.voltage_mv / 1000:.1f} volts. Get the small 12-volt battery checked before changing steering software.", 2)

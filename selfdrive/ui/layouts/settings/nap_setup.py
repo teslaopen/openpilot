@@ -43,7 +43,7 @@ class SetupAdapter:
       "safety_pages_seen": int(self.params.get("NAPSetupSafetyPages") or 0),
     }
 
-  def snapshot(self) -> SetupSnapshot:
+  def snapshot(self, park_confirmed: bool = False) -> SetupSnapshot:
     self._refresh_persistent()
     sm = ui_state.sm
     now = time.monotonic()
@@ -65,6 +65,7 @@ class SetupAdapter:
       engaged=ui_state.engaged,
       started=ui_state.started,
       can_valid=bool(cs.canValid) if cs else None,
+      park_confirmed=park_confirmed,
       **self._persistent,
     )
 
@@ -82,6 +83,7 @@ class GuidedSetup(Widget):
     self._step = next_setup_step(SetupSnapshot())
     big = gui_app.big_ui()
     self._launched = False
+    self._park_confirmed = False  # per setup run only, never persisted
     pad = 20 if big else 6
     self._primary = self._child(Button("", self._run_primary, font_size=52 if big else 24, button_style=ButtonStyle.PRIMARY, text_padding=pad))
     self._secondary = self._child(Button("", self._run_secondary, font_size=44 if big else 20, text_padding=pad))
@@ -91,14 +93,17 @@ class GuidedSetup(Widget):
 
   def show_event(self):
     super().show_event()
+    self._park_confirmed = False  # re-confirm Park on every entry
     ui_state.nap_setup_active = True
     ui_state.nap_setup_stale_since = None
 
   def hide_event(self):
+    self._park_confirmed = False
     ui_state.nap_setup_active = False
     super().hide_event()
 
   def _close(self):
+    self._park_confirmed = False
     if gui_app.get_active_widget() is self:
       ui_state.nap_setup_active = False
       gui_app.pop_widget()
@@ -107,6 +112,8 @@ class GuidedSetup(Widget):
     params = self._adapter.params
     if action == "exit":
       self._close()
+    elif action == "confirm_park":
+      self._park_confirmed = True
     elif action == "safety_next":
       params.put("NAPSetupSafetyPages", str(min(int(params.get("NAPSetupSafetyPages") or 0) + 1, 2)))
       self._adapter._cached_at = 0.0
@@ -138,7 +145,12 @@ class GuidedSetup(Widget):
     self._dispatch(self._step.secondary_action)
 
   def _render(self, rect):
-    snapshot = self._adapter.snapshot()
+    snapshot = self._adapter.snapshot(self._park_confirmed)
+    # A Park confirmation does not survive evidence against it.
+    if snapshot.gear in ("drive", "reverse", "neutral") or snapshot.gas_pressed \
+       or (snapshot.speed_mps is not None and abs(snapshot.speed_mps) > 0.1):
+      self._park_confirmed = False
+      snapshot = self._adapter.snapshot(False)
     # Main layouts do not run while we are on top (big UI), and mici edge
     # detectors freeze while held: dismiss ourselves when the car moves.
     if self.enabled and (snapshot.engaged or (snapshot.speed_mps is not None and abs(snapshot.speed_mps) > 0.1)
