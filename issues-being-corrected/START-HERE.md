@@ -30,9 +30,11 @@ Nothing here merges into `ap1` or `preap` without Evan. Fixes go on their own br
 |---|---|---|---|---|
 | `ui/ap1-guide-honest` | openpilot 7179e07 | openpilot | Setup guide text matches the code (wheel hold, stalk timing, calibration 15 mph, mount, Model X), one-tap speed-control off while parked, Close on every step, AP1 entry hidden on other recognised cars, leftover speed control visible in Developer, blocked alert "Nothing Is Steering / Cancel cruise now" | `pytest openpilot/selfdrive/ui/tests/test_ap1_setup_state.py`: 20 pass, 10 fail on 7179e07. `test_alerts.py` and the widget render not run (needs cereal and raylib) |
 | `fix/ap1-safety` | opendbc 95420ad | opendbc | The four safety fixes from therotherman/opendbc draft PR #1 (refused 0x488 keeps the angle baseline, lone stalk-down expires, radar A/B half mismatch dropped, heartbeat count restarts at the COMMA latch) and their tests, cherry-picked cleanly onto 95420ad | C compiles with -Werror in debug and release builds. Python safety tests not re-run on 95420ad yet (that PR's CI passed 4,288 on 164418b) |
-| `fix/ap1-rx-integrity` (planned) | opendbc 95420ad | opendbc | Port upstream #4130's HW1 checksum/counter checks, BrakeMessage quality, GTW_status ignition checksum, DI_torque2 speed cross-check, dashcam without camera | issues 016, 008, 024, 025, 026, 020 |
+| `fix/ap1-rx-integrity` | opendbc 95420ad | opendbc | From upstream #4130: BrakeMessage status 0 or 3 fails RX (024), drive-inverter speed cross-checked against ESP_B (026), GTW_status ignition checksum (008). Not yet: checksum/counter on the other HW1 rx msgs (016) and dashcam without camera (025) | C compiles. New tests `test_speed_cross_check`, `test_brake_status_without_value_is_invalid`, `test_ignition_needs_valid_checksum` written but NOT run yet. Parked check after flashing: the device must still go onroad with ignition (if not, the ignition checksum is wrong for this car) |
 
-Patches and git bundles of these branches are kept in the project files under `openpilot-ap1-audit/branches/` until they can be pushed to teslaopen.
+Staging: these branches are pushed with the same names to therotherman/openpilot (`ui/ap1-guide-honest`, `docs/ap1-handoff`) and therotherman/opendbc (`fix/ap1-safety`, `fix/ap1-rx-integrity`), for a session attached to teslaopen to fetch and open draft PRs into teslaopen `ap1`. Copies are also in the project files under `openpilot-ap1-audit/branches/`.
+
+The opendbc branches reach the car only after (1) they are merged into the opendbc that teslaopen `ap1` pins, and (2) a commit on teslaopen `ap1` moves the `opendbc_repo` submodule to that merge. Today the pin is therotherman/opendbc 95420ad.
 
 ## How to run the tests
 
