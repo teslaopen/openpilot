@@ -71,8 +71,8 @@ class TestAlerts(OpenpilotTestCase):
           assert a.creation_delay == 0.
 
   def test_tesla_hw1_blocked_alert(self):
-    # On AP1 this event means Tesla and openpilot both requested steering,
-    # not a wrong setting; every other car keeps the upstream wording
+    # On AP1 this event means neither system is steering while cruise still runs
+    # (Tesla's steering request came after openpilot was chosen); every other car keeps upstream wording
     event = EVENTS[log.OnroadEvent.EventName.invalidLkasSetting]
 
     def texts(brand, fingerprint):
@@ -86,8 +86,9 @@ class TestAlerts(OpenpilotTestCase):
 
     for fingerprint in ("TESLA_MODEL_S_HW1", "TESLA_MODEL_X_HW1"):
       permanent, no_entry = texts("tesla", fingerprint)
-      assert permanent == ("Tesla and openpilot both requested", "Cancel cruise, then choose again")
+      assert permanent == ("Nothing Is Steering", "Cancel cruise now")
       assert set(no_entry) == set(permanent)  # mici swaps the two lines
+      assert len(permanent[0]) + len(permanent[1]) <= 40  # one glance: hazard, then the one action
 
     permanent, no_entry = texts("tesla", "TESLA_MODEL_3")
     assert permanent == ("Invalid LKAS setting", "Switch to Traffic-Aware Cruise Control to engage")
