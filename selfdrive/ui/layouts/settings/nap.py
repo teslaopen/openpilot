@@ -107,8 +107,8 @@ class NAPLayout(Widget):
     self._add_toggle(
       NAPParamKeys.FOLLOW_LEAD_ENABLED,
       "Follow the car in front",
-      "No pedal box needed: comma taps cruise down and up for you, up to the speed you set. "
-      "It cannot brake for you. Restart after changing. A pedal box, if fitted, takes over instead.",
+      "Adaptive cruise without a pedal box: comma taps cruise down and up for you, up to the speed you set. "
+      "It cannot brake or stop for you and stops following below about 18 mph. Restart after changing. A pedal box, if fitted, takes over instead.",
       needs_reboot=True,
     )
 

@@ -189,7 +189,8 @@ def next_setup_step(s: SetupSnapshot) -> SetupStep:
   if s.pedal_choice == PEDAL_NONE and s.follow_choice not in ("follow", "hold"):
     return SetupStep("follow_choice", "Follow the car in front?",
                      "Comma can tap cruise down and up for you, slowing for the car ahead and speeding back up to the speed you set. "
-                     "It cannot brake for you. You brake if traffic stops or slows a lot.", 3,
+                     "It cannot brake or stop for you, and it stops following below about 18 mph. You brake if traffic stops or slows a lot. "
+                     "You can change this later in Settings, under Speed.", 3,
                      "Follow the car in front", "choose_follow", "No, hold my speed", "choose_hold")
   if s.pedal_choice == PEDAL_INSTALLED and not s.pedal_calibrated:
     if s.gear not in ("park", "neutral"):
@@ -203,14 +204,17 @@ def next_setup_step(s: SetupSnapshot) -> SetupStep:
   # stops everything, and the brake alone can leave steering on.
   if s.safety_pages_seen < 1:
     return SetupStep("first_drive", "Your first drive",
-                     "Empty, straight road, clear lane lines. Daylight, dry, slow. No kids or passengers, curves, or intersections. You are still the driver.", 4,
+                     "Empty, straight road, clear lane lines on both sides. Daylight, dry, slow. No kids or passengers, curves, or intersections. "
+                     "There is no emergency braking — you brake. Near curbs or medians with only one line, steer yourself. You are still the driver.", 4,
                      "Got it", "safety_next")
   if s.safety_pages_seen < 2:
     if s.follow_choice == "follow" and s.pedal_choice == PEDAL_NONE:
       body = ("Pull the cruise stalk twice to turn steering and following on. Pull once for steering only. "
-              "Stalk up/down sets your top speed. Cancel on the stalk or steer firmly to stop it; brake alone may not stop steering.")
+              "Stalk up/down sets your top speed. Cancel on the stalk or steer firmly to stop it; brake alone may not stop steering. "
+              "The turn signal does not make it change lanes or turn — steer yourself.")
     else:
-      body = "Engage means turn it on: pull the cruise stalk once, steering only. It can steer wrong. Steer firmly or cancel on the stalk to stop it; brake alone may not."
+      body = ("Engage means turn it on: pull the cruise stalk once, steering only. It can steer wrong. Steer firmly or cancel on the stalk to stop it; brake alone may not. "
+              "The turn signal does not make it change lanes or turn — steer yourself.")
     return SetupStep("controls", "Turning it on and off", body, 4,
                      "Got it", "safety_next")
   if s.camera_calibration == "invalid":

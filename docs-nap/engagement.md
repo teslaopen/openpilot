@@ -47,9 +47,11 @@ Interface flags for this mode: `openpilotLongitudinalControl=False`, `pcmCruise=
 4. Driver stalk up/down sets a new maximum and pauses stepping 3 s; our own step echoes are suppressed so they never move the maximum. Gas, brake, cancel, or cruise leaving ENABLED stops stepping immediately.
 5. This emulates the pedal with cruise taps. It cannot use the friction brakes, cannot follow below the cruise minimum, and cannot stop or hold the car. The driver brakes when traffic slows a lot or stops. AP1 stock TACC can friction-brake via its iBooster; pre-AP cannot match that.
 
-Capture gate before first road use on a new car/firmware: confirm `DI_cruiseSet` (DBC bit 32, 9-bit, scale 0.5) is the byte that moves when the driver changes set speed — tesla-unity assumed a post-2019.16 layout with set speed at byte 6. The unanswered-step pause bounds stepping if readback is wrong, but do not road-test following until the readback is proven on that car.
+Set-speed readback layout (fixed 2026-12-18 after a tester saw half speed on screen: set 28 mph, comma showed 14): `DI_cruiseSet` is byte 6 (bit 48, 8-bit, scale 1) and `DI_digitalSpeed` is byte 4 (bit 32, 8-bit, scale 1), matching tesla-unity. The old pre-19.16 layout in tesla_preap.dbc read road speed through a 0.5-scale field, halving the display and making stalk-ACC readback track road speed instead of set speed. On a new car/firmware, still confirm the comma set speed matches the cluster and moves one unit per stalk tap before road-testing following; the unanswered-step pause bounds stepping if readback is wrong.
 
 Exact on/off: double-pull = steering + following; single pull = steering only; stalk up/down = top speed; stalk cancel or firm steering = off. Brake alone may leave steering on.
+
+Capability limits (not bugs): pre-AP has no emergency braking (no DAS/AEB) — the driver brakes. The turn signal does not trigger a lane change or turn; steer yourself. Lateral control needs lane lines on both sides; with one line and a curb/median on the other side it can drift toward the curb — take over there.
 
 ## Stalk spoofing and echo filters
 

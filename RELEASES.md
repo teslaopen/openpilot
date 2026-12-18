@@ -1,5 +1,7 @@
 Version 0.11.1 (2026-04-08)
 ========================
+* Pre-AP set-speed display fix: comma showed half the cruise set speed (28 set, 14 shown); DI_state layout corrected to match the car
+* Pre-AP setup/settings now say plainly: following is opt-in under Settings > Speed, no emergency braking, turn signal does not change lanes, take over near curbs/medians with only one line
 * Pre-AP guided setup with parked-car EPAS service interlocks and verified backups
 * Pre-AP "Follow the car in front" (opt-in, no pedal box): comma taps cruise up/down to follow traffic up to your set speed; it cannot brake for you
 * Extra cameras check in settings: plug a backup/mirror USB camera into the spare USB-C port and see in plain words whether this comma can use it
