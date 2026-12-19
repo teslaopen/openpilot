@@ -322,6 +322,25 @@ Specifically:
   lead, stop behind a lead, hold, resume, lights/stop signs last. Stay ready
   to brake yourself at all times.
 
+## Driving feel settings — what they do and do not do
+
+Settings → Toggles has four driving-feel controls. Defaults are exactly the
+previous behaviour; nothing changes until you move one.
+
+- **Lane Position** (Center, or up to 60 cm left/right in 10 cm steps):
+  while openpilot steers, gently prefer that side of the lane. It is a
+  small, slow bias, not a lane change: it gives way to traffic, obstacles,
+  lane changes, turn signals and your own steering, and it does nothing
+  when lane lines are not seen clearly. Center means no correction at all.
+- **Following Gap** (0.70–1.90 s; default 1.45 s, the previous standard),
+  **Acceleration** (Gentle/Standard/Brisk) and **Braking Feel**
+  (Smooth/Standard/Firm): these apply **only when openpilot controls
+  speed** — the experimental Autospeed mode above. In the default mode,
+  stock Tesla cruise (TACC) controls speed and keeps its own following
+  settings; these three controls do nothing to it. Brisk never exceeds the
+  previous maximum acceleration, and emergency braking always keeps full
+  authority regardless of Braking Feel.
+
 ## If it says "Dashcam Mode" / "Car Unrecognized"
 
 Two very different faults share this screen, and the logs tell them apart:

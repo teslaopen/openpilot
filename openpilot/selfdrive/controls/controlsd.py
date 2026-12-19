@@ -13,6 +13,8 @@ from openpilot.common.swaglog import cloudlog
 from opendbc.car.car_helpers import interfaces
 from opendbc.car.vehicle_model import VehicleModel
 from openpilot.selfdrive.controls.lib.drive_helpers import clip_curvature
+from openpilot.selfdrive.controls.lib.driving_prefs import PARAM_LANE_OFFSET_CM, clamp_lane_offset_cm
+from openpilot.selfdrive.controls.lib.lateral_offset import LateralOffsetCorrector, inputs_from_model
 from openpilot.selfdrive.controls.lib.latcontrol import LatControl
 from openpilot.selfdrive.controls.lib.latcontrol_pid import LatControlPID
 from openpilot.selfdrive.controls.lib.latcontrol_angle import LatControlAngle, STEER_ANGLE_SATURATION_THRESHOLD
@@ -46,6 +48,16 @@ class Controls:
     self.steer_limited_by_safety = False
     self.curvature = 0.0
     self.desired_curvature = 0.0
+
+    # Driving-feel lane position preference (DrivingLaneOffsetCm, + = right).
+    # centering_at_zero=False: the default 0 is exactly zero correction, so
+    # stock behaviour is unchanged until the driver picks a side. A non-zero
+    # preference is a bounded (<=0.15 m/s^2), yielding bias -- see
+    # lateral_offset.py. It applies whenever openpilot steers, including
+    # stock-TACC speed control, unlike the longitudinal prefs.
+    self.lateral_offset = LateralOffsetCorrector(centering_at_zero=False)
+    self.lane_offset_cm = 0
+    self._lane_offset_read_counter = 0
 
     self.pose_calibrator = PoseCalibrator()
     self.calibrated_pose: Pose | None = None
@@ -121,9 +133,12 @@ class Controls:
     # Steering PID loop and lateral MPC
     # Reset desired curvature to current to avoid violating the limits on engage
     if self.sm.valid['lateralManeuverPlan']:
+      # Maneuver-plan curvature is a test input; never bias it with the
+      # lane position preference.
       new_desired_curvature = self.sm['lateralManeuverPlan'].desiredCurvature if CC.latActive else self.curvature
     else:
       new_desired_curvature = model_v2.action.desiredCurvature if CC.latActive else self.curvature
+      new_desired_curvature += self._lane_offset_delta_curvature(model_v2, CS, CC.latActive)
     self.desired_curvature, curvature_limited = clip_curvature(CS.vEgo, self.desired_curvature, new_desired_curvature, lp.roll)
     lat_delay = self.sm["lateralDelay"].lateralDelay + LAT_SMOOTH_SECONDS
 
@@ -147,6 +162,31 @@ class Controls:
         setattr(actuators, p, 0.0)
 
     return CC, lac_log
+
+  def _lane_offset_delta_curvature(self, model_v2, CS, lat_active):
+    # Re-read the preference at ~1 s cadence (control runs at DT_CTRL).
+    if self._lane_offset_read_counter % max(1, round(1.0 / DT_CTRL)) == 0:
+      try:
+        self.lane_offset_cm = clamp_lane_offset_cm(
+          self.params.get(PARAM_LANE_OFFSET_CM, return_default=True))
+      except Exception:
+        self.lane_offset_cm = 0
+    self._lane_offset_read_counter += 1
+
+    if self.lane_offset_cm == 0:
+      # Default: exactly zero correction, and forget any stored bias so a
+      # later non-zero preference ramps in from zero.
+      self.lateral_offset.reset()
+      return 0.0
+
+    inputs = inputs_from_model(model_v2, CS, self.lane_offset_cm, lat_active, dt=DT_CTRL)
+    if inputs is None:
+      self.lateral_offset.reset()
+      return 0.0
+    # Update even when lat-inactive so authority fades out while disengaged
+    # and re-engagement ramps in slowly; only apply while steering.
+    delta = self.lateral_offset.update(inputs).delta_curvature
+    return delta if lat_active else 0.0
 
   def publish(self, CC, lac_log):
     CS = self.sm['carState']

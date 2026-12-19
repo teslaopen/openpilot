@@ -33,6 +33,10 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"DisablePowerDown", {PERSISTENT, BOOL}},
     {"DisableUpdates", {PERSISTENT, BOOL}},
     {"DisengageOnAccelerator", {PERSISTENT, BOOL, "0"}},
+    // Driving-feel preferences (see controls/lib/driving_prefs.py). Defaults = current behaviour.
+    {"DrivingAccelProfile", {PERSISTENT, INT, "1"}},  // 0 Gentle, 1 Standard, 2 Brisk
+    {"DrivingDecelProfile", {PERSISTENT, INT, "1"}},  // 0 Smooth, 1 Standard, 2 Firm
+    {"DrivingLaneOffsetCm", {PERSISTENT, INT, "0"}},  // -60..60 step 10, + = right of lane centre
     {"DongleId", {PERSISTENT, STRING}},
     {"DoReboot", {CLEAR_ON_MANAGER_START, BOOL}},
     {"DoShutdown", {CLEAR_ON_MANAGER_START, BOOL}},
@@ -87,6 +91,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"LateralManeuverMode", {CLEAR_ON_MANAGER_START | CLEAR_ON_OFFROAD_TRANSITION, BOOL}},
     {"LongitudinalManeuverMode", {CLEAR_ON_MANAGER_START | CLEAR_ON_OFFROAD_TRANSITION, BOOL}},
     {"LongitudinalPersonality", {PERSISTENT, INT, std::to_string(static_cast<int>(cereal::LongitudinalPersonality::STANDARD))}},
+    {"NAPFollowDistance", {PERSISTENT, INT, "5"}},  // 1..7 following gap step, 5 = 1.45 s (current standard)
     {"NavigationEnabled", {PERSISTENT, BOOL, "0"}},
     {"NavDestination", {CLEAR_ON_MANAGER_START | CLEAR_ON_OFFROAD_TRANSITION, JSON}},
     {"NetworkMetered", {PERSISTENT, BOOL}},
