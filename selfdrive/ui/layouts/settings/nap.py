@@ -5,7 +5,7 @@ from openpilot.common.params import Params
 from openpilot.common.basedir import BASEDIR
 from openpilot.system.ui.widgets import Widget, DialogResult
 from openpilot.system.ui.widgets.list_view import (
-  toggle_item, button_item, ITEM_PADDING,
+  toggle_item, button_item, multiple_button_item, ITEM_PADDING,
 )
 from openpilot.system.ui.widgets.scroller_tici import Scroller
 from openpilot.system.ui.widgets.confirm_dialog import ConfirmDialog
@@ -23,6 +23,16 @@ from opendbc.car.tesla.preap.nap_params import NAPParamKeys, DEFAULTS
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.layouts.settings.nap_setup import GuidedSetup, SetupAdapter
 from openpilot.selfdrive.ui.layouts.settings.extra_cameras import ExtraCamerasCheck
+from openpilot.selfdrive.controls.lib.driving_prefs import (
+  ACCEL_PROFILE_LABELS, DECEL_PROFILE_LABELS, PARAM_ACCEL_PROFILE,
+  PARAM_DECEL_PROFILE, PARAM_FOLLOW_DISTANCE, PARAM_LANE_OFFSET_CM,
+  clamp_accel_profile, clamp_decel_profile, clamp_follow_distance,
+  clamp_lane_offset_cm, follow_seconds, lane_offset_label,
+  DEFAULT_ACCEL_PROFILE, DEFAULT_DECEL_PROFILE, DEFAULT_FOLLOW_DISTANCE,
+  DEFAULT_LANE_OFFSET_CM, FOLLOW_DISTANCE_MAX, FOLLOW_DISTANCE_MIN,
+  LANE_OFFSET_MAX_CM, LANE_OFFSET_MIN_CM, LANE_OFFSET_STEP_CM,
+)
+from openpilot.selfdrive.ui.widgets.driving_feel import StepperAction, stepper_item
 
 
 class SectionHeader(Widget):
@@ -112,6 +122,8 @@ class NAPLayout(Widget):
       needs_reboot=True,
     )
 
+    self._add_driving_feel_section()
+
     # Manual tools remain available, with the same preliminary parked-car
     # gate as guided setup. flash_epas.py rechecks direct CAN before acting.
     self._all_items.append(section_header_item("Advanced"))
@@ -171,6 +183,72 @@ class NAPLayout(Widget):
     # ── Acknowledgments ──
     self._all_items.append(section_header_item("Acknowledgments"))
     self._all_items.append(CreditsBlock(acknowledgments_html()))
+
+  def _add_driving_feel_section(self):
+    """Driving feel preferences. Defaults match previous behaviour;
+    changes apply live (planner/controlsd re-read about once a second)."""
+    self._all_items.append(section_header_item("Driving feel"))
+
+    self._lane_stepper = StepperAction(
+      value=clamp_lane_offset_cm(self._params.get(PARAM_LANE_OFFSET_CM, return_default=True)),
+      min_value=LANE_OFFSET_MIN_CM, max_value=LANE_OFFSET_MAX_CM, step=LANE_OFFSET_STEP_CM,
+      label_fn=lane_offset_label,
+      callback=lambda v: self._params.put_nonblocking(PARAM_LANE_OFFSET_CM, v),
+      center_width=360, lane_viz=True,
+    )
+    self._all_items.append(stepper_item(
+      "Lane position",
+      "Where the car aims in the lane. Center is exactly how it drives today. "
+      "Left or right nudges it gently toward that side, only while both lane lines are clearly seen. "
+      "It gives way for traffic, obstacles and lane changes, and never aims outside the lane.",
+      self._lane_stepper,
+    ))
+
+    self._gap_stepper = StepperAction(
+      value=clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True)),
+      min_value=FOLLOW_DISTANCE_MIN, max_value=FOLLOW_DISTANCE_MAX, step=1,
+      label_fn=lambda v: f"{follow_seconds(v):.1f} s",
+      callback=lambda v: self._params.put_nonblocking(PARAM_FOLLOW_DISTANCE, v),
+      center_width=240,
+    )
+    self._all_items.append(stepper_item(
+      "Following gap",
+      "Time gap kept to the car in front while following. Bigger is calmer and leaves more room. "
+      "Following still cannot brake or stop for you, and stops below about 18 mph.",
+      self._gap_stepper,
+    ))
+
+    self._accel_item = multiple_button_item(
+      "Acceleration",
+      "How eagerly the car speeds up when following or returning to your set speed. "
+      "Gentle is slower and smoother; Brisk is keener but never beyond today's limit.",
+      list(ACCEL_PROFILE_LABELS),
+      clamp_accel_profile(self._params.get(PARAM_ACCEL_PROFILE, return_default=True)),
+      button_width=210,
+      callback=lambda i: self._params.put_nonblocking(PARAM_ACCEL_PROFILE, i),
+    )
+    self._all_items.append(self._accel_item)
+
+    self._decel_item = multiple_button_item(
+      "Braking feel",
+      "How firmly the car slows for traffic ahead. Smooth eases off earlier and gentler when there is plenty of room; "
+      "it never reduces slowing when the car ahead is close. Firm feels more decisive, within today's limit. "
+      "Following cannot brake or stop for you.",
+      list(DECEL_PROFILE_LABELS),
+      clamp_decel_profile(self._params.get(PARAM_DECEL_PROFILE, return_default=True)),
+      button_width=210,
+      callback=lambda i: self._params.put_nonblocking(PARAM_DECEL_PROFILE, i),
+    )
+    self._all_items.append(self._decel_item)
+
+  def _refresh_driving_feel(self):
+    """Sync Driving feel controls from params, clamped to valid values."""
+    self._lane_stepper.set_value(clamp_lane_offset_cm(self._params.get(PARAM_LANE_OFFSET_CM, return_default=True)))
+    self._gap_stepper.set_value(clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True)))
+    self._accel_item.action_item.set_selected_button(
+      clamp_accel_profile(self._params.get(PARAM_ACCEL_PROFILE, return_default=True)))
+    self._decel_item.action_item.set_selected_button(
+      clamp_decel_profile(self._params.get(PARAM_DECEL_PROFILE, return_default=True)))
 
   def _add_toggle(self, param_key: str, title: str, description: str,
                    enabled: bool | None = None, needs_reboot: bool = False):
@@ -297,6 +375,12 @@ class NAPLayout(Widget):
     # for non-UI consumers. Re-apply the lock after the wholesale loop
     # so reset doesn't silently flip the invariant.
     self._params.put_bool(NAPParamKeys.FORCE_PRE_AP, True)
+    # Driving feel params live in this repo, not opendbc DEFAULTS.
+    self._params.put(PARAM_FOLLOW_DISTANCE, DEFAULT_FOLLOW_DISTANCE)
+    self._params.put(PARAM_ACCEL_PROFILE, DEFAULT_ACCEL_PROFILE)
+    self._params.put(PARAM_DECEL_PROFILE, DEFAULT_DECEL_PROFILE)
+    self._params.put(PARAM_LANE_OFFSET_CM, DEFAULT_LANE_OFFSET_CM)
+    self._refresh_driving_feel()
 
   # ── Render / lifecycle ──
 
@@ -306,6 +390,7 @@ class NAPLayout(Widget):
   def show_event(self):
     self._scroller.show_event()
     self._refresh_toggles()
+    self._refresh_driving_feel()
 
   def _refresh_toggles(self):
     """Sync all toggle states from params (handles external changes)."""

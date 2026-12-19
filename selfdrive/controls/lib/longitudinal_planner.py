@@ -10,6 +10,10 @@ from openpilot.common.realtime import DT_MDL
 from openpilot.selfdrive.modeld.constants import ModelConstants
 from openpilot.selfdrive.controls.lib.longcontrol import LongCtrlState
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc, LongitudinalPlanSource
+from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import get_safe_obstacle_distance, get_T_FOLLOW
+from openpilot.selfdrive.controls.lib.driving_prefs import (accel_clip_bound, clamp_accel_profile, clamp_decel_profile,
+                                                             clamp_follow_distance, comfort_decel_cap, jerk_cost_factor,
+                                                             DECEL_SMOOTH, DEFAULT_ACCEL_PROFILE, DEFAULT_DECEL_PROFILE)
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDXS as T_IDXS_MPC
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
@@ -72,8 +76,12 @@ class LongitudinalPlanner:
     self._is_preap = (CP.brand == "tesla" and CP.carFingerprint == "TESLA_MODEL_S_PREAP"
                        and CP.openpilotLongitudinalControl and not CP.pcmCruise)
     self._params = Params()
-    self.nap_follow_dist = self._params.get("NAPFollowDistance", return_default=True) if self._is_preap else None
+    self.nap_follow_dist = clamp_follow_distance(self._params.get("NAPFollowDistance", return_default=True)) if self._is_preap else None
     self.nap_adaptive_accel = self._params.get_bool("NAPAdaptiveAccel") if self._is_preap else False
+    # Driving feel profiles; Standard/Standard = current behaviour exactly.
+    self.driving_accel_profile = clamp_accel_profile(self._params.get("DrivingAccelProfile", return_default=True)) if self._is_preap else DEFAULT_ACCEL_PROFILE
+    self.driving_decel_profile = clamp_decel_profile(self._params.get("DrivingDecelProfile", return_default=True)) if self._is_preap else DEFAULT_DECEL_PROFILE
+    self._decel_emergency = False
     self._frame = 0
 
     self.a_desired = init_a
@@ -108,9 +116,11 @@ class LongitudinalPlanner:
 
   def update(self, sm):
     self._frame += 1
-    if self._is_preap and self._frame % 20 == 0:
-      self.nap_follow_dist = self._params.get("NAPFollowDistance", return_default=True)
+    if self._is_preap and self._frame % 20 == 0:  # ~1 s cadence, live-editable
+      self.nap_follow_dist = clamp_follow_distance(self._params.get("NAPFollowDistance", return_default=True))
       self.nap_adaptive_accel = self._params.get_bool("NAPAdaptiveAccel")
+      self.driving_accel_profile = clamp_accel_profile(self._params.get("DrivingAccelProfile", return_default=True))
+      self.driving_decel_profile = clamp_decel_profile(self._params.get("DrivingDecelProfile", return_default=True))
 
     if len(sm['carControl'].orientationNED) == 3:
       accel_coast = get_coast_accel(sm['carControl'].orientationNED[1])
@@ -160,6 +170,25 @@ class LongitudinalPlanner:
     if force_slow_decel:
       v_cruise = 0.0
 
+    # Driving feel: scale positive clip bound (Gentle lower; Brisk may
+    # raise a bound other logic lowered, never above get_max_accel
+    # ceiling), then re-apply the turn limit so Brisk cannot relax it.
+    # Standard leaves the bound untouched.
+    accel_clip[1] = accel_clip_bound(accel_clip[1], self.driving_accel_profile, get_max_accel(v_ego))
+    accel_clip = limit_accel_in_turns(v_ego, steer_angle_without_offset, accel_clip, self.CP)
+
+    # Comfort decel cap (Smooth only): never reduce braking when it might
+    # be needed. Emergency = FCW (previous frame), forced decel, or any
+    # lead within 1.5x the safe following distance -- deliberately
+    # conservative, so the -1.0 cap only applies with no lead or a gap
+    # comfortably beyond safe distance. Standard/Firm cap (-1.5) equals
+    # the downstream pre-AP PID floor and is intentionally NOT applied
+    # here: clipping aTarget at -1.5 in the planner would change current
+    # Standard behaviour. The MPC a_min and danger costs are untouched.
+    self._decel_emergency = self._is_decel_emergency(sm, v_ego, force_slow_decel)
+    if self.driving_decel_profile == DECEL_SMOOTH and not self._decel_emergency:
+      accel_clip[0] = max(accel_clip[0], comfort_decel_cap(self.driving_decel_profile, emergency=False))
+
     # Pre-AP adaptive accel: only limit accel when close to a lead.
     # When the lead is far (>1.5x safe distance), full profile for gap closing.
     # When the lead is close (<1.2x safe distance), cap to follow limits to
@@ -179,7 +208,8 @@ class LongitudinalPlanner:
           blended = accel_clip[1] * (1.0 - cap_strength) + follow_limit * cap_strength
           accel_clip[1] = min(accel_clip[1], blended)
 
-    self.mpc.set_weights(prev_accel_constraint, personality=sm['selfdriveState'].personality)
+    self.mpc.set_weights(prev_accel_constraint, personality=sm['selfdriveState'].personality,
+                         jerk_cost_factor=jerk_cost_factor(self.driving_accel_profile, self.driving_decel_profile))
     self.mpc.set_cur_state(self.v_desired_filter.x, self.a_desired)
     self.mpc.update(sm['radarState'], v_cruise, personality=sm['selfdriveState'].personality, nap_follow_dist=self.nap_follow_dist)
 
@@ -214,8 +244,22 @@ class LongitudinalPlanner:
 
     for idx in range(2):
       accel_clip[idx] = np.clip(accel_clip[idx], self.prev_accel_clip[idx] - 0.05, self.prev_accel_clip[idx] + 0.05)
+    if self._decel_emergency:
+      # Emergency braking must not wait for the 0.05/frame clip slew to
+      # unwind a Smooth comfort cap: restore the full negative bound now.
+      accel_clip[0] = ACCEL_MIN
     self.output_a_target = np.clip(output_a_target, accel_clip[0], accel_clip[1])
     self.prev_accel_clip = accel_clip
+
+  def _is_decel_emergency(self, sm, v_ego, force_slow_decel):
+    if self.fcw or force_slow_decel:
+      return True
+    t_follow = get_T_FOLLOW(sm['selfdriveState'].personality, self.nap_follow_dist)
+    safe_dist = get_safe_obstacle_distance(v_ego, t_follow)
+    for lead in (sm['radarState'].leadOne, sm['radarState'].leadTwo):
+      if lead.status and lead.dRel <= 1.5 * max(safe_dist, 1.0):
+        return True
+    return False
 
   def publish(self, sm, pm):
     plan_send = messaging.new_message('longitudinalPlan')

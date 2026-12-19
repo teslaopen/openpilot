@@ -12,6 +12,8 @@ from openpilot.common.swaglog import cloudlog
 from opendbc.car.car_helpers import interfaces
 from opendbc.car.vehicle_model import VehicleModel
 from openpilot.selfdrive.controls.lib.drive_helpers import clip_curvature
+from openpilot.selfdrive.controls.lib.driving_prefs import clamp_lane_offset_cm
+from openpilot.selfdrive.controls.lib.lateral_offset import LateralOffsetCorrector, inputs_from_model
 from openpilot.selfdrive.controls.lib.latcontrol import LatControl
 from openpilot.selfdrive.controls.lib.latcontrol_pid import LatControlPID
 from openpilot.selfdrive.controls.lib.latcontrol_angle import LatControlAngle, STEER_ANGLE_SATURATION_THRESHOLD
@@ -44,6 +46,11 @@ class Controls:
     self.steer_limited_by_safety = False
     self.curvature = 0.0
     self.desired_curvature = 0.0
+    # Lane position preference: pref 0 = exactly zero correction
+    # (centering_at_zero=False), so this is inert until opted in.
+    self._lat_offset = LateralOffsetCorrector(centering_at_zero=False)
+    self._lane_offset_cm = clamp_lane_offset_cm(self.params.get("DrivingLaneOffsetCm", return_default=True))
+    self._frame = 0
 
     self.pose_calibrator = PoseCalibrator()
     self.calibrated_pose: Pose | None = None
@@ -117,6 +124,20 @@ class Controls:
     # Steering PID loop and lateral MPC
     # Reset desired curvature to current to avoid violating the limits on engage
     new_desired_curvature = model_v2.action.desiredCurvature if CC.latActive else self.curvature
+    # Lane position preference: bounded, yielding correction added BEFORE
+    # clip_curvature so existing jerk/accel/curvature limits bound the
+    # total. Only applied while latActive; the corrector still updates
+    # while inactive so its authority decays instead of resuming stale.
+    self._frame += 1
+    if self._frame % 100 == 0:  # ~1 s at DT_CTRL, live-editable
+      self._lane_offset_cm = clamp_lane_offset_cm(self.params.get("DrivingLaneOffsetCm", return_default=True))
+    lat_inputs = inputs_from_model(model_v2, CS, self._lane_offset_cm, CC.latActive, dt=DT_CTRL)
+    if lat_inputs is None:
+      self._lat_offset.reset()
+    else:
+      delta_curvature = self._lat_offset.update(lat_inputs).delta_curvature
+      if CC.latActive:
+        new_desired_curvature += delta_curvature
     self.desired_curvature, curvature_limited = clip_curvature(CS.vEgo, self.desired_curvature, new_desired_curvature, lp.roll)
     lat_delay = self.sm["liveDelay"].lateralDelay + LAT_SMOOTH_SECONDS
 

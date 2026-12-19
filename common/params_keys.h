@@ -132,7 +132,11 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
 
     // NAP (NotAutopilot) Pre-AP Tesla params
     {"NAPBrakeFactor", {CLEAR_ON_MANAGER_START, FLOAT, "1.0"}},
-    {"NAPFollowDistance", {CLEAR_ON_MANAGER_START, INT, "5"}},
+    {"NAPFollowDistance", {PERSISTENT, INT, "5"}},
+    // Driving feel preferences (defaults = previous behaviour)
+    {"DrivingAccelProfile", {PERSISTENT, INT, "1"}},   // 0 Gentle, 1 Standard, 2 Brisk
+    {"DrivingDecelProfile", {PERSISTENT, INT, "1"}},   // 0 Smooth, 1 Standard, 2 Firm
+    {"DrivingLaneOffsetCm", {PERSISTENT, INT, "0"}},   // -60..60 step 10, + = right
     {"NAPFollowLeadEnabled", {PERSISTENT, BOOL}},
     {"NAPForcePreAP", {CLEAR_ON_MANAGER_START, BOOL, "1"}},
     {"NAPiBoosterEnabled", {CLEAR_ON_MANAGER_START, BOOL}},
