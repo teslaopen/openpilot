@@ -455,22 +455,36 @@ def check_vehicle_preflight(panda, bus, label):
   panda.can_clear(0xFFFF)
   panda.can_recv()
   last_seen = {}
-  deadline = time.monotonic() + 2.0
-  while time.monotonic() < deadline:
+  # Wait for the car to be ready instead of judging one 2 s snapshot: on a
+  # fresh vehicle the bus may still be waking up (messages appearing, drive
+  # rail coming up after the brake press) when pandad stops, and a slow-
+  # cycling required message can miss a single freshness window. The pass
+  # criteria are unchanged; this only gives them time to become true and
+  # tells the driver what is still missing while waiting.
+  start = time.monotonic()
+  deadline = start + 15.0
+  next_report = start + 2.0
+  errors = ["waiting for the car"]
+  while True:
     frames = [(a, d, src) for a, d, src in panda.can_recv() if src != bus or a not in messages or len(d) == messages[a].size]
     now = time.monotonic()
     if frames:
       for addr in parser.update([(int(now * 1e9), frames)]):
         if addr in messages:
           last_seen[messages[addr].name] = now
+    if now - start >= 2.0:
+      fresh = {name for name, seen in last_seen.items() if now - seen < 1.0}
+      vl = parser.vl
+      voltage = panda.health().get("voltage")
+      errors = epas_preflight_errors(
+        fresh, int(vl["DI_torque2"]["DI_gear"]), vl["ESP_B"]["ESP_vehicleSpeed"],
+        int(vl["BrakeMessage"]["driverBrakeStatus"]), vl["GTW_status"]["GTW_driveRailReq"] == 1, voltage)
+      if not errors or now >= deadline:
+        break
+      if now >= next_report:
+        p(f"  {label}: waiting - " + "; ".join(errors))
+        next_report = now + 5.0
     time.sleep(0.02)
-  now = time.monotonic()
-  fresh = {name for name, seen in last_seen.items() if now - seen < 1.0}
-  vl = parser.vl
-  voltage = panda.health().get("voltage")
-  errors = epas_preflight_errors(
-    fresh, int(vl["DI_torque2"]["DI_gear"]), vl["ESP_B"]["ESP_vehicleSpeed"],
-    int(vl["BrakeMessage"]["driverBrakeStatus"]), vl["GTW_status"]["GTW_driveRailReq"] == 1, voltage)
   p(f"  {label}: fresh={sorted(fresh)} gear={vl['DI_torque2']['DI_gear']} " +
     f"speed_kph={vl['ESP_B']['ESP_vehicleSpeed']} brake={vl['BrakeMessage']['driverBrakeStatus']} " +
     f"drive_rail={vl['GTW_status']['GTW_driveRailReq']} voltage_mv={voltage} " +

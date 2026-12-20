@@ -48,11 +48,12 @@ def good_vl():
 
 class Harness:
   def __init__(self, tmp_path, mem=STOCK, vl=None, voltage=13500, frames=None, stale=False,
-               faults=None, hook=None, store=None, params_fail=False, silent_fail=False, zero_seed=False, flip_after=False):
+               faults=None, hook=None, store=None, params_fail=False, silent_fail=False, zero_seed=False, flip_after=False, wake_after=None):
     self.tmp = tmp_path
     self.vl = vl or good_vl()
     self.store = store if store is not None else {}
     self.params_fail, self.silent_fail, self.zero_seed, self.flip_after = params_fail, silent_fail, zero_seed, flip_after
+    self.wake_after = wake_after
     self.closed = False
     self.panda = self._panda(voltage, frames, stale)
     self.uds = self._uds(mem, faults or {}, hook)
@@ -75,6 +76,11 @@ class Harness:
 
       def can_recv(self):
         self.n += 1
+        if h.wake_after is not None and self.n <= h.wake_after:
+          return []
+        if h.wake_after is not None:
+          h.vl["BrakeMessage"]["driverBrakeStatus"] = 2
+          h.vl["GTW_status"]["GTW_driveRailReq"] = 1
         return [] if stale and self.n > 3 else list(self.frames)
 
       def health(self):
@@ -338,3 +344,13 @@ def test_fail_closed_edges(make, tmp_path):
   assert h.run(("--extract-only",)) == 0 and h.closed
   h = make(zero_seed=True)
   assert h.run(("--extract-only",)) == 0 and not any(x[0] == "key" for x in h.uds.log)
+
+
+def test_preflight_waits_for_car_to_wake(make):
+  # Fresh vehicle: bus silent and drive rail down at first, ready seconds
+  # later. Preflight must wait for readiness, not refuse on first snapshot.
+  v = good_vl()
+  v["BrakeMessage"]["driverBrakeStatus"] = 1
+  v["GTW_status"]["GTW_driveRailReq"] = 0
+  h = make(vl=v, wake_after=300)
+  assert h.run(("--extract-only",)) == 0 and h.state == "backup_verified" and not h.writes
