@@ -1,6 +1,6 @@
 Version 0.11.1 (2026-04-08)
 ========================
-* Pre-AP Driving feel settings (Settings > Driving feel): lane position preference (left/right up to 60 cm, gives way for traffic and obstacles), following gap, acceleration and braking feel; defaults match previous behaviour and changes apply live
+* Pre-AP Driving feel settings: lane position (left/right up to 60 cm), following gap, acceleration and braking feel; defaults unchanged, applies live
 * Pre-AP set-speed display fix: comma showed half the cruise set speed (28 set, 14 shown); DI_state layout corrected to match the car
 * Pre-AP setup/settings now say plainly: following is opt-in under Settings > Speed, no emergency braking, turn signal does not change lanes, take over near curbs/medians with only one line
 * Pre-AP guided setup with parked-car EPAS service interlocks and verified backups

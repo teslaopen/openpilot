@@ -174,6 +174,17 @@ class AbstractAlert(Widget, ABC):
     self._render_content(content_rect_with_scroll)
     rl.end_scissor_mode()
 
+    # Scrollbar thumb so clipped content reads as scrollable, not cut off.
+    if content_total_height > self.scroll_panel_rect.height > 0:
+      panel = self.scroll_panel_rect
+      thumb_h = max(60.0, panel.height * panel.height / content_total_height)
+      max_scroll = content_total_height - panel.height
+      thumb_y = panel.y + (panel.height - thumb_h) * min(1.0, max(0.0, -scroll_offset / max_scroll))
+      rl.draw_rectangle_rounded(
+        rl.Rectangle(panel.x + panel.width - 14, thumb_y, 8, thumb_h),
+        0.5, 8, rl.Color(255, 255, 255, 140),
+      )
+
   @abstractmethod
   def _render_content(self, content_rect: rl.Rectangle):
     pass
@@ -314,6 +325,7 @@ class UpdateAlert(AbstractAlert):
     self.release_notes = ""
     self._wrapped_release_notes = ""
     self._cached_content_height: float = 0.0
+    self._cached_content_width: int = 0
     self._html_renderer = HtmlRenderer(text="")
 
   def refresh(self) -> bool:
@@ -333,10 +345,15 @@ class UpdateAlert(AbstractAlert):
     if not self.release_notes:
       return 100
 
-    if self._cached_content_height == 0:
-      self._wrapped_release_notes = self.release_notes
-      size = measure_text_cached(gui_app.font(FontWeight.NORMAL), self._wrapped_release_notes, AlertConstants.FONT_SIZE)
-      self._cached_content_height = max(size.y + 60, 100)
+    # Measure the wrapped HTML height at the actual render width. Measuring
+    # the raw string underestimates wrapped height, so the scroll panel
+    # thought long release notes fit and clipped them with no way to scroll.
+    width = int(self.content_rect.width - 60)
+    if width <= 0:
+      return 100
+    if self._cached_content_height == 0 or self._cached_content_width != width:
+      self._cached_content_width = width
+      self._cached_content_height = max(self._html_renderer.get_total_height(width) + 60, 100)
 
     return self._cached_content_height
 
