@@ -20,10 +20,21 @@ DESCRIPTIONS = {
     "other than your own. A comma employee will NEVER ask you to add their GitHub username."
   ),
   'alpha_longitudinal': tr_noop(
-    "<b>WARNING: openpilot longitudinal control is in alpha for this car and may disable Automatic Emergency Braking (AEB).</b><br><br>" +
-    "On this car, openpilot defaults to the car's built-in ACC instead of openpilot's longitudinal control. " +
-    "Enable this to switch to openpilot longitudinal control. " +
-    "Changing this setting will restart openpilot if the car is powered on."
+    "<b>WARNING: experimental. Off by default.</b><br><br>" +
+    "Off: Tesla's cruise control (TACC) controls your speed and openpilot only steers. " +
+    "openpilot will not stop for red lights or stop signs in this mode.<br><br>" +
+    "On: openpilot controls gas and brake itself (including slowing for curves and, where the model decides, stopping). " +
+    "This is not proven on HW1 cars. Tesla's emergency braking (AEB) is kept by default: while the Tesla camera reports an AEB event, " +
+    "its braking request is passed through and openpilot pauses its own speed commands. That is not a guarantee AEB will work as stock. " +
+    "See the Tesla Emergency Braking (AEB) option below. Changing this setting restarts openpilot if the car is powered on."
+  ),
+  'tesla_stock_aeb': tr_noop(
+    "On (default, stock): while openpilot Speed Control is on, the Tesla camera's emergency-braking (AEB) request is passed through to the car, " +
+    "and openpilot pauses its own speed commands during the event. Not guaranteed to work exactly as stock.<br><br>" +
+    "Off: that camera request is blocked instead. openpilot still cannot command AEB itself, and still pauses during a reported AEB event, " +
+    "so the car may coast or fault. Whether this fully disables Tesla-side AEB is unproven. " +
+    "This option only has an effect while openpilot Speed Control is on; with Tesla cruise controlling speed, AEB is untouched either way. " +
+    "Changing this setting restarts openpilot if the car is powered on."
   ),
 }
 
@@ -103,10 +114,18 @@ class DeveloperLayout(Widget):
     )
 
     self._alpha_long_toggle = toggle_item(
-      lambda: tr("openpilot Longitudinal Control (Alpha)"),
+      lambda: tr("openpilot Speed Control (gas + brake)"),
       description=lambda: tr(DESCRIPTIONS["alpha_longitudinal"]),
       initial_state=self._params.get_bool("AlphaLongitudinalEnabled"),
       callback=self._on_alpha_long_enabled,
+      enabled=lambda: not ui_state.engaged,
+    )
+
+    self._tesla_aeb_toggle = toggle_item(
+      lambda: tr("Tesla Emergency Braking (AEB)"),
+      description=lambda: tr(DESCRIPTIONS["tesla_stock_aeb"]),
+      initial_state=self._params.get_bool("TeslaStockAebEnabled"),
+      callback=self._on_tesla_aeb_enabled,
       enabled=lambda: not ui_state.engaged,
     )
 
@@ -133,6 +152,7 @@ class DeveloperLayout(Widget):
       self._long_maneuver_toggle,
       self._lat_maneuver_toggle,
       self._alpha_long_toggle,
+      self._tesla_aeb_toggle,
       self._ui_debug_toggle,
       self._history_btn,
     ], line_separator=True, spacing=0)
@@ -153,7 +173,7 @@ class DeveloperLayout(Widget):
 
     # Hide non-release toggles on release builds
     # TODO: we can do an onroad cycle, but alpha long toggle requires a deinit function to re-enable radar and not fault
-    for item in (self._joystick_toggle, self._long_maneuver_toggle, self._lat_maneuver_toggle, self._alpha_long_toggle):
+    for item in (self._joystick_toggle, self._long_maneuver_toggle, self._lat_maneuver_toggle, self._alpha_long_toggle, self._tesla_aeb_toggle):
       item.set_visible(not self._is_release)
 
     # CP gating
@@ -164,6 +184,9 @@ class DeveloperLayout(Widget):
         self._params.remove("AlphaLongitudinalEnabled")
       else:
         self._alpha_long_toggle.set_visible(True)
+      # AEB option is HW1-only (the forwarding mechanism it gates).
+      self._tesla_aeb_toggle.set_visible(
+        not self._is_release and ui_state.CP.carFingerprint == "TESLA_MODEL_S_HW1")
 
       long_man_enabled = ui_state.has_longitudinal_control and ui_state.is_offroad()
       self._long_maneuver_toggle.action_item.set_enabled(long_man_enabled)
@@ -172,6 +195,7 @@ class DeveloperLayout(Widget):
       self._long_maneuver_toggle.action_item.set_enabled(False)
       self._lat_maneuver_toggle.action_item.set_enabled(False)
       self._alpha_long_toggle.set_visible(False)
+      self._tesla_aeb_toggle.set_visible(False)
 
     # TODO: make a param control list item so we don't need to manage internal state as much here
     # refresh toggles from params to mirror external changes
@@ -182,6 +206,7 @@ class DeveloperLayout(Widget):
       ("LongitudinalManeuverMode", self._long_maneuver_toggle),
       ("LateralManeuverMode", self._lat_maneuver_toggle),
       ("AlphaLongitudinalEnabled", self._alpha_long_toggle),
+      ("TeslaStockAebEnabled", self._tesla_aeb_toggle),
       ("ShowDebugInfo", self._ui_debug_toggle),
     ):
       item.action_item.set_state(self._params.get_bool(key))
@@ -244,3 +269,24 @@ class DeveloperLayout(Widget):
       self._params.put_bool("AlphaLongitudinalEnabled", False, block=True)
       self._params.put_bool("OnroadCycleRequested", True, block=True)
       self._update_toggles()
+
+
+  def _on_tesla_aeb_enabled(self, state: bool):
+    if state:
+      # Back to stock: no confirmation needed to restore AEB.
+      self._params.put_bool("TeslaStockAebEnabled", True, block=True)
+      self._params.put_bool("OnroadCycleRequested", True, block=True)
+      self._update_toggles()
+    else:
+      def confirm_callback(result: DialogResult):
+        if result == DialogResult.CONFIRM:
+          self._params.put_bool("TeslaStockAebEnabled", False, block=True)
+          self._params.put_bool("OnroadCycleRequested", True, block=True)
+          self._update_toggles()
+        else:
+          self._tesla_aeb_toggle.action_item.set_state(True)
+
+      content = (f"<h1>{self._tesla_aeb_toggle.title}</h1><br>" +
+                 f"<p>{self._tesla_aeb_toggle.description}</p>")
+      dlg = ConfirmDialog(content, tr("Turn off AEB"), rich=True, callback=confirm_callback)
+      gui_app.push_widget(dlg)
