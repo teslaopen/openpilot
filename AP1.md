@@ -83,6 +83,24 @@ Verified in code, not assumed:
 - Default is On. Turning it off is explicit opt-in with a confirmation
   dialog, and it does nothing while Speed Control is off.
 
+## Honest limits (read before driving)
+
+- **A light hold on the wheel does not pause steering.** Steering
+  pauses only on a firm takeover (hands-on level 3), brake, or
+  cancelling cruise. Don't expect a light touch to hand control back.
+- **Stock emergency lane keep is not intact.** The camera's emergency
+  lane-keep steering (type 3) is never forwarded in this port, and
+  openpilot may not send it. Do not rely on Tesla ELK while openpilot
+  is installed on this branch.
+- **Calibration needs straight driving above 15 mph**
+  (`calibrationd.py`: `MIN_SPEED_FILTER = 15 mph`). Below that, or in
+  constant curves, calibration will not progress; a stale calibration
+  is not refreshed by slow driving.
+- **Check the live Speed Control state, don't assume it.** The
+  Developer toggle shows the current setting; on release builds Speed
+  Control is forced off even if the setting was left on from another
+  branch, and the toggle is hidden.
+
 ## Panda
 
 Panda pin is upstream openpilot 1.0's (`2ac5253d`), **not** the
