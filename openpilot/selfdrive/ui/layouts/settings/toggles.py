@@ -6,6 +6,8 @@ from openpilot.system.ui.widgets.scroller_tici import Scroller
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.layouts.settings.initial_cruise_speed import InitialCruiseSpeedControl
+from openpilot.selfdrive.ui.layouts.settings.driving_feel import follow_distance_control, lane_offset_control
+from openpilot.selfdrive.controls.lib.driving_prefs import clamp_profile
 
 PERSONALITY_TO_INT = log.LongitudinalPersonality.schema.enumerants
 
@@ -29,6 +31,28 @@ DESCRIPTIONS = {
   'RecordFront': tr_noop("Upload data from the cabin camera and help improve the driver monitoring algorithm."),
   "IsMetric": tr_noop("Display speed in km/h instead of mph."),
   "RecordAudio": tr_noop("Record and store microphone audio while driving. The audio will be included in the dashcam video in comma connect."),
+  # Driving feel. On AP1, stock Tesla cruise (TACC) normally controls speed
+  # and openpilot only steers, so the longitudinal prefs honestly do nothing
+  # unless experimental openpilot speed control is on.
+  "DrivingLaneOffsetCm": tr_noop(
+    "Prefer driving left or right of lane centre while openpilot steers. "
+    "Center is exactly the current behaviour. The preference is gentle and "
+    "gives way to traffic, obstacles, lane changes and your steering."
+  ),
+  "NAPFollowDistance": tr_noop(
+    "Following gap in seconds. Applies only when openpilot controls speed "
+    "(experimental); stock Tesla cruise keeps its own following settings."
+  ),
+  "DrivingAccelProfile": tr_noop(
+    "How eagerly openpilot accelerates. Applies only when openpilot "
+    "controls speed (experimental); stock Tesla cruise is unchanged. "
+    "Brisk never exceeds the current maximum acceleration."
+  ),
+  "DrivingDecelProfile": tr_noop(
+    "How firmly openpilot brakes for comfort. Applies only when openpilot "
+    "controls speed (experimental); stock Tesla cruise is unchanged. "
+    "Emergency braking always keeps full authority."
+  ),
 }
 
 
@@ -102,6 +126,40 @@ class TogglesLayout(Widget):
       icon="speed_limit.png",
     )
     self._initial_cruise_speed.set_visible(lambda: ui_state.CP is not None and ui_state.has_longitudinal_control and not ui_state.CP.pcmCruise)
+
+    # Driving feel controls. Shown always: lane position applies whenever
+    # openpilot steers, and the speed prefs can be preset before enabling
+    # experimental openpilot speed control (descriptions say so honestly).
+    self._lane_offset_setting = ListItem(
+      title=lambda: tr("Lane Position"),
+      description=lambda: tr(DESCRIPTIONS["DrivingLaneOffsetCm"]),
+      action_item=lane_offset_control(),
+      icon="speed_limit.png",
+    )
+    self._follow_distance_setting = ListItem(
+      title=lambda: tr("Following Gap"),
+      description=lambda: tr(DESCRIPTIONS["NAPFollowDistance"]),
+      action_item=follow_distance_control(),
+      icon="speed_limit.png",
+    )
+    self._accel_profile_setting = multiple_button_item(
+      lambda: tr("Acceleration"),
+      lambda: tr(DESCRIPTIONS["DrivingAccelProfile"]),
+      buttons=[lambda: tr("Gentle"), lambda: tr("Standard"), lambda: tr("Brisk")],
+      button_width=200,
+      callback=lambda idx: self._params.put("DrivingAccelProfile", clamp_profile(idx), block=False),
+      selected_index=clamp_profile(self._params.get("DrivingAccelProfile", return_default=True)),
+      icon="speed_limit.png",
+    )
+    self._decel_profile_setting = multiple_button_item(
+      lambda: tr("Braking Feel"),
+      lambda: tr(DESCRIPTIONS["DrivingDecelProfile"]),
+      buttons=[lambda: tr("Smooth"), lambda: tr("Standard"), lambda: tr("Firm")],
+      button_width=200,
+      callback=lambda idx: self._params.put("DrivingDecelProfile", clamp_profile(idx), block=False),
+      selected_index=clamp_profile(self._params.get("DrivingDecelProfile", return_default=True)),
+      icon="speed_limit.png",
+    )
     self._locked_toggles = set()
     for param, (title, desc, icon, needs_restart) in self._toggle_defs.items():
       toggle = toggle_item(
@@ -134,6 +192,10 @@ class TogglesLayout(Widget):
       if param == "DisengageOnAccelerator":
         self._toggles["LongitudinalPersonality"] = self._long_personality_setting
         self._toggles["InitialCruiseSpeedKph"] = self._initial_cruise_speed
+        self._toggles["DrivingLaneOffsetCm"] = self._lane_offset_setting
+        self._toggles["NAPFollowDistance"] = self._follow_distance_setting
+        self._toggles["DrivingAccelProfile"] = self._accel_profile_setting
+        self._toggles["DrivingDecelProfile"] = self._decel_profile_setting
 
     self._scroller = Scroller(list(self._toggles.values()), line_separator=True, spacing=0)
 
@@ -154,6 +216,13 @@ class TogglesLayout(Widget):
   def _update_toggles(self):
     ui_state.update_params()
     self._initial_cruise_speed.action_item.refresh()
+    # Refresh driving-feel controls from params (clamped) on show.
+    self._lane_offset_setting.action_item.refresh()
+    self._follow_distance_setting.action_item.refresh()
+    self._accel_profile_setting.action_item.set_selected_button(
+      clamp_profile(self._params.get("DrivingAccelProfile", return_default=True)))
+    self._decel_profile_setting.action_item.set_selected_button(
+      clamp_profile(self._params.get("DrivingDecelProfile", return_default=True)))
 
     if ui_state.CP is not None:
       self._long_personality_setting.action_item.set_enabled(ui_state.has_longitudinal_control)
