@@ -131,6 +131,15 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     excessiveActuation @96;
     bigModelLoading @100;
     bigModelFailed @102;
+    # Pre-AP (teslaopen) events; renumbered for 1.0 (upstream took @100/@102/@104/@105/@106)
+    audioFeedback @107;
+    pedalCruiseEnabled @108;
+    pedalCruiseDisabled @109;
+    pedalMaxRegen @110;
+    teslaCCEngaged @111;
+    teslaCCDisengaged @112;
+    teslaCCNotArmed @113;
+    pedalNotCalibrated @114;
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;

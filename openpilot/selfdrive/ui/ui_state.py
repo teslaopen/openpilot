@@ -107,6 +107,8 @@ class UIState:
     self.usb_unknown: bool = False
     self.chestnut_state = ChestnutState.DISCONNECTED
     self.started: bool = False
+    self.nap_setup_active: bool = False
+    self.nap_setup_stale_since: float | None = None
     self.ignition: bool = False
     self.recording_audio: bool = False
     self.panda_type: log.PandaState.PandaType = log.PandaState.PandaType.unknown
@@ -145,6 +147,23 @@ class UIState:
 
   def received_since_started(self, service: str) -> bool:
     return self.sm.recv_frame[service] > self._started_frame
+  def nap_setup_holds_navigation(self) -> bool:
+    """Keep guided setup open through ignition/timeout transitions, never while moving."""
+    if not self.nap_setup_active or self.engaged:
+      return False
+    if not self.sm.seen["carState"] or time.monotonic() - self.sm.recv_time["carState"] >= 1.0:
+      if not self.started:
+        self.nap_setup_stale_since = None
+        return True
+      # Ignition sets started before card publishes carState, so an instant
+      # dismissal made "Waiting for the car" unreachable and closed setup as
+      # soon as the user powered the car. Hold for a bounded startup grace
+      # only: speed is unknown, so never hold a stale car indefinitely.
+      if self.nap_setup_stale_since is None:
+        self.nap_setup_stale_since = time.monotonic()
+      return time.monotonic() - self.nap_setup_stale_since < 60.0
+    self.nap_setup_stale_since = None
+    return abs(self.sm["carState"].vEgoRaw) <= 0.1
 
   def update(self) -> None:
     self.prime_state.start()  # start thread after manager forks ui
@@ -201,7 +220,12 @@ class UIState:
       state = ss.state
 
       if state in (log.SelfdriveState.OpenpilotState.preEnabled, log.SelfdriveState.OpenpilotState.overriding):
-        self.status = UIStatus.OVERRIDE
+        # Show green during gas override if lateral (steering) is still active
+        lat_active = self.sm["carControl"].latActive if self.sm.updated.get("carControl") or self.sm.recv_frame.get("carControl", 0) > 0 else False
+        if state == log.SelfdriveState.OpenpilotState.overriding and lat_active:
+          self.status = UIStatus.ENGAGED
+        else:
+          self.status = UIStatus.OVERRIDE
       else:
         self.status = UIStatus.ENGAGED if ss.enabled else UIStatus.DISENGAGED
 

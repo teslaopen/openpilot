@@ -1,0 +1,178 @@
+"""Shared NAP settings content.
+
+Constants and user-facing text used by the NAP settings panels. Both UI trees
+import from here so the safety-critical instruction strings (EPAS flash,
+calibration, restore) have a single source.
+"""
+
+# Preset values for float/int params exposed as multiple-button selectors.
+BRAKE_FACTOR_PRESETS = [0.5, 1.0, 1.5, 2.0]
+PEDAL_CAN_BUS_VALUES = [0, 2]
+
+# Follow distance is a 1..7 enum; values match the tap-spoof step on the stalk.
+FOLLOW_DISTANCE_MIN = 1
+FOLLOW_DISTANCE_MAX = 7
+
+# Radar lateral offset bounds (meters). Added to radar yRel in
+# radar_interface.py. Negative = shift toward left; positive = toward right.
+# ~0.27 is typical for the 3D-printed factory-location mount.
+RADAR_OFFSET_MIN = -2.0
+RADAR_OFFSET_MAX = 2.0
+
+
+CALIBRATE_PEDAL_INSTRUCTIONS = """\
+Teach the comma pedal
+
+This teaches the comma how far your gas pedal moves, so it can
+control speed smoothly. Only do this if you installed the extra
+comma pedal box.
+
+BEFORE YOU START:
+  1. Car on
+  2. Shift to NEUTRAL
+  3. Keep your foot on the brake
+  4. Do NOT press the gas pedal
+
+It will measure the pedal, check the numbers make sense, and
+save them.
+
+Press START when ready."""
+
+
+CALIBRATE_RADAR_INSTRUCTIONS = """\
+NAP Radar Calibrator
+
+This script displays filtered radar points to help align the Bosch radar.
+
+PRECONDITIONS:
+  1. Vehicle must be safely parked
+  2. Radar must be properly mounted and connected
+  3. Place a calibration target 3-10m ahead, centered on the vehicle axis
+
+The calibration display will show:
+  - Radar points within 2.5-14.5m ahead
+  - Lateral offset from center
+  - Adjust radar aim until target shows ~0.0m lateral
+
+Press START when ready to begin."""
+
+
+TEST_RADAR_INSTRUCTIONS = """\
+NAP Radar Test
+
+This script displays live radar data for testing and verification.
+
+The test will show:
+  - All detected radar points
+  - Distance and relative velocity
+  - Track status and confidence
+
+This is useful for:
+  - Verifying radar installation
+  - Checking radar alignment
+  - Debugging radar issues
+
+Press START to begin the radar test."""
+
+
+FLASH_EPAS_INSTRUCTIONS = """\
+Update the steering software
+
+EPAS is your car's electric power steering - the motor that
+helps turn the wheel. As built, it will not take steering
+requests from openpilot.
+
+WHAT THIS DOES:
+  1. Reads the steering software in your car right now
+  2. Saves a copy of the original and checks the copy is good
+  3. Changes the software so openpilot can ask the wheel to turn
+  4. Reads it back to prove the change landed correctly
+You can undo this later with "Put the original software back".
+
+KEEP THE CAR ON, IN PARK, FOOT ON THE BRAKE:
+  - Key fob inside the car
+  - Do not drive, shift, turn the car off, or unplug anything
+    until it says it is finished
+  - The small 12-volt battery must be healthy and charged.
+    Do not start if the car has been sitting cold and weak.
+
+THE RISK, PLAINLY:
+  - This changes software inside your steering, not just the comma
+  - Losing power partway through can leave the steering not
+    working until someone who knows this system fixes it
+  - It may void warranties
+
+It checks the car again before changing anything, and stops if
+anything is wrong. Press START only if you accept the risk above."""
+
+
+BACKUP_EPAS_INSTRUCTIONS = """\
+Save a copy of the steering software
+
+EPAS is your car's electric power steering - the motor that
+helps turn the wheel.
+
+This step only reads that software and saves a copy on the
+comma. It changes nothing in your car. The copy is what lets
+you put the original software back later.
+
+KEEP THE CAR ON, IN PARK, FOOT ON THE BRAKE:
+  - Key fob inside the car
+  - Do not drive or turn the car off until it finishes
+  - The steering only answers while the car is on
+
+Press START to save the copy."""
+
+
+RESTORE_EPAS_INSTRUCTIONS = """\
+Put the original steering software back
+
+EPAS is your car's electric power steering. This undoes the
+openpilot steering change and puts the original software back.
+Openpilot will no longer
+be able to turn the wheel.
+
+KEEP THE CAR ON, IN PARK, FOOT ON THE BRAKE:
+  - Key fob inside the car
+  - Do not drive, shift, turn the car off, or unplug anything
+    until it says it is finished
+  - The small 12-volt battery must be healthy and charged
+
+It reads your car first and stops if the software is not one it
+knows. This may take several minutes. Losing power partway
+through can leave the steering not working until someone who
+knows this system fixes it.
+
+Press START only if you accept that risk."""
+
+
+ACKNOWLEDGMENTS_INTRO = "Special thanks to the following members. This project wouldn't be possible without you:"
+
+ACKNOWLEDGMENTS_NAMES = [
+  "Boggyver and the Tinkla Project",
+  "Lukas Loetkolben",
+  "Johnmr1",
+  "SeriouslySerious",
+  "Pod042",
+  "1FrostlySlime",
+]
+
+
+def acknowledgments_html() -> str:
+  """Render the acknowledgments block as HTML for HtmlRenderer."""
+  names_html = "<br>".join(f"<b>{n}</b>" for n in ACKNOWLEDGMENTS_NAMES)
+  return f"<p>{ACKNOWLEDGMENTS_INTRO}</p><p>{names_html}</p>"
+
+
+def acknowledgments_text() -> str:
+  """Render the acknowledgments block as plain text."""
+  bullets = "\n".join(f"  {n}" for n in ACKNOWLEDGMENTS_NAMES)
+  return f"{ACKNOWLEDGMENTS_INTRO}\n\n{bullets}"
+
+
+def find_preset_index(presets: list, value, default: int = 0) -> int:
+  """Find the closest matching preset index for a given value."""
+  try:
+    return presets.index(value)
+  except ValueError:
+    return min(range(len(presets)), key=lambda i: abs(presets[i] - value))

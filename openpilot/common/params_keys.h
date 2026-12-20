@@ -40,6 +40,8 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"DriverTooDistracted", {CLEAR_ON_MANAGER_START | CLEAR_ON_IGNITION_ON, BOOL}},
     {"DriverLockoutCount", {CLEAR_ON_MANAGER_START | CLEAR_ON_IGNITION_ON, INT, "0"}},
     {"AlphaLongitudinalEnabled", {PERSISTENT | DEVELOPMENT_ONLY, BOOL}},
+    {"ExperimentalMode", {CLEAR_ON_MANAGER_START, BOOL}},
+    {"ExperimentalModeConfirmed", {PERSISTENT, BOOL}},
     {"FirmwareQueryDone", {CLEAR_ON_MANAGER_START | CLEAR_ON_ONROAD_TRANSITION | CLEAR_ON_OFFROAD_TRANSITION, BOOL}},
     {"ForcePowerDown", {PERSISTENT, BOOL}},
     {"GitBranch", {PERSISTENT, STRING}},
@@ -143,4 +145,37 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"ChestnutLoading", {CLEAR_ON_MANAGER_START | CLEAR_ON_OFFROAD_TRANSITION | CLEAR_ON_IGNITION_ON, BOOL}},
     {"ChestnutRetry", {CLEAR_ON_MANAGER_START | CLEAR_ON_IGNITION_ON, BOOL}},
     {"Version", {PERSISTENT, STRING}},
+
+    // NAP (NotAutopilot) Pre-AP Tesla params
+    {"NAPBrakeFactor", {CLEAR_ON_MANAGER_START, FLOAT, "1.0"}},
+    {"NAPFollowDistance", {PERSISTENT, INT, "5"}},
+    // Driving feel preferences (defaults = previous behaviour)
+    {"DrivingAccelProfile", {PERSISTENT, INT, "1"}},   // 0 Gentle, 1 Standard, 2 Brisk
+    {"DrivingDecelProfile", {PERSISTENT, INT, "1"}},   // 0 Smooth, 1 Standard, 2 Firm
+    {"DrivingLaneOffsetCm", {PERSISTENT, INT, "0"}},   // -60..60 step 10, + = right
+    {"NAPFollowLeadEnabled", {PERSISTENT, BOOL}},
+    {"NAPForcePreAP", {CLEAR_ON_MANAGER_START, BOOL, "1"}},
+    {"NAPiBoosterEnabled", {CLEAR_ON_MANAGER_START, BOOL}},
+    {"NAPPedalCalibDone", {PERSISTENT, BOOL}},
+    {"NAPPedalCalibFactor", {PERSISTENT, FLOAT, "1.0"}},
+    {"NAPPedalCalibMax", {PERSISTENT, FLOAT, "99.6"}},
+    {"NAPPedalCalibMin", {PERSISTENT, FLOAT, "-3.0"}},
+    {"NAPPedalCalibZero", {PERSISTENT, FLOAT, "0.0"}},
+    {"NAPPedalCanBus", {CLEAR_ON_MANAGER_START, INT, "2"}},
+    {"NAPAdaptiveAccel", {CLEAR_ON_MANAGER_START, BOOL, "1"}},
+    {"NAPPedalEnabled", {CLEAR_ON_MANAGER_START, BOOL}},
+    {"NAPPedalProfile", {PERSISTENT, INT, "4"}},
+    {"NAPRadarBehindNosecone", {CLEAR_ON_MANAGER_START, BOOL}},
+    {"NAPRadarEnabled", {CLEAR_ON_MANAGER_START, BOOL}},
+    {"NAPRadarOffset", {CLEAR_ON_MANAGER_START, FLOAT, "0.0"}},
+    {"NAPScriptRunning", {CLEAR_ON_MANAGER_START, BOOL}},
+    {"NAPEpasRiskAccepted", {CLEAR_ON_MANAGER_START, BOOL}},
+    {"NAPSetupEpasState", {PERSISTENT, STRING, "unknown"}},
+    {"NAPSetupLastError", {PERSISTENT, STRING}},
+    {"NAPSetupPedalChoice", {PERSISTENT, STRING}},
+    {"NAPSetupEpasBackup", {PERSISTENT, STRING}},
+    {"NAPSetupSafetyPages", {PERSISTENT, STRING, "0"}},
+    {"NAPSetupFollowChoice", {PERSISTENT, STRING}},
+    {"TermsVersion", {PERSISTENT, STRING}},
+    {"TrainingVersion", {PERSISTENT, STRING}},
 };

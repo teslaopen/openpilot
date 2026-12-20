@@ -2,7 +2,7 @@ from openpilot.common.params import Params
 from openpilot.selfdrive.ui.widgets.ssh_key import ssh_key_item
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.widgets import Widget
-from openpilot.system.ui.widgets.list_view import toggle_item
+from openpilot.system.ui.widgets.list_view import toggle_item, button_item
 from openpilot.system.ui.widgets.scroller_tici import Scroller
 from openpilot.system.ui.widgets.confirm_dialog import ConfirmDialog
 from openpilot.system.ui.lib.application import gui_app
@@ -20,12 +20,40 @@ DESCRIPTIONS = {
     "other than your own. A comma employee will NEVER ask you to add their GitHub username."
   ),
   'alpha_longitudinal': tr_noop(
-    "<b>WARNING: openpilot longitudinal control is in alpha for this car and may disable Automatic Emergency Braking (AEB).</b><br><br>" +
-    "On this car, openpilot defaults to the car's built-in ACC instead of openpilot's longitudinal control. " +
-    "Enable this to switch to openpilot longitudinal control. " +
+    "<b>WARNING: openpilot speed control is alpha-quality on this car and turns off Tesla Automatic Emergency Braking (AEB).</b><br><br>" +
+    "Off (default): cruise / stalk following controls speed and cannot brake or stop for red lights or stop signs. " +
+    "On: openpilot controls gas and brake itself (pedal box / iBooster), so it can slow for curves and stop at red lights and stop signs. " +
     "Changing this setting will restart openpilot if the car is powered on."
   ),
 }
+
+
+def _update_history_html() -> str:
+  """Short update history from RELEASES.md: latest few versions, bullets only."""
+  import html
+  import os
+  from openpilot.common.basedir import BASEDIR
+  for path in (os.path.join(BASEDIR, "RELEASES.md"), os.path.join(BASEDIR, "..", "RELEASES.md")):
+    try:
+      text = open(path, encoding="utf-8", errors="replace").read()
+      break
+    except OSError:
+      text = ""
+  if not text:
+    return "<p>No update history available.</p>"
+  out, versions, bullets = [], 0, 0
+  for line in text.splitlines():
+    line = line.strip()
+    if line.startswith("Version "):
+      versions += 1
+      if versions > 4:
+        break
+      bullets = 0
+      out.append(f"<h2>{html.escape(line)}</h2>")
+    elif line.startswith("* ") and versions and bullets < 8:
+      bullets += 1
+      out.append(f"<p>- {html.escape(line[2:])}</p>")
+  return "".join(out) or "<p>No update history available.</p>"
 
 
 class DeveloperLayout(Widget):
@@ -62,7 +90,7 @@ class DeveloperLayout(Widget):
 
     self._long_maneuver_toggle = toggle_item(
       lambda: tr("Longitudinal Maneuver Mode"),
-      description="",
+      description=lambda: tr("Test-track mode for tuning acceleration/braking response. Replaces normal speed control with scripted maneuvers. Leave off for normal driving."),
       initial_state=self._params.get_bool("LongitudinalManeuverMode"),
       callback=self._on_long_maneuver_mode,
     )
@@ -75,7 +103,7 @@ class DeveloperLayout(Widget):
     )
 
     self._alpha_long_toggle = toggle_item(
-      lambda: tr("openpilot Longitudinal Control (Alpha)"),
+      lambda: tr("openpilot Speed Control (gas + brake)"),
       description=lambda: tr(DESCRIPTIONS["alpha_longitudinal"]),
       initial_state=self._params.get_bool("AlphaLongitudinalEnabled"),
       callback=self._on_alpha_long_enabled,
@@ -90,6 +118,13 @@ class DeveloperLayout(Widget):
     )
     self._on_enable_ui_debug(self._params.get_bool("ShowDebugInfo"))
 
+    self._history_btn = button_item(
+      lambda: tr("Update history"),
+      lambda: tr("VIEW"),
+      description=lambda: tr("Short list of recent updates on this branch."),
+      callback=self._on_update_history,
+    )
+
     self._scroller = Scroller([
       self._adb_toggle,
       self._ssh_toggle,
@@ -99,6 +134,7 @@ class DeveloperLayout(Widget):
       self._lat_maneuver_toggle,
       self._alpha_long_toggle,
       self._ui_debug_toggle,
+      self._history_btn,
     ], line_separator=True, spacing=0)
 
     # Toggles should be not available to change in onroad state
@@ -149,6 +185,11 @@ class DeveloperLayout(Widget):
       ("ShowDebugInfo", self._ui_debug_toggle),
     ):
       item.action_item.set_state(self._params.get_bool(key))
+
+  def _on_update_history(self):
+    content = "<h1>" + tr("Update history") + "</h1>" + _update_history_html()
+    dlg = ConfirmDialog(content, tr("Close"), rich=True)
+    gui_app.push_widget(dlg)
 
   def _on_enable_ui_debug(self, state: bool):
     self._params.put_bool("ShowDebugInfo", state, block=True)

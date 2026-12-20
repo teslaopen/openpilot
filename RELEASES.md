@@ -1,3 +1,10 @@
+Version 1.0-preap (unreleased, tester only)
+========================
+* Pre-AP port onto upstream openpilot 1.0 (Scarab model, comma four UI)
+* Autospeed is bounded on no-brake paths: stalk following and stock cruise exclude the model speed candidate, so they still cannot brake, stop, or hold, and will not stop for red lights. Model speed control (curves, red lights) only actuates with "openpilot Speed Control (gas + brake)" enabled (off by default, alpha)
+* INTERIM: opendbc/panda pins are still the pre-1.0 pre-AP pair (therotherman/opendbc 13698d3, NotAutopilot/panda) pending their 1.0 port. Not road-ready until that lands and is validated on a car
+* Driving feel, guided EPAS setup (15 s preflight wait), extra-cameras check, and update-dialog scroll fix carried over; defaults unchanged
+
 Version 1.0 (2026-12-15)
 ========================
 * Autospeed
@@ -26,6 +33,13 @@ Version 0.11.2 (2026-10-14)
 
 Version 0.11.1 (2026-05-18)
 ========================
+* Pre-AP steering (EPAS) setup now waits for the car to wake up and says what it is waiting for, instead of stopping right away
+* Pre-AP Driving feel settings: lane position (left/right up to 60 cm), following gap, acceleration and braking feel; defaults unchanged, applies live
+* Pre-AP set-speed display fix: comma showed half the cruise set speed (28 set, 14 shown); DI_state layout corrected to match the car
+* Pre-AP setup/settings now say plainly: following is opt-in under Settings > Speed, no emergency braking, turn signal does not change lanes, take over near curbs/medians with only one line
+* Pre-AP guided setup with parked-car EPAS service interlocks and verified backups
+* Pre-AP "Follow the car in front" (opt-in, no pedal box): comma taps cruise up/down to follow traffic up to your set speed; it cannot brake for you
+* Extra cameras check in settings: plug a backup/mirror USB camera into the spare USB-C port and see in plain words whether this comma can use it
 * New driver monitoring model
 * Improved image processing pipeline for driver camera
 * Improved thermal policy for comma four
