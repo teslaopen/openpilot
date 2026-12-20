@@ -8,6 +8,7 @@ from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.ui.onroad.cabin_camera_dialog import CabinCameraDialog
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.layouts.training_guide import TrainingGuide
+from openpilot.selfdrive.ui.layouts.extra_cameras import ExtraCamerasCheck
 from openpilot.selfdrive.ui.widgets.pairing_dialog import PairingDialog
 from openpilot.system.ui.lib.application import FontWeight, gui_app
 from openpilot.system.ui.lib.multilang import multilang, tr, tr_noop
@@ -24,6 +25,7 @@ DESCRIPTIONS = {
   'cabin_camera': tr_noop("Preview the cabin camera to ensure that driver monitoring has good visibility. (vehicle must be off)"),
   'reset_calibration': tr_noop("openpilot requires the device to be mounted within 4° left or right and within 5° up or 9° down."),
   'review_guide': tr_noop("Review the rules, features, and limitations of openpilot"),
+  'extra_cameras': tr_noop("Check whether this comma can use a backup or mirror camera plugged into the spare USB-C port. Read-only check; it does not show or record the camera. (car must be off)"),
 }
 
 
@@ -62,6 +64,8 @@ class DeviceLayout(Widget):
       self._reset_calib_btn,
       button_item(lambda: tr("Review Training Guide"), lambda: tr("REVIEW"), lambda: tr(DESCRIPTIONS['review_guide']),
                   self._on_review_training_guide, enabled=ui_state.is_offroad),
+      button_item(lambda: tr("Extra Cameras"), lambda: tr("CHECK"), lambda: tr(DESCRIPTIONS['extra_cameras']),
+                  callback=lambda: gui_app.push_widget(ExtraCamerasCheck()), enabled=ui_state.is_offroad),
       button_item(lambda: tr("Regulatory"), lambda: tr("VIEW"), callback=self._on_regulatory, enabled=ui_state.is_offroad),
       button_item(lambda: tr("Change Language"), lambda: tr("CHANGE"), callback=self._show_language_dialog),
       self._power_off_btn,
