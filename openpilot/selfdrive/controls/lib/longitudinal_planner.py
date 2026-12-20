@@ -13,6 +13,7 @@ from openpilot.selfdrive.controls.lib.longcontrol import LongCtrlState
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc, LongitudinalPlanSource
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDXS as T_IDXS_MPC
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, should_stop
+from openpilot.selfdrive.controls.lib.driving_prefs import DrivingPrefs, apply_longitudinal_caps, is_emergency_braking, read_driving_prefs
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
 from openpilot.common.swaglog import cloudlog
 
@@ -32,8 +33,13 @@ def get_cruise_accel(v_cruise, v_ego, a_cruise_prev, a_target_prev, dt, a_min=A_
 
 
 class LongitudinalPlanner:
-  def __init__(self, CP, init_v=0.0, init_a=0.0, dt=DT_MDL):
+  def __init__(self, CP, init_v=0.0, init_a=0.0, dt=DT_MDL, params=None):
     self.CP = CP
+    # Driving-feel prefs (driving_prefs.py). params=None (tests/sims) keeps
+    # the validated defaults; plannerd passes the real Params handle.
+    self._params = params
+    self._prefs = DrivingPrefs()
+    self._prefs_read_counter = 0
     self.mpc = LongitudinalMpc(dt=dt)
     self.fcw = False
     self.dt = dt
@@ -49,7 +55,19 @@ class LongitudinalPlanner:
     self.a_desired_trajectory = np.zeros(CONTROL_N)
     self.j_desired_trajectory = np.zeros(CONTROL_N)
 
+  def _update_driving_prefs(self):
+    # Re-read prefs at ~1 s cadence (planner runs at DT_MDL), not every cycle.
+    if self._params is not None and self._prefs_read_counter % max(1, round(1.0 / self.dt)) == 0:
+      self._prefs = read_driving_prefs(self._params)
+    self._prefs_read_counter += 1
+    # AP1 honesty: stock Tesla TACC normally controls speed and openpilot
+    # only steers. Longitudinal prefs apply only when openpilot longitudinal
+    # control is active (experimental Autospeed); in stock-TACC mode the
+    # planner output is exactly as before and TACC keeps its own settings.
+    return self._prefs if self.CP.openpilotLongitudinalControl else None
+
   def update(self, sm):
+    prefs = self._update_driving_prefs()
     v_ego = sm['carState'].vEgo
     personality = sm['selfdriveState'].personality
     v_cruise_kph = min(sm['carState'].vCruise, V_CRUISE_MAX)
@@ -80,10 +98,12 @@ class LongitudinalPlanner:
     # No change cost when user is controlling the speed, or when standstill
     prev_accel_constraint = not (reset_state or sm['carState'].standstill)
 
-    self.mpc.set_weights(prev_accel_constraint, personality=personality)
+    self.mpc.set_weights(prev_accel_constraint, personality=personality,
+                         jerk_cost_factor=prefs.jerk_cost_factor if prefs is not None else 1.0)
     if self.CP.openpilotLongitudinalControl:
       self.mpc.set_cur_state(self.v_desired_filter.x, self.output_a_target)
-      self.mpc.update(sm['modelV2'], sm['radarState'], personality=personality)
+      self.mpc.update(sm['modelV2'], sm['radarState'], personality=personality,
+                      nap_follow_dist=prefs.t_follow if prefs is not None else None)
     else:
       self.mpc.set_cur_state(v_ego, sm['carState'].aEgo)
       self.mpc.update(None, sm['radarState'], personality=personality)
@@ -119,7 +139,20 @@ class LongitudinalPlanner:
 
     output_a_target, self.mpc.source, _ = min(candidates, key=lambda c: c[0])
     self.output_should_stop = any(should_stop for _, _, should_stop in candidates)
-    self.output_a_target = np.clip(output_a_target, ACCEL_MIN, ACCEL_MAX)
+    if prefs is not None:
+      # Comfort caps on the output target only. Emergency braking (FCW,
+      # forceDecel, or a lead inside the desired safe gap -- see
+      # driving_prefs.is_emergency_braking) always keeps full authority:
+      # the MPC a_min parameter, danger-zone cost, and longcontrol PID
+      # limits are never scaled by a preference.
+      emergency = any(
+        is_emergency_braking(v_ego, lead.present, lead.dRel, lead.vLead, prefs.t_follow,
+                             fcw=self.fcw, force_decel=sm['controlsState'].forceDecel)
+        for lead in (sm['radarState'].leadOne, sm['radarState'].leadTwo))
+      self.output_a_target = apply_longitudinal_caps(output_a_target, prefs.accel_profile, prefs.decel_profile,
+                                                     ACCEL_MAX, ACCEL_MIN, emergency)
+    else:
+      self.output_a_target = np.clip(output_a_target, ACCEL_MIN, ACCEL_MAX)
 
     self.v_desired_filter.x = self.v_desired_filter.x + self.dt * (self.output_a_target + a_prev) / 2.0
 

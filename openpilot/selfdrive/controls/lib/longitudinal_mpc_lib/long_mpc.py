@@ -73,7 +73,14 @@ def get_jerk_factor(personality=log.LongitudinalPersonality.standard):
     raise NotImplementedError("Longitudinal personality not supported")
 
 
-def get_T_FOLLOW(personality=log.LongitudinalPersonality.standard):
+def get_T_FOLLOW(personality=log.LongitudinalPersonality.standard, nap_follow_dist=None):
+  # Driving-feel preference (NAPFollowDistance, see driving_prefs.py): when
+  # the planner passes an explicit following time gap in seconds it wins over
+  # the personality value. The default step maps to 1.45 s, exactly the
+  # standard/relaxed value below, so defaults are unchanged. Caller is
+  # responsible for clamping/validating the preference.
+  if nap_follow_dist is not None:
+    return float(nap_follow_dist)
   if personality in (log.LongitudinalPersonality.relaxed, log.LongitudinalPersonality.standard):
     return 1.45
   elif personality==log.LongitudinalPersonality.aggressive:
@@ -264,8 +271,11 @@ class LongitudinalMpc:
     for i in range(N):
       self.solver.cost_set(i, 'Zl', Zl)
 
-  def set_weights(self, prev_accel_constraint=True, personality=log.LongitudinalPersonality.standard):
-    jerk_factor = get_jerk_factor(personality)
+  def set_weights(self, prev_accel_constraint=True, personality=log.LongitudinalPersonality.standard, jerk_cost_factor=1.0):
+    # jerk_cost_factor is the driving-feel multiplier (driving_prefs.py);
+    # 1.0 (Standard/Standard) reproduces the historical weights exactly.
+    # It only scales jerk/accel-change costs -- never the danger-zone cost.
+    jerk_factor = get_jerk_factor(personality) * jerk_cost_factor
     a_change_cost = A_CHANGE_COST if prev_accel_constraint else 0
     cost_weights = [X_EGO_OBSTACLE_COST, X_EGO_COST, V_EGO_COST, A_EGO_COST, jerk_factor * a_change_cost, jerk_factor * J_EGO_COST]
     constraint_cost_weights = [LIMIT_COST, LIMIT_COST, LIMIT_COST, DANGER_ZONE_COST]
@@ -330,8 +340,8 @@ class LongitudinalMpc:
 
     return radar_xv
 
-  def update(self, modelV2, radarstate, personality=log.LongitudinalPersonality.standard):
-    t_follow = get_T_FOLLOW(personality)
+  def update(self, modelV2, radarstate, personality=log.LongitudinalPersonality.standard, nap_follow_dist=None):
+    t_follow = get_T_FOLLOW(personality, nap_follow_dist=nap_follow_dist)
 
     lead_xv_0 = self.process_lead(modelV2.leadsV3[0] if modelV2 is not None else None, radarstate.leadOne)
     lead_xv_1 = self.process_lead(modelV2.leadsV3[1] if modelV2 is not None else None, radarstate.leadTwo)
