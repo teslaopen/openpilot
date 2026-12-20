@@ -1,4 +1,4 @@
-> **Tesla Open pre-AP test branch:** install `teslaopen/preap` in Custom Software (https://installer.comma.ai/teslaopen/preap). The NotAutopilot links below are the upstream project this builds on — they do not include the guided setup, follow-the-car-in-front, or extra-cameras check on this branch.
+> **Tesla Open pre-AP on openpilot 1.0 (tester branch `preap-1.0`, unreleased):** this is the port of `teslaopen/preap` onto upstream openpilot v1.0. It is not road-ready yet: opendbc/panda are still interim pre-1.0 pins pending their port. The live install remains `teslaopen/preap` (https://installer.comma.ai/teslaopen/preap). Autospeed note: stalk following and stock cruise cannot brake, stop, or hold, and will not stop for red lights; model speed control only actuates with "openpilot Speed Control (gas + brake)" enabled (off by default). The NotAutopilot links below are the upstream project this builds on.
 
 <div align="center">
 

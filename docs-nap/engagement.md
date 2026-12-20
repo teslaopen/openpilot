@@ -84,3 +84,18 @@ This is the primary user override path. The panda also enforces it independently
 - `opendbc_repo/opendbc/car/tesla/preap/carstate.py:120+` — button event pump + cruise state publish
 - `opendbc_repo/opendbc/car/tesla/preap/carcontroller.py:40+` — pedal TX + stalk spoof scheduling
 - `opendbc_repo/opendbc/car/tesla/preap/tests/test_preap_engagement.py` — FSM tests (brake drop, steering disengage, double-pull)
+
+
+## Autospeed on openpilot 1.0 (preap-1.0 branch)
+
+Upstream 1.0 removed Experimental mode: the longitudinal planner always
+takes `min(mpc, cruise, e2e)`, where the e2e/model candidate includes
+curve slowdown and a model `shouldStop` (red lights). On pre-AP that
+candidate is only actuated when "openpilot Speed Control (gas + brake)"
+(`AlphaLongitudinalEnabled`, off by default) is enabled — the
+pedal/iBooster path with real brake authority. In stalk-following and
+stock-cruise modes the e2e candidate is excluded in the planner
+(`driving_prefs.e2e_autospeed_allowed`), so planner output stays within
+stalk-tap authority: MPC following up to the driver-set maximum, never
+tapping down toward a stop, no stoplight stopping. The driver still
+brakes when traffic slows a lot or stops.
