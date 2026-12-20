@@ -2,7 +2,7 @@ from openpilot.common.params import Params
 from openpilot.selfdrive.ui.widgets.ssh_key import ssh_key_item
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.widgets import Widget
-from openpilot.system.ui.widgets.list_view import toggle_item
+from openpilot.system.ui.widgets.list_view import toggle_item, button_item
 from openpilot.system.ui.widgets.scroller_tici import Scroller
 from openpilot.system.ui.widgets.confirm_dialog import ConfirmDialog
 from openpilot.system.ui.lib.application import gui_app
@@ -26,6 +26,34 @@ DESCRIPTIONS = {
     "Changing this setting will restart openpilot if the car is powered on."
   ),
 }
+
+
+def _update_history_html() -> str:
+  """Short update history from RELEASES.md: latest few versions, bullets only."""
+  import html
+  import os
+  from openpilot.common.basedir import BASEDIR
+  for path in (os.path.join(BASEDIR, "RELEASES.md"), os.path.join(BASEDIR, "..", "RELEASES.md")):
+    try:
+      text = open(path, encoding="utf-8", errors="replace").read()
+      break
+    except OSError:
+      text = ""
+  if not text:
+    return "<p>No update history available.</p>"
+  out, versions, bullets = [], 0, 0
+  for line in text.splitlines():
+    line = line.strip()
+    if line.startswith("Version "):
+      versions += 1
+      if versions > 4:
+        break
+      bullets = 0
+      out.append(f"<h2>{html.escape(line)}</h2>")
+    elif line.startswith("* ") and versions and bullets < 8:
+      bullets += 1
+      out.append(f"<p>- {html.escape(line[2:])}</p>")
+  return "".join(out) or "<p>No update history available.</p>"
 
 
 class DeveloperLayout(Widget):
@@ -62,7 +90,7 @@ class DeveloperLayout(Widget):
 
     self._long_maneuver_toggle = toggle_item(
       lambda: tr("Longitudinal Maneuver Mode"),
-      description="",
+      description=lambda: tr("Test-track mode for tuning acceleration/braking response. Replaces normal speed control with scripted maneuvers. Leave off for normal driving."),
       initial_state=self._params.get_bool("LongitudinalManeuverMode"),
       callback=self._on_long_maneuver_mode,
     )
@@ -90,6 +118,13 @@ class DeveloperLayout(Widget):
     )
     self._on_enable_ui_debug(self._params.get_bool("ShowDebugInfo"))
 
+    self._history_btn = button_item(
+      lambda: tr("Update history"),
+      lambda: tr("VIEW"),
+      description=lambda: tr("Short list of recent updates on this branch."),
+      callback=self._on_update_history,
+    )
+
     self._scroller = Scroller([
       self._adb_toggle,
       self._ssh_toggle,
@@ -99,6 +134,7 @@ class DeveloperLayout(Widget):
       self._lat_maneuver_toggle,
       self._alpha_long_toggle,
       self._ui_debug_toggle,
+      self._history_btn,
     ], line_separator=True, spacing=0)
 
     # Toggles should be not available to change in onroad state
@@ -149,6 +185,11 @@ class DeveloperLayout(Widget):
       ("ShowDebugInfo", self._ui_debug_toggle),
     ):
       item.action_item.set_state(self._params.get_bool(key))
+
+  def _on_update_history(self):
+    content = "<h1>" + tr("Update history") + "</h1>" + _update_history_html()
+    dlg = ConfirmDialog(content, tr("Close"), rich=True)
+    gui_app.push_widget(dlg)
 
   def _on_enable_ui_debug(self, state: bool):
     self._params.put_bool("ShowDebugInfo", state, block=True)
