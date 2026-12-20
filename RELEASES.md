@@ -1,3 +1,11 @@
+Version 1.0 teslaopen AP1 (unreleased)
+========================
+* Tesla Model S HW1 (AP1) support on openpilot 1.0, thanks to JackStromberg's opendbc port
+* Default: Tesla cruise controls speed, openpilot only steers; openpilot Speed Control (gas + brake) is opt-in and off by default
+* Driving feel options: lane position (cm), following gap (s), acceleration/braking profiles; defaults are stock
+* Tesla Emergency Braking (AEB) option, on by default; see AP1.md
+* Extra Cameras check in Device settings; update history in Developer settings
+
 Version 1.0 (2026-12-15)
 ========================
 * Autospeed
