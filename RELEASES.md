@@ -1,3 +1,7 @@
+teslaopen AP1 notes
+===================
+* Driving feel (lane position, following gap, acceleration, braking feel) now also on comma 4 Driving settings; publish openpilot 1.0 port status docs in docs/tesla-open/openpilot-1.0-port/
+
 Version 1.0 (2026-12-15)
 ========================
 * Autospeed
