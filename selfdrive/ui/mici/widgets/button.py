@@ -345,7 +345,8 @@ class BigMultiParamToggle(BigMultiToggle):
     self._load_value()
 
   def _load_value(self):
-    self.set_value(self._options[self._params.get(self._param) or 0])
+    idx = self._params.get(self._param) or 0
+    self.set_value(self._options[max(0, min(len(self._options) - 1, idx))])
 
   def _handle_mouse_release(self, mouse_pos: MousePos):
     super()._handle_mouse_release(mouse_pos)

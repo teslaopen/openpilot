@@ -1,5 +1,6 @@
 Version 0.11.1 (2026-04-08)
 ========================
+* Fix Steering settings crash on 3X (Driving feel stepper) and add Follow/Driving feel to comma 4 Steering; publish openpilot 1.0 port status docs
 * Pre-AP steering (EPAS) setup now waits for the car to wake up and says what it is waiting for, instead of stopping right away
 * Pre-AP Driving feel settings: lane position (left/right up to 60 cm), following gap, acceleration and braking feel; defaults unchanged, applies live
 * Pre-AP set-speed display fix: comma showed half the cruise set speed (28 set, 14 shown); DI_state layout corrected to match the car
