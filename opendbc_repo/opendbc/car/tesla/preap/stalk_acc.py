@@ -45,6 +45,10 @@ UNANSWERED_PAUSE_FRAMES = 500  # 5 s
 # floor, or readback dead/unanswered). Regen only -- driver must brake.
 BRAKE_NOW_ACCEL = -1.0
 BRAKE_NOW_CLEAR_ACCEL = -0.5
+# Wider brake-now (audit 1f): planner wants much harder decel than the
+# car is achieving, sustained. Tuneable constants, not car signals.
+BRAKE_NOW_GAP_ACCEL = -0.7
+BRAKE_NOW_GAP_FRAMES = 50  # 0.5 s at 100 Hz
 # Driver stalk input wins: no stepping for this long after a real press.
 DRIVER_STALK_PAUSE_FRAMES = 300  # 3 s
 
@@ -61,6 +65,7 @@ class StalkACC:
     self.expected_set = None  # display units, after our steps
     self.last_seen_set = None
     self.brake_now = False
+    self.brake_gap_frames = 0
 
   def note_driver_stalk(self, frame):
     self.driver_pause_until_frame = frame + DRIVER_STALK_PAUSE_FRAMES
@@ -72,7 +77,7 @@ class StalkACC:
 
   def update(self, *, frame, active, accel, v_ego_units, set_speed_units,
              max_speed_units, speed_units, di_cruise_state,
-             gas_pressed, brake_pressed):
+             gas_pressed, brake_pressed, a_ego=None):
     """Return a CruiseButtons value to spoof this frame, or None.
 
     Speeds are in display units (mph or kph per speed_units).
@@ -103,7 +108,13 @@ class StalkACC:
     # set speed at the floor, or steps unanswered (readback dead, paused).
     # Computed before the pause return so it fires during the pause.
     readback_dead = frame < self.pause_until_frame or self.unanswered_steps >= UNANSWERED_STEP_LIMIT
+    if a_ego is not None and math.isfinite(a_ego) and (accel - a_ego) < BRAKE_NOW_GAP_ACCEL:
+      self.brake_gap_frames += 1
+    else:
+      self.brake_gap_frames = 0
     if accel < BRAKE_NOW_ACCEL and (set_speed_units <= min_set + 0.01 or readback_dead):
+      self.brake_now = True
+    elif self.brake_gap_frames >= BRAKE_NOW_GAP_FRAMES:
       self.brake_now = True
     elif accel > BRAKE_NOW_CLEAR_ACCEL:
       self.brake_now = False

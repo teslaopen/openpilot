@@ -39,6 +39,23 @@ class PreAPEngagement:
 
     self.preap_cc_cancel_needed = False
     self.preap_cc_engage_needed = False
+
+    # Held driver cancel that landed inside our spoof echo window: honor
+    # it as soon as the window passes while still held (audit 1b).
+    if self.pending_driver_cancel:
+      if cruise_buttons != CruiseButtons.CANCEL:
+        self.pending_driver_cancel = False
+      elif not cancel_spoof_ms or curr_time_ms - cancel_spoof_ms >= SPOOF_ECHO_WINDOW_MS:
+        self.pending_driver_cancel = False
+        be = self._make_button_event(CruiseButtons.CANCEL, CruiseButtons.IDLE, curr_time_ms,
+                                     v_ego, speed_units, use_pedal, 0, 0, di_cruise_set_units)
+        return [be]
+
+    # Held driver down stalk: follow readback DOWN only for 3 s (audit 1c).
+    if (self.driver_max_units is not None and di_cruise_set_units and
+        curr_time_ms <= self.driver_down_sync_until_ms and
+        float(di_cruise_set_units) < self.driver_max_units):
+      self.driver_max_units = float(di_cruise_set_units)
     self.preap_last_cc_spoof_ms = 0
     self.pending_cancel_at_ms = 0
 
@@ -46,6 +63,8 @@ class PreAPEngagement:
     self.last_stalk_non_cancel_ms = -10000
     self.last_driver_stalk_ms = -10000
     self.prev_steering_disengage = False
+    self.pending_driver_cancel = False
+    self.driver_down_sync_until_ms = -1
 
   def handle_steering_disengage(self, steering_disengage):
     """Reset engagement on steering disengage rising edge."""
@@ -76,6 +95,23 @@ class PreAPEngagement:
     self.preap_cc_cancel_needed = False
     self.preap_cc_engage_needed = False
 
+    # Held driver cancel that landed inside our spoof echo window: honor
+    # it as soon as the window passes while still held (audit 1b).
+    if self.pending_driver_cancel:
+      if cruise_buttons != CruiseButtons.CANCEL:
+        self.pending_driver_cancel = False
+      elif not cancel_spoof_ms or curr_time_ms - cancel_spoof_ms >= SPOOF_ECHO_WINDOW_MS:
+        self.pending_driver_cancel = False
+        be = self._make_button_event(CruiseButtons.CANCEL, CruiseButtons.IDLE, curr_time_ms,
+                                     v_ego, speed_units, use_pedal, 0, 0, di_cruise_set_units)
+        return [be]
+
+    # Held driver down stalk: follow readback DOWN only for 3 s (audit 1c).
+    if (self.driver_max_units is not None and di_cruise_set_units and
+        curr_time_ms <= self.driver_down_sync_until_ms and
+        float(di_cruise_set_units) < self.driver_max_units):
+      self.driver_max_units = float(di_cruise_set_units)
+
     # MAIN button: rising edge only
     if cruise_buttons == CruiseButtons.MAIN and prev_cruise_buttons != CruiseButtons.MAIN:
       carlog.debug("STALK MAIN | cruiseEnabled=%s enableLong=%s pending=%s pedal=%s doublePull=%s",
@@ -95,6 +131,8 @@ class PreAPEngagement:
           self.pedal_speed_kph = self._capture_target_speed(v_ego, speed_units)
         else:
           self.pedal_speed_kph = 0.0
+          if not use_pedal:
+            self._capture_driver_max(v_ego, speed_units, di_cruise_state, di_cruise_set_units)
           if not use_pedal and di_cruise_state == "STANDBY":
             self.preap_cc_engage_needed = True
             self.preap_last_cc_spoof_ms = curr_time_ms
@@ -232,6 +270,8 @@ class PreAPEngagement:
           self.longCtrlEvent = "pccDisabled"
       else:
         be.type = ButtonType.unknown
+        if be.pressed:
+          self.pending_driver_cancel = True
 
     elif CruiseButtons.is_accel(state) or CruiseButtons.is_decel(state):
       # Our own stalk-ACC step echoing back must not look like the driver
@@ -251,6 +291,8 @@ class PreAPEngagement:
           if base is None:
             base = float(di_cruise_set_units) if di_cruise_set_units else 0.0
           self.driver_max_units = min(250.0, max(0.0, base + step))
+          if CruiseButtons.is_decel(state):
+            self.driver_down_sync_until_ms = curr_time_ms + 3000
       if CruiseButtons.is_accel(state):
         be.type = ButtonType.accelCruise
       else:

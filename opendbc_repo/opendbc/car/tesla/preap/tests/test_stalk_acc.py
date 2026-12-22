@@ -141,3 +141,12 @@ def test_brake_now_unknown_readback_hard_decel():
              set_speed_units=None, max_speed_units=65.0, speed_units="MPH",
              di_cruise_state="ENABLED", gas_pressed=False, brake_pressed=False)
   assert acc.brake_now
+
+
+def test_brake_now_gap_sustained():
+  acc = StalkACC()
+  for i in range(60):
+    acc.update(frame=i, active=True, accel=-1.5, v_ego_units=65.0,
+               set_speed_units=65.0, max_speed_units=65.0, speed_units="MPH",
+               di_cruise_state="ENABLED", gas_pressed=False, brake_pressed=False, a_ego=0.0)
+  assert acc.brake_now

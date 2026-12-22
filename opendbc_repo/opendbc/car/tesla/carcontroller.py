@@ -133,6 +133,7 @@ class CarController(CarControllerBase):
         di_cruise_state=getattr(CS, "di_cruise_state", "OFF"),
         gas_pressed=bool(CS.out.gasPressed),
         brake_pressed=bool(getattr(CS, "real_brake_pressed", False)),
+        a_ego=float(getattr(CS.out, "aEgo", 0.0)),
       )
 
     CS.preap_brake_now = bool(getattr(self.stalk_acc, "brake_now", False))

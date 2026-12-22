@@ -440,3 +440,19 @@ storage. Panda means the safety board.
 - Machine-learning package note: tinygrad itself is vendored in-tree;
   nothing about it is skipped at install. The big driving model file
   is skipped on known devices only because the small model is used.
+
+## Claude recheck integrated (2026-12-22, side branch 08e7128)
+
+- Claude confirms: message schema compiles all four branches, safety-board
+  patch matches audit exactly, model download and board folder fixes correct,
+  nothing found that would stop fresh install or boot. Not device-tested.
+- Python gaps from audit now fixed on preapone: held cancel inside echo
+  window honored after window, held down stalk syncs driver maximum to
+  readback down only, single-pull engage captures driver maximum, brake-now
+  also fires on sustained planner-versus-achieved decel gap.
+- Still open: set-speed byte proof on car (set 40 going 35, display must
+  show 40), echo existence proof from a car-network capture, live preap
+  still lacks the version 1.0 driving fixes (cancel window, following
+  speeds back up, safety-board bound, brake-now) — use preapone first,
+  live preap only as fallback with its three warnings.
+- Following never brakes. Brake pedal alone may not stop steering.

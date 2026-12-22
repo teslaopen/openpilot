@@ -381,3 +381,49 @@ class TestDriverMaxRatchet(unittest.TestCase):
     eng = self._engaged()
     self._press(eng, 1, 5000)
     self.assertIsNone(eng.driver_max_units)
+
+
+class TestClaudeAuditPythonGaps(unittest.TestCase):
+  def _eng(self, double=False):
+    return PreAPEngagement(double_pull_enabled=double, double_pull_window_ms=750)
+
+  def test_single_pull_captures_driver_max(self):
+    eng = self._eng()
+    eng.process_buttons(cruise_buttons=2, prev_cruise_buttons=0, curr_time_ms=1000,
+                        v_ego=15.0, speed_units="KPH", use_pedal=False,
+                        pedal_long_allowed=False, long_control_allowed=True,
+                        real_brake_pressed=False, di_cruise_state="ENABLED",
+                        di_cruise_set_units=60)
+    self.assertEqual(eng.driver_max_units, 60.0)
+
+  def test_held_cancel_inside_echo_window_honored_after(self):
+    eng = self._eng()
+    eng.cruiseEnabled = True
+    eng.enableLongControl = True
+    # driver cancel at 1100, our cancel spoof TX at 1000 -> echo window
+    eng.process_buttons(cruise_buttons=1, prev_cruise_buttons=0, curr_time_ms=1100,
+                        v_ego=15.0, speed_units="KPH", use_pedal=False,
+                        pedal_long_allowed=False, long_control_allowed=True,
+                        real_brake_pressed=False, cancel_spoof_ms=1000)
+    self.assertTrue(eng.cruiseEnabled)
+    # still held after window
+    eng.process_buttons(cruise_buttons=1, prev_cruise_buttons=1, curr_time_ms=1400,
+                        v_ego=15.0, speed_units="KPH", use_pedal=False,
+                        pedal_long_allowed=False, long_control_allowed=True,
+                        real_brake_pressed=False, cancel_spoof_ms=1000)
+    self.assertFalse(eng.cruiseEnabled)
+
+  def test_held_down_syncs_max_to_readback_down_only(self):
+    eng = self._eng()
+    eng.cruiseEnabled = True
+    eng.enableLongControl = True
+    eng.driver_max_units = 65.0
+    eng.process_buttons(cruise_buttons=32, prev_cruise_buttons=0, curr_time_ms=1000,
+                        v_ego=15.0, speed_units="MPH", use_pedal=False,
+                        pedal_long_allowed=False, long_control_allowed=True,
+                        real_brake_pressed=False, di_cruise_set_units=65)
+    eng.process_buttons(cruise_buttons=0, prev_cruise_buttons=32, curr_time_ms=1500,
+                        v_ego=15.0, speed_units="MPH", use_pedal=False,
+                        pedal_long_allowed=False, long_control_allowed=True,
+                        real_brake_pressed=False, di_cruise_set_units=55)
+    self.assertEqual(eng.driver_max_units, 55.0)
