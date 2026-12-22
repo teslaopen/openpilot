@@ -35,6 +35,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..')
 FONT_CANDIDATES = [
   os.path.join(ROOT, 'openpilot/selfdrive/assets/fonts/Inter-Bold.ttf'),
   os.path.join(ROOT, 'openpilot/selfdrive/assets/fonts/Inter-Regular.ttf'),
+  os.path.join(ROOT, 'selfdrive/assets/fonts/Inter-Bold.ttf'),
+  os.path.join(ROOT, 'selfdrive/assets/fonts/Inter-Regular.ttf'),
   '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
   '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
 ]
