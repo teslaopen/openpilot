@@ -23,8 +23,8 @@ else:
   CENTERED_SPACING = 20
 DEGREES_PER_SECOND = 360.0  # one full rotation per second
 MARGIN_H = 100
-FONT_SIZE = 96
-LINE_HEIGHT = 104
+FONT_SIZE = 96 if gui_app.big_ui() else 34
+LINE_HEIGHT = 104 if gui_app.big_ui() else 40
 DARKGRAY = rl.Color(55, 55, 55, 255)
 
 
@@ -42,12 +42,14 @@ class Spinner(Widget):
     self._wrapped_lines: list[str] = []
 
   def set_text(self, text: str) -> None:
+    # Tesla Open installer debug: progress and step text coexist. Previously
+    # each overwrote the other, so debug steps flashed then vanished behind
+    # the % bar (invisible on mici). Digit = progress only; text = label only.
     if text.isdigit():
       self._progress = clamp(int(text), 0, 100)
-      self._wrapped_lines = []
     else:
-      self._progress = None
-      self._wrapped_lines = wrap_text(text, FONT_SIZE, gui_app.width - MARGIN_H)
+      margin = MARGIN_H if gui_app.big_ui() else 20
+      self._wrapped_lines = wrap_text(text, FONT_SIZE, gui_app.width - margin)[-3:]
 
   def _render(self, rect: rl.Rectangle):
     if self._wrapped_lines:
@@ -81,10 +83,11 @@ class Spinner(Widget):
 
       bar.width *= self._progress / 100.0
       rl.draw_rectangle_rounded(bar, 1, 10, rl.WHITE)
-    elif self._wrapped_lines:
+    if self._wrapped_lines:
+      text_y = y_pos + (PROGRESS_BAR_HEIGHT + spacing if self._progress is not None else 0)
       for i, line in enumerate(self._wrapped_lines):
         text_size = measure_text_cached(gui_app.font(), line, FONT_SIZE)
-        rl.draw_text_ex(gui_app.font(), line, rl.Vector2(center.x - text_size.x / 2, y_pos + i * LINE_HEIGHT),
+        rl.draw_text_ex(gui_app.font(), line, rl.Vector2(center.x - text_size.x / 2, text_y + i * LINE_HEIGHT),
                         FONT_SIZE, 0.0, rl.WHITE)
 
 
