@@ -398,10 +398,15 @@ def prune():
 def device_model_exclude():
   """Skip the driving model this device will never load.
 
-  comma 4 (mici) runs the 764 MB big model and never supercombo;
-  comma 3/3X (tici/tizi) run supercombo and never the big model.
-  Unknown device: download both (safe default). Override with
-  TESLAOPEN_LFS_EXCLUDE_MODELS=0.
+  Every device (comma 4 mici, comma 3/3X tici/tizi) loads the small
+  model compiled from driving_supercombo.onnx: modeld only loads the
+  764 MB big model with the chestnut add-on accelerator, and
+  helpers.chestnut_compiled() is False, so the big model never loads.
+  The old code skipped supercombo on comma 4, so the build required a
+  file that was never downloaded. Never skip supercombo; skip the big
+  model files on every known device instead. Unknown device: download
+  everything (safe default). Override with
+  TESLAOPEN_LFS_EXCLUDE_MODELS=0 (needed if chestnut is ever enabled).
   """
   if os.environ.get("TESLAOPEN_LFS_EXCLUDE_MODELS", "1") == "0":
     return ""
@@ -409,10 +414,12 @@ def device_model_exclude():
     model = Path("/sys/firmware/devicetree/base/model").read_bytes().decode(errors="replace")
   except OSError:
     return ""
-  if "mici" in model or "comma four" in model:
-    return "openpilot/selfdrive/modeld/models/driving_supercombo.onnx"
-  if "tici" in model or "tizi" in model:
-    return "openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl"
+  if any(name in model for name in ("mici", "comma four", "tici", "tizi")):
+    models = "openpilot/selfdrive/modeld/models"
+    return ",".join(f"{models}/{name}" for name in (
+      "big_driving_tinygrad.pkl",
+      "big_driving_warp_1344x760_tinygrad.pkl",
+      "big_driving_warp_1928x1208_tinygrad.pkl"))
   return ""
 
 

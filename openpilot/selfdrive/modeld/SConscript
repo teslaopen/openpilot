@@ -41,6 +41,11 @@ taskset = 'taskset -c 0-7 ' if arch == 'comma_arm64' else ''
 
 def compile_model(onnx_path, pkl_path):
   onnx_path, target_pkl_path = File(onnx_path).abspath, File(pkl_path).abspath
+  if os.path.exists(onnx_path) and os.path.getsize(onnx_path) < 1024:
+    # Large-file placeholder, not the model: the download was skipped
+    # or failed. Say so plainly instead of a cryptic compiler error.
+    print(f"\033[91mmodeld: {onnx_path} is still a large-file placeholder. "
+          f"Run tools/lfs.sh pull (needs internet), then build again.\033[0m")
   cmd = (f'{tg_flags} {mac_brew_string} {taskset}python3 "{compiler}/compile_onnx.py" '
          f'"{onnx_path}" "{target_pkl_path}" --out-of-band --benchmark-runs 1')
   lenv.Command(
