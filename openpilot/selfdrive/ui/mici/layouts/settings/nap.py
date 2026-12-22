@@ -8,7 +8,12 @@ Subsequent phases add the rest.
 from openpilot.common.params import Params
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.widgets.scroller import NavScroller
-from openpilot.selfdrive.ui.mici.widgets.button import BigButton
+from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigMultiParamToggle, BigMultiToggle, BigParamControl
+from openpilot.selfdrive.controls.lib.driving_prefs import (
+  ACCEL_PROFILE_LABELS, DECEL_PROFILE_LABELS, PARAM_ACCEL_PROFILE,
+  PARAM_DECEL_PROFILE, PARAM_FOLLOW_DISTANCE, PARAM_LANE_OFFSET_CM,
+  clamp_follow_distance, clamp_lane_offset_cm, follow_seconds, lane_offset_label,
+)
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog
 from openpilot.common.extra_cameras import check_extra_cameras
 from openpilot.selfdrive.ui.mici.layouts.settings.nap_script import launch_script
@@ -93,8 +98,34 @@ class NAPLayoutMici(NavScroller):
     extra_cameras_btn = BigButton("extra cameras", "check backup / mirror")
     extra_cameras_btn.set_click_callback(_extra_cameras)
 
+    # ── Speed / Driving feel (parity with tici Steering panel) ──
+    # Same params/defaults as the 3X; tap a multi button to cycle.
+    follow_btn = BigParamControl("follow the car\nin front", NAPParamKeys.FOLLOW_LEAD_ENABLED,
+                                 toggle_callback=_reboot_on_toggle)
+
+    lane_values = list(range(-60, 61, 10))
+    lane_btn = BigMultiToggle("lane position", [lane_offset_label(v) for v in lane_values],
+                              select_callback=lambda label: self._params.put_nonblocking(
+                                PARAM_LANE_OFFSET_CM, lane_values[[lane_offset_label(v) for v in lane_values].index(label)]))
+    lane_btn.set_value(lane_offset_label(clamp_lane_offset_cm(
+      self._params.get(PARAM_LANE_OFFSET_CM, return_default=True))))
+
+    gap_values = list(range(1, 8))
+    gap_btn = BigMultiToggle("following gap", [f"{follow_seconds(v):.1f} s" for v in gap_values],
+                             select_callback=lambda label: self._params.put_nonblocking(
+                               PARAM_FOLLOW_DISTANCE, gap_values[[f"{follow_seconds(v):.1f} s" for v in gap_values].index(label)]))
+    gap_btn.set_value(f"{follow_seconds(clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True))):.1f} s")
+
+    accel_btn = BigMultiParamToggle("acceleration", PARAM_ACCEL_PROFILE, list(ACCEL_PROFILE_LABELS))
+    decel_btn = BigMultiParamToggle("braking feel", PARAM_DECEL_PROFILE, list(DECEL_PROFILE_LABELS))
+
     self._scroller.add_widgets([
       guided_btn,
+      follow_btn,
+      lane_btn,
+      gap_btn,
+      accel_btn,
+      decel_btn,
       backup_epas_btn,
       flash_epas_btn,
       restore_epas_btn,

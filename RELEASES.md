@@ -3,6 +3,7 @@ Version 1.0-preap (unreleased, tester only)
 * Pre-AP port onto upstream openpilot 1.0 (Scarab model, comma four UI)
 * Autospeed is bounded on no-brake paths: stalk following and stock cruise exclude the model speed candidate, so they still cannot brake, stop, or hold, and will not stop for red lights. Model speed control (curves, red lights) only actuates with "openpilot Speed Control (gas + brake)" enabled (off by default, alpha)
 * INTERIM: opendbc/panda pins are still the pre-1.0 pre-AP pair (therotherman/opendbc 13698d3, NotAutopilot/panda) pending their 1.0 port. Not road-ready until that lands and is validated on a car
+* Dec 21 fixes carried over: Driving feel UI crash fix, comma 4 Steering parity (Follow the car in front + driving feel)
 * Driving feel, guided EPAS setup (15 s preflight wait), extra-cameras check, and update-dialog scroll fix carried over; defaults unchanged
 
 Version 1.0 (2026-12-15)

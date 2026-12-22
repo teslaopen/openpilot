@@ -39,7 +39,7 @@ class StepperAction(ItemAction):
   def get_value(self) -> int:
     return self._value
 
-  def _layout(self, rect: rl.Rectangle):
+  def _stepper_layout(self, rect: rl.Rectangle):
     y = rect.y + (rect.height - ARROW_HEIGHT) / 2
     left = rl.Rectangle(rect.x, y, ARROW_WIDTH, ARROW_HEIGHT)
     center = rl.Rectangle(rect.x + ARROW_WIDTH + GAP, rect.y, self._center_width, rect.height)
@@ -87,7 +87,7 @@ class StepperAction(ItemAction):
     rl.draw_rectangle_rounded(car_rect, 0.3, 12, rl.Color(51, 171, 76, 255))
 
   def _render(self, rect: rl.Rectangle):
-    left, center, right = self._layout(rect)
+    left, center, right = self._stepper_layout(rect)
     self._draw_arrow(left, -1, self._value > self._min)
     self._draw_arrow(right, 1, self._value < self._max)
 
@@ -106,7 +106,7 @@ class StepperAction(ItemAction):
   def _handle_mouse_release(self, mouse_pos: MousePos):
     if not self.enabled:
       return
-    left, _, right = self._layout(self._rect)
+    left, _, right = self._stepper_layout(self._rect)
     new_value = self._value
     if rl.check_collision_point_rec(mouse_pos, left):
       new_value = self._clamp(self._value - self._step)
