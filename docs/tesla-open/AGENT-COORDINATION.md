@@ -368,3 +368,46 @@ github.com/teslaopen/openpilot
   LFS means large-file storage; AGNOS means device operating system.
 - Next proof: fresh install preapone on 3X and comma 4; photograph any
   plain error/diagnostics screen instead of silent logo.
+
+## Fix round 2026-12-22: schema blocker, model download, diagnostics
+
+Plain words first: cereal means the message definitions every program
+shares; if they do not compile, nothing starts. LFS means large-file
+storage. Panda means the safety board.
+
+- Schema blocker (all four branches): `laneOffsetUnavailable` reused
+  ControlsState @66 (already the deprecated personality field) and, on
+  preap/ap1/apone, skipped EventName ordinals. Capnp (the definition
+  compiler) rejected both, so openpilot could not start. Fixed:
+  ControlsState @67 everywhere; EventName preap @106, ap1/apone @107,
+  preapone keeps @115 (preapBrakeNow @116). Claude's patches in
+  `docs/tesla-open/agent-notes/patches/` applied per branch; each
+  branch's log.capnp verified compiling against its own car.capnp.
+  Rule: before pushing, compile log.capnp / import cereal; check
+  ordinals against the actual base, every struct, not just EventName.
+- Panda bound patch applied on preapone: a repeated host cancel can no
+  longer mask a held driver cancel, an up-step waits for the readback,
+  and the latched maximum follows a held driver down move. Tesla +
+  pre-AP safety tests: 134 passed, 53 skipped.
+- Model download (preapone/apone/ap1): comma 4 skipped
+  driving_supercombo.onnx, but every device loads the small model
+  built from it; the 764 MB big model only loads with the chestnut
+  add-on accelerator, which is disabled in code. Now the big model
+  files are skipped on every known device and supercombo is always
+  downloaded. `TESLAOPEN_LFS_EXCLUDE_MODELS=0` downloads everything.
+- Diagnostics no longer overwrites progress: a same-phase step update
+  keeps percent/detail, log lines after a screen write are log-only,
+  and the failed screen is not overwritten by the next log line.
+  Minimal diagnostics screen (built-in font, no built user-interface
+  stack) mirrored to preap/apone/ap1.
+- Reboots: the staged-update reboot now goes through reboot_once
+  (mark first, once per staged update, never falls through). It was
+  the last bare `sudo reboot` in the launcher.
+- Silent hang: manager exiting nonzero after a long run now stops on
+  the plain failed screen instead of waiting silently. Still no
+  automatic restart or reboot from the launcher.
+- Live preap spinner image pointer is the upstream one (15,713 bytes)
+  on all four branches; the custom never-uploaded pointer is gone.
+- Do not tell testers to reinstall until the fixed heads below are
+  pushed and verified with ls-remote on both accounts, short and
+  long branch names.

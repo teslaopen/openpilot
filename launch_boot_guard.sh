@@ -9,7 +9,7 @@
 # deliberately terminal: they never return to code that could reboot again.
 #
 # Requires (defined by launch_chffrplus.sh before sourcing):
-#   DIR, install_step, diag_state, start_diag_screen
+#   DIR, install_step, install_log, diag_state, start_diag_screen
 
 TESLAOPEN_BOOTLOOP=0
 TESLAOPEN_DATA_DIR="${TESLAOPEN_DATA_DIR:-/data}"
@@ -23,7 +23,7 @@ status_write() {
   else
     diag_state --phase "${DIAG_PHASE:-launch}" --step "$stage" --detail "$detail"
   fi
-  install_step "$stage${detail:+ - $detail}"
+  install_log "$stage${detail:+ - $detail}"
   return 0
 }
 
@@ -55,7 +55,7 @@ fail_screen() {
   diag_state --phase failed --step "Stopped - not rebooting on its own" \
     --detail "$1" \
     --hint "Photograph this screen, then hold power to restart by hand, or tap Reboot. Send the photo for help if it comes back."
-  install_step "FAIL-SCREEN: $1"
+  install_log "FAIL-SCREEN: $1"
   sync 2>/dev/null
   while true; do sleep 5; done
 }
