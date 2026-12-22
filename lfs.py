@@ -25,8 +25,17 @@ POINTER_VERSION = "https://git-lfs.github.com/spec/v1"
 POINTER_RE = re.compile(rb"\Aversion " + POINTER_VERSION.encode() + rb"\noid sha256:([0-9a-f]{64})\nsize ([0-9]+)\n\Z")
 BUCKET = os.environ.get("OPENPILOT_LFS_BUCKET", "commaai/openpilot-lfs")
 ZERO = "0" * 40
-RANGES = 8
+RANGES = 4
 RANGE_MIN = 16 << 20
+# Objects the device cannot run without. Anything else (images, sounds,
+# training art) failing to download must warn, not abort the install:
+# the AGNOS installer assert-aborts on any nonzero exit from lfs.sh pull
+# and restarts setup with no error shown (the 79% abort).
+CRITICAL_PREFIXES = (
+  "openpilot/selfdrive/modeld/models/",
+  "openpilot/common/hardware/comma/updater",
+  "openpilot/selfdrive/assets/fonts/",
+)
 TRUE_VALUES = ("1", "ON", "YES", "TRUE")
 
 
@@ -148,7 +157,9 @@ def store(chunks):
 
 
 def transfer_workers():
-  return int(git("config", "--get", "--default", "16", "lfs.concurrenttransfers"))
+  # 16 workers plus per-file range streams timed out even HEAD requests
+  # against the bucket; 4 is faster in practice and far more reliable.
+  return min(4, int(git("config", "--get", "--default", "4", "lfs.concurrenttransfers")))
 
 
 def parallel(function, arguments, workers=None):
@@ -192,12 +203,13 @@ def download_http(oid, size, path, span=None):
     parallel(download_http, [(oid, size, path, (i * size // ranges, (i + 1) * size // ranges - 1)) for i in range(ranges)], ranges)
     return
 
-  request = hf_request(f"https://huggingface.co/buckets/{BUCKET}/resolve/sha256/{oid}")
-  if span is not None:
-    request.add_header("Range", f"bytes={span[0]}-{span[1]}")
   expected_size = size if span is None else span[1] - span[0] + 1
   for attempt in range(4):
     try:
+      # fresh Request per attempt: reusing one across retries is not safe
+      request = hf_request(f"https://huggingface.co/buckets/{BUCKET}/resolve/sha256/{oid}")
+      if span is not None:
+        request.add_header("Range", f"bytes={span[0]}-{span[1]}")
       with urllib.request.urlopen(request, timeout=30) as response, path.open("wb" if span is None else "r+b") as out:
         if span is not None and (response.status != 206 or response.headers.get("Content-Range") != f"bytes {span[0]}-{span[1]}/{size}"):
           raise RuntimeError(f"invalid range response for {oid}")
@@ -209,7 +221,7 @@ def download_http(oid, size, path, span=None):
       if written != expected_size:
         raise http.client.HTTPException(f"incomplete download for {oid}")
       return
-    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, ConnectionError) as error:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, ConnectionError, RuntimeError) as error:
       retryable = not isinstance(error, urllib.error.HTTPError) or error.code in (408, 429) or 500 <= error.code < 600
       if not retryable or attempt == 3:
         raise
@@ -383,14 +395,53 @@ def prune():
   print(f"Pruned {removed} objects ({freed / 1024**2:.1f} MiB)")
 
 
+def device_model_exclude():
+  """Skip the driving model this device will never load.
+
+  comma 4 (mici) runs the 764 MB big model and never supercombo;
+  comma 3/3X (tici/tizi) run supercombo and never the big model.
+  Unknown device: download both (safe default). Override with
+  TESLAOPEN_LFS_EXCLUDE_MODELS=0.
+  """
+  if os.environ.get("TESLAOPEN_LFS_EXCLUDE_MODELS", "1") == "0":
+    return ""
+  try:
+    model = Path("/sys/firmware/devicetree/base/model").read_bytes().decode(errors="replace")
+  except OSError:
+    return ""
+  if "mici" in model or "comma four" in model:
+    return "openpilot/selfdrive/modeld/models/driving_supercombo.onnx"
+  if "tici" in model or "tizi" in model:
+    return "openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl"
+  return ""
+
+
 def pull(exclude=None):
   install()
   found = pointers_for_index()
   if exclude is None:
     exclude = git("config", "--get", "lfs.fetchexclude", check=False).decode().strip()
+  device_exclude = device_model_exclude()
+  if device_exclude:
+    exclude = f"{exclude},{device_exclude}" if exclude else device_exclude
+    print(f"lfs.py: skipping model not used on this device: {device_exclude}", file=sys.stderr)
   if exclude:
-    found = {obj: kept for obj, paths in found.items() if (kept := [path for path in paths if not excluded(path, exclude)])}
-  parallel(download_one, found)
+    found = {obj: kept for obj, paths in found.items()
+             if (kept := [path for path in paths if not excluded(path, exclude)])}
+  total_mb = sum(size for _, size in found) / 1e6
+  print(f"lfs.py: downloading {len(found)} objects, {total_mb:.0f} MB", file=sys.stderr)
+  failures = []
+
+  def download_or_record(oid, size):
+    try:
+      download_one(oid, size)
+    except Exception as error:  # noqa: BLE001 - one bad object must not kill the install
+      failures.append(((oid, size), error))
+      print(f"lfs.py: FAILED {found[(oid, size)]} ({size} bytes): {error}", file=sys.stderr)
+
+  parallel(download_or_record, found)
+  downloaded = {obj: paths for obj, paths in found.items() if obj not in {obj for obj, _ in failures}}
+  found = downloaded
   materialized = []
   for (oid, size), paths in found.items():
     for name in paths:
@@ -413,6 +464,16 @@ def pull(exclude=None):
     entries = git("--literal-pathspecs", "-C", str(ROOT), "ls-files", "--stage", "-z", "--", *materialized)
     git("update-index", "-z", "--index-info", stdin=entries)
     git("update-index", "-q", "--refresh", check=False)
+  if failures:
+    critical = [(obj, err) for obj, err in failures
+                if any(p.startswith(CRITICAL_PREFIXES) for p in
+                       [path for (o, _), paths in pointers_for_index().items() if o == obj[0] for path in paths])]
+    for (oid, size), error in failures:
+      print(f"lfs.py: missing object {oid} ({size} bytes): {error}", file=sys.stderr)
+    if critical:
+      raise RuntimeError(f"lfs.py: {len(critical)} critical object(s) failed to download; "
+                         f"{len(failures) - len(critical)} optional object(s) also missing")
+    print(f"lfs.py: {len(failures)} optional object(s) missing, continuing install", file=sys.stderr)
 
 
 def bucket_request(path, data=None):

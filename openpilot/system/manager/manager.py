@@ -11,6 +11,7 @@ import openpilot.cereal.messaging as messaging
 from openpilot.common.utils import atomic_write
 from openpilot.common.params import Params, ParamKeyFlag
 from openpilot.common.text_window import TextWindow
+from openpilot.common.diag_state import diag_screen_running, write_diag_state
 from openpilot.common.hardware import HARDWARE
 from openpilot.system.manager.helpers import unblock_stdout, save_bootlog
 from openpilot.system.manager.process import ensure_running
@@ -21,13 +22,28 @@ from openpilot.common.version import get_build_metadata
 from openpilot.common.hardware.hw import Paths
 
 
+def _diag(step: str, phase: str = "manager", hint: str | None = None) -> None:
+  """On-screen diagnostics step. Never raises (write_diag_state swallows
+  its own errors); the screen is owned by the launch script's diag.py."""
+  write_diag_state(phase, step, hint=hint)
+
+
 def manager_init() -> None:
+  _diag("Preparing settings")
   save_bootlog()
 
   build_metadata = get_build_metadata()
 
   params = Params()
   params.clear_all(ParamKeyFlag.CLEAR_ON_MANAGER_START)
+  # A stale restart/shutdown request must never survive into a new boot:
+  # if it did, the manager would reboot, the request would still be set,
+  # and the device would loop on the logo. Clear explicitly, flag or not.
+  for _k in ("DoReboot", "DoShutdown", "DoUninstall"):
+    try:
+      params.remove(_k)
+    except Exception:
+      pass
   params.clear_all(ParamKeyFlag.CLEAR_ON_ONROAD_TRANSITION)
   params.clear_all(ParamKeyFlag.CLEAR_ON_OFFROAD_TRANSITION)
   params.clear_all(ParamKeyFlag.CLEAR_ON_IGNITION_ON)
@@ -66,7 +82,10 @@ def manager_init() -> None:
   params.put("HardwareSerial", serial, block=True)
 
   # set dongle id
-  reg_res = register(show_spinner=True)
+  _diag("Registering this device (first time needs internet)",
+        hint="Wait. If this stays over 2 minutes, check the wireless internet connection.")
+  # No second spinner window while the diagnostics screen owns the display.
+  reg_res = register(show_spinner=not diag_screen_running())
   if reg_res:
     dongle_id = reg_res
   else:
@@ -117,8 +136,28 @@ def manager_thread() -> None:
   sm = messaging.SubMaster(['deviceState', 'carParams', 'pandaStates'], poll='deviceState')
   pm = messaging.PubMaster(['managerState'])
 
+  # Hand the screen to the main user interface: "done" makes diag.py
+  # exit. Wait (bounded) for it to actually go before starting services,
+  # so the main interface and the diagnostics screen never draw at once.
+  _diag("Starting services - main screen next", phase="done")
+  _wait_deadline = time.monotonic() + 3.0
+  while diag_screen_running() and time.monotonic() < _wait_deadline:
+    time.sleep(0.1)
+
   params.put_bool("IsOffroad", True, block=True)
   ensure_running(managed_processes.values(), False, params=params, CP=sm['carParams'], not_run=ignore)
+
+  # Fully started once: this boot is good. Clear the launcher's boot-loop
+  # counter so the next normal restart is not treated as a loop.
+  try:
+    os.remove("/data/.teslaopen_boot_count")
+  except OSError:
+    pass
+  try:
+    with open("/data/.teslaopen_manager_ready", "w") as _f:
+      _f.write(str(time.time()))
+  except OSError:
+    pass
 
   started_prev = False
   ignition_prev = False
@@ -176,17 +215,23 @@ def manager_thread() -> None:
       break
 
 
-def main() -> None:
+def main() -> int:
   manager_init()
   if os.getenv("PREPAREONLY") is not None:
-    return
+    return 0
 
   # SystemExit on sigterm
   signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(1))
 
+  crashed = False
   try:
     manager_thread()
   except Exception:
+    # Before this, a manager-thread crash was swallowed here, cleanup
+    # ran, exit code was 0, and the launch script slept forever behind
+    # the boot logo. Now: failed screen + nonzero exit, and the launch
+    # script restarts it (bounded, announced on screen) or stays failed.
+    crashed = True
     traceback.print_exc()
     cloudlog.exception("crash")
   finally:
@@ -202,15 +247,20 @@ def main() -> None:
   elif params.get_bool("DoShutdown"):
     cloudlog.warning("shutdown")
     HARDWARE.shutdown()
+  elif crashed:
+    _diag("The software stopped while running", phase="failed")
+    return 1
+  return 0
 
 
 if __name__ == "__main__":
   unblock_stdout()
 
   try:
-    main()
+    exit_code = main()
   except KeyboardInterrupt:
     print("got CTRL-C, exiting")
+    exit_code = 0
   except Exception:
     add_file_handler(cloudlog)
     cloudlog.exception("Manager failed to start")
@@ -220,13 +270,22 @@ if __name__ == "__main__":
     except Exception:
       pass
 
-    # Show last 3 lines of traceback
-    error = traceback.format_exc(-3)
-    error = "Manager failed to start\n\n" + error
-    with TextWindow(error) as t:
-      t.wait_for_exit()
+    # Plain words first, technical detail under them. With the
+    # diagnostics screen up, it shows this (plus log tail + Reboot) and
+    # the launch script announces the bounded restart; TextWindow would
+    # block that restart waiting for a tap, so it is fallback only.
+    error_lines = traceback.format_exc(-3).strip().splitlines()
+    _diag("The software failed to start", phase="failed",
+          hint="Take a photo of this screen. It will restart by itself a few times; "
+               "if it keeps failing, check wireless internet, then tap Reboot.")
+    if not diag_screen_running():
+      error = ("The software failed to start\n"
+               "Take a photo of this screen, then tap Reboot.\n\n"
+               + "\n".join(error_lines))
+      with TextWindow(error) as t:
+        t.wait_for_exit()
 
     raise
 
   # manual exit because we are forked
-  sys.exit(0)
+  sys.exit(exit_code)

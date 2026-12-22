@@ -1,0 +1,61 @@
+import json
+
+from openpilot.common.diag_state import (format_elapsed, last_log_lines, read_diag_state,
+                                         stale_level, write_diag_state)
+
+
+def test_format_elapsed():
+  assert format_elapsed(0) == "0s"
+  assert format_elapsed(59) == "59s"
+  assert format_elapsed(61) == "1m 01s"
+  assert format_elapsed(3661) == "1h 01m"
+  assert format_elapsed(-5) == "0s"
+
+
+def test_stale_level():
+  assert stale_level(0) == "ok"
+  assert stale_level(119) == "ok"
+  assert stale_level(120) == "amber"
+  assert stale_level(599) == "amber"
+  assert stale_level(600) == "red"
+
+
+def test_write_read_roundtrip(tmp_path):
+  path = str(tmp_path / "diag-state.json")
+  state = write_diag_state("build", "Building", percent=79, path=path, now=1000.0)
+  assert state["percent"] == 79
+  assert "several minutes" in state["hint"]
+  assert read_diag_state(path)["step"] == "Building"
+  with open(path) as f:
+    assert json.load(f)["phase"] == "build"
+
+
+def test_started_at_kept_across_steps(tmp_path):
+  path = str(tmp_path / "diag-state.json")
+  write_diag_state("launch", "Starting", path=path, now=1000.0)
+  state = write_diag_state("build", "Building", percent=150, path=path, now=1100.0)
+  assert state["started_at"] == 1000.0
+  assert state["updated_at"] == 1100.0
+  assert state["percent"] == 100.0  # clamped
+
+
+def test_done_resets_started_at(tmp_path):
+  path = str(tmp_path / "diag-state.json")
+  write_diag_state("manager", "Starting", path=path, now=1000.0)
+  write_diag_state("done", "Done", path=path, now=1010.0)
+  state = write_diag_state("launch", "Starting again", path=path, now=2000.0)
+  assert state["started_at"] == 2000.0
+
+
+def test_missing_and_corrupt_state(tmp_path):
+  assert read_diag_state(str(tmp_path / "nope.json")) is None
+  bad = tmp_path / "bad.json"
+  bad.write_text("{not json")
+  assert read_diag_state(str(bad)) is None
+
+
+def test_last_log_lines(tmp_path):
+  log = tmp_path / "install-debug.log"
+  log.write_text("\n".join(f"line {i}" for i in range(10)) + "\n\n")
+  assert last_log_lines(3, path=str(log)) == ["line 7", "line 8", "line 9"]
+  assert last_log_lines(3, path=str(tmp_path / "missing.log")) == []
