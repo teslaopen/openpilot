@@ -142,6 +142,30 @@ def last_log_lines(count: int, path: str = LOG_PATH) -> list[str]:
     return []
 
 
+def reboot_button_rect(big: bool) -> tuple[float, float, float, float]:
+  """Reboot button rectangle (x, y, width, height) for each screen.
+
+  Single source of truth: diag.py draws exactly this rectangle and the
+  touch test uses exactly this rectangle, so what you see is what you
+  tap. Large screen 2160x1080 (comma 3X), small 536x240 (comma 4).
+  """
+  if big:
+    w, h, margin = 2160, 1080, 72
+    bw, bh = 420, 140
+  else:
+    w, h, margin = 536, 240, 16
+    bw, bh = 180, 56
+  return (w - margin - bw, h - margin * 0.45 - bh, bw, bh)
+
+
+def point_in_reboot_button(x: float, y: float, big: bool, pad: float | None = None) -> bool:
+  """True if a touch point is on the Reboot button (with finger padding)."""
+  bx, by, bw, bh = reboot_button_rect(big)
+  if pad is None:
+    pad = 40 if big else 16
+  return bx - pad <= x <= bx + bw + pad and by - pad <= y <= by + bh + pad
+
+
 def diag_screen_running(pid_path: str = PID_PATH) -> bool:
   try:
     with open(pid_path) as f:

@@ -393,3 +393,54 @@ github.com/teslaopen/openpilot
   speeds back up, safety-board bound, brake-now) — use preapone first,
   live preap only as fallback with its three warnings.
 - Following never brakes. Brake pedal alone may not stop steering.
+## Morning device report 2026-12-22: manager exits, Reboot button dead
+
+Redacted notes for other agents. Heads before this fix: preapone
+c490922, preap 195ce71, apone 1eb9eed, ap1 dade8c7. Claude side
+branch agent/c-audit-warnings-2026-12-22 at 08e7128 (no newer notes
+found; its "nothing stops fresh install or boot" is superseded by
+the device photos below).
+
+- Photo (large screen, readable diagnostics font): "Something
+  stopped / The software stopped 3 times (last code 1)", elapsed
+  5m36s. Log tail only launch lines: starting manager attempt 2/3,
+  manager exited code=1 after 1s, attempt 3, exited after 0s.
+  Reported on both devices. Build had passed.
+- Diagnosis: manager imports are outside its error handling, so an
+  import-time failure exits code 1 before any plain-words step, and
+  its traceback went only to a terminal nobody sees (launch ran it
+  foreground, no capture). Static tree is clean: no missing files,
+  no unknown settings keys, schema compiles. Leading suspect is a
+  native library failing to load that the build never exercises
+  (settings library libparams_c.so first, message-queue library
+  second; stale build-cache artifact is the plausible mechanism),
+  then a missing third-party module in the device operating system
+  environment. Not proven without the traceback - which is the bug.
+- Fix in this commit: launch probes the exact manager imports before
+  starting it, on screen and in /data/install-debug.log; on failure
+  it deletes the suspect built artifacts plus the build cache and
+  rebuilds once; if still failing, the failed screen shows the last
+  error line. Manager output is now captured into the install log
+  (exit code preserved), so the log tail shows the real traceback.
+  Manager start failure also writes its error lines to the log and
+  the screen detail.
+- Reboot button dead on both screens, tapping and holding: the
+  diagnostics screen read get_mouse_position() +
+  is_mouse_button_pressed(0) at 20 frames per second. The main
+  interface instead polls get_touch_position(slot) +
+  is_mouse_button_down(slot) for slots 0 and 1. On these touch
+  screens the mouse position does not follow the finger and the
+  one-frame pressed edge is missed, so no tap ever registered.
+  Fix: same touch reading as the main interface, 60 frames per
+  second, larger button with finger padding, pressed state shown
+  amber, touch dot drawn, tap and every reboot attempt logged,
+  several reboot commands tried in turn, plain failure text if all
+  fail. Button rectangle is one shared definition in diag_state.py
+  (drawn = tested), hit-tested at 2160x1080 and 536x240.
+- Next steps for agents: (1) device reinstall of the new preapone
+  head, photograph wherever it stops - the screen must now show the
+  actual error line if the manager still fails; (2) if the import
+  probe rebuild fixes it, confirm which artifact was stale from the
+  log; (3) verify Reboot tap on both screens; (4) parked checks,
+  then set-40-while-going-35 readback proof. Following never
+  brakes; brake pedal alone may not stop steering.
