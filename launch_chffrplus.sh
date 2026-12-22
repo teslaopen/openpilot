@@ -8,6 +8,7 @@ source "$DIR/launch_env.sh"
 # Disable with TESLAOPEN_INSTALL_DEBUG=0. Log: /data/install-debug.log
 install_step() {
   echo "[$(date +%H:%M:%S)] $*"
+  [ -f /data/install-debug.log ] && [ "$(wc -c < /data/install-debug.log 2>/dev/null || echo 0)" -gt 1048576 ] && mv /data/install-debug.log /data/install-debug.log.1 2>/dev/null
   [ "${TESLAOPEN_INSTALL_DEBUG:-1}" != "0" ] && echo "[$(date +%H:%M:%S)] $*" >> /data/install-debug.log 2>/dev/null
   return 0
 }

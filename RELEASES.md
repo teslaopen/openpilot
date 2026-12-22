@@ -1,5 +1,7 @@
-Version 0.11.1 (2026-04-08)
+Version 0.11.1 (2026-12-21)
 ========================
+* No-pedal following fix: cars without a pedal box no longer get a false "pedal not calibrated" block; comma adjusts cruise set speed and slows with regen, no throttle control
+* Installer debug logging: install/build shows each step instead of only a slider; log at /data/install-debug.log, TESLAOPEN_INSTALL_DEBUG=0 disables
 * Fix Steering settings crash on 3X (Driving feel stepper) and add Follow/Driving feel to comma 4 Steering; publish openpilot 1.0 port status docs
 * Pre-AP steering (EPAS) setup now waits for the car to wake up and says what it is waiting for, instead of stopping right away
 * Pre-AP Driving feel settings: lane position (left/right up to 60 cm), following gap, acceleration and braking feel; defaults unchanged, applies live
