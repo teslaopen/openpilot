@@ -150,7 +150,7 @@ class NAPConf:
   def _put_param_bool(self, param_key, json_key, value):
     if _PARAMS_AVAILABLE:
       try:
-        _params.put_bool_nonblocking(param_key, bool(value))
+        _params.put_bool(param_key, bool(value))
       except Exception as exc:
         self._params_unavailable(param_key, exc)
     self._put(json_key, bool(value))

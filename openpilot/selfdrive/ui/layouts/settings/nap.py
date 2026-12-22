@@ -193,7 +193,7 @@ class NAPLayout(Widget):
       value=clamp_lane_offset_cm(self._params.get(PARAM_LANE_OFFSET_CM, return_default=True)),
       min_value=LANE_OFFSET_MIN_CM, max_value=LANE_OFFSET_MAX_CM, step=LANE_OFFSET_STEP_CM,
       label_fn=lane_offset_label,
-      callback=lambda v: self._params.put_nonblocking(PARAM_LANE_OFFSET_CM, v),
+      callback=lambda v: self._params.put(PARAM_LANE_OFFSET_CM, v),
       center_width=360, lane_viz=True,
     )
     self._all_items.append(stepper_item(
@@ -208,7 +208,7 @@ class NAPLayout(Widget):
       value=clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True)),
       min_value=FOLLOW_DISTANCE_MIN, max_value=FOLLOW_DISTANCE_MAX, step=1,
       label_fn=lambda v: f"{follow_seconds(v):.1f} s",
-      callback=lambda v: self._params.put_nonblocking(PARAM_FOLLOW_DISTANCE, v),
+      callback=lambda v: self._params.put(PARAM_FOLLOW_DISTANCE, v),
       center_width=240,
     )
     self._all_items.append(stepper_item(
@@ -225,7 +225,7 @@ class NAPLayout(Widget):
       list(ACCEL_PROFILE_LABELS),
       clamp_accel_profile(self._params.get(PARAM_ACCEL_PROFILE, return_default=True)),
       button_width=210,
-      callback=lambda i: self._params.put_nonblocking(PARAM_ACCEL_PROFILE, i),
+      callback=lambda i: self._params.put(PARAM_ACCEL_PROFILE, i),
     )
     self._all_items.append(self._accel_item)
 
@@ -237,7 +237,7 @@ class NAPLayout(Widget):
       list(DECEL_PROFILE_LABELS),
       clamp_decel_profile(self._params.get(PARAM_DECEL_PROFILE, return_default=True)),
       button_width=210,
-      callback=lambda i: self._params.put_nonblocking(PARAM_DECEL_PROFILE, i),
+      callback=lambda i: self._params.put(PARAM_DECEL_PROFILE, i),
     )
     self._all_items.append(self._decel_item)
 

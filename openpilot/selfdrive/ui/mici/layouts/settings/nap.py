@@ -117,14 +117,14 @@ class NAPLayoutMici(NavScroller):
 
     lane_values = list(range(-60, 61, 10))
     lane_btn = BigMultiToggle("lane position", [lane_offset_label(v) for v in lane_values],
-                              select_callback=lambda label: self._params.put_nonblocking(
+                              select_callback=lambda label: self._params.put(
                                 PARAM_LANE_OFFSET_CM, lane_values[[lane_offset_label(v) for v in lane_values].index(label)]))
     lane_btn.set_value(lane_offset_label(clamp_lane_offset_cm(
       self._params.get(PARAM_LANE_OFFSET_CM, return_default=True))))
 
     gap_values = list(range(1, 14))  # 0.7..4.0 s
     gap_btn = BigMultiToggle("following gap", [f"{follow_seconds(v):.1f} s" for v in gap_values],
-                             select_callback=lambda label: self._params.put_nonblocking(
+                             select_callback=lambda label: self._params.put(
                                PARAM_FOLLOW_DISTANCE, gap_values[[f"{follow_seconds(v):.1f} s" for v in gap_values].index(label)]))
     gap_btn.set_value(f"{follow_seconds(clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True))):.1f} s")
 
