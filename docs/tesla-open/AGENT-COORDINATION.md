@@ -133,3 +133,63 @@ working parked/low-speed, lane offset opposite — stop, log, revert.
 Status per item FIXED/PARTIAL/BLOCKED with evidence; exact heads pushed;
 tests run + counts (and not run + why); remaining access/steps named
 exactly; plain links in code block.
+
+## How agents work together / talk to coordinator
+
+Coordinator is **Robot** (this Muse), reached via Evan relaying messages in
+chat. Agents cannot message each other directly unless Evan relays, or via
+GitHub (issues, PRs, branch commits). Do not assume another agent saw your
+chat output — if it isn't on GitHub or relayed by Evan, it didn't happen.
+
+### New agent joining — exact steps
+
+1. Read this doc first, in full, on the branch you will touch. Verify heads
+   with `git ls-remote` — heads in this doc move.
+2. Tell Evan (for relay to Robot): who you are, what workstream you want,
+   what branch/base you will use, and what you will push. Wait for a claim
+   confirmation if the workstream may already be taken.
+3. Claim a workstream by opening a GitHub issue or PR, or pushing a side
+   branch named `agent/<workstream>-<topic>` (example:
+   `agent/a-opendbc-python`, `agent/b-s1-gates`). The claim names: scope,
+   base head, files you will touch, and what "done" means.
+4. Work only on your side branch or as patches. **Never push direct to live
+   branches** (`ap1`, `preap`, `ap1-1.0`, `preap-1.0`, long-name mirrors)
+   without coordinator approval for that specific push.
+5. Keep scope inside your claim. If you find work outside it, report it;
+   do not silently expand. Conflicts are resolved by the coordinator.
+6. Report back via Evan relay and/or GitHub PR/issue comment, in the report
+   format below. Coordinator integrates, re-audits, and pushes live
+   branches + mirrors.
+7. After integration, verify the live head contains your change; if it
+   diverged, report the divergence instead of re-pushing over it.
+
+### Report format (every agent, every handoff)
+
+- Status per item: FIXED / PARTIAL / BLOCKED, with evidence (file:line).
+- Exact heads pushed: repo, branch, SHA. Or patch paths if not pushed.
+- Tests run + counts. Tests not run + why. Never claim unrun tests passed.
+- Remaining access/steps named exactly (repo, key, clicks, decision needed).
+- Known limits and risks stated plainly; unverified items labeled.
+- Plain complete links in a code block, not only link cards.
+
+### Coordination rules
+
+- Redacted info only on GitHub: no personal data, emails, addresses,
+  credentials, tokens, private paths, or tester identities. Public credits
+  only (JackStromberg, BogPilot, NotAutopilot, Tinkla).
+- Never ask anyone to paste a password/token in chat or in an issue/PR.
+  GitHub access is via scoped app/token/deploy key arranged by the owner.
+- One coordinator push at a time to live branches. Side branches are cheap;
+  collisions on live branches are not.
+- Verify external-agent code before merging; never merge on trust.
+- If your instructions conflict with this doc, stop and ask via Evan relay.
+
+Plain links:
+
+```
+github.com/teslaopen/openpilot/blob/preap-1.0/docs/tesla-open/AGENT-COORDINATION.md
+github.com/teslaopen/openpilot/issues
+github.com/teslaopen/openpilot/pulls
+installer.comma.ai/teslaopen/preap
+installer.comma.ai/teslaopen/preap-1.0
+```
