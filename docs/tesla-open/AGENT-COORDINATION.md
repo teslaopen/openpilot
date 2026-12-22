@@ -411,3 +411,17 @@ storage. Panda means the safety board.
 - Do not tell testers to reinstall until the fixed heads below are
   pushed and verified with ls-remote on both accounts, short and
   long branch names.
+
+### 2026-12-22 device build failure + diagnostics font (preapone)
+- Device photo: build died in panda/SConscript writing board/obj/version
+  because fresh vendored panda has no board/obj directory (not in git).
+  Fixed: makedirs board/obj before version/cert.h writes. Audit: no other
+  SConscript/SConstruct write-to-missing-directory found.
+- Diagnostics font was raylib built-in bitmap scaled huge: unreadable.
+  Now loads real Inter Bold/Regular at large base size, bilinear filter,
+  retrying every 2s until large-file download lands; system font fallback.
+  Larger high-contrast text, log lines only in space left, white Reboot
+  button with black text. Layout simulated at 2160x1080 and 536x240.
+- Elapsed/stale nonsense ("last update 1624h ago"): stale state file or
+  clock jump poisoned timestamps. State writer resets start after >1h
+  gap/future timestamps; screen clamps age; format shows days not 1624h.

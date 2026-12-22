@@ -59,7 +59,10 @@ def format_elapsed(seconds: float) -> str:
   if minutes < 60:
     return f"{minutes}m {sec:02d}s"
   hours, minutes = divmod(minutes, 60)
-  return f"{hours}h {minutes:02d}m"
+  if hours < 48:
+    return f"{hours}h {minutes:02d}m"
+  days, hours = divmod(hours, 24)
+  return f"{days}d {hours}h"
 
 
 def stale_level(age_s: float) -> str:
@@ -96,6 +99,15 @@ def write_diag_state(phase: str, step: str, percent: float | None = None,
   # Keep the original start time across updates within one boot attempt,
   # so elapsed means "since this started", not "since last step".
   started = prev.get("started_at") if prev.get("phase") != "done" else None
+  # A state file left by an earlier boot, or a clock jump (network time
+  # sync mid-install), must not poison elapsed/stale: if the previous
+  # update is over an hour old or timestamps are in the future, this is
+  # a new attempt and the clock starts now.
+  prev_updated = prev.get("updated_at")
+  if not isinstance(prev_updated, (int, float)) or now - prev_updated > 3600 or prev_updated > now + 60:
+    started = None
+  if isinstance(started, (int, float)) and (started > now + 60 or now - started > 86400):
+    started = None
   state = {
     "phase": phase,
     "step": step,
