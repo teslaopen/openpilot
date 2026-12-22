@@ -49,7 +49,11 @@ function agnos_init {
     AGNOS_PY="$DIR/openpilot/common/hardware/comma/agnos.py"
     MANIFEST="$DIR/openpilot/system/hardware/comma/agnos.json"
     install_step "launch: AGNOS update needed $CURRENT_AGNOS -> $AGNOS_VERSION"
-    if "$AGNOS_PY" --verify "$MANIFEST"; then
+    # Bound staged-reboot: if verify keeps succeeding after reboot, do not
+    # loop forever on "Finishing install...". One reboot per version pair.
+    REBOOT_MARK="/data/.agnos_staged_reboot_${CURRENT_AGNOS}_to_${AGNOS_VERSION}"
+    if "$AGNOS_PY" --verify "$MANIFEST" && [ ! -f "$REBOOT_MARK" ]; then
+      touch "$REBOOT_MARK" 2>/dev/null
       install_step "launch: AGNOS already staged, rebooting to apply"
       sudo reboot
     fi
