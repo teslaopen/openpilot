@@ -1,5 +1,6 @@
 Version 1.0 teslaopen AP1 (unreleased)
 ========================
+* Software settings, both screens: "Check for updates" is always shown (disabled while the car is on, with the car-off download warning), its state says checking / update available / up to date / failed in plain words, and the full software branch name is shown without being cut off; picking a branch checks that branch right away
 * Tesla Model S HW1 (AP1) support on openpilot 1.0, thanks to JackStromberg's opendbc port
 * Default: Tesla cruise controls speed, openpilot only steers; openpilot Speed Control (gas + brake) is opt-in and off by default
 * Driving feel options: lane position (cm), following gap (s), acceleration/braking profiles; defaults are stock

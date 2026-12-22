@@ -50,34 +50,53 @@ class SoftwareInfoLayoutMici(InfoLayoutMici):
 
 
 class CheckUpdateButton(BigButton):
+  """Always shown. The title stays "check for updates" and the line under
+  it says, in plain words, what is happening: checking, an update is
+  available, up to date, or the check failed. While the car is on the
+  button is disabled and that line says downloads only happen while the
+  car is off.
+  """
   UPDATER_PROC = "openpilot.system.updated.updated"
   CHECK_FOR_UPDATE = "SIGUSR1"
   DOWNLOAD_UPDATE = "SIGHUP"
 
+  # Updater internal states, in plain words
+  STATE_TEXT = {
+    "checking...": "checking...",
+    "downloading...": "downloading update...",
+    "finalizing update...": "finishing update...",
+  }
+
   def __init__(self):
     self._txt_update_icon = gui_app.texture("icons_mici/settings/device/update.png", 64, 75)
     self._txt_up_to_date_icon = gui_app.texture("icons_mici/settings/device/up_to_date.png", 64, 64)
-    super().__init__("check for update", "", self._txt_update_icon)
+    super().__init__("check for updates", "", self._txt_update_icon)
+    self._sub_label.set_font_size(30)
 
     self._waiting_for_updater_t: float | None = None
-    self._hide_value_t: float | None = None
     self._state: UpdaterState = UpdaterState.IDLE
+    self._updater_timed_out = False
+    self._waiting_snapshot: tuple | None = None
 
-    ui_state.add_offroad_transition_callback(self.offroad_transition)
-
-  def offroad_transition(self):
-    if ui_state.is_offroad():
-      self.set_enabled(True)
+  def _get_label_font_size(self):
+    # Smaller than usual so the title and the state line both fit
+    return 38
 
   def _handle_mouse_release(self, mouse_pos: MousePos):
     super()._handle_mouse_release(mouse_pos)
 
     if not system_time_valid():
-      dlg = BigDialog("", tr("Please connect to Wi-Fi to update."))
+      dlg = BigDialog("", tr("Connect to Wi-Fi, then check again."))
       gui_app.push_widget(dlg)
       return
 
-    self._signal_updater(self.DOWNLOAD_UPDATE if self.get_value() == "download update" else self.CHECK_FOR_UPDATE)
+    # Download only when an update is known to be available and the last
+    # check did not fail; otherwise check again.
+    failed_count = ui_state.params.get("UpdateFailedCount") or 0
+    if ui_state.params.get_bool("UpdaterFetchAvailable") and int(failed_count) == 0 and not self._updater_timed_out:
+      self._signal_updater(self.DOWNLOAD_UPDATE)
+    else:
+      self._signal_updater(self.CHECK_FOR_UPDATE)
 
   def check_for_update(self):
     self._signal_updater(self.CHECK_FOR_UPDATE)
@@ -85,8 +104,10 @@ class CheckUpdateButton(BigButton):
   def _signal_updater(self, sig: str):
     self.set_enabled(False)
     self._state = UpdaterState.WAITING_FOR_UPDATER
-    self._hide_value_t = None
-    self.set_value("")
+    self._updater_timed_out = False
+    self._waiting_for_updater_t = None
+    self._waiting_snapshot = self._updater_snapshot()
+    self.set_value("downloading update..." if sig == self.DOWNLOAD_UPDATE else "checking...")
     self.set_icon(self._txt_update_icon)
 
     def run():
@@ -94,28 +115,42 @@ class CheckUpdateButton(BigButton):
 
     threading.Thread(target=run, daemon=True).start()
 
-  def set_value(self, value: str):
-    super().set_value(value)
-    if value:
-      self.set_text("")
-    else:
-      self.set_text("check for update")
+  def _updater_snapshot(self) -> tuple:
+    # Changes when a check/download finishes, even if it finished before
+    # we ever saw the updater leave "idle".
+    return (str(ui_state.params.get("LastUpdateTime")),
+            str(ui_state.params.get("UpdateFailedCount")),
+            ui_state.params.get_bool("UpdaterFetchAvailable"))
+
+  def _set_state_text(self, text: str):
+    if self.get_value() != text:
+      self.set_value(text)
 
   def _update_state(self):
     super()._update_state()
 
     if ui_state.started:
+      # Still visible while the car is on, just not tappable, with the
+      # reason on the button itself.
+      self.set_rotate_icon(False)
       self.set_enabled(False)
+      self._state = UpdaterState.IDLE
+      self._updater_timed_out = False
+      self._set_state_text("downloads only\nwhile the car is off")
       return
 
     updater_state = ui_state.params.get("UpdaterState") or ""
     failed_count = ui_state.params.get("UpdateFailedCount") or 0
-    failed = int(failed_count) > 0
+    failed = int(failed_count) > 0 or self._updater_timed_out
 
     if self._state == UpdaterState.WAITING_FOR_UPDATER:
+      self.set_enabled(False)
       self.set_rotate_icon(True)
       if updater_state != "idle":
         self._state = UpdaterState.UPDATER_RESPONDING
+        self._set_state_text(self.STATE_TEXT.get(updater_state, updater_state))
+      elif self._waiting_snapshot is not None and self._updater_snapshot() != self._waiting_snapshot:
+        self._state = UpdaterState.IDLE
 
       # Recover from updater not responding (time invalid shortly after boot)
       if self._waiting_for_updater_t is None:
@@ -123,45 +158,34 @@ class CheckUpdateButton(BigButton):
 
       if self._waiting_for_updater_t is not None and rl.get_time() - self._waiting_for_updater_t > UPDATER_TIMEOUT:
         self.set_rotate_icon(False)
-        self.set_value("updater failed\nto respond")
         self._state = UpdaterState.IDLE
-        self._hide_value_t = rl.get_time()
+        self._updater_timed_out = True
 
     elif self._state == UpdaterState.UPDATER_RESPONDING:
+      self.set_enabled(False)
       if updater_state == "idle":
         self.set_rotate_icon(False)
         self._state = UpdaterState.IDLE
-        self._hide_value_t = rl.get_time()
       else:
-        if self.get_value() != updater_state:
-          self.set_value(updater_state)
+        self.set_rotate_icon(True)
+        self._set_state_text(self.STATE_TEXT.get(updater_state, updater_state))
 
-    elif self._state == UpdaterState.IDLE:
+    if self._state == UpdaterState.IDLE:
+      failed = failed or self._updater_timed_out
       self.set_rotate_icon(False)
+      self.set_enabled(True)
       if failed:
-        self.set_enabled(True)  # allow retry when failure came from updater param
-        if self.get_value() != "failed to update":
-          self.set_value("failed to update")
-
+        self.set_icon(self._txt_update_icon)
+        self._set_state_text("failed, tap to try again")
       elif ui_state.params.get_bool("UpdaterFetchAvailable"):
-        self.set_enabled(True)
-        if self.get_value() != "download update":
-          self.set_value("download update")
-
-      elif self._hide_value_t is not None:
-        self.set_enabled(True)
-        if self.get_value() == "checking...":
-          self.set_value("up to date")
-          self.set_icon(self._txt_up_to_date_icon)
-
-        # Hide previous text after short amount of time (up to date or failed)
-        if rl.get_time() - self._hide_value_t > 3.0:
-          self._hide_value_t = None
-          self.set_value("")
-          self.set_icon(self._txt_update_icon)
+        self.set_icon(self._txt_update_icon)
+        self._set_state_text("update available,\ntap to download")
+      elif ui_state.params.get("LastUpdateTime"):
+        self.set_icon(self._txt_up_to_date_icon)
+        self._set_state_text("up to date")
       else:
-        if self.get_value() != "":
-          self.set_value("")
+        self.set_icon(self._txt_update_icon)
+        self._set_state_text("not checked yet")
 
     if self._state != UpdaterState.WAITING_FOR_UPDATER:
       self._waiting_for_updater_t = None
@@ -169,8 +193,13 @@ class CheckUpdateButton(BigButton):
 
 class InstallUpdateButton(BigButton):
   def __init__(self):
-    super().__init__("install now", "", gui_app.texture("icons_mici/settings/device/reboot.png", 64, 70))
+    super().__init__("install update", "", gui_app.texture("icons_mici/settings/device/reboot.png", 64, 70),
+                     description="Restart to install the downloaded update.")
+    self._sub_label.set_font_size(28)
     self.set_visible(lambda: ui_state.is_offroad() and ui_state.params.get_bool("UpdateAvailable"))
+
+  def _get_label_font_size(self):
+    return 38
 
   def _update_state(self):
     super()._update_state()
@@ -218,8 +247,10 @@ class BranchSelectPage(NavScroller):
 
 class TargetBranchButton(BigButton):
   def __init__(self, check_update_btn: CheckUpdateButton):
-    super().__init__("target branch", ui_state.params.get("UpdaterTargetBranch") or "",
-                     description="Select the software branch to download on the next update check.")
+    super().__init__("branch", ui_state.params.get("UpdaterTargetBranch") or "",
+                     description="Pick the software branch to download. Picking one checks for "
+                                 "updates on that branch right away, so switching branches "
+                                 "needs no uninstall or reinstall.")
     self._check_update_btn = check_update_btn
     self.set_click_callback(self._on_click)
     self.set_visible(not ui_state.params.get_bool("IsTestedBranch"))
@@ -231,10 +262,12 @@ class TargetBranchButton(BigButton):
     target = ui_state.params.get("UpdaterTargetBranch") or ""
     if self.get_value() != target:
       self.set_value(target)
+    # Shrink long branch names so the full name fits instead of being cut off
+    self._sub_label.set_font_size(36 if len(target) <= 20 else 30 if len(target) <= 28 else 26)
 
   def _on_click(self):
     if not ui_state.params.get("UpdaterAvailableBranches"):
-      gui_app.push_widget(BigDialog("", tr("Failed to get available branches. Ensure you're connected to the internet and try again.")))
+      gui_app.push_widget(BigDialog("", tr("Could not get the list of branches. Connect to the internet and try again.")))
       return
     gui_app.push_widget(BranchSelectPage(self._on_select))
 
