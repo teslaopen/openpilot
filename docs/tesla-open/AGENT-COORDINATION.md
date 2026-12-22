@@ -425,3 +425,18 @@ storage. Panda means the safety board.
 - Elapsed/stale nonsense ("last update 1624h ago"): stale state file or
   clock jump poisoned timestamps. State writer resets start after >1h
   gap/future timestamps; screen clamps age; format shows days not 1624h.
+
+### 2026-12-22 device build failure: tinygrad examples package
+- Device photo (new diagnostics font readable): build died with
+  ModuleNotFoundError: No module named 'examples.openpilot' in
+  tinygrad_repo/examples/openpilot/compile_warp.py.
+- Cause: trimmed vendoring kept examples/openpilot/*.py but dropped
+  examples/__init__.py. Without it, our examples folder is only a
+  namespace package, and any regular 'examples' package installed on
+  the device shadows it, even with tinygrad_repo first on PYTHONPATH.
+- Fix: restore examples/__init__.py and add examples/openpilot/__init__.py
+  on all branches. Audit of other vendored libraries: no other folder
+  imported as a package in the build is missing its package marker.
+- Machine-learning package note: tinygrad itself is vendored in-tree;
+  nothing about it is skipped at install. The big driving model file
+  is skipped on known devices only because the small model is used.
