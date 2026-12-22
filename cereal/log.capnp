@@ -115,7 +115,7 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     selfdriveInitializing @77;
     usbError @78;
     cruiseMismatch @79;
-    laneOffsetUnavailable @115;
+    laneOffsetUnavailable @106;
     canBusMissing @80;
     selfdrivedLagging @81;
     resumeBlocked @82;
@@ -876,7 +876,7 @@ struct ControlsState @0x97ff69c53601abf1 {
   curvature @37 :Float32;  # path curvature from vehicle model
   desiredCurvature @61 :Float32;  # lag adjusted curvatures used by lateral controllers
   forceDecel @51 :Bool;
-  laneOffsetUnavailable @66 :Bool;  # lane position preference failed; aiming for lane centre
+  laneOffsetUnavailable @67 :Bool;  # lane position preference failed; aiming for lane centre
 
   lateralControlState :union {
     pidState @53 :LateralPIDState;
