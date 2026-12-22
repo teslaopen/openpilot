@@ -40,8 +40,8 @@ class NAPParamKeys:
 DEFAULTS = {
   NAPParamKeys.ADAPTIVE_ACCEL: True,
   NAPParamKeys.PEDAL_ENABLED: False,
-  NAPParamKeys.FOLLOW_DISTANCE: 4,
-  NAPParamKeys.FOLLOW_LEAD_ENABLED: False,
+  NAPParamKeys.FOLLOW_DISTANCE: 13,  # 4.0 s
+  NAPParamKeys.FOLLOW_LEAD_ENABLED: True,
   NAPParamKeys.PEDAL_PROFILE: 4,
   NAPParamKeys.PEDAL_CAN_BUS: 2,
   NAPParamKeys.PEDAL_CALIB_DONE: False,

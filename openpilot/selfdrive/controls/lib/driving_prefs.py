@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Pure, dependency-free logic for the "Driving feel" preferences.
 
-Defaults reproduce current behaviour exactly:
-  follow distance 5 (= 1.5 s), accel profile Standard, decel profile
-  Standard, lane offset 0 cm.
+Defaults: follow distance 13 (= 4.0 s), accel profile Standard, decel
+profile Standard, lane offset 0 cm.
 
 Everything here is a pure function of the raw param values so it can be
 unit-tested off-car (selfdrive/controls/tests/test_driving_prefs.py) and
@@ -29,8 +28,8 @@ PARAM_ACCEL_PROFILE = "DrivingAccelProfile"
 PARAM_DECEL_PROFILE = "DrivingDecelProfile"
 PARAM_LANE_OFFSET_CM = "DrivingLaneOffsetCm"
 
-# Defaults = current behaviour
-DEFAULT_FOLLOW_DISTANCE = 5
+# Defaults = previous behaviour, except following distance (tester request 2026-12-22)
+DEFAULT_FOLLOW_DISTANCE = 13  # 4.0 s
 DEFAULT_ACCEL_PROFILE = 1   # Standard
 DEFAULT_DECEL_PROFILE = 1   # Standard
 DEFAULT_LANE_OFFSET_CM = 0

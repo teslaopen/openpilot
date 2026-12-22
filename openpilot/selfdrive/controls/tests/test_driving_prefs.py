@@ -22,9 +22,9 @@ class TestClamping(unittest.TestCase):
     self.assertEqual(dp.clamp_follow_distance(7), 7)
     self.assertEqual(dp.clamp_follow_distance(0), 1)
     self.assertEqual(dp.clamp_follow_distance(99), 13)
-    self.assertEqual(dp.clamp_follow_distance(None), 5)      # default
-    self.assertEqual(dp.clamp_follow_distance("junk"), 5)
-    self.assertEqual(dp.clamp_follow_distance(float("nan")), 5)
+    self.assertEqual(dp.clamp_follow_distance(None), 13)      # default
+    self.assertEqual(dp.clamp_follow_distance("junk"), 13)
+    self.assertEqual(dp.clamp_follow_distance(float("nan")), 13)
 
   def test_profiles(self):
     for clamp in (dp.clamp_accel_profile, dp.clamp_decel_profile):
@@ -53,7 +53,7 @@ class TestFollowSeconds(unittest.TestCase):
     expected = [0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 1.9, 2.2, 2.5, 2.8, 3.1, 3.5, 4.0]
     for step, seconds in enumerate(expected, start=1):
       self.assertAlmostEqual(dp.follow_seconds(step), seconds)
-    self.assertAlmostEqual(dp.follow_seconds(dp.DEFAULT_FOLLOW_DISTANCE), 1.5)
+    self.assertAlmostEqual(dp.follow_seconds(dp.DEFAULT_FOLLOW_DISTANCE), 4.0)
 
 
 class TestDefaultsExact(unittest.TestCase):

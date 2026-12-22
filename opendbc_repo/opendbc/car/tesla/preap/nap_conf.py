@@ -32,7 +32,7 @@ DEFAULT_CONFIG = {
   'pedal_calib_max': 99.6,
   'pedal_calib_zero': 0.0,
   'pedal_calib_factor': 1.0,
-  'follow_lead_enabled': False,
+  'follow_lead_enabled': True,
   'radar_enabled': False,
   'radar_behind_nosecone': False,
   'radar_offset': 0.0,
