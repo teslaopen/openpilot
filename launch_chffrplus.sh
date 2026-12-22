@@ -22,6 +22,12 @@ start_diag_screen() {
     return 0
   fi
   (cd "$DIR/openpilot/system/ui" && PYTHONPATH="$DIR" nohup ./diag.py >>/data/diag-screen.log 2>&1 & echo $! >/data/diag-screen.pid)
+  sleep 1
+  if ! kill -0 "$(cat /data/diag-screen.pid 2>/dev/null)" 2>/dev/null; then
+    echo "[$(date +%H:%M:%S)] diagnostics screen died; last log lines:" >> /data/install-debug.log 2>/dev/null
+    tail -20 /data/diag-screen.log >> /data/install-debug.log 2>/dev/null
+    rm -f /data/diag-screen.pid
+  fi
 }
 install_step() {
   echo "[$(date +%H:%M:%S)] $*"

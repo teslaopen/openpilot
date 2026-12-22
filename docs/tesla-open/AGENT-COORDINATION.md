@@ -360,9 +360,11 @@ github.com/teslaopen/openpilot
   Claude findings before acting; no separate Claude side branch was live.
 - Evan: 3X passed installer, showed installing, then stuck on boot logo.
   Diagnostics screen starts before large-file fonts are guaranteed present;
-  placeholder fonts could make it fail silently behind logo. Fix: user
-  interface font loading falls back to built-in font for placeholder/small
-  font files, diagnostics process id/log are recorded. Plain words:
+  placeholder fonts and full user-interface imports could make it fail
+  silently behind logo before build. Fix: diagnostics screen is now
+  minimal (raylib + state file + standard library only, built-in font),
+  font loading falls back for placeholders, dead diagnostics log is copied
+  into install log. Plain words:
   LFS means large-file storage; AGNOS means device operating system.
 - Next proof: fresh install preapone on 3X and comma 4; photograph any
   plain error/diagnostics screen instead of silent logo.
