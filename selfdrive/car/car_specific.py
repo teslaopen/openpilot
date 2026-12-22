@@ -100,11 +100,12 @@ class CarSpecificEvents:
           if getattr(CS, 'teslaCCNotArmed', False):
             events.add(EventName.teslaCCNotArmed)
         else:
-          # Pedal mode: refuse to engage until the Comma Pedal is calibrated.
-          # Without calibration, INTERCEPTOR_GAS values sit near the press
-          # threshold and produce gasPressedOverride chatter that blocks engage.
+          # openpilot longitudinal here is either pedal mode or no-pedal
+          # stalk cruise-tap following (regen via stock cruise set-speed).
+          # Only pedal mode needs pedal calibration; stalk following has
+          # no pedal to calibrate and must never be blocked by it.
           from opendbc.car.tesla.preap.nap_conf import nap_conf
-          if not nap_conf.pedal_calibrated:
+          if nap_conf.use_pedal and not nap_conf.pedal_calibrated:
             events.add(EventName.pedalNotCalibrated)
 
     return events

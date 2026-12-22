@@ -184,7 +184,7 @@ def next_setup_step(s: SetupSnapshot) -> SetupStep:
     return SetupStep("pedal_park", "Stop in Park", "The next setup choices start with the car stopped in Park.", 3)
   if s.pedal_choice not in (PEDAL_NONE, PEDAL_INSTALLED):
     return SetupStep("pedal_choice", "Do you have a comma pedal?",
-                     "Speed is separate from steering. Most people have no pedal box and use Tesla cruise. A pedal box only works gas and regen, not brakes.", 3,
+                     "Speed is separate from steering. Most people have no pedal box — comma adjusts Tesla cruise and slows with regen, no throttle control. A pedal box only works gas and regen, not brakes.", 3,
                      "No pedal", "choose_no_pedal", "I have a pedal", "choose_pedal")
   if s.pedal_choice == PEDAL_NONE and s.follow_choice not in ("follow", "hold"):
     return SetupStep("follow_choice", "Follow the car in front?",
