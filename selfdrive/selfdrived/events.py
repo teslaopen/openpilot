@@ -447,7 +447,25 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
   },
 
   EventName.cruiseMismatch: {
-    #ET.PERMANENT: ImmediateDisableAlert("openpilot failed to cancel cruise"),
+    # The car still thinks cruise is engaged but openpilot is not steering
+    # (for example after the steering process restarted). Say so plainly,
+    # once, and tell the driver how to re-engage: push cancel first so the
+    # next stalk pull is a fresh engage.
+    ET.PERMANENT: Alert(
+      "Not steering",
+      "Push cancel, then pull stalk to re-engage",
+      AlertStatus.userPrompt, AlertSize.mid,
+      Priority.HIGH, VisualAlert.steerRequired, AudibleAlert.prompt, 4.),
+  },
+
+  EventName.laneOffsetUnavailable: {
+    # One-time warning that the lane position preference failed and the
+    # car is aiming for the centre of the lane instead.
+    ET.PERMANENT: Alert(
+      "Lane position setting is off",
+      "Car will aim for the centre of the lane",
+      AlertStatus.normal, AlertSize.mid,
+      Priority.MID, VisualAlert.none, AudibleAlert.prompt, 4.),
   },
 
   # openpilot doesn't recognize the car. This switches openpilot into a

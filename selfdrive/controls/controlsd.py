@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import math
+import time
 from numbers import Number
 
 from cereal import car, log
@@ -12,7 +13,7 @@ from openpilot.common.swaglog import cloudlog
 from opendbc.car.car_helpers import interfaces
 from opendbc.car.vehicle_model import VehicleModel
 from openpilot.selfdrive.controls.lib.drive_helpers import clip_curvature
-from openpilot.selfdrive.controls.lib.driving_prefs import clamp_lane_offset_cm
+from openpilot.selfdrive.controls.lib.driving_prefs import FailureLogLimiter, clamp_lane_offset_cm
 from openpilot.selfdrive.controls.lib.lateral_offset import LateralOffsetCorrector, inputs_from_model
 from openpilot.selfdrive.controls.lib.latcontrol import LatControl
 from openpilot.selfdrive.controls.lib.latcontrol_pid import LatControlPID
@@ -49,8 +50,17 @@ class Controls:
     # Lane position preference: pref 0 = exactly zero correction
     # (centering_at_zero=False), so this is inert until opted in.
     self._lat_offset = LateralOffsetCorrector(centering_at_zero=False)
-    self._lane_offset_cm = clamp_lane_offset_cm(self.params.get("DrivingLaneOffsetCm", return_default=True))
+    self._lane_offset_cm = 0
+    self._lane_offset_failed = False
+    self._lane_offset_param_failed = False
+    self._lane_offset_log_limiter = FailureLogLimiter()
     self._frame = 0
+    # The first settings read is guarded like the live reads below: a
+    # settings failure must never stop the steering process starting.
+    try:
+      self._lane_offset_cm = clamp_lane_offset_cm(self.params.get("DrivingLaneOffsetCm", return_default=True))
+    except Exception:
+      self._note_lane_offset_failure(param_read=True)
 
     self.pose_calibrator = PoseCalibrator()
     self.calibrated_pose: Pose | None = None
@@ -64,6 +74,23 @@ class Controls:
       self.LaC = LatControlPID(self.CP, self.CI, DT_CTRL)
     elif self.CP.lateralTuning.which() == 'torque':
       self.LaC = LatControlTorque(self.CP, self.CI, DT_CTRL)
+
+  def _note_lane_offset_failure(self, alert=True, param_read=False):
+    # A lane position failure must never stop the steering process, flood
+    # the log, or silently leave the driver thinking the preference is
+    # still on: log the first failure and then at most once every
+    # 10 seconds, and flag it so the driver gets a one-time warning that
+    # the setting is off and the car aims for the lane centre.
+    if alert:
+      self._lane_offset_failed = True
+    if param_read:
+      self._lane_offset_param_failed = True
+    if self._lane_offset_log_limiter.should_log(time.monotonic()):
+      cloudlog.exception("lane position preference failed; it is off and the car will aim for the centre of the lane")
+
+  def _note_lane_offset_ok(self):
+    self._lane_offset_failed = False
+    self._lane_offset_log_limiter.reset()
 
   def update(self):
     self.sm.update(15)
@@ -129,9 +156,15 @@ class Controls:
     # total. Only applied while latActive; the corrector still updates
     # while inactive so its authority decays instead of resuming stale.
     self._frame += 1
-    if self._frame % 100 == 0:  # ~1 s at DT_CTRL, live-editable
-      self._lane_offset_cm = clamp_lane_offset_cm(self.params.get("DrivingLaneOffsetCm", return_default=True))
+    _param_read = False
     try:
+      # The settings read is inside the guard: if it fails, the preference
+      # turns off with a one-time driver warning instead of stopping the
+      # steering process (Process Not Running).
+      if self._frame % 100 == 0:  # ~1 s at DT_CTRL, live-editable
+        _param_read = True
+        self._lane_offset_cm = clamp_lane_offset_cm(self.params.get("DrivingLaneOffsetCm", return_default=True))
+        self._lane_offset_param_failed = False
       lat_inputs = inputs_from_model(model_v2, CS, self._lane_offset_cm, CC.latActive, dt=DT_CTRL)
       if lat_inputs is None:
         self._lat_offset.reset()
@@ -139,9 +172,9 @@ class Controls:
         delta_curvature = self._lat_offset.update(lat_inputs).delta_curvature
         if CC.latActive and math.isfinite(delta_curvature):
           new_desired_curvature += delta_curvature
+      self._note_lane_offset_ok()
     except Exception:
-      # Lane-position preference must never kill controlsd (Process Not Running).
-      cloudlog.exception("lane offset preference failed; applying zero correction")
+      self._note_lane_offset_failure(alert=_param_read or self._lane_offset_cm != 0, param_read=_param_read)
       self._lat_offset.reset()
     self.desired_curvature, curvature_limited = clip_curvature(CS.vEgo, self.desired_curvature, new_desired_curvature, lp.roll)
     lat_delay = self.sm["liveDelay"].lateralDelay + LAT_SMOOTH_SECONDS
@@ -209,6 +242,7 @@ class Controls:
     cs = dat.controlsState
 
     cs.curvature = self.curvature
+    cs.laneOffsetUnavailable = bool(self._lane_offset_failed or self._lane_offset_param_failed)
     cs.longitudinalPlanMonoTime = self.sm.logMonoTime['longitudinalPlan']
     cs.lateralPlanMonoTime = self.sm.logMonoTime['modelV2']
     cs.desiredCurvature = self.desired_curvature

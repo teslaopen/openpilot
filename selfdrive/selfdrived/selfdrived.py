@@ -17,6 +17,7 @@ from openpilot.common.gps import get_gps_location_service
 from openpilot.selfdrive.car.car_specific import CarSpecificEvents
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
 from openpilot.selfdrive.selfdrived.events import Events, ET
+from openpilot.selfdrive.controls.lib.driving_prefs import OneTimeAlert
 from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
 from openpilot.selfdrive.selfdrived.state import StateMachine
 from openpilot.selfdrive.selfdrived.alertmanager import AlertManager, set_offroad_alert
@@ -110,6 +111,8 @@ class SelfdriveD:
     self.active = False
     self.mismatch_counter = 0
     self.cruise_mismatch_counter = 0
+    self._reengage_alert = OneTimeAlert()
+    self._lane_off_alert = OneTimeAlert()
     self.last_steering_pressed_frame = 0
     self.distance_traveled = 0
     self.last_functional_fan_frame = 0
@@ -391,17 +394,32 @@ class SelfdriveD:
     if any((self.sm.frame - self.sm.recv_frame[s])*DT_CTRL > 10. for s in self.sensor_packets):
       self.events.add(EventName.sensorDataInvalid)
 
+    # One-time warning if the lane position preference failed in the
+    # steering process and the car is aiming for the lane centre instead.
+    if self._lane_off_alert.update(bool(getattr(self.sm['controlsState'], 'laneOffsetUnavailable', False))):
+      self.events.add(EventName.laneOffsetUnavailable)
+
     if not REPLAY:
-      # Check for mismatch between openpilot and car's PCM.
-      # Pre-AP Tesla manages cruiseState.enabled via software FSM (not hardware PCM),
-      # so treat it the same as pcmCruise for this check.
+      # Check for mismatch between openpilot and the car's powertrain
+      # control module (PCM, the car's cruise computer). Pre-Autopilot
+      # Tesla manages cruiseState.enabled in software, so treat that the
+      # same as car cruise for this check.
       preap_sw_cruise = (self.CP.brand == "tesla" and self.CP.carFingerprint == "TESLA_MODEL_S_PREAP"
                          and self.CP.openpilotLongitudinalControl and not self.CP.pcmCruise)
       effective_pcm_cruise = self.CP.pcmCruise or preap_sw_cruise
+      disabled_but_engaged = CS.cruiseState.enabled and not self.enabled
       cruise_mismatch = CS.cruiseState.enabled and (not self.enabled or not effective_pcm_cruise)
       self.cruise_mismatch_counter = self.cruise_mismatch_counter + 1 if cruise_mismatch else 0
-      if self.cruise_mismatch_counter > int(6. / DT_CTRL):
+      # If the car still thinks cruise is engaged for over a second while
+      # openpilot is not steering (for example the steering process
+      # restarted), warn once in plain words and reset the engagement
+      # tracking below, so pushing cancel and then pulling the stalk is a
+      # fresh engage instead of a pull the car ignores as already on.
+      if self._reengage_alert.update(disabled_but_engaged and self.cruise_mismatch_counter > int(1. / DT_CTRL)):
         self.events.add(EventName.cruiseMismatch)
+        self.cruise_mismatch_counter = 0
+        self.mismatch_counter = 0
+        self.prev_pedal_long_active = False
 
     # Send a "steering required alert" if saturation count has reached the limit
     if CS.steeringPressed:
