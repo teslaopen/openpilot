@@ -359,6 +359,56 @@ class TestTeslaPreapUpwardBound(common.SafetyTestBase):
     self.safety.set_timer(2_000_000)
     self.assertTrue(self._spoof(16))    # 65 -> 66 now within max
 
+  def test_host_cancel_repeats_cannot_mask_driver_cancel(self):
+    # A host that sends CANCEL every 100 ms opens the echo window at most
+    # once per second, so a driver holding cancel exits within ~1 s.
+    self._engage_at(65)
+    t = 1_300_000
+    for i in range(30):
+      self.safety.set_timer(t)
+      self.assertTrue(self._tx(msg(0x45, 0, [1] + [0] * 7)))  # CANCEL TX still allowed
+      self.safety.set_timer(t + 50_000)
+      self._rx(stalk_msg(1, (3 + i) % 16))
+      if not self.safety.get_controls_allowed():
+        break
+      t += 100_000
+    self.assertFalse(self.safety.get_controls_allowed())
+    self.assertLess(t, 2_400_000)
+
+  def test_lagging_readback_blocks_second_up_step(self):
+    self._engage_at(65)
+    self._di_state(64)
+    self.safety.set_timer(1_300_000)
+    self.assertTrue(self._spoof(16))    # 64 -> 65
+    self.safety.set_timer(1_510_000)    # readback still 64 (lag)
+    self.assertFalse(self._spoof(16))   # would overshoot to 66
+    self._di_state(65)
+    self.safety.set_timer(1_800_000)
+    self.assertFalse(self._spoof(16))   # at max
+
+  def test_driver_held_down_lowers_max_to_readback(self):
+    self._engage_at(65)
+    t = 1_300_000
+    for i in range(20):  # driver holds DN_1ST; DI walks set speed down
+      self.safety.set_timer(t)
+      self._rx(stalk_msg(32, (3 + i) % 16))
+      t += 100_000
+    self._rx(stalk_msg(0, 7))
+    self._di_state(55)
+    t += 250_000
+    self.safety.set_timer(t)
+    self.assertFalse(self._spoof(16))   # max followed readback down to 55
+    self.assertTrue(self._spoof(32))    # down still allowed
+
+  def test_readback_never_raises_latch_after_driver_down(self):
+    self._engage_at(65)
+    self.safety.set_timer(1_300_000)
+    self._rx(stalk_msg(32, 3))
+    self._rx(stalk_msg(0, 4))
+    self._di_state(70)  # implausible jump up: must not raise the latch
+    self.safety.set_timer(1_600_000)
+    self.assertFalse(self._spoof(16))
+
 
 class TestTeslaPreapGtw(common.SafetyTestBase):
   SAFETY_MODEL = CarParams.SafetyModel.tesla

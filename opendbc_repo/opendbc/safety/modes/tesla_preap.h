@@ -55,6 +55,9 @@ void can_set_checksum(CANPacket_t *packet);
 #define PREAP_FLAG_STALK_ACC              8U
 
 #define PREAP_SPOOF_ECHO_WINDOW_US 300000U  // echo of our own 0x45 spoof TX only
+#define PREAP_SPOOF_ECHO_REARM_US  1000000U // a host spoof may open the echo window at most once per second
+#define PREAP_UP_STEP_WAIT_US      1000000U // after an up-step, wait for readback to move (or 1 s)
+#define PREAP_DRIVER_MOVE_SYNC_US  3000000U // after a real driver down move, follow readback down for 3 s
 #define PREAP_GEAR_FRESH_US         500000U  // engage needs Drive seen within 500ms
 #define PREAP_GEAR_DRIVE            4         // DI_gear DI_GEAR_D
 #define PREAP_GEAR_INVALID          0         // DI_gear DI_GEAR_INVALID (init: unknown, not Drive)
@@ -381,6 +384,14 @@ static void tesla_preap_rx_hook(const CANPacket_t *msg) {
     safety.tesla_preap_di_cruise_set = (int)msg->data[6];
     safety.tesla_preap_speed_units_kph = (msg->data[3] & 0x80U) != 0U;
     safety.tesla_preap_di_state_seen = true;
+    // After a real driver down move (held stalk, 2nd detent), the DI may
+    // lower the set speed by more than our step count: follow readback
+    // DOWN only. Readback never raises the latch.
+    if ((safety.tesla_preap_driver_max_set >= 0) && safety.tesla_preap_driver_down_seen &&
+        (safety_get_ts_elapsed(microsecond_timer_get(), safety.tesla_preap_last_driver_down_us) < PREAP_DRIVER_MOVE_SYNC_US) &&
+        (safety.tesla_preap_di_cruise_set < safety.tesla_preap_driver_max_set)) {
+      safety.tesla_preap_driver_max_set = safety.tesla_preap_di_cruise_set;
+    }
     if (cruise_state == 3) {  // STANDSTILL
       safety.vehicle_moving = false;
     }
@@ -472,6 +483,10 @@ static void tesla_preap_rx_hook(const CANPacket_t *msg) {
           if (new_max < 0) { new_max = 0; }
           if (new_max > 200) { new_max = 200; }
           safety.tesla_preap_driver_max_set = new_max;
+          if (delta < 0) {
+            safety.tesla_preap_last_driver_down_us = now_us;
+            safety.tesla_preap_driver_down_seen = true;
+          }
         }
       }
       safety.tesla_preap_stalk_lever_prev = lever;
@@ -552,7 +567,11 @@ static bool tesla_preap_tx_hook(const CANPacket_t *msg) {
       // DI_state blocks up-steps (fail closed); down-steps are unaffected.
       const bool up_step_over_max = (lever == 16) &&
         (!safety.tesla_preap_di_state_seen || (safety.tesla_preap_driver_max_set < 0) ||
-         ((safety.tesla_preap_di_cruise_set + 1) > safety.tesla_preap_driver_max_set));
+         ((safety.tesla_preap_di_cruise_set + 1) > safety.tesla_preap_driver_max_set) ||
+         // previous up-step not yet seen in readback: a lagging readback
+         // must not let two steps through and overshoot the maximum
+         ((safety_get_ts_elapsed(now_us, safety.tesla_preap_last_up_step_us) < PREAP_UP_STEP_WAIT_US) &&
+          (safety.tesla_preap_di_cruise_set <= safety.tesla_preap_last_up_step_set)));
       if (!safety_setup.tesla_preap_stalk_acc || !safety.controls_allowed ||
           (safety.tesla_preap_di_cruise_state != 2) || (lever == 8) || (lever == 4) ||
           up_step_over_max ||
@@ -560,13 +579,26 @@ static bool tesla_preap_tx_hook(const CANPacket_t *msg) {
         violation = true;
       } else {
         safety.tesla_preap_last_stalk_step_us = now_us;
+        if (lever == 16) {
+          safety.tesla_preap_last_up_step_us = now_us;
+          safety.tesla_preap_last_up_step_set = safety.tesla_preap_di_cruise_set;
+        }
       }
     } else {
       violation = true;
     }
     if (!violation) {
-      safety.tesla_preap_last_spoof_tx_us = microsecond_timer_get();
-      safety.tesla_preap_last_spoof_lever = lever;
+      // A host CANCEL is always allowed, but it may open the driver-cancel
+      // echo window at most once per second: a host that repeats CANCEL
+      // must not be able to mask a driver's held cancel indefinitely.
+      const uint32_t tx_now = microsecond_timer_get();
+      if ((lever != 1) || (safety_get_ts_elapsed(tx_now, safety.tesla_preap_last_cancel_arm_us) >= PREAP_SPOOF_ECHO_REARM_US)) {
+        safety.tesla_preap_last_spoof_tx_us = tx_now;
+        safety.tesla_preap_last_spoof_lever = lever;
+        if (lever == 1) {
+          safety.tesla_preap_last_cancel_arm_us = tx_now;
+        }
+      }
     }
   } else if (msg->addr == 0x551U) {  // comma pedal GAS_COMMAND
     // ENABLE bit = data[4] bit7, GAS_COMMAND = bytes 0-1 big-endian
@@ -647,6 +679,11 @@ static safety_config tesla_preap_init(uint16_t param) {
   safety.tesla_preap_di_state_seen = false;
   safety.tesla_preap_speed_units_kph = false;
   safety.tesla_preap_driver_max_set = -1;
+  safety.tesla_preap_last_cancel_arm_us = 0U;
+  safety.tesla_preap_last_up_step_us = 0U;
+  safety.tesla_preap_last_up_step_set = 0;
+  safety.tesla_preap_last_driver_down_us = 0U;
+  safety.tesla_preap_driver_down_seen = false;
   safety.tesla_preap_gtw_tx_count = 0U;
   safety.tesla_preap_gtw_last_addr = 0U;
 

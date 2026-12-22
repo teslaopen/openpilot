@@ -364,6 +364,11 @@ typedef struct {
   bool tesla_preap_di_state_seen;
   bool tesla_preap_speed_units_kph;  // DI_speedUnits, byte 3 bit 7
   int tesla_preap_driver_max_set;  // latched driver maximum; -1 = unset (up-steps blocked)
+  uint32_t tesla_preap_last_cancel_arm_us;  // last host CANCEL that opened the echo window
+  uint32_t tesla_preap_last_up_step_us;     // last allowed host +1 step
+  int tesla_preap_last_up_step_set;         // DI_cruiseSet readback at that step
+  uint32_t tesla_preap_last_driver_down_us; // last real driver down move (RX)
+  bool tesla_preap_driver_down_seen;
   uint32_t tesla_preap_gtw_tx_count;
   uint32_t tesla_preap_gtw_last_addr;
 
