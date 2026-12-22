@@ -139,6 +139,12 @@ def main():
         # button never registered a tap or a hold (device report
         # 2026-12-22, both screens).
         bx,by,bw,bh=reboot_button_rect(BIG)
+        # Poll input ourselves every frame: the main interface has a
+        # dedicated 140-per-second polling thread; this screen does
+        # not, and nothing else polls for it, so touch state can stay
+        # frozen forever without this call.
+        try: rl.poll_input_events()
+        except Exception: pass
         points=[]
         for slot in (0,1):
           try:
@@ -148,6 +154,10 @@ def main():
         try:
           if rl.is_mouse_button_down(0):
             mp=rl.get_mouse_position(); points.append((mp.x,mp.y))
+        except Exception: pass
+        try:
+          for slot in range(min(2,rl.get_touch_point_count())):
+            tp=rl.get_touch_position(slot); points.append((tp.x,tp.y))
         except Exception: pass
         if points: last_touch=points[0]
         pressed=any(point_in_reboot_button(x,y,BIG) for x,y in points)
