@@ -120,7 +120,9 @@ class CarController(CarControllerBase):
       to_units = CV.MS_TO_MPH if units == "MPH" else CV.MS_TO_KPH
       CS.preap_acc_step_button = self.stalk_acc.update(
         frame=self.frame,
-        active=bool(CC.longActive and CS.cruiseEnabled),
+        # enableLongControl is only set by a double pull. A single pull is
+        # steering only: never touch the driver's cruise speed there.
+        active=bool(CC.longActive and CS.cruiseEnabled and CS.enableLongControl),
         accel=float(actuators.accel),
         v_ego_units=float(CS.out.vEgo) * to_units,
         set_speed_units=getattr(CS, "di_cruise_set_units", None),

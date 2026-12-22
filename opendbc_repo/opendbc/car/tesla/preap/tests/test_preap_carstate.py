@@ -12,8 +12,13 @@ See vault/lessons/agent-failure-modes/capnp-schema-write-without-field.md
 and the regression report d0cdc986c5d023f5|4a5ffc1c21 (2026-04-20).
 """
 import unittest
+from types import SimpleNamespace
 
+from opendbc.can import CANPacker
 from opendbc.car.car_helpers import interfaces
+from opendbc.car.tesla.preap.carstate import CRUISE_PEDAL_DECAY_MS, stock_cruise_owns_pedal
+
+STANDBY, ENABLED, OVERRIDE = 1, 2, 4
 
 
 class TestPreAPCarStateUpdate(unittest.TestCase):
@@ -41,6 +46,33 @@ class TestPreAPCarStateUpdate(unittest.TestCase):
     for field in ("teslaCCEngaged", "teslaCCDisengaged", "teslaCCNotArmed",
                   "pedalMaxRegen", "pedalLongActive"):
       self.assertTrue(hasattr(CS, field), f"CarState schema missing {field}")
+
+  def _gas(self, CI, cruise_state, pedal, frames=5):
+    packer = CANPacker("tesla_preap")
+    for _ in range(frames):
+      self._t = getattr(self, "_t", 0) + int(1e7)
+      msgs = [packer.make_can_msg("DI_state", 0, {"DI_cruiseState": cruise_state, "DI_cruiseSet": 40}),
+              packer.make_can_msg("DI_torque1", 0, {"DI_pedalPos": pedal})]
+      CS = CI.update([(self._t, msgs)])
+    return CS.gasPressed
+
+  def test_stock_cruise_power_is_not_a_foot_on_the_gas(self):
+    """DI_pedalPos carries cruise's own request while ENABLED (seen on the car)."""
+    CI = self._make_interface()
+    self.assertTrue(self._gas(CI, STANDBY, 24.8))   # driver's foot, cruise not on
+    self.assertFalse(self._gas(CI, ENABLED, 24.8))  # cruise pulling, no foot
+    self.assertTrue(self._gas(CI, OVERRIDE, 48.4))  # DI says driver override
+
+  def test_pedal_decay_after_cruise_drops(self):
+    cs = SimpleNamespace()
+    self.assertTrue(stock_cruise_owns_pedal(cs, "ENABLED", 25.0, 10_000))
+    self.assertTrue(stock_cruise_owns_pedal(cs, "STANDBY", 20.0, 10_300))
+    # pedal reached zero: the next press is the driver, even inside the window
+    self.assertFalse(stock_cruise_owns_pedal(cs, "STANDBY", 0.0, 10_500))
+    self.assertFalse(stock_cruise_owns_pedal(cs, "STANDBY", 20.0, 10_600))
+    # held past the window: that is a foot
+    self.assertTrue(stock_cruise_owns_pedal(cs, "ENABLED", 25.0, 20_000))
+    self.assertFalse(stock_cruise_owns_pedal(cs, "STANDBY", 25.0, 20_000 + CRUISE_PEDAL_DECAY_MS))
 
 
 if __name__ == "__main__":

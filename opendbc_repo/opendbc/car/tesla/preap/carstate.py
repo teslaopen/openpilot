@@ -19,8 +19,31 @@ except ImportError:
 _DOORS = ("DOOR_STATE_FL", "DOOR_STATE_FR", "DOOR_STATE_RL", "DOOR_STATE_RR", "DOOR_STATE_FrontTrunk", "BOOT_STATE")
 
 
+# Stock cruise leaves DI_pedalPos nonzero for a moment after it drops out
+# (25% -> 0% within 1 s on the car), so keep ignoring it that long.
+CRUISE_PEDAL_DECAY_MS = 1000
+
+
 def _current_time_millis():
   return int(round(time.time() * 1000))
+
+
+def stock_cruise_owns_pedal(cs, di_cruise_state, pedal_di, curr_time_ms):
+  """True while DI_pedalPos is stock cruise's own power request, not a foot.
+
+  On pre-AP the DI reports the cruise torque request as DI_pedalPos: in a
+  logged drive it was never below 10% in ENABLED (10-32% typical) with the
+  driver's foot off, and fell to 0% once cruise was cancelled. Reading it as
+  gas put openpilot in gas override for as long as cruise was on, so stalk
+  following never sent a step. OVERRIDE still counts as the driver's foot.
+  """
+  if di_cruise_state == "ENABLED":
+    cs.preap_cruise_pedal_until_ms = curr_time_ms + CRUISE_PEDAL_DECAY_MS
+    return True
+  if di_cruise_state == "OVERRIDE" or pedal_di <= PEDAL_DI_PRESSED:
+    cs.preap_cruise_pedal_until_ms = 0
+    return False
+  return curr_time_ms < getattr(cs, "preap_cruise_pedal_until_ms", 0)
 
 
 def update_preap(cs, can_parsers):
@@ -165,6 +188,8 @@ def update_preap(cs, can_parsers):
 
   if nap_conf.use_pedal:
     ret.gasPressed = cs.pedal.gas_pressed
+  elif stock_cruise_owns_pedal(cs, cs.di_cruise_state, cp_pt.vl["DI_torque1"]["DI_pedalPos"], curr_time_ms):
+    ret.gasPressed = False
 
   cs.das_control = None
   cs.cruise_enabled_prev = ret.cruiseState.enabled
