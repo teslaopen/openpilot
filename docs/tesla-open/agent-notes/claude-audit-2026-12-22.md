@@ -253,3 +253,28 @@ Panda fixes 1a, 1c and 1e are written with tests in `patches-preap-panda-bound/0
   5. First drive: confirm the shown set speed matches the cluster at a speed different from the road speed (set 40 at 35).
   6. Engage with stock cruise already set at a higher speed: following may resume up to that speed.
 - Apply the panda patch before wider testing; it closes 1a, 1c and 1e.
+
+## Recheck of the new heads (2026-12-22 09:20Z)
+
+Heads (git ls-remote 09:20Z):
+
+```
+teslaopen/openpilot  preap-1.0  9bda65212  (= preapone)
+teslaopen/openpilot  preap      dd706676b
+teslaopen/openpilot  ap1        f87925f8d
+teslaopen/openpilot  ap1-1.0    687fb5f50  (= apone)
+```
+
+- **Blocker 0 fixed on all four** [Certain]. Each log.capnp compiles against its own pinned car.capnp: laneOffsetUnavailable EventName @115 (preap-1.0, preapBrakeNow @116), @106 (preap), @107 (ap1, ap1-1.0); ControlsState field present at @67. `import openpilot.cereal` works on preap-1.0 9bda65212.
+- **Panda commit 7e6a2e3 matches the audit patch exactly** [Certain]: `git diff` of opendbc_repo/opendbc/safety between the patch and 7e6a2e3 is empty, and nothing under safety or car changed after it up to 9bda65212. Gaps 1a, 1c (panda side) and 1e are closed. Tests at 9bda65212: tesla + tesla_preap safety 134 passed, 53 skipped; pre-AP Python 112 passed; diag_state 8 passed.
+- **Still open** (Python side, not in any commit): 1b (cancel tap inside the 300 ms window is dropped by Python), 1c Python half (driver maximum after a held down stalk), 1d (single-pull engage has no driver maximum), 1f (brake-now only at the floor), 1h (DI_cruiseSet byte 6 unproven on a car), 1i (echo unproven). Live preap still has none of the e66f765 fixes (600 ms cancel window, ratchet, no panda bound, no brake-now).
+- **Install/boot commits after 7e6a2e3, skimmed** (67022f953, 37b21611f, be3069158, 9bda65212 and the mirrors):
+  - lfs.py now skips only the three big_driving_* files on known devices and always pulls driving_supercombo.onnx. Correct: `chestnut_compiled()` returns False (modeld/helpers.py:41-42 on preap-1.0, ap1, ap1-1.0), so modeld always loads the small model compiled from supercombo, and the old comma 4 rule skipped the one file the build needs [Certain]. Mirrored to ap1 and ap1-1.0.
+  - panda/SConscript creates board/obj before writing board/obj/version; same relative path as the existing write, so it's consistent [Likely]. Only preap-1.0 vendors panda; the other branches use a submodule.
+  - The staged-update reboot now goes through reboot_once with a mark keyed to the staged update (closes the earlier nit). The >300 s manager crash path now shows a failed screen (closes the silent-hang nit).
+  - modeld/SConscript prints a plain message for a placeholder model, but still runs the compile, so the build still fails in that case (with a clearer line). Fine.
+  - Shell syntax (`bash -n`) of launch_chffrplus.sh and launch_boot_guard.sh and `py_compile` of the diagnostics screen pass on all four branches. Nothing found that would stop a fresh install or boot [Likely]. Not run on a device.
+- **Verdict for a pre-AP car tonight** [Likely]:
+  - preap-1.0 9bda65212 has the safer driving code (cancel, driver maximum, panda bound, brake-now). Its fresh install and panda firmware build/flash are new and not yet seen working on a device. Install it first and do the parked checks.
+  - If it stops on a failed screen during install or build, photograph it and fall back to live preap dd706676b, which compiles and has the older, better-tested install path, with its three known warnings: cancel within 0.6 s of engage is ignored, following never speeds back up, no brake-now alert.
+  - Either branch: following never brakes; the brake pedal alone may not stop steering; first drive in daylight, light traffic, foot covering the brake.
