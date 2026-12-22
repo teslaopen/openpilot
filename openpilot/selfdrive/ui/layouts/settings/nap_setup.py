@@ -15,7 +15,7 @@ from openpilot.system.ui.widgets.button import Button, ButtonStyle
 from openpilot.system.ui.widgets.label import gui_label
 
 GEARS = {getattr(car.CarState.GearShifter, name): name for name in ("park", "drive", "neutral", "reverse", "unknown")}
-CALIBRATION = {getattr(log.LiveCalibrationData.Status, name): name for name in ("uncalibrated", "calibrated", "invalid", "recalibrating")}
+CALIBRATION = {getattr(log.ExtrinsicsCalibration.Status, name): name for name in ("uncalibrated", "calibrated", "invalid", "recalibrating")}
 
 
 class SetupAdapter:
