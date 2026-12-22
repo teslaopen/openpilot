@@ -4,10 +4,12 @@ from opendbc.car.tesla.values import CANBUS
 
 
 def _crc8_1d(data):
-  # CRC-8 poly 0x1D, init 0x00, xorout 0xFF (STW_ACTN_RQ CRC_STW_ACTN_RQ).
-  # Equivalent to crcmod.mkCrcFun(0x11d, initCrc=0x00, rev=False, xorOut=0xff),
-  # inlined so opendbc does not need the crcmod dependency.
-  crc = 0
+  # CRC-8 poly 0x1D, init 0xFF, xorout 0xFF (STW_ACTN_RQ CRC_STW_ACTN_RQ).
+  # Checked against real stalk frames (test_stw_actn_rq_spoof.py). The old
+  # crcmod.mkCrcFun(0x11d, initCrc=0x00, rev=False, xorOut=0xff) starts its
+  # register at initCrc ^ xorOut = 0xFF; the inlined copy started at 0x00, so
+  # every spoofed frame had a wrong checksum and the car ignored it.
+  crc = 0xFF
   for byte in data:
     crc ^= byte
     for _ in range(8):

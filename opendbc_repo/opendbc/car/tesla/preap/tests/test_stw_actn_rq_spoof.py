@@ -10,7 +10,7 @@ of engaging.
 This test pins the invariant so the typo can't return.
 """
 from opendbc.can import CANPacker
-from opendbc.car.tesla.preap.teslacan import TeslaCANPreAP, _STW_DEFAULTS
+from opendbc.car.tesla.preap.teslacan import TeslaCANPreAP, _STW_DEFAULTS, _crc8_1d
 from opendbc.car.tesla.values import CANBUS, CruiseButtons
 
 
@@ -29,7 +29,27 @@ def _spoof(button):
   return dat
 
 
+# Stalk frames logged on a real pre-AP car: lever idle and pulled, cruise main
+# off (byte 0 bit 6 clear) and on, different counters.
+REAL_STALK_FRAMES = (
+  "00ff04000000b2e0", "00ff04000000c2b9", "02ff04000000d2ce", "02ff04000000e284",
+  "00ff04000000028c", "00ff040000001241", "02ff0400000022b1", "00ff040000005252",
+  "40ff04000000b23e", "40ff04000000c267", "40ff04000000f22d", "40ff040000000252",
+)
+
+
 class TestSTWSpoofByteLayout:
+
+  def test_checksum_matches_real_stalk_frames(self):
+    for frame in map(bytes.fromhex, REAL_STALK_FRAMES):
+      assert _crc8_1d(frame[:7]) == frame[7], frame.hex()
+
+  def test_idle_spoof_reproduces_real_frame(self):
+    # Same signals and counter as a logged idle frame: every byte must match.
+    packer = CANPacker("tesla_preap")
+    tc = TeslaCANPreAP({CANBUS.party: packer, CANBUS.autopilot_party: packer})
+    live = dict(_STW_DEFAULTS, DTR_Dist_Rq=255, HiBmLvr_Stat=1, WprSw6Posn=2, VSL_Enbl_Rq=1)
+    assert tc.create_action_request(0, CANBUS.party, 0, live)[1].hex() == "40ff040000000252"
 
   def test_vsl_enbl_rq_set_on_cancel(self):
     dat = _spoof(CruiseButtons.CANCEL)
