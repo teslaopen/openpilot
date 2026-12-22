@@ -166,3 +166,90 @@ Fix (do this on preap and preap-1.0, then ap1 / ap1-1.0 if they share the layout
 - [Certain] preap-1.0 b0fb30c0 has 245 LFS pointers. 241 match stock commaai/openpilot master exactly. The other 4 (big_driving_tinygrad.pkl 764,648,487 B, the two big_driving_warp_*_tinygrad.pkl, driving_supercombo.onnx) all appear in commaai/openpilot history (Dec 2026 model and tinygrad commits), so they are stock objects, not custom uploads. No other custom pointer remains on preap-1.0.
 - [Certain] live preap 2c52b4de still carries the custom spinner pointer (oid 23a511ea..., 726,167 B). Its .lfsconfig has `fetchexclude = *` and launch pulls only models and fonts, so this pointer is probably not an installer abort there [Likely], but the spinner image is a placeholder. Restore the upstream pointer on live preap too, and HEAD-check every pointer against the LFS host it actually uses (LinuxLover3000 GitHub LFS for live preap; not checked here, no access).
 - [Certain] e66f765 (cancel echo window, driver maximum @67, panda upward bound, brake-now @68/@116, recognition gate) has NOT been independently audited yet. Treat its blocker fixes as unverified until re-audited and tested on a car.
+
+## Audit of e66f765 and what landed after it (2026-12-22 08:40Z)
+
+Heads (git ls-remote 08:20Z; re-check, they move):
+
+```
+teslaopen/openpilot  preap-1.0  c1d3ef9b9  (= preapone; e66f765 + b0fb30c0 + 5e3896f5c + c1d3ef9b9)
+teslaopen/openpilot  preap      df8cc5338
+teslaopen/openpilot  ap1        6b54f626e
+teslaopen/openpilot  ap1-1.0    851609cf7  (= apone)
+therotherman/opendbc preap-acc  140dd39    (live preap pin)
+```
+
+### 0. NEW TOP BLOCKER, all four branches: log.capnp does not compile, so openpilot cannot start [Certain]
+
+The "alert once when not steering or lane setting fails" commit (preap-1.0 de0bb8316, preap 2c52b4de1, ap1 12efc7f22, ap1-1.0 ef4e4ee35) added `laneOffsetUnavailable` with ordinals capnp rejects:
+
+| Branch | Error from the capnp compiler | Line |
+|---|---|---|
+| preap-1.0 c1d3ef9b9 | `ControlsState.laneOffsetUnavailable @66` duplicates the inline deprecated `personality @66` ("Duplicate ordinal number") | openpilot/cereal/log.capnp:901 vs :1015 |
+| ap1 6b54f626e, ap1-1.0 851609cf7 | `EventName.laneOffsetUnavailable @115` but the last EventName is @106 ("Skipped ordinal @107"), plus the same ControlsState @66 duplicate | openpilot/cereal/log.capnp:118, :891 vs :1005 |
+| preap df8cc5338 | `EventName @115` with last @105 ("Skipped ordinal @106"), plus ControlsState @66 duplicating `personalityDEPRECATED @66` | cereal/log.capnp:118, :879 vs :1019 |
+
+- Proof: `python -c "import openpilot.cereal"` on preap-1.0 c1d3ef9b9 aborts the interpreter with `log.capnp:1014: failed: Duplicate ordinal number` (pycapnp 2.3.0). Each branch's log.capnp was loaded against its own pinned car.capnp; all four fail.
+- Effect [Likely]: on device the scons cereal build fails, so the launcher stops on "Building the software failed" (preap-1.0 with the new diagnostics screen). Before the diagnostics work this looks like a stuck logo. Any device reports of a failed build or stuck logo after 07:15Z should be read with this in mind before blaming install, AGNOS or Wi-Fi.
+- Fix (one line or two per branch): ControlsState `laneOffsetUnavailable @66` -> `@67` on all four; EventName `@115` -> `@106` on preap, `@107` on ap1 and ap1-1.0 (preap-1.0 keeps @115; its 108-114 exist). After the fix all four compile, and `import openpilot.cereal` works on preap-1.0 (preapBrakeNow = 116, laneOffsetUnavailable = 115). Ready-made patches: `patches-schema-fix/<branch>/0001-cereal-fix-laneOffsetUnavailable-ordinals-so-log.cap.patch`, one per branch, each against the head above.
+- Prevent it: add a CI or pre-push step that runs `python -c "import openpilot.cereal"` (or `cereal` on live preap) and compiles car.capnp. The coordination doc's "always re-check ordinals" advice was applied to EventName but not to ControlsState or the older bases.
+
+### 1. e66f765 claims, checked against the code
+
+| Claim | Status | Evidence |
+|---|---|---|
+| Driver cancel honored right after engage | PARTIAL, much better | panda tesla_preap.h:454-459 and engagement.py:212-219 now ignore a cancel only within 300 ms of our own CANCEL TX (stock_cc_spoofer.py:72-78; spoof is one-shot). Remaining gaps below (1a, 1b). |
+| Driver maximum captured once at engage, CarState @67 | PARTIAL | engagement.py:139-146 and 242-253; card.py:206-212 and carcontroller.py:127-131 use it. @67/@68 are free and car.capnp compiles [Certain]. Gaps 1c, 1d. |
+| Panda upward bound, fail closed | PARTIAL, adds a block only, never weakens [Certain] | tesla_preap.h:441-452 latch, :550-562 TX check. Gaps 1a, 1c, 1e. |
+| Brake-now alert CarState @68 -> EventName @116 | FIXED as specified, narrow trigger (1f) | stalk_acc.py:102-109, car_events.py:111-112, events.py:1084-1090. @116 is free on preap-1.0 [Certain]. |
+| Recognition gate | FIXED | car_helpers.py:144-166 forces only when nothing matched, only with NAPForcePreAP, only if the 8 RX-checked messages are on bus 0 with exact lengths; recognition.py:23-32 matches tesla_preap.h:663-671 [Certain]. |
+| Panda change is in what preap-1.0 builds | Yes [Likely] | panda/SConscript:4,99 takes `opendbc.INCLUDE_PATH`; pyproject.toml:175 makes opendbc the in-tree `opendbc_repo` (editable). Not built for the panda MCU here. |
+| Follow floor (old blocker 2) | FIXED | longitudinal_planner.py:95 now passes `brake_authority=self._brake_authority` [Certain]. |
+
+Gaps, worst first:
+
+- **1a. A host that repeats CANCEL masks a held driver cancel in panda indefinitely** [Certain, test]. `CANCEL (lever 1)` is always allowed in TX and every allowed TX restarts the 300 ms window (tesla_preap.h:567-570). Test: host CANCEL every 100 ms, driver holding cancel for 3 s: controls_allowed stays true. Today's Python sends CANCEL once per request, so this needs a host bug, but panda is supposed to hold even then. Fix: a host CANCEL opens the echo window at most once per second (CANCEL TX itself stays always allowed).
+- **1b. Python drops a driver cancel tap that lands inside the window** [Certain on code]. `_make_button_event` only fires on a button change (engagement.py:102-106), so a cancel inside the 300 ms window is ignored and never retried while held; the comment "a held cancel ... is honored once this short echo window passes" is true for panda only. Window opens only after our CANCEL TX (first pull of a double pull, and disengage), so the exposure is small: a fast double pull (<~400 ms apart) followed by a cancel right away. Panda will still drop controls on a held cancel and the host then sees the mismatch. Tester instruction: if a cancel right after engaging does not take, push it again and hold.
+- **1c. A held down stalk (or 2nd detent) moves the driver maximum by one unit only** [Certain on code and panda test; Guessing on how far the DI walks while held]. Both engagement.py:242-253 and tesla_preap.h:462-477 count one step per lever transition. If the DI lowers the set speed further while the stalk is held, the maximum stays near the old value, and following steps back up above the speed the driver chose (panda test: held down 65 -> 55, panda then allowed 9 up-steps to 64). Fix in panda: after a real driver down move, follow the readback DOWN for 3 s, never up. Fix in Python the same way: when the 3 s driver pause ends, set `driver_max_units = min(driver_max_units, di_cruise_set_units)` if the last driver move was down. Also our own down-spoof within 300 ms of a real driver down hides the driver move (same echo test), same fix covers it.
+- **1d. Single-pull engage never captures a driver maximum** [Certain on code]. `_capture_driver_max` runs only in `_handle_double_pull` (engagement.py:167-168). With double pull off, `preapDriverMaxSpeed` stays 0 and card.py / carcontroller fall back to DI_cruiseSet, i.e. the old ratchet (only slows). Safe direction; following won't recover. Panda latches on every pull, so the two disagree. Capture in the single-pull branch too.
+- **1e. A readback lagging 200 ms lets two up-steps through** [Certain, test]. The TX check compares against the live readback (tesla_preap.h:553-555), with a 200 ms rate limit. Readback 64, max 65: steps at t and t+210 ms are both allowed, overshoot to 66. Python's 0.7 s up interval normally prevents it; panda should not rely on that. Fix: after an allowed +1, block the next +1 until the readback has risen above its value at that step, or 1 s passes.
+- **1f. Brake-now fires only at the ~18 mph floor or with a dead readback** [Certain on code; this matches the earlier recommendation, which was too narrow]. stalk_acc.py:105-109. A lead braking hard at highway speed, with the set speed stepping down and the readback answering, gives no alert, while the car can only regen. Suggest also firing when the planner accel is well below what the car is achieving (for example accel - aEgo < -0.7 m/s² for 0.5 s) and naming the threshold as a tuneable, not a fixed new number. Tester instruction until then: following never brakes; brake yourself for any closing lead.
+- **1g. Driver maximum at engage can be the old stock set speed** [Likely]. If stock cruise was ENABLED at 70 while driving 55, both Python and panda latch 70 (engagement.py:142-143, tesla_preap.h:444-447), and following may climb back to 70. That is the driver's own earlier setting, but say it in the tester notes: "engage resumes up to the cruise speed that was already set".
+- **1h. DI_cruiseSet byte 6 rests on one field report** [Likely]. tesla_preap.dbc:244 (48|8) is swapped relative to upstream tesla_can.dbc:258 (32|9, 0.5), based on a tester seeing 28 shown as 14. test_di_state_layout.py:27-29 uses 28/28 and can't tell the layouts apart. Parked check can't prove it; first drive: set 40 while going 35 and confirm the comma shows 40, not 35. The panda bound depends on this byte.
+- **1i. The "echo" itself is unproven** [Guessing]. Panda does not normally see its own TX in the RX hook, and the CANParser does not read returned TX frames on bus 0. If no echo exists, the 300 ms windows only ever ignore real driver input. Log one engage with a CAN dump and check for a lever 1 frame after our spoof before keeping the window.
+
+Panda fixes 1a, 1c and 1e are written with tests in `patches-preap-panda-bound/0001-Tesla-pre-AP-safety-tighten-the-upward-bound-and-the.patch` (against preap-1.0 c1d3ef9b9). They only add blocks or shorten a suppression; CANCEL TX stays always allowed. tesla + tesla_preap safety suites: 134 passed, 53 skipped (130 before, plus 4 new tests). Python fixes 1b-1d are described above, not written.
+
+### 2. Install and boot changes (e66f765, 5e3896f5c, c1d3ef9b9)
+
+- Boot guard (launch_boot_guard.sh): `reboot_once` writes, syncs and reads back the mark before rebooting and never falls through (waits 120 s, then the fail screen). AGNOS update is mark-guarded per version pair; more than 3 manager-less boots in 30 minutes skips the OS update. I found no path that reboots in a loop [Likely].
+- Nits: launch_chffrplus.sh:161-164 still has a bare `sudo reboot` in the staged-overlay path (not through `reboot_once`). It consumes the staged update first, so it can't loop [Likely], but it breaks the "one reboot path" rule.
+- Silent hang: launch_chffrplus.sh:277-282 (manager exits non-zero after more than 300 s) waits forever with no diagnostics state. A crash mid-drive leaves a frozen or blank screen with no message. Show the failed screen there too.
+- Once an OS update fails, its mark is never cleared, so that device stays on the old AGNOS for that version pair. If 1.0 needs the newer AGNOS, the build or runtime may then fail. Tell testers how to clear it (delete `/data/.agnos_reboot_once_*` over SSH) or clear the mark after a successful manager start.
+- diag_state tests: 7 passed. The diagnostics screen itself was not run here (no display).
+
+### 3. Mirrors
+
+- Live preap df8cc5338: install/boot/diagnostics fixes are mirrored. The audit fixes are not: its opendbc pin 140dd39 still has the 600 ms cancel window (tesla_preap.h:103, :452; engagement.py:9, :191) and card.py:200 still uses DI_cruiseSet as vCruise (ratchet). Live preap old blockers 1, 3, 4 and 6 stand.
+- ap1 6b54f626e and ap1-1.0 851609cf7: install/boot fixes mirrored; Standard/Firm braking cap removed (driving_prefs.py docstring and DECEL table, not re-tested here). The pre-AP items don't apply. Both have blocker 0.
+
+### 4. Tests run here
+
+- `opendbc/safety/tests/test_tesla_preap.py` + `test_tesla.py` at c1d3ef9b9: 130 passed, 53 skipped. With the panda patch: 134 passed, 53 skipped.
+- Whole `opendbc/safety/tests` with the panda patch: 3656 passed, 1590 skipped, 3 failed. The 3 failures are MISRA tests (`misra/test_mutation.py`, including chrysler.h) and fail the same way on the unpatched base; cppcheck isn't installed here. MISRA not checked.
+- `opendbc/car/tesla/preap/tests`: 112 passed (includes the new engagement, recognition and stalk_acc tests).
+- `openpilot/common/tests/test_diag_state.py`: 7 passed.
+- capnp: all four log.capnp files fail to compile as listed in section 0; with the schema patches all four compile.
+- Not run: panda MCU build and flash, pandad, UI, the full openpilot test suite, anything on a car.
+
+### 5. Verdict at preap-1.0 c1d3ef9b9
+
+- **NO-GO as pushed: openpilot cannot start** (blocker 0) [Certain].
+- With the schema patch applied: OK for informed-tester parked checks, then a cautious first drive (daylight, light traffic, foot covering the brake), with these warnings [Likely]:
+  1. Following never brakes. Brake-now only alerts at the ~18 mph floor; brake yourself for any closing lead.
+  2. Brake pedal alone may not stop steering. Cancel stalk or a firm wheel turn does.
+  3. If a cancel right after engaging doesn't take, push and hold it.
+  4. After lowering the set speed by holding the stalk, following may climb back toward the earlier speed. Use single taps, or cancel and re-engage.
+  5. First drive: confirm the shown set speed matches the cluster at a speed different from the road speed (set 40 at 35).
+  6. Engage with stock cruise already set at a higher speed: following may resume up to that speed.
+- Apply the panda patch before wider testing; it closes 1a, 1c and 1e.
