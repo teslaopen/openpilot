@@ -87,6 +87,12 @@ def write_diag_state(phase: str, step: str, percent: float | None = None,
   not be able to break install/boot."""
   now = time.time() if now is None else now
   prev = read_diag_state(path) or {}
+  # A same-phase step update with no percent/detail (install_step,
+  # status_write's log line) must not wipe build progress off screen.
+  if percent is None and prev.get("phase") == phase:
+    percent = prev.get("percent")
+    if not detail:
+      detail = prev.get("detail", "")
   # Keep the original start time across updates within one boot attempt,
   # so elapsed means "since this started", not "since last step".
   started = prev.get("started_at") if prev.get("phase") != "done" else None

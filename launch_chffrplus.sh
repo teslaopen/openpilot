@@ -23,9 +23,15 @@ start_diag_screen() {
   fi
   (cd "$DIR/system/ui" && PYTHONPATH="$DIR" nohup ./diag.py >/data/diag-screen.log 2>&1 &)
 }
-install_step() {
+install_log() {
+  # Log only. Use after a diag_state/status_write/fail_screen call so the
+  # plain screen state (percent, detail, failed) is not overwritten.
   echo "[$(date +%H:%M:%S)] $*"
   [ "${TESLAOPEN_INSTALL_DEBUG:-1}" != "0" ] && echo "[$(date +%H:%M:%S)] $*" >> /data/install-debug.log 2>/dev/null
+  return 0
+}
+install_step() {
+  install_log "$*"
   diag_state --phase "$DIAG_PHASE" --step "$*"
   return 0
 }
@@ -145,6 +151,7 @@ function launch {
     else
       if [ -f "${STAGING_ROOT}/finalized/.overlay_consistent" ]; then
         if [ ! -d /data/safe_staging/old_openpilot ]; then
+          OVERLAY_MARK=$(stat -c %Y "${STAGING_ROOT}/finalized/.overlay_consistent" 2>/dev/null || echo unknown)
           DIAG_PHASE=overlay install_step "launch: installing downloaded update"
           LAUNCHER_LOCATION="${BASH_SOURCE[0]}"
 
@@ -153,9 +160,13 @@ function launch {
           cd "$DIR"
           # releases before the openpilot/ move can't swap AGNOS on newer AGNOS, use ours
           if [ ! -L system/hardware/tici/agnos.json ] && timeout 180 /data/safe_staging/old_openpilot/openpilot/common/hardware/comma/agnos.py --verify system/hardware/tici/agnos.json; then
-            status_write "Restarting once" "Applying the staged update"
-            sync; sudo reboot; sleep 120
-            fail_screen "Asked the device to restart for a staged update but it did not restart. Restart by hand with the power button."
+            # Only reboot path is reboot_once (mark first, never falls
+            # through). Mark is keyed to this staged update so a later
+            # update can still restart once. Already-used mark: just
+            # restart startup in place below instead of rebooting.
+            sync
+            reboot_once "/data/.staged_update_reboot_once_${OVERLAY_MARK:-unknown}" \
+              "apply the staged update" || true
           fi
 
           install_step "launch: update installed, restarting startup"
@@ -193,7 +204,7 @@ function launch {
       start_diag_screen
       diag_state --phase failed --step "This software needs a comma 3X or comma 4. This is a comma 3." \
         --hint "Install a branch that supports comma 3, or use a comma 3X or comma 4."
-      install_step "launch: unsupported comma 3 (tici)"
+      install_log "launch: unsupported comma 3 (tici)"
       # Never exit the launcher: the operating system may restart it in
       # a loop. Stop on the plain error screen instead.
       fail_screen "This software needs a comma 3X or comma 4. This device is a comma 3, which is not supported."
@@ -239,7 +250,7 @@ function launch {
       start_diag_screen
       diag_state --phase failed --step "Building the software failed" \
         --hint "Take a photo of this screen, then tap Reboot. If it comes back, send the photo for help."
-      install_step "launch: BUILD FAILED - staying on diagnostics screen"
+      install_log "launch: BUILD FAILED - staying on diagnostics screen"
       while true; do sleep 5; done
     fi
     install_step "launch: build done"
@@ -258,16 +269,20 @@ function launch {
     manager_ran=$(( $(date +%s) - manager_started ))
     install_step "launch: manager exited code=$code after ${manager_ran}s (attempt $attempt of 3)"
     if [ "$manager_ran" -gt 300 ] && [ "$code" -ne 0 ]; then
-      # Long run then exit = shutdown/restart was requested inside the
-      # manager. Do not restart it or reboot from here; just wait.
-      install_step "launch: manager ran ${manager_ran}s then exited; assuming shutdown/restart requested, waiting"
+      # Long run then a nonzero exit: a crash mid-drive, or a shutdown
+      # that did not complete. Never restart/reboot from here (loop
+      # risk), but never sit silent either: plain failed screen + log.
+      start_diag_screen
+      diag_state --phase failed --step "The software stopped after running $((manager_ran / 60)) minutes (code $code)" \
+        --hint "If you did not ask it to shut down, take a photo of this screen, then tap Reboot. Send the photo for help if it comes back."
+      install_log "launch: manager ran ${manager_ran}s then exited code=$code; staying on failed screen, not restarting"
       while true; do sleep 5; done
     fi
     if [ "$code" -eq 0 ]; then
       # Clean exit: reboot / shutdown / uninstall already requested.
       start_diag_screen
       diag_state --phase manager --step "Rebooting, shutting down, or uninstalling..."
-      install_step "launch: manager exited cleanly"
+      install_log "launch: manager exited cleanly"
       while true; do sleep 5; done
     fi
     install_step "launch: manager stopped with code $code (attempt $attempt of 3)"

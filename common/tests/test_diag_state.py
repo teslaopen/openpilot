@@ -47,6 +47,17 @@ def test_done_resets_started_at(tmp_path):
   assert state["started_at"] == 2000.0
 
 
+def test_step_update_keeps_progress(tmp_path):
+  path = str(tmp_path / "diag-state.json")
+  write_diag_state("build", "Building", percent=79, detail="Pass 1", path=path, now=1000.0)
+  state = write_diag_state("build", "launch: some step", path=path, now=1001.0)
+  assert state["percent"] == 79
+  assert state["detail"] == "Pass 1"
+  # A new phase starts clean.
+  state = write_diag_state("manager", "Starting", path=path, now=1002.0)
+  assert state["percent"] is None
+
+
 def test_missing_and_corrupt_state(tmp_path):
   assert read_diag_state(str(tmp_path / "nope.json")) is None
   bad = tmp_path / "bad.json"

@@ -388,3 +388,24 @@ installer.comma.ai/teslaopen/preapone
 github.com/teslaopen/openpilot
 github.com/therotherman/openpilot
 ```
+
+## Fix round 2026-12-22 (mirrored): schema, diagnostics, reboot, hang
+
+- Schema blocker fixed on this branch: ControlsState
+  laneOffsetUnavailable @67; EventName @106 on preap, @107 on
+  ap1/apone (@115 on preapone). log.capnp verified compiling against
+  this branch's own car.capnp. Before pushing, compile log.capnp and
+  check ordinals against the actual base, every struct.
+- Minimal diagnostics screen mirrored from preapone (built-in font,
+  no built user-interface stack, starts before large-file fonts).
+  Step updates keep percent/detail; log lines no longer overwrite
+  the progress/failed screen.
+- Staged-update reboot goes through reboot_once (mark first, once
+  per staged update); no bare reboot left in the launcher. Manager
+  nonzero exit after a long run shows the plain failed screen
+  instead of hanging silently; still no automatic restart.
+- Model download (apone/ap1; preap has no supercombo): supercombo is
+  always downloaded, big model files skipped on known devices.
+- Spinner image pointer is the upstream one on all branches.
+- Full note on preapone. Do not tell testers to reinstall until
+  fixed heads are verified with ls-remote on both accounts.
