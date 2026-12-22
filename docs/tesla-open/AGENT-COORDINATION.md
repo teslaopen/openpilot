@@ -409,3 +409,10 @@ github.com/therotherman/openpilot
 - Spinner image pointer is the upstream one on all branches.
 - Full note on preapone. Do not tell testers to reinstall until
   fixed heads are verified with ls-remote on both accounts.
+
+### 2026-12-22 diagnostics font + elapsed (mirrored)
+- Clean Inter font at large base size, bilinear, retry until large-file
+  download lands; larger high-contrast layout verified 2160x1080 and
+  536x240. Elapsed/stale timestamps reset/clamped, days not 1624h.
+- preapone also: panda board/obj created before version/cert.h writes
+  (fresh vendored panda build death, device photo).
