@@ -4,11 +4,11 @@ Buried in the Advanced section of the pre-AP settings, after guided setup. Read-
 looks for a USB camera and says in plain words whether this comma can
 use it. It never opens a camera and never talks to the car.
 """
-import pyray as rl
+import raylib_nb as rl
 
 from openpilot.common.extra_cameras import check_extra_cameras
 from openpilot.selfdrive.ui.ui_state import ui_state
-from openpilot.system.ui.lib.application import FontWeight, gui_app
+from openpilot.system.ui.lib.application import FontWeight, TextAlignment, TextAlignmentVertical, gui_app
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.button import Button, ButtonStyle
 from openpilot.system.ui.widgets.label import Label
@@ -23,12 +23,12 @@ class ExtraCamerasCheck(Widget):
   def __init__(self):
     super().__init__()
     self._result = None
-    self._title = Label("", font_size=80, font_weight=FontWeight.BOLD, text_alignment=rl.GuiTextAlignment.TEXT_ALIGN_LEFT,
-                        text_alignment_vertical=rl.GuiTextAlignmentVertical.TEXT_ALIGN_TOP)
-    self._body = Label("", font_size=48, font_weight=FontWeight.MEDIUM, text_alignment=rl.GuiTextAlignment.TEXT_ALIGN_LEFT,
-                       text_alignment_vertical=rl.GuiTextAlignmentVertical.TEXT_ALIGN_TOP)
-    self._detail = Label("", font_size=36, font_weight=FontWeight.MEDIUM, text_alignment=rl.GuiTextAlignment.TEXT_ALIGN_LEFT,
-                         text_alignment_vertical=rl.GuiTextAlignmentVertical.TEXT_ALIGN_TOP, text_color=MUTED)
+    self._title = Label("", font_size=80, font_weight=FontWeight.BOLD, text_alignment=TextAlignment.LEFT,
+                        text_alignment_vertical=TextAlignmentVertical.TOP)
+    self._body = Label("", font_size=48, font_weight=FontWeight.MEDIUM, text_alignment=TextAlignment.LEFT,
+                       text_alignment_vertical=TextAlignmentVertical.TOP)
+    self._detail = Label("", font_size=36, font_weight=FontWeight.MEDIUM, text_alignment=TextAlignment.LEFT,
+                         text_alignment_vertical=TextAlignmentVertical.TOP, text_color=MUTED)
     self._again_btn = Button("Check again", click_callback=self._check, button_style=ButtonStyle.PRIMARY, font_size=64)
     self._close_btn = Button("Close", click_callback=lambda: gui_app.pop_widget(), font_size=58)
 

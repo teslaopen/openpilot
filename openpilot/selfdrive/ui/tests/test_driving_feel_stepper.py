@@ -6,7 +6,7 @@ stepper originally defined _layout(self, rect), so rendering the Steering
 settings page raised TypeError and crashed the UI on the 3X (reported
 2026-12-21, Driving feel section never appeared).
 
-Dependency-free: stub pyray/gui_app/list_view, load the widget by path.
+Dependency-free: stub raylib_nb/gui_app/list_view, load the widget by path.
 """
 import importlib.util
 import os
@@ -16,7 +16,7 @@ import unittest
 
 
 def _load_stepper():
-  pyray = types.ModuleType("pyray")
+  pyray = types.ModuleType("raylib_nb")
 
   class Rectangle:
     def __init__(self, x=0, y=0, width=0, height=0):
@@ -34,7 +34,7 @@ def _load_stepper():
   pyray.get_mouse_position = lambda: Vector2(0, 0)
   pyray.check_collision_point_rec = lambda pos, rect: False
   pyray.draw_rectangle_rounded = lambda *a: None
-  pyray.draw_triangle = lambda *a: None
+  pyray.draw_triangle_fan = lambda *a: None
   pyray.draw_rectangle = lambda *a: None
   pyray.draw_text_ex = lambda *a: None
 
@@ -71,7 +71,7 @@ def _load_stepper():
 
   list_view.ItemAction, list_view.ListItem = ItemAction, ListItem
 
-  for name, mod in [("pyray", pyray),
+  for name, mod in [("raylib_nb", pyray),
                     ("openpilot", types.ModuleType("openpilot")),
                     ("openpilot.system", types.ModuleType("openpilot.system")),
                     ("openpilot.system.ui", types.ModuleType("openpilot.system.ui")),

@@ -1,4 +1,4 @@
-import pyray as rl
+import raylib_nb as rl
 from collections.abc import Callable
 
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
@@ -63,11 +63,11 @@ class StepperAction(ItemAction):
     tip = rl.Vector2(cx + direction * 26, cy)
     top = rl.Vector2(cx - direction * 20, cy - 30)
     bottom = rl.Vector2(cx - direction * 20, cy + 30)
-    # draw_triangle wants counter-clockwise winding
+    # raylib_nb has no draw_triangle; a 3-point fan is the same shape. It wants counter-clockwise winding
     if direction < 0:
-      rl.draw_triangle(tip, bottom, top, fg)
+      rl.draw_triangle_fan([tip, bottom, top], 3, fg)
     else:
-      rl.draw_triangle(tip, top, bottom, fg)
+      rl.draw_triangle_fan([tip, top, bottom], 3, fg)
 
   def _draw_lane_viz(self, rect: rl.Rectangle):
     # Top-down lane: two lines, car marker shifted by the preference.
