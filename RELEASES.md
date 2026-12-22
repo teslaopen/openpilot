@@ -1,5 +1,6 @@
 Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 ========================
+* Software settings, both screens: "Check for updates" is always shown (disabled while the car is on, with the car-off download warning), its state says checking / update available / up to date / failed in plain words, and the full software branch name is shown without being cut off; picking a branch checks that branch right away
 * Pre-AP port onto upstream openpilot 1.0 (Scarab model, comma four UI)
 * BLOCKED for general use, not a hard do-not-install: informed testers only, parked checks first, report back (docs-nap/preap-1.0-adoption.md). Not validated on a car
 * Panda vendored in-tree from BogPilot bogpilot-1.0-testing @304c8b36 (1.0 health/SPI wire format, source only, no prebuilt firmware); opendbc pinned to therotherman/opendbc preap-1.0 2925871 (SAFETY_TESLA flag 32, rx_all GTW, stalk-tap cruise+regen following kept as a teslaopen divergence from BogPilot's cancel-only stalk)

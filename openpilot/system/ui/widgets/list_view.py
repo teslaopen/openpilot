@@ -139,7 +139,13 @@ class ButtonAction(ItemAction):
     value_text = self.value
     if value_text:
       value_rect = rl.Rectangle(rect.x, rect.y, rect.width - BUTTON_WIDTH - TEXT_PADDING, rect.height)
-      gui_label(value_rect, value_text, font_size=ITEM_TEXT_FONT_SIZE, color=ITEM_TEXT_VALUE_COLOR,
+      # Shrink long values (for example a full branch name) to fit instead
+      # of cutting them off with "...".
+      font_size = ITEM_TEXT_FONT_SIZE
+      text_width = measure_text_cached(self._font, value_text, font_size).x
+      if text_width > value_rect.width > 0:
+        font_size = max(28, int(font_size * value_rect.width / text_width))
+      gui_label(value_rect, value_text, font_size=font_size, color=ITEM_TEXT_VALUE_COLOR,
                 font_weight=FontWeight.NORMAL, alignment=TextAlignment.LEFT,
                 alignment_vertical=TextAlignmentVertical.MIDDLE)
 
