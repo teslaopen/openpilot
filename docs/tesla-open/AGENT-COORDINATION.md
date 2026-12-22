@@ -344,3 +344,47 @@ github.com/teslaopen/openpilot
   workstream, side branch or patches only, coordinator integrates and
   pushes live branches. Do not push over a live head you have not
   re-fetched.
+
+## Update 2026-12-22: Claude audit notes in, blocker fixes still unverified
+
+Plain words first: LFS means large-file storage, Git's system for big
+files. A fresh download holds tiny placeholder text files that point at
+the real big files; if a placeholder points at a file that was never
+uploaded, the download of that file fails.
+
+- Claude's audit notes landed on the side branch
+  `agent/c-audit-warnings-2026-12-22` at `8e332b965` and were integrated
+  into `preapone` and `preap-1.0` on both accounts (teslaopen and
+  therotherman). The notes live at
+  `docs/tesla-open/agent-notes/claude-audit-2026-12-22.md` on those
+  branches. Heads move; check with `git ls-remote` before trusting any
+  head named here.
+- The blocker fixes in `e66f765` (cancel right after engaging, driver
+  maximum speed, safety-board upward bound, brake-now alert, and the
+  recognition gate) are NOT independently verified yet. Claude's notes
+  say plainly that `e66f765` had not been audited. Treat those fixes as
+  unverified until a re-audit checks them and a car test confirms them.
+  Do not describe them as proven in tester messages.
+- Spinner picture on live `preap`: Claude's note was based on the older
+  head `2c52b4d`, which still pointed at a custom spinner picture
+  (726,167 bytes) that was never uploaded. That was already fixed in
+  `df8cc53`, which restored the standard upstream spinner pointer
+  (15,713 bytes). Checked again on 2026-12-22: the custom file is
+  missing (404), the standard spinner is present, and every one of the
+  251 large-file placeholders in this branch points at a file that
+  exists on the large-file server this branch actually uses. The files
+  the launcher downloads at boot (driving models, fonts, spinner) are
+  all present.
+- The long-name mirror `preap-acc` was still on the older head
+  `2c52b4d` on both accounts; it is synced to the same head as `preap`
+  with this update. Every push still syncs short and long names on
+  both accounts.
+
+Plain links:
+
+```
+installer.comma.ai/teslaopen/preap
+installer.comma.ai/teslaopen/preapone
+github.com/teslaopen/openpilot
+github.com/therotherman/openpilot
+```
