@@ -2,13 +2,13 @@
 import time
 from collections.abc import Callable
 
-import pyray as rl
+import raylib_nb as rl
 from openpilot.cereal import log, messaging
 from opendbc.car.structs import car
 from openpilot.common.nap_setup_state import PEDAL_INSTALLED, PEDAL_NONE, SetupSnapshot, epas_ui_ready, next_setup_step
 from openpilot.common.params import Params
 from openpilot.selfdrive.ui.ui_state import ui_state
-from openpilot.system.ui.lib.application import FontWeight, gui_app
+from openpilot.system.ui.lib.application import FontWeight, TextAlignmentVertical, gui_app
 from openpilot.system.ui.lib.wrap_text import wrap_text
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.button import Button, ButtonStyle
@@ -194,7 +194,7 @@ class GuidedSetup(Widget):
       lines = lines[:max_lines - 1] + [lines[max_lines - 1].rstrip()[:-3] + "..."]
     gui_label(rl.Rectangle(rect.x + margin, rect.y + (235 if big else 78), width, 430 if big else 88),
               "\n".join(lines), font_size=body_size, color=rl.Color(205, 205, 205, 255),
-              alignment_vertical=rl.GuiTextAlignmentVertical.TEXT_ALIGN_TOP, elide_right=False)
+              alignment_vertical=TextAlignmentVertical.TOP, elide_right=False)
 
     y = rect.y + rect.height - margin // 2 - button_h
     exit_w = 300 if big else 124
