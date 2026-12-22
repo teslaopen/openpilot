@@ -322,3 +322,35 @@ installer.comma.ai/teslaopen/apone
 installer.comma.ai/teslaopen/ap1
 github.com/teslaopen/openpilot
 ```
+
+### Latest device issues and directives (2026-12-21/22, redacted)
+- Comma 3X: install/finishing, then boot logo about a minute, reboot,
+  logo several minutes, reboot, logo stuck. That is the boot-loop /
+  silent-logo failure above; the reboot guard + diagnostics screen are
+  the fix, and a device that still fails now stops on a plain error
+  screen with the log tail instead of looping. Photograph that screen.
+- Comma 4: download abort around 79 percent and back to the start
+  screen (root cause above: missing spinner large-file object in the
+  silent 911-megabyte tail), and separately a download that failed at
+  0 percent after about 10 seconds on the previous build. The 0-percent
+  failure is before branch code runs; if it recurs on the fixed build,
+  photograph the exact screen and note the percent where it dies.
+- Comma 3X wireless internet: the network list was empty after an
+  update; powering the device off and reconnecting on plain USB power
+  away from the car fixed it, and the install then passed the earlier
+  stall point. Try that before suspecting the branch or the router.
+- Diagnostics requirement (owner directive): every install/boot step
+  must be visible on screen in plain words on both panel sizes, with
+  elapsed time and what to do; no silent logo, no acronym without
+  defining it first. One diagnostics system only.
+- Audit blockers are listed above (cancel timing, driver maximum,
+  safety-board upward bound, brake-now alert, recognition gate); they
+  are fixed in code and unit tests, still unproven on a car.
+- All-night directive: keep going until actually solved, do not stop
+  for anything short of a real blocker; integrate, test, push
+  preapone first, then mirror every branch, verify heads with
+  ls-remote (heads in this doc move; trust ls-remote over this doc).
+- Claude is working in parallel: read this doc first, claim a
+  workstream, side branch or patches only, coordinator integrates and
+  pushes live branches. Do not push over a live head you have not
+  re-fetched.
