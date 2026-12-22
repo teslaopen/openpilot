@@ -263,13 +263,18 @@ def swap(manifest_path: str, target_slot_number: int, cloudlog) -> None:
     if not partition.get('full_check', False):
       clear_partition_hash(target_slot_number, partition)
 
-  while True:
+  # Bounded: the old unbounded retry could spin forever on the logo with no
+  # error shown. Give up loudly after 30 tries; the launcher then continues
+  # to a visible screen instead of looping.
+  for _attempt in range(30):
     out = subprocess.check_output(f"abctl --set_active {target_slot_number}", shell=True, stderr=subprocess.STDOUT, encoding='utf8')
     if ("No such file or directory" not in out) and ("lun as boot lun" in out):
       cloudlog.info(f"Swap successful {out}")
-      break
+      return
     else:
       cloudlog.error(f"Swap failed {out}")
+      time.sleep(1)
+  raise Exception("AGNOS slot swap failed after 30 attempts")
 
 
 def flash_agnos_update(manifest_path: str, target_slot_number: int, cloudlog, standalone=False) -> None:
