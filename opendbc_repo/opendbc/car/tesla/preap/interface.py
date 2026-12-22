@@ -14,7 +14,7 @@ PREAP_FLAG_RADAR_BEHIND_NOSECONE = 4
 PREAP_FLAG_STALK_ACC = 8
 from opendbc.car.tesla.preap.constants import (
   ACCEL_PREAP_BP, ACCEL_PREAP_PROFILES,
-  PEDAL_LONG_K_BP, PEDAL_LONG_KP_V, PEDAL_LONG_KI_V,
+  PEDAL_LONG_K_BP, PEDAL_LONG_KI_V,
 )
 
 try:
@@ -71,8 +71,9 @@ def get_preap_params(ret, fingerprint):
   ret.pcmCruise = not (use_pedal or stalk_acc)
 
   if use_pedal or stalk_acc:
-    ret.longitudinalTuning.kpBP = PEDAL_LONG_K_BP
-    ret.longitudinalTuning.kpV = PEDAL_LONG_KP_V
+    # kpBP/kpV moved to the deprecated arm and LongControl always runs with
+    # kp = 0, which is what PEDAL_LONG_KP_V was. Setting them here raised and
+    # stopped card from starting whenever following or a pedal was enabled.
     ret.longitudinalTuning.kiBP = PEDAL_LONG_K_BP
     ret.longitudinalTuning.kiV = PEDAL_LONG_KI_V
     # kf=1.0 feedforward: a_target passes through 1:1 to pedal mapping.
