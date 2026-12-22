@@ -2,3 +2,4 @@
 	url = https://github.com/LinuxLover3000/openpilot.git/info/lfs
 	pushurl = https://github.com/LinuxLover3000/openpilot.git/info/lfs
 	locksverify = false
+	fetchexclude = *  # Tesla Open: 182MB LFS smudge during installer clone stalls/aborts; launch pulls models only

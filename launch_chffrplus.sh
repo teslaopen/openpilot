@@ -119,6 +119,13 @@ function launch {
   # write tmux scrollback to a file
   tmux capture-pane -pq -S-1000 > /tmp/launch_log
 
+  # Tesla Open: .lfsconfig fetchexclude=* keeps installer clone small;
+  # pull only driving models + fonts here (first boot, logged, retryable).
+  if [ "$(wc -c < "$DIR/selfdrive/modeld/models/driving_vision.onnx" 2>/dev/null || echo 0)" -lt 1000000 ]; then
+    install_step "launch: pulling LFS driving models (one time)"
+    (cd "$DIR" && git lfs pull --include="selfdrive/modeld/models/*.onnx,selfdrive/assets/fonts/*" --exclude="") || install_step "launch: LFS model pull FAILED - check Wi-Fi, reboot to retry"
+  fi
+
   # start manager
   cd system/manager
   if [ ! -f $DIR/prebuilt ]; then
