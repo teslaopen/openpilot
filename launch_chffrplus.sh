@@ -4,6 +4,15 @@ DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 
 source "$DIR/launch_env.sh"
 
+# Tesla Open installer debug: plain step names + timestamps, screen + log.
+# Disable with TESLAOPEN_INSTALL_DEBUG=0. Log: /data/install-debug.log
+install_step() {
+  echo "[$(date +%H:%M:%S)] $*"
+  [ "${TESLAOPEN_INSTALL_DEBUG:-1}" != "0" ] && echo "[$(date +%H:%M:%S)] $*" >> /data/install-debug.log 2>/dev/null
+  return 0
+}
+install_step "launch: starting (branch install/first boot debug on)"
+
 function agnos_init {
   # TODO: move this to agnos
   sudo rm -f /data/etc/NetworkManager/system-connections/*.nmmeta
@@ -78,6 +87,7 @@ function launch {
   ln -sfn tinygrad_repo/tinygrad tinygrad
 
   # hardware specific init
+  install_step "launch: hardware init / AGNOS check"
   if [ -f /AGNOS ]; then
     agnos_init
   fi
@@ -101,8 +111,11 @@ function launch {
   # start manager
   cd openpilot/system/manager
   if [ ! -f "$DIR/prebuilt" ]; then
+    install_step "launch: building (scons) - each file shown next"
     ./build.py
+    install_step "launch: build done"
   fi
+  install_step "launch: starting manager"
   ./manager.py
 
   # if broken, keep on screen error
