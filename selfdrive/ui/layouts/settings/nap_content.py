@@ -9,9 +9,9 @@ calibration, restore) have a single source.
 BRAKE_FACTOR_PRESETS = [0.5, 1.0, 1.5, 2.0]
 PEDAL_CAN_BUS_VALUES = [0, 2]
 
-# Follow distance is a 1..7 enum; values match the tap-spoof step on the stalk.
+# Follow distance is a 1..13 enum (0.7..4.0 s); values match the tap-spoof step on the stalk.
 FOLLOW_DISTANCE_MIN = 1
-FOLLOW_DISTANCE_MAX = 7
+FOLLOW_DISTANCE_MAX = 13
 
 # Radar lateral offset bounds (meters). Added to radar yRel in
 # radar_interface.py. Negative = shift toward left; positive = toward right.
