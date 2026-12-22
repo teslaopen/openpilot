@@ -12,7 +12,7 @@ import openpilot.system.sentry as sentry
 from openpilot.common.utils import atomic_write
 from openpilot.common.params import Params, ParamKeyFlag
 from openpilot.common.text_window import TextWindow
-from openpilot.common.diag_state import diag_screen_running, write_diag_state
+from openpilot.common.diag_state import append_log, diag_screen_running, write_diag_state
 from openpilot.system.hardware import HARDWARE
 from openpilot.system.manager.helpers import unblock_stdout, write_onroad_params, save_bootlog
 from openpilot.system.manager.process import ensure_running
@@ -295,9 +295,15 @@ if __name__ == "__main__":
     # the launch script announces the bounded restart; TextWindow would
     # block that restart waiting for a tap, so it is fallback only.
     error_lines = traceback.format_exc(-3).strip().splitlines()
+    for _line in error_lines:
+      append_log(f"manager failed to start: {_line}")
     _diag("The software failed to start", phase="failed",
           hint="Take a photo of this screen. It will restart by itself a few times; "
                "if it keeps failing, check wireless internet, then tap Reboot.")
+    # detail after hint: write_diag_state keeps detail across same-phase
+    # updates, so set the plain step first, then the technical line.
+    write_diag_state("failed", "The software failed to start",
+                     detail=error_lines[-1][:160] if error_lines else "")
     if not diag_screen_running():
       error = ("The software failed to start\n"
                "Take a photo of this screen, then tap Reboot.\n\n"
