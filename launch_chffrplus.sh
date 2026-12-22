@@ -31,24 +31,39 @@ function agnos_init {
   install_step "launch: device=$DEVICE_MODEL AGNOS=$CURRENT_AGNOS branch expects $AGNOS_VERSION"
   df -h /data 2>/dev/null | tail -1 | while read -r line; do install_step "launch: disk $line"; done
   rm -rf /data/tmppilot 2>/dev/null
-  if echo "$DEVICE_MODEL" | grep -qi mici; then
-    NEWER=$(printf '%s\n%s\n' "$AGNOS_VERSION" "$CURRENT_AGNOS" | sort -V | tail -1)
-    if [ "$CURRENT_AGNOS" != "$AGNOS_VERSION" ] && [ "$NEWER" = "$CURRENT_AGNOS" ]; then
-      install_step "launch: comma 4 AGNOS $CURRENT_AGNOS newer than branch $AGNOS_VERSION - NOT flashing/downgrading, continuing"
-      return 0
-    fi
+  # Never downgrade AGNOS (device operating system) on any device:
+  # comma 4 (mici) or comma 3X (tici/tizi). A downgrade attempt after
+  # "Finishing install..." leaves the installer screen up forever and can
+  # break Wi-Fi (wireless internet) drivers. Log and continue unflashed.
+  NEWER=$(printf '%s\n%s\n' "$AGNOS_VERSION" "$CURRENT_AGNOS" | sort -V | tail -1)
+  if [ -n "$CURRENT_AGNOS" ] && [ "$CURRENT_AGNOS" != "$AGNOS_VERSION" ] && [ "$NEWER" = "$CURRENT_AGNOS" ]; then
+    install_step "launch: AGNOS $CURRENT_AGNOS newer than branch $AGNOS_VERSION - NOT flashing/downgrading, continuing"
+    return 0
   fi
 
-  # Check if AGNOS update is required
+  # Check if AGNOS update is required. Bounded attempts only: the old
+  # infinite updater loop is what stranded devices on "Finishing install..."
+  # for minutes with no error shown. After 3 failed attempts, log plainly
+  # and continue to build/start so the user sees the real state.
   if [ "$(< /VERSION)" != "$AGNOS_VERSION" ]; then
     AGNOS_PY="$DIR/openpilot/common/hardware/comma/agnos.py"
     MANIFEST="$DIR/openpilot/system/hardware/comma/agnos.json"
+    install_step "launch: AGNOS update needed $CURRENT_AGNOS -> $AGNOS_VERSION"
     if "$AGNOS_PY" --verify "$MANIFEST"; then
+      install_step "launch: AGNOS already staged, rebooting to apply"
       sudo reboot
     fi
-    while true; do
-      "$DIR/openpilot/common/hardware/comma/updater" "$AGNOS_PY" "$MANIFEST"
+    for attempt in 1 2 3; do
+      install_step "launch: AGNOS updater attempt $attempt of 3"
+      if "$DIR/openpilot/common/hardware/comma/updater" "$AGNOS_PY" "$MANIFEST"; then
+        install_step "launch: AGNOS updater finished, rebooting"
+        sudo reboot
+        break
+      fi
+      install_step "launch: AGNOS updater attempt $attempt failed"
+      sleep 5
     done
+    install_step "launch: AGNOS update did not complete - continuing unflashed, check /data/install-debug.log"
   fi
 }
 
