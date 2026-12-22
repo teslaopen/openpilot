@@ -11,6 +11,30 @@ from openpilot.common.swaglog import cloudlog, add_file_handler
 from openpilot.system.hardware import HARDWARE, AGNOS
 from openpilot.system.version import get_build_metadata
 
+# --- Tesla Open installer debug mode (default on, TESLAOPEN_INSTALL_DEBUG=0 disables) ---
+# The install slider is this scons build: progress % is nodes/TOTAL estimate, so
+# 75-90% can sit for a long time on big files or a low-parallelism retry.
+# Debug mode shows each file/step on screen and logs it with timestamps.
+import time as _time
+_INSTALL_DEBUG = os.environ.get("TESLAOPEN_INSTALL_DEBUG", "1") != "0"
+_INSTALL_LOG = os.environ.get("TESLAOPEN_INSTALL_LOG", "/data/install-debug.log")
+_install_t0 = _time.time()
+def _dbg(spinner, msg):
+  line = f"[{_time.strftime('%H:%M:%S')} +{_time.time()-_install_t0:.0f}s] {msg}"
+  print(line, flush=True)
+  if _INSTALL_DEBUG:
+    try:
+      with open(_INSTALL_LOG, "a") as f:
+        f.write(line + "\n")
+    except OSError:
+      pass
+    try:
+      spinner.update(msg[:110])
+    except Exception:
+      pass
+# --- end installer debug ---
+
+
 MAX_CACHE_SIZE = 4e9 if "CI" in os.environ else 2e9
 CACHE_DIR = Path("/data/scons_cache" if AGNOS else "/tmp/scons_cache")
 
@@ -35,13 +59,13 @@ def build(spinner: Spinner, dirty: bool = False, minimal: bool = False) -> None:
   compile_output: list[bytes] = []
   for n in (nproc, nproc/2, 1):
     compile_output.clear()
-    scons: subprocess.Popen = subprocess.Popen(["scons", f"-j{int(n)}", "--cache-populate", *extra_args], cwd=BASEDIR, env=env, stderr=subprocess.PIPE)
-    assert scons.stderr is not None
+    scons: subprocess.Popen = subprocess.Popen(["scons", f"-j{int(n)}", "--cache-populate", *extra_args], cwd=BASEDIR, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    assert scons.stdout is not None
 
     # Read progress from stderr and update spinner
     while scons.poll() is None:
       try:
-        line = scons.stderr.readline()
+        line = scons.stdout.readline()
         if line is None:
           continue
         line = line.rstrip()
@@ -50,9 +74,11 @@ def build(spinner: Spinner, dirty: bool = False, minimal: bool = False) -> None:
         if line.startswith(prefix):
           i = int(line[len(prefix):])
           spinner.update_progress(MAX_BUILD_PROGRESS * min(1., i / TOTAL_SCONS_NODES), 100.)
+          if _INSTALL_DEBUG and i % 25 == 0:
+            _dbg(spinner, f"building {i}/{TOTAL_SCONS_NODES} ({100*i//max(1,TOTAL_SCONS_NODES)}%)")
         elif len(line):
           compile_output.append(line)
-          print(line.decode('utf8', 'replace'))
+          _dbg(spinner, line.decode('utf8', 'replace'))
       except Exception:
         pass
 
@@ -61,8 +87,8 @@ def build(spinner: Spinner, dirty: bool = False, minimal: bool = False) -> None:
 
   if scons.returncode != 0:
     # Read remaining output
-    if scons.stderr is not None:
-      compile_output += scons.stderr.read().split(b'\n')
+    if scons.stdout is not None:
+      compile_output += scons.stdout.read().split(b'\n')
 
     # Build failed log errors
     error_s = b"\n".join(compile_output).decode('utf8', 'replace')
