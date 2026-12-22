@@ -91,7 +91,7 @@ procs = [
   PythonProcess("dmonitoringmodeld", "openpilot.selfdrive.modeld.dmonitoringmodeld", driverview, enabled=(WEBCAM or not PC)),
 
   PythonProcess("sensord", "openpilot.system.sensord.sensord", only_onroad, enabled=not PC),
-  PythonProcess("ui", "openpilot.selfdrive.ui.ui", always_run),
+  PythonProcess("ui", "openpilot.selfdrive.ui.ui", always_run, restart_if_crash=True),  # Tesla Open: a crashed screen comes back instead of staying on the logo
   # pre-AP: alert sounds while onroad, not only driverview
   PythonProcess("soundd", "openpilot.selfdrive.ui.soundd", only_onroad),
   PythonProcess("locationd", "openpilot.selfdrive.locationd.locationd", only_onroad),
