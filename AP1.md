@@ -46,9 +46,9 @@ openpilot engages/disengages with the car's cruise control.
 | Option | Where | Default | Range / units | Applies |
 |---|---|---|---|---|
 | Lane position | Settings → Toggles → Driving feel | Center | −60…+60 cm, 10 cm steps, left/right | Live (~1 s), whenever openpilot steers. Bounded, yields to lane lines/obstacles; 0 = exactly stock |
-| Following gap | Settings → Toggles → Driving feel | 1.45 s | 0.70–1.90 s (7 steps) | Live; only with Speed Control on (stock TACC keeps its own gap) |
+| Following gap | Settings → Toggles → Driving feel | 1.45 s | 0.70–1.90 s (7 steps) | Live; only with Speed Control on (stock Tesla Traffic-Aware Cruise Control, TACC, keeps its own gap) |
 | Acceleration profile | Settings → Toggles → Driving feel | Standard | Gentle / Standard / Brisk | Live; only with Speed Control on. Never above the existing accel ceiling |
-| Braking profile | Settings → Toggles → Driving feel | Standard | Smooth / Standard / Firm | Live; only with Speed Control on. Comfort cap only; emergency braking keeps full authority |
+| Braking profile | Settings → Toggles → Driving feel | Standard | Smooth / Standard / Firm | Live; only with Speed Control on. Only Smooth limits comfort braking (to -1.0 metres per second squared); Standard and Firm have no comfort cap, so the Standard default is exactly the previous braking. Emergency braking, model-requested stops, end-to-end (e2e) model braking and curve slowing are never capped |
 | openpilot Speed Control (gas + brake) | Settings → Developer | **Off** | On/off, confirm dialog | Restarts openpilot. On = openpilot controls gas+brake incl. autospeed slowing/stopping decisions. Experimental, unproven on HW1 |
 | Tesla Emergency Braking (AEB) | Settings → Developer (HW1 only) | **On** | On/off, confirm dialog to turn off | Restarts openpilot. Only has an effect with Speed Control on (below) |
 | Extra Cameras check | Settings → Device → Extra Cameras → CHECK | — (button) | Read-only USB camera probe, car off | On demand. Does not show/record the camera |

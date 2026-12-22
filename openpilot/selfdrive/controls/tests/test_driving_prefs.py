@@ -87,7 +87,9 @@ class TestAccelAndJerk(unittest.TestCase):
 
 class TestComfortDecelAndEmergency(unittest.TestCase):
   def test_comfort_caps(self):
-    self.assertEqual([dp.comfort_decel_cap(i) for i in range(3)], [-1.0, -1.5, -1.5])
+    # Only Smooth caps comfort braking. Standard (the default) and Firm
+    # have no comfort cap at all.
+    self.assertEqual([dp.comfort_decel_cap(i) for i in range(3)], [-1.0, None, None])
 
   def test_safe_follow_gap_equal_speeds(self):
     # t_follow * v + STOP_DISTANCE when lead speed == ego speed.
@@ -118,16 +120,25 @@ class TestComfortDecelAndEmergency(unittest.TestCase):
 class TestApplyCaps(unittest.TestCase):
   ACCEL_MAX, ACCEL_MIN = 2.0, -3.5  # representative existing limits
 
-  def test_standard_emergency_is_historical_clip(self):
-    for a in (-10.0, -3.5, -1.0, 0.0, 1.0, 2.0, 10.0):
-      self.assertEqual(
-        dp.apply_longitudinal_caps(a, 1, 1, self.ACCEL_MAX, self.ACCEL_MIN, emergency=True),
-        max(self.ACCEL_MIN, min(self.ACCEL_MAX, a)))
+  def test_defaults_are_historical_clip(self):
+    # Default preferences (Standard acceleration, Standard braking) must
+    # be exactly clip(a, ACCEL_MIN, ACCEL_MAX), emergency or not: the
+    # default braking profile has no comfort cap.
+    prefs = dp.DrivingPrefs()
+    for emergency in (False, True):
+      for a in (-10.0, -3.5, -1.5, -1.0, 0.0, 1.0, 2.0, 10.0):
+        self.assertEqual(
+          dp.apply_longitudinal_caps(a, prefs.accel_profile, prefs.decel_profile,
+                                     self.ACCEL_MAX, self.ACCEL_MIN, emergency=emergency),
+          max(self.ACCEL_MIN, min(self.ACCEL_MAX, a)), (a, emergency))
+
+  def test_standard_and_firm_have_no_comfort_cap(self):
+    for decel_profile in (1, 2):  # Standard, Firm
+      self.assertEqual(dp.apply_longitudinal_caps(-3.0, 1, decel_profile, 2.0, -3.5, emergency=False), -3.0)
+      self.assertEqual(dp.apply_longitudinal_caps(-10.0, 1, decel_profile, 2.0, -3.5, emergency=False), -3.5)
 
   def test_comfort_cap_only_non_emergency(self):
-    self.assertEqual(dp.apply_longitudinal_caps(-3.0, 1, 0, 2.0, -3.5, emergency=False), -1.0)  # Smooth
-    self.assertEqual(dp.apply_longitudinal_caps(-3.0, 1, 1, 2.0, -3.5, emergency=False), -1.5)  # Standard
-    self.assertEqual(dp.apply_longitudinal_caps(-3.0, 1, 2, 2.0, -3.5, emergency=False), -1.5)  # Firm
+    self.assertEqual(dp.apply_longitudinal_caps(-3.0, 1, 0, 2.0, -3.5, emergency=False), -1.0)  # Smooth only
     for profile in range(3):
       self.assertEqual(dp.apply_longitudinal_caps(-3.0, profile, profile, 2.0, -3.5, emergency=True), -3.0)
 
@@ -135,6 +146,37 @@ class TestApplyCaps(unittest.TestCase):
     self.assertAlmostEqual(dp.apply_longitudinal_caps(5.0, 0, 1, 2.0, -3.5, emergency=False), 1.3)  # Gentle
     self.assertEqual(dp.apply_longitudinal_caps(5.0, 2, 1, 2.0, -3.5, emergency=False), 2.0)        # Brisk capped
     self.assertEqual(dp.apply_longitudinal_caps(0.5, 0, 1, 2.0, -3.5, emergency=False), 0.5)        # untouched
+
+
+class TestFullBrakingAuthority(unittest.TestCase):
+  def test_model_stop_e2e_and_curve_never_capped(self):
+    # Smooth, no emergency, gentle model target, no curve: cap may apply.
+    self.assertFalse(dp.needs_full_braking_authority(False, False, -0.5, 0.0, 0))
+    # Model-requested stop, hard end-to-end braking, and curve slowing
+    # each keep full authority even in Smooth.
+    self.assertTrue(dp.needs_full_braking_authority(False, True, -0.5, 0.0, 0))
+    self.assertTrue(dp.needs_full_braking_authority(False, False, -2.0, 0.0, 0))
+    self.assertTrue(dp.needs_full_braking_authority(False, False, -0.5, -0.25, 0))
+    self.assertTrue(dp.needs_full_braking_authority(True, False, 0.0, 0.0, 0))
+    # Non-finite model/curve inputs fail toward full authority.
+    self.assertTrue(dp.needs_full_braking_authority(False, False, float("nan"), 0.0, 0))
+    self.assertTrue(dp.needs_full_braking_authority(False, False, 0.0, float("inf"), 0))
+
+  def test_latch_holds_about_two_seconds(self):
+    latch = dp.FullAuthorityLatch()
+    self.assertFalse(latch.update(False, 0.05))
+    self.assertTrue(latch.update(True, 0.05))
+    # Still full authority for about 2 s after the need clears...
+    held = 0.0
+    while latch.update(False, 0.05):
+      held += 0.05
+      self.assertLess(held, 3.0)
+    self.assertGreaterEqual(held, 1.9)
+    self.assertLessEqual(held, 2.05)
+    # ...and a fresh need re-arms it; reset clears it immediately.
+    self.assertTrue(latch.update(True, 0.05))
+    latch.reset()
+    self.assertFalse(latch.update(False, 0.05))
 
 
 class _FakeParams:
@@ -161,6 +203,27 @@ class TestReadPrefs(unittest.TestCase):
       def get(self, key, return_default=False):
         raise RuntimeError("no params")
     self.assertEqual(dp.read_driving_prefs(Boom()), dp.DrivingPrefs())
+
+
+class TestFailureLogLimiterAndOneTimeAlert(unittest.TestCase):
+  def test_log_first_then_once_per_ten_seconds(self):
+    limiter = dp.FailureLogLimiter()
+    self.assertTrue(limiter.should_log(100.0))    # first failure logs at once
+    self.assertFalse(limiter.should_log(100.01))  # next control cycle: quiet
+    self.assertFalse(limiter.should_log(109.9))
+    self.assertTrue(limiter.should_log(110.0))    # 10 seconds later: log again
+    self.assertFalse(limiter.should_log(115.0))
+    limiter.reset()                               # success ends the episode
+    self.assertTrue(limiter.should_log(116.0))    # new failure logs at once
+
+  def test_one_time_alert_rearms_after_clearing(self):
+    alert = dp.OneTimeAlert()
+    self.assertFalse(alert.update(False))
+    self.assertTrue(alert.update(True))    # fires once
+    self.assertFalse(alert.update(True))   # stays quiet while active
+    self.assertFalse(alert.update(True))
+    self.assertFalse(alert.update(False))  # clearing re-arms it
+    self.assertTrue(alert.update(True))    # next episode fires again
 
 
 if __name__ == "__main__":

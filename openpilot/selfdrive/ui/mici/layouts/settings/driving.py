@@ -55,7 +55,7 @@ class DrivingLayoutMici(NavScroller):
     accel_btn = BigMultiParamToggle("acceleration", PARAM_ACCEL_PROFILE, ["Gentle", "Standard", "Brisk"],
                                     description="How eagerly the car speeds up. Never beyond today's limit.")
     decel_btn = BigMultiParamToggle("braking feel", PARAM_DECEL_PROFILE, ["Smooth", "Standard", "Firm"],
-                                    description="How firmly the car slows for traffic. Never less when close.")
+                                    description="How firmly the car slows for traffic. Only Smooth limits comfort braking; Standard and Firm do not. Never less when close, stopping, or slowing for a curve.")
 
     self._scroller.add_widgets([
       lane_btn,
