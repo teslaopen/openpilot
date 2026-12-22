@@ -30,7 +30,7 @@
   <a href="https://notautopilot.com/how-it-works">How It Works</a>
 </h3>
 
-Install on your comma 3X: `https://installer.comma.ai/NotAutopilot/openpilot/nap-release`
+Install (informed testers, parked checks first): `teslaopen/preap-1.0` — live branch is `teslaopen/preap`. Upstream NotAutopilot install link removed here to avoid skimmer installs.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -65,7 +65,7 @@ Built on the foundation of the [Tinkla project](https://tinkla.us/t/index) (whic
 On your comma device, enter this URL during setup or in Software settings under Custom Fork:
 
 ```
-https://installer.comma.ai/NotAutopilot/openpilot/nap-release
+teslaopen/preap (live) / teslaopen/preap-1.0 (this tester branch)
 ```
 
 ## Branches

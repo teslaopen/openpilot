@@ -96,6 +96,17 @@ class NAPLayoutMici(NavScroller):
       result = check_extra_cameras()
       gui_app.push_widget(BigDialog("extra cameras", f"{result.title}. {result.body}\n{result.detail}"))
 
+    def _emergency_disable():
+      def confirm():
+        self._params.put_bool(NAPParamKeys.PEDAL_ENABLED, False)
+        self._params.put_bool(NAPParamKeys.PEDAL_CALIB_DONE, False)
+        _reboot_dialog()
+      icon = gui_app.texture("icons_mici/buttons/button_circle_red.png", 180, 180)
+      gui_app.push_widget(BigConfirmationDialog("slide to\nturn pedal box off", icon, confirm, red=True))
+
+    emergency_btn = BigButton("emergency disable", "turn pedal box off")
+    emergency_btn.set_click_callback(_emergency_disable)
+
     extra_cameras_btn = BigButton("extra cameras", "check backup / mirror")
     extra_cameras_btn.set_click_callback(_extra_cameras)
 
@@ -130,5 +141,6 @@ class NAPLayoutMici(NavScroller):
       backup_epas_btn,
       flash_epas_btn,
       restore_epas_btn,
+      emergency_btn,
       extra_cameras_btn,
     ])
