@@ -13,10 +13,11 @@ and the regression report d0cdc986c5d023f5|4a5ffc1c21 (2026-04-20).
 """
 import unittest
 from types import SimpleNamespace
+from unittest.mock import PropertyMock, patch  # noqa: TID251
 
 from opendbc.can import CANPacker
 from opendbc.car.car_helpers import interfaces
-from opendbc.car.tesla.preap.carstate import CRUISE_PEDAL_DECAY_MS, stock_cruise_owns_pedal
+from opendbc.car.tesla.preap.carstate import CRUISE_PEDAL_DECAY_MS, following_without_cruise, stock_cruise_owns_pedal
 
 STANDBY, ENABLED, OVERRIDE = 1, 2, 4
 
@@ -73,6 +74,24 @@ class TestPreAPCarStateUpdate(unittest.TestCase):
     # held past the window: that is a foot
     self.assertTrue(stock_cruise_owns_pedal(cs, "ENABLED", 25.0, 20_000))
     self.assertFalse(stock_cruise_owns_pedal(cs, "STANDBY", 25.0, 20_000 + CRUISE_PEDAL_DECAY_MS))
+
+  def test_following_without_cruise_is_reported(self):
+    def run(states, v_ego=15.0, follow=True, engaged=lambda t: True):
+      cs = SimpleNamespace()
+      with patch("opendbc.car.tesla.preap.nap_conf.NAPConf.follow_lead_enabled", new_callable=PropertyMock, return_value=follow):
+        for t, state in states:
+          cs.di_cruise_state = state
+          out = following_without_cruise(cs, engaged(t), v_ego, t)
+      return out
+    self.assertFalse(run([(0, "STANDBY"), (1400, "STANDBY")]))  # engage hand-over
+    self.assertTrue(run([(0, "STANDBY"), (1600, "STANDBY")]))   # cruise never came on
+    self.assertFalse(run([(0, "STANDBY"), (1600, "ENABLED")]))
+    self.assertFalse(run([(0, "STANDBY"), (9000, "ENABLED"), (10000, "STANDBY")]))
+    self.assertFalse(run([(0, "STANDBY"), (1600, "STANDBY")], v_ego=5.0))   # too slow to set
+    self.assertFalse(run([(0, "STANDBY"), (1600, "STANDBY")], follow=False))
+    # steering only for a while, then a double pull: the wait starts at the pull
+    late = [(t, "STANDBY") for t in range(0, 11000, 500)]
+    self.assertFalse(run(late, engaged=lambda t: t >= 9500))
 
 
 if __name__ == "__main__":

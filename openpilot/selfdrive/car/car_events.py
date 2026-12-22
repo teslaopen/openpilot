@@ -108,6 +108,9 @@ class CarEvents:
           from opendbc.car.tesla.preap.nap_conf import nap_conf
           if nap_conf.use_pedal and not nap_conf.pedal_calibrated:
             events.add(EventName.pedalNotCalibrated)
+          # Following only works on a running stock cruise: say so when it is off
+          if not nap_conf.use_pedal and getattr(CS, 'teslaCCNotArmed', False):
+            events.add(EventName.teslaCCNotArmed)
           if getattr(CS, 'preapBrakeNow', False):
             events.add(EventName.preapBrakeNow)
 

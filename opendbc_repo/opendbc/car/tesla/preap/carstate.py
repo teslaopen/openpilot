@@ -23,6 +23,10 @@ _DOORS = ("DOOR_STATE_FL", "DOOR_STATE_FR", "DOOR_STATE_RL", "DOOR_STATE_RR", "D
 # (25% -> 0% within 1 s on the car), so keep ignoring it that long.
 CRUISE_PEDAL_DECAY_MS = 1000
 
+# "Cruise is off" alert while following is engaged
+FOLLOW_MIN_CRUISE_SPEED = 19 * CV.MPH_TO_MS
+CRUISE_MISSING_ALERT_MS = 1500
+
 
 def _current_time_millis():
   return int(round(time.time() * 1000))
@@ -44,6 +48,22 @@ def stock_cruise_owns_pedal(cs, di_cruise_state, pedal_di, curr_time_ms):
     cs.preap_cruise_pedal_until_ms = 0
     return False
   return curr_time_ms < getattr(cs, "preap_cruise_pedal_until_ms", 0)
+
+
+def following_without_cruise(cs, engaged, v_ego, curr_time_ms):
+  """Follow mode is on but stock cruise is only armed, not holding a speed.
+
+  Following can only move the set speed of a running stock cruise. On the car
+  a double pull left cruise off and nothing told the driver, who then waited
+  for a slowdown that could not come. Quiet for 1.5 s (engage hand-over) and
+  below the speed stock cruise can be set at.
+  """
+  if not engaged or cs.di_cruise_state == "ENABLED" or v_ego < FOLLOW_MIN_CRUISE_SPEED:
+    cs.preap_cruise_missing_since_ms = curr_time_ms
+    return False
+  since = getattr(cs, "preap_cruise_missing_since_ms", curr_time_ms)
+  cs.preap_cruise_missing_since_ms = since
+  return nap_conf.follow_lead_enabled and curr_time_ms - since > CRUISE_MISSING_ALERT_MS
 
 
 def update_preap(cs, can_parsers):
@@ -197,12 +217,9 @@ def update_preap(cs, can_parsers):
   ret.pedalMaxRegen = cs.pccEvent == "pedalMaxRegen"
   ret.teslaCCEngaged = cs.pccEvent == "teslaCCEngaged"
   ret.teslaCCDisengaged = cs.pccEvent == "teslaCCDisengaged"
-  ret.teslaCCNotArmed = (
-    not nap_conf.use_pedal
-    and cs.cruiseEnabled
-    and cs.enableLongControl
-    and cs.di_cruise_state not in ("STANDBY", "ENABLED")
-  )
+  stock_cruise_engaged = not nap_conf.use_pedal and cs.cruiseEnabled and cs.enableLongControl
+  cruise_missing = following_without_cruise(cs, stock_cruise_engaged, ret.vEgo, curr_time_ms)
+  ret.teslaCCNotArmed = stock_cruise_engaged and (cs.di_cruise_state not in ("STANDBY", "ENABLED") or cruise_missing)
   ret.pedalLongActive = cs.enableLongControl and nap_conf.use_pedal
   driver_max_units = getattr(cs.engagement, "driver_max_units", None)
   if driver_max_units:

@@ -10,7 +10,8 @@ CarSpecificEvents must raise pedalNotCalibrated only when:
 """
 from unittest.mock import PropertyMock, patch  # noqa: TID251
 
-from cereal import car, log
+from opendbc.car.structs import car
+from openpilot.cereal import log
 
 from openpilot.selfdrive.car.car_events import CarEvents as CarSpecificEvents
 
@@ -62,7 +63,7 @@ def test_silent_in_preap_nopedal_mode_even_when_uncalibrated():
 
 
 def test_silent_on_non_preap_tesla():
-  cp = _make_cp(fingerprint="TESLA_MODEL_S", pcm_cruise=False, op_long=True)
+  cp = _make_cp(fingerprint="TESLA_MODEL_3", pcm_cruise=False, op_long=True)
   assert EventName.pedalNotCalibrated not in _run(cp, calibrated=False)
 
 
@@ -77,3 +78,16 @@ def test_silent_in_stalk_following_mode_no_pedal():
   # demand pedal calibration ("there is no pedal to calibrate").
   cp = _make_cp(pcm_cruise=False, op_long=True)
   assert EventName.pedalNotCalibrated not in _run(cp, calibrated=False, use_pedal=False)
+
+
+def test_cruise_off_warns_in_stalk_following_mode():
+  # Following steps the set speed of a running stock cruise. With cruise off it
+  # can do nothing, and the driver must be told.
+  cp = _make_cp(pcm_cruise=False, op_long=True)
+  cs = _make_cs()
+  for not_armed, use_pedal, expected in ((True, False, True), (False, False, False), (True, True, False)):
+    cs.teslaCCNotArmed = not_armed
+    with patch(NAP_CONF_PATH, new_callable=PropertyMock, return_value=True), \
+         patch(NAP_USE_PEDAL_PATH, new_callable=PropertyMock, return_value=use_pedal):
+      names = CarSpecificEvents(cp).update(cs, _make_cs(), car.CarControl.new_message()).names
+    assert (EventName.teslaCCNotArmed in names) == expected

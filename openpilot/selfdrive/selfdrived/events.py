@@ -1090,7 +1090,7 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
   },
 
   EventName.teslaCCNotArmed: {
-    ET.PERMANENT: NormalPermanentAlert("Arm Stock Cruise to Enable Speed Control"),
+    ET.PERMANENT: NormalPermanentAlert("Cruise Is Off, No Speed Control", "Set a speed with the stalk"),
   },
 
   EventName.userBookmark: {
