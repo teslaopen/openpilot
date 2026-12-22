@@ -271,6 +271,42 @@ function launch {
     fi
     install_step "launch: build done"
   fi
+  # Import probe before starting the manager. Device report
+  # 2026-12-22 (both devices): build passed, then manager exited
+  # code 1 in 0-1 seconds, 3 times, and the screen showed only
+  # launch lines - the real error went to a terminal nobody sees.
+  # Manager imports sit outside its own error handling, so a native
+  # library that fails to load (stale build-cache artifact is the
+  # leading suspect) kills it before any plain-words step. Probe the
+  # exact imports here, on screen and in the log; on failure, delete
+  # the suspect built artifacts and the build cache and rebuild once.
+  probe_manager() {
+    (cd "$DIR" && PYTHONUNBUFFERED=1 python3 -c "import openpilot.system.manager.manager; print('manager imports ok')" >>/data/install-debug.log 2>&1)
+  }
+  if ! probe_manager; then
+    LAST_ERR="$(tail -5 /data/install-debug.log 2>/dev/null | tail -1)"
+    status_write "A built part failed to load - rebuilding it once" "$LAST_ERR"
+    install_log "launch: manager import probe failed: $LAST_ERR"
+    rm -f "$DIR/openpilot/common/libparams_c.so" "$DIR"/msgq_repo/msgq/_ipc*.so 2>/dev/null
+    rm -rf /data/scons_cache 2>/dev/null
+    if ! ./build.py; then
+      start_diag_screen
+      diag_state --phase failed --step "Building the software failed" \
+        --hint "Take a photo of this screen, then tap Reboot. If it comes back, send the photo for help."
+      install_log "launch: REBUILD FAILED - staying on diagnostics screen"
+      while true; do sleep 5; done
+    fi
+    if ! probe_manager; then
+      LAST_ERR="$(tail -5 /data/install-debug.log 2>/dev/null | tail -1)"
+      start_diag_screen
+      diag_state --phase failed --step "The software failed to start" \
+        --detail "$LAST_ERR" \
+        --hint "Take a photo of this screen, then tap Reboot. If it comes back, send the photo for help."
+      install_log "launch: manager import probe still failing: $LAST_ERR"
+      while true; do sleep 5; done
+    fi
+    install_log "launch: manager import probe ok after rebuild"
+  fi
   attempt=0
   while true; do
     attempt=$((attempt + 1))
@@ -280,8 +316,12 @@ function launch {
     # Foreground on purpose (signals/reboot requests reach the manager
     # directly). manager.py clears the boot-loop counter once fully
     # started, so no background timer is needed here.
-    ./manager.py
-    code=$?
+    # Capture everything the manager prints into the install log, so
+    # the diagnostics screen log tail shows the real error (traceback
+    # included) instead of only launch lines. PIPESTATUS keeps the
+    # manager exit code, not the log writer's.
+    PYTHONUNBUFFERED=1 ./manager.py 2>&1 | tee -a /data/install-debug.log >/dev/null
+    code=${PIPESTATUS[0]}
     manager_ran=$(( $(date +%s) - manager_started ))
     install_step "launch: manager exited code=$code after ${manager_ran}s (attempt $attempt of 3)"
     if [ "$manager_ran" -gt 300 ] && [ "$code" -ne 0 ]; then
