@@ -70,3 +70,13 @@ def test_last_log_lines(tmp_path):
   log.write_text("\n".join(f"line {i}" for i in range(10)) + "\n\n")
   assert last_log_lines(3, path=str(log)) == ["line 7", "line 8", "line 9"]
   assert last_log_lines(3, path=str(tmp_path / "missing.log")) == []
+
+
+def test_reboot_button_hit_both_screens():
+  from openpilot.common.diag_state import point_in_reboot_button, reboot_button_rect
+  for big, w, h in ((True, 2160, 1080), (False, 536, 240)):
+    bx, by, bw, bh = reboot_button_rect(big)
+    assert bx + bw <= w and by + bh <= h
+    assert point_in_reboot_button(bx + bw / 2, by + bh / 2, big)
+    assert point_in_reboot_button(bx, by, big)
+    assert not point_in_reboot_button(10, 10, big)

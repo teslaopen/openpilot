@@ -14,7 +14,7 @@ is only the last resort for the first seconds.
 """
 import os, subprocess, time
 import raylib_nb as rl
-from openpilot.common.diag_state import PID_PATH, STATE_PATH, format_elapsed, last_log_lines, read_diag_state, stale_level
+from openpilot.common.diag_state import PID_PATH, STATE_PATH, format_elapsed, last_log_lines, point_in_reboot_button, read_diag_state, reboot_button_rect, stale_level
 
 def model():
   try: return open('/sys/firmware/devicetree/base/model','rb').read().decode(errors='ignore')
@@ -91,8 +91,9 @@ def draw(text,x,y,size,color=WHITE,max_lines=None):
 def main():
   try: open(PID_PATH,'w').write(str(os.getpid()))
   except OSError: pass
-  rl.init_window(W,H,'Tesla Open diagnostics'); rl.set_target_fps(20)
+  rl.init_window(W,H,'Tesla Open diagnostics'); rl.set_target_fps(60)
   started=time.time(); state=None; mtime=0
+  reboot_msg=''; reboot_tried=False; last_touch=None
   try:
     while not rl.window_should_close():
       try:
@@ -129,13 +130,47 @@ def main():
         while line and rl.measure_text_ex(font(),line,LS,0).x>W-2*M: line=line[:-4]
         rl.draw_text_ex(font(),line,rl.Vector2(M,ly),LS,0,GRAY); ly+=LS*1.3
       if phase=='failed':
-        bw,bh=(360,120) if BIG else (160,48); bx,by=W-M-bw,H-M*0.45-bh
-        rl.draw_rectangle(int(bx),int(by),bw,bh,WHITE)
-        label='Reboot'; tw=rl.measure_text_ex(font(),label,SS,0).x
+        # Touch, the way the main interface reads it (application.py):
+        # get_touch_position(slot) + is_mouse_button_down(slot), slots
+        # 0 and 1. The old code used get_mouse_position() +
+        # is_mouse_button_pressed(0) at 20 frames per second: on these
+        # touch screens the mouse position does not follow the finger
+        # and the one-frame pressed edge is easily missed, so the
+        # button never registered a tap or a hold (device report
+        # 2026-12-22, both screens).
+        bx,by,bw,bh=reboot_button_rect(BIG)
+        points=[]
+        for slot in (0,1):
+          try:
+            if rl.is_mouse_button_down(slot):
+              tp=rl.get_touch_position(slot); points.append((tp.x,tp.y))
+          except Exception: pass
+        try:
+          if rl.is_mouse_button_down(0):
+            mp=rl.get_mouse_position(); points.append((mp.x,mp.y))
+        except Exception: pass
+        if points: last_touch=points[0]
+        pressed=any(point_in_reboot_button(x,y,BIG) for x,y in points)
+        rl.draw_rectangle(int(bx),int(by),int(bw),int(bh),AMBER if pressed else WHITE)
+        label=reboot_msg or 'Reboot'; tw=rl.measure_text_ex(font(),label,SS,0).x
         rl.draw_text_ex(font(),label,rl.Vector2(bx+(bw-tw)/2,by+(bh-SS)/2),SS,0,BG)
-        pos=rl.get_mouse_position()
-        if rl.is_mouse_button_pressed(0) and bx<=pos.x<=bx+bw and by<=pos.y<=by+bh:
-          subprocess.run(['sudo','reboot']); break
+        if last_touch is not None:
+          rl.draw_circle(int(last_touch[0]),int(last_touch[1]),14 if BIG else 7,AMBER)
+        if pressed and not reboot_tried:
+          reboot_tried=True; reboot_msg='Rebooting...'
+          # Never silent: log the tap and every reboot attempt, try
+          # each way in turn, and say plainly if all of them fail.
+          for cmd in (['sudo','-n','reboot'],['reboot'],['systemctl','reboot'],['sudo','reboot']):
+            try:
+              with open('/data/install-debug.log','a') as f: f.write(f"diag: Reboot tapped at {last_touch}, trying {' '.join(cmd)}\n")
+            except OSError: pass
+            try:
+              r=subprocess.run(cmd,timeout=10,capture_output=True,text=True)
+              if r.returncode==0: break
+            except Exception: pass
+          else:
+            reboot_msg='Reboot failed - hold power'
+            reboot_tried=False
       rl.end_drawing()
   finally:
     try: os.unlink(PID_PATH)
