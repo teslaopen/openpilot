@@ -1,5 +1,7 @@
 # Tesla Model S HW1 (AP1) on openpilot 1.0 — teslaopen `ap1-1.0`
 
+> **First-drive check — set-speed display:** the DI_state (0x368) speed-field layout in this port is inherited and not yet verified on HW1. On pre-AP cars the same fields were swapped (comma showed half the set speed). On your first drive, set cruise to a known speed (e.g. 28 mph) and confirm the comma shows the same number; report any mismatch before using Speed Control.
+
 Experimental. Not proven on a car yet. Read this before installing.
 
 ## What this is

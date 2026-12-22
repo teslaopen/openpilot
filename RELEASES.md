@@ -4,6 +4,8 @@ Version 1.0 teslaopen AP1 (unreleased)
 * Default: Tesla cruise controls speed, openpilot only steers; openpilot Speed Control (gas + brake) is opt-in and off by default
 * Driving feel options: lane position (cm), following gap (s), acceleration/braking profiles; defaults are stock
 * Tesla Emergency Braking (AEB) option, on by default; see AP1.md
+* Comma 4 Driving settings: driving feel controls (lane/gap/accel/braking) now present
+* Known check: DI_state set-speed display unverified on HW1, see AP1.md first-drive check
 * Extra Cameras check in Device settings; update history in Developer settings
 
 Version 1.0 (2026-12-15)
