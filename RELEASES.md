@@ -1,5 +1,6 @@
 teslaopen AP1 notes
 ===================
+* Software settings, both screens: "Check for updates" is always shown (disabled while the car is on, with the car-off download warning), its state says checking / update available / up to date / failed in plain words, and the full software branch name is shown without being cut off; picking a branch checks that branch right away
 * Driving feel (lane position, following gap, acceleration, braking feel) now also on comma 4 Driving settings; publish openpilot 1.0 port status docs in docs/tesla-open/openpilot-1.0-port/
 
 Version 1.0 (2026-12-15)
