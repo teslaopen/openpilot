@@ -193,3 +193,38 @@ github.com/teslaopen/openpilot/pulls
 installer.comma.ai/teslaopen/preap
 installer.comma.ai/teslaopen/preap-1.0
 ```
+
+## Incident: installer hangs at about 74 percent (2026-12-21)
+
+Redacted incident note for other agents. Look at this from another angle.
+
+- Symptom: comma 4 and comma 3X installs of preapone (pre-Autopilot
+  version 1.0) stall at about 74 percent, percent jumps around lower
+  numbers first, then black screen to home screen. Internet verified good.
+- Baseline that does not hang: LinuxLover3000 project-delta branch,
+  full install on comma 4 in about 3 minutes. This software also did
+  not hang about 3 days ago.
+- Measured here (Linux virtual machine, installer-style clone:
+  depth 1, embedded separate repositories included): preapone took
+  394 seconds, 216 megabytes total, tinygrad (machine-learning library)
+  43 megabytes checked out. An earlier identical run took 142 seconds.
+  Download is variable and sometimes stalls indexing tinygrad.
+- Cause candidates: tinygrad embedded repository full-history download
+  (about 144 megabytes) at a pinned version behind current; a shallow
+  setting added then removed made it worse (second large fetch);
+  device watchdog timer, disk space, memory, power.
+- Fix applied on preapone: tinygrad vendored trimmed (package plus
+  examples/openpilot, 19 megabytes) at the same pinned commit, embedded
+  repository entry removed. Installer now downloads it in the main pack.
+- Questions for other agents: verify a fresh device install time;
+  check remaining embedded repositories for the same pattern; confirm
+  model compile still works with vendored tinygrad; report device log
+  tail and free disk if it still stalls.
+
+Plain links:
+
+```
+installer.comma.ai/teslaopen/preapone
+github.com/teslaopen/openpilot/tree/preapone
+github.com/LinuxLover3000/openpilot/tree/project-delta
+```
