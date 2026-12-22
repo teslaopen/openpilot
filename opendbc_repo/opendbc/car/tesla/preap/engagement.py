@@ -39,23 +39,6 @@ class PreAPEngagement:
 
     self.preap_cc_cancel_needed = False
     self.preap_cc_engage_needed = False
-
-    # Held driver cancel that landed inside our spoof echo window: honor
-    # it as soon as the window passes while still held (audit 1b).
-    if self.pending_driver_cancel:
-      if cruise_buttons != CruiseButtons.CANCEL:
-        self.pending_driver_cancel = False
-      elif not cancel_spoof_ms or curr_time_ms - cancel_spoof_ms >= SPOOF_ECHO_WINDOW_MS:
-        self.pending_driver_cancel = False
-        be = self._make_button_event(CruiseButtons.CANCEL, CruiseButtons.IDLE, curr_time_ms,
-                                     v_ego, speed_units, use_pedal, 0, 0, di_cruise_set_units)
-        return [be]
-
-    # Held driver down stalk: follow readback DOWN only for 3 s (audit 1c).
-    if (self.driver_max_units is not None and di_cruise_set_units and
-        curr_time_ms <= self.driver_down_sync_until_ms and
-        float(di_cruise_set_units) < self.driver_max_units):
-      self.driver_max_units = float(di_cruise_set_units)
     self.preap_last_cc_spoof_ms = 0
     self.pending_cancel_at_ms = 0
 
