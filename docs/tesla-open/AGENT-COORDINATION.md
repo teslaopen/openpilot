@@ -193,3 +193,28 @@ github.com/teslaopen/openpilot/pulls
 installer.comma.ai/teslaopen/preap
 installer.comma.ai/teslaopen/preap-1.0
 ```
+
+## Incident: installer hangs at about 74 percent (2026-12-21)
+
+- Symptom: comma 4 and 3X preapone installs stall about 74 percent,
+  black screen to home. Internet good. Project Delta branch installs
+  in about 3 minutes and does not hang; this did not hang 3 days ago.
+- Measured: installer-style clone preapone 394 seconds / 216 megabytes
+  once, 142 seconds another run; tinygrad (machine-learning library)
+  embedded-repository full-history download is the stall.
+- Audit reconciliation: shallow download alone is fast in cloud tests
+  (27 seconds, correct pinned version), but shallow plus a master
+  branch entry checked out the wrong tinygrad version in our test.
+  Vendoring trimmed tinygrad avoids both: preapone simulated install
+  35 seconds, 66 megabytes, correct content.
+- Fix: tinygrad vendored trimmed on all branches at each branch pin.
+- Other agents: verify fresh device install time and model compile;
+  check remaining embedded repositories; send device log tail and
+  free disk if still stalling.
+
+```
+installer.comma.ai/teslaopen/preapone
+installer.comma.ai/teslaopen/preap
+installer.comma.ai/teslaopen/apone
+installer.comma.ai/teslaopen/ap1
+```
