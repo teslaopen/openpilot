@@ -43,6 +43,7 @@ class SetupAdapter:
       "follow_choice": self.params.get("NAPSetupFollowChoice") or "",
       "camera_calibration": calibration,
       "safety_pages_seen": int(self.params.get("NAPSetupSafetyPages") or 0),
+      "force_preap_opt_in": self.params.get_bool("NAPForcePreAP"),
     }
 
   def snapshot(self, park_confirmed: bool = False) -> SetupSnapshot:
@@ -116,6 +117,11 @@ class GuidedSetup(Widget):
       self._close()
     elif action == "confirm_park":
       self._park_confirmed = True
+    elif action == "confirm_preap":
+      # Explicit driver confirmation (audit S1-1): the only writer of the
+      # persistent pre-AP opt-in. Manager/settings must never set it by default.
+      params.put_bool("NAPForcePreAP", True)
+      self._adapter._cached_at = 0.0
     elif action == "safety_next":
       params.put("NAPSetupSafetyPages", str(min(int(params.get("NAPSetupSafetyPages") or 0) + 1, 2)))
       self._adapter._cached_at = 0.0

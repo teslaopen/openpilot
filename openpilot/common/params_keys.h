@@ -154,7 +154,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"DrivingDecelProfile", {PERSISTENT, INT, "1"}},   // 0 Smooth, 1 Standard, 2 Firm
     {"DrivingLaneOffsetCm", {PERSISTENT, INT, "0"}},   // -60..60 step 10, + = right
     {"NAPFollowLeadEnabled", {PERSISTENT, BOOL}},
-    {"NAPForcePreAP", {CLEAR_ON_MANAGER_START, BOOL, "1"}},
+    {"NAPForcePreAP", {PERSISTENT, BOOL}},  // explicit opt-in only (audit S1-1): never default-on
     {"NAPiBoosterEnabled", {CLEAR_ON_MANAGER_START, BOOL}},
     {"NAPPedalCalibDone", {PERSISTENT, BOOL}},
     {"NAPPedalCalibFactor", {PERSISTENT, FLOAT, "1.0"}},

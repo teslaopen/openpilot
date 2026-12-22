@@ -75,7 +75,9 @@ class LongitudinalPlanner:
     self._is_preap = (CP.brand == "tesla" and CP.carFingerprint == "TESLA_MODEL_S_PREAP")
     self._params = Params() if self._is_preap else None
     self._alpha_longitudinal = self._params.get_bool("AlphaLongitudinalEnabled") if self._is_preap else False
-    self.nap_follow_dist = clamp_follow_distance(self._params.get("NAPFollowDistance", return_default=True)) if self._is_preap else None
+    # Brake authority only with fitted pedal box or iBooster (audit S1-3).
+    self._brake_authority = bool(self._is_preap and (self._params.get_bool("NAPPedalEnabled") or self._params.get_bool("NAPiBoosterEnabled")))
+    self.nap_follow_dist = clamp_follow_distance(self._params.get("NAPFollowDistance", return_default=True), brake_authority=self._brake_authority) if self._is_preap else None
     self.nap_adaptive_accel = self._params.get_bool("NAPAdaptiveAccel") if self._is_preap else False
     self.driving_accel_profile = clamp_accel_profile(self._params.get("DrivingAccelProfile", return_default=True)) if self._is_preap else DEFAULT_ACCEL_PROFILE
     self.driving_decel_profile = clamp_decel_profile(self._params.get("DrivingDecelProfile", return_default=True)) if self._is_preap else DEFAULT_DECEL_PROFILE
@@ -171,7 +173,7 @@ class LongitudinalPlanner:
     # authority: MPC following + driver set-speed cap, no stoplight
     # stopping claim, no tapping down toward a stop. See
     # driving_prefs.e2e_autospeed_allowed.
-    if e2e_autospeed_allowed(self._is_preap, self._alpha_longitudinal):
+    if e2e_autospeed_allowed(self._is_preap, self._alpha_longitudinal, self._brake_authority):
       candidates.append((output_a_target_e2e, LongitudinalPlanSource.e2e, output_should_stop_e2e))
 
     output_a_target, self.mpc.source, _ = min(candidates, key=lambda c: c[0])

@@ -67,9 +67,10 @@ def manager_init() -> None:
   params.put_bool("IsReleaseBranch", build_metadata.release_channel, block=True)
   params.put("HardwareSerial", serial, block=True)
 
-  # NAP: ensure Pre-AP fingerprint is forced on first boot
-  if params.get("NAPForcePreAP") is None:
-    params.put_bool("NAPForcePreAP", True)
+  # NAP: Pre-AP recognition is explicit opt-in only (audit S1-1).
+  # Guided setup sets NAPForcePreAP persistently after the driver confirms
+  # this is a pre-AP car; manager must never force it on by default, or a
+  # wrong car (e.g. HW1) would get pre-AP steering/stalk TX.
   # Guided setup stores the hardware choice persistently; the driving-stack
   # enable is clear-on-manager-start, so re-apply it only after calibration.
   params.put_bool("NAPPedalEnabled", params.get("NAPSetupPedalChoice") == "pedal" and params.get_bool("NAPPedalCalibDone"))

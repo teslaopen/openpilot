@@ -1,8 +1,10 @@
-Version 1.0-preap (unreleased, tester only)
+Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 ========================
 * Pre-AP port onto upstream openpilot 1.0 (Scarab model, comma four UI)
-* Autospeed is bounded on no-brake paths: stalk following and stock cruise exclude the model speed candidate, so they still cannot brake, stop, or hold, and will not stop for red lights. Model speed control (curves, red lights) only actuates with "openpilot Speed Control (gas + brake)" enabled (off by default, alpha)
-* INTERIM: opendbc/panda pins are still the pre-1.0 pre-AP pair (therotherman/opendbc 13698d3, NotAutopilot/panda) pending their 1.0 port. Not road-ready until that lands and is validated on a car
+* BLOCKED for general use, not a hard do-not-install: informed testers only, parked checks first, report back (docs-nap/preap-1.0-adoption.md). Not validated on a car
+* Panda vendored in-tree from BogPilot bogpilot-1.0-testing @304c8b36 (1.0 health/SPI wire format, source only, no prebuilt firmware); opendbc pinned to therotherman/opendbc preap-1.0 2925871 (SAFETY_TESLA flag 32, rx_all GTW, stalk-tap cruise+regen following kept as a teslaopen divergence from BogPilot's cancel-only stalk)
+* Recognition is explicit opt-in: guided setup asks the driver to confirm a pre-AP car before writing NAPForcePreAP; without it the car is dashcam-only
+* Autospeed is bounded on no-brake paths: stalk following and stock cruise exclude the model speed candidate, so they still cannot brake, stop, or hold, and will not stop for red lights. Model speed control (curves, red lights) only actuates with "openpilot Speed Control (gas + brake)" enabled (off by default, alpha) and a fitted pedal/iBooster
 * Dec 21 fixes carried over: Driving feel UI crash fix, comma 4 Steering parity (Follow the car in front + driving feel)
 * Driving feel, guided EPAS setup (15 s preflight wait), extra-cameras check, and update-dialog scroll fix carried over; defaults unchanged
 

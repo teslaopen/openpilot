@@ -118,7 +118,7 @@ class NAPLayout(Widget):
       NAPParamKeys.FOLLOW_LEAD_ENABLED,
       "Follow the car in front",
       "Adaptive cruise without a pedal box: comma taps cruise down and up for you, up to the speed you set. "
-      "It cannot brake or stop for you and stops following below about 18 mph. Restart after changing. A pedal box, if fitted, takes over instead.",
+      "It cannot brake or stop for you and stops following below about 18 mph. Pressing the brake alone may leave steering on - push the stalk away or steer firmly to turn it off. Restart after changing. A pedal box, if fitted, takes over instead.",
       needs_reboot=True,
     )
 
@@ -366,15 +366,16 @@ class NAPLayout(Widget):
 
   def _reset_all_to_defaults(self):
     """Write default value for each NAP param."""
+    force_preap_before = self._params.get_bool(NAPParamKeys.FORCE_PRE_AP)
     for key, default in DEFAULTS.items():
       if isinstance(default, bool):
         self._params.put_bool(key, default)
       elif isinstance(default, (int, float)):
         self._params.put(key, default)
-    # Force Pre-AP is locked on in the panel but DEFAULTS keeps it off
-    # for non-UI consumers. Re-apply the lock after the wholesale loop
-    # so reset doesn't silently flip the invariant.
-    self._params.put_bool(NAPParamKeys.FORCE_PRE_AP, True)
+    # NAPForcePreAP is explicit opt-in only (audit S1-1): reset must neither
+    # grant it to a car that never confirmed pre-AP nor revoke a confirmed
+    # car's opt-in. Restore whatever it was before the wholesale loop.
+    self._params.put_bool(NAPParamKeys.FORCE_PRE_AP, force_preap_before)
     # Driving feel params live in this repo, not opendbc DEFAULTS.
     self._params.put(PARAM_FOLLOW_DISTANCE, DEFAULT_FOLLOW_DISTANCE)
     self._params.put(PARAM_ACCEL_PROFILE, DEFAULT_ACCEL_PROFILE)

@@ -308,6 +308,13 @@ class LateralOffsetCorrector:
       out.fade_factors = {'invalid_input': 0.0}
       return out
 
+    if inp.steering_pressed:
+      # Hard-zero on driver override (audit S1-10): no fade tail fighting
+      # the driver's hands. Forget stored bias immediately.
+      self.reset()
+      out.fade_factors = {'steering_override': 0.0}
+      return out
+
     if inp.left_blinker or inp.right_blinker or inp.lane_change_active:
       self._blinker_holdoff = BLINKER_HOLDOFF_S
     elif self._blinker_holdoff > 0.0:

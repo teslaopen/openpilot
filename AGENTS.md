@@ -89,8 +89,11 @@ opendbc_repo/opendbc/
 └── safety/modes/tesla_preap.h
 ```
 
-Pre-AP cars have no Autopilot ECU or harness relay. The standalone
-`SAFETY_TESLA_PREAP` mode is intentionally separate from upstream Tesla modes.
+Pre-AP cars have no Autopilot ECU or harness relay. On `preap-1.0` the
+safety mode is stock `SAFETY_TESLA` with param flag 32 (`TESLA_FLAG_PREAP`)
+selecting the pre-AP hooks in the pinned opendbc; see
+`docs-nap/preap-1.0-adoption.md`. Panda is vendored in-tree (BogPilot
+1.0-testing source, no prebuilt firmware).
 Every transmitted CAN address must be explicitly whitelisted and configured
 for the direct-CAN topology. Preserve the documented relay/static-blocking
 exceptions when changing the safety mode.

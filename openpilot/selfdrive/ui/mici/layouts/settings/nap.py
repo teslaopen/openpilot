@@ -55,7 +55,8 @@ class NAPLayoutMici(NavScroller):
     super().__init__()
     self._params = Params()
     self._setup = SetupAdapter()
-    self._params.put_bool(NAPParamKeys.FORCE_PRE_AP, True)
+    # NAPForcePreAP is explicit opt-in only (audit S1-1): guided setup writes
+    # it after the driver confirms a pre-AP car. Opening this panel must not.
 
     # EPAS is gated on live Park/zero-speed state, not offroad: the ECU
     # only answers when the car is on. The script rechecks direct CAN.

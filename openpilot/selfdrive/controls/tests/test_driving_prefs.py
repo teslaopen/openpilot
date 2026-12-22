@@ -125,7 +125,7 @@ class TestAutospeedGating(unittest.TestCase):
     self.assertFalse(dp.e2e_autospeed_allowed(is_preap=True, alpha_longitudinal_enabled=False))
 
   def test_preap_alpha_allows_e2e(self):
-    self.assertTrue(dp.e2e_autospeed_allowed(is_preap=True, alpha_longitudinal_enabled=True))
+    self.assertTrue(dp.e2e_autospeed_allowed(is_preap=True, alpha_longitudinal_enabled=True, brake_authority=True))
 
   def test_non_preap_keeps_upstream(self):
     self.assertTrue(dp.e2e_autospeed_allowed(is_preap=False, alpha_longitudinal_enabled=False))
@@ -134,3 +134,15 @@ class TestAutospeedGating(unittest.TestCase):
 
 if __name__ == "__main__":
   unittest.main()
+
+
+def test_autospeed_requires_brake_authority():
+  # Stalk-tap car: alpha on but no pedal/iBooster -> still no autospeed.
+  assert dp.e2e_autospeed_allowed(True, True, brake_authority=False) is False
+  assert dp.e2e_autospeed_allowed(True, True, brake_authority=True) is True
+  assert dp.e2e_autospeed_allowed(True, False, brake_authority=True) is False
+
+def test_follow_floor_no_brake():
+  assert dp.clamp_follow_distance(1, brake_authority=False) == 3
+  assert dp.clamp_follow_distance(1, brake_authority=True) == 1
+  assert dp.follow_seconds(dp.clamp_follow_distance(1, brake_authority=False)) >= 1.1

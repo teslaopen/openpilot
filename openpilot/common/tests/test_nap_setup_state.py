@@ -10,7 +10,7 @@ from openpilot.common.nap_setup_state import (
 PARKED = SetupSnapshot(
   panda_connected=True, ignition_can=True, voltage_mv=13500, car_state_fresh=True,
   fingerprint=PREAP_FINGERPRINT, gear="park", speed_mps=0.0, gas_pressed=False,
-  can_valid=True,
+  can_valid=True, force_preap_opt_in=True,
 )
 
 
@@ -144,3 +144,12 @@ def test_unknown_gear_needs_park_confirm():
     step = next_setup_step(replace(PARKED, gear=gear, park_confirmed=True))
     assert step.step_id == "park" and step.primary_action == ""
     assert not epas_ui_ready(replace(PARKED, gear=gear, park_confirmed=True))
+
+
+def test_preap_opt_in_required_before_setup():
+  # Audit S1-1: without explicit driver confirmation, guided setup stops
+  # at the confirm step and offers no EPAS/pedal actions.
+  step = next_setup_step(replace(PARKED, force_preap_opt_in=False))
+  assert step.step_id == "confirm_preap"
+  assert step.primary_action == "confirm_preap"
+  assert step.secondary_action == "exit"

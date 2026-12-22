@@ -110,6 +110,13 @@ class Car:
       self.CI, self.CP = CI, CI.CP
       self.RI = RI
 
+    # Audit S1-1 recognition gate, fail-closed: a forced pre-AP fingerprint
+    # is only honoured with explicit persistent opt-in. Without it the car
+    # is dashcam-only (passive/noOutput below), never steering/stalk TX.
+    if self.CP.carFingerprint == "TESLA_MODEL_S_PREAP" and not self.params.get_bool("NAPForcePreAP"):
+      cloudlog.warning("pre-AP fingerprint without explicit opt-in: dashcam only")
+      self.CP.dashcamOnly = True
+
     self.CP.alternativeExperience = 0
     openpilot_enabled_toggle = self.params.get_bool("OpenpilotEnabledToggle")
     controller_available = self.CI.CC is not None and openpilot_enabled_toggle and not self.CP.dashcamOnly

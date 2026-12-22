@@ -80,8 +80,13 @@ def _clamp_int(value, lo, hi, default):
   return int(max(lo, min(hi, round(v))))
 
 
-def clamp_follow_distance(value) -> int:
-  return _clamp_int(value, FOLLOW_DISTANCE_MIN, FOLLOW_DISTANCE_MAX, DEFAULT_FOLLOW_DISTANCE)
+# No-brake (stalk-tap/regen) actuator floor: step 3 = 1.1 s. Steps 1-2
+# (0.7/0.9 s) are too close when slowing is cruise taps + regen only.
+FOLLOW_DISTANCE_MIN_NO_BRAKE = 3
+
+def clamp_follow_distance(value, brake_authority: bool = True) -> int:
+  lo = FOLLOW_DISTANCE_MIN if brake_authority else FOLLOW_DISTANCE_MIN_NO_BRAKE
+  return _clamp_int(value, lo, FOLLOW_DISTANCE_MAX, DEFAULT_FOLLOW_DISTANCE)
 
 
 def clamp_accel_profile(value) -> int:
@@ -143,7 +148,7 @@ def lane_offset_label(offset_cm) -> str:
   return f"{abs(cm)} cm {'right' if cm > 0 else 'left'}"
 
 
-def e2e_autospeed_allowed(is_preap: bool, alpha_longitudinal_enabled: bool) -> bool:
+def e2e_autospeed_allowed(is_preap: bool, alpha_longitudinal_enabled: bool, brake_authority: bool = False) -> bool:
   """May the 1.0 model (e2e/autospeed) candidate actuate longitudinally?
 
   Upstream 1.0 always includes the model candidate in the planner's
@@ -162,4 +167,7 @@ def e2e_autospeed_allowed(is_preap: bool, alpha_longitudinal_enabled: bool) -> b
   """
   if not is_preap:
     return True
-  return bool(alpha_longitudinal_enabled)
+  # Fail-closed (audit S1-3): alpha alone is not enough. Stalk-tap cars
+  # have no brake authority, so model stop/curve requests must never
+  # actuate through cruise taps. Require a fitted pedal/iBooster path.
+  return bool(alpha_longitudinal_enabled and brake_authority)

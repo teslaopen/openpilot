@@ -59,6 +59,10 @@ class SetupSnapshot:
   follow_choice: str = ""  # '', 'follow', 'hold' (no-pedal cars only)
   camera_calibration: str = "unknown"
   safety_pages_seen: int = 0
+  # Explicit persistent opt-in (NAPForcePreAP, audit S1-1). Default False:
+  # guided setup must ask the driver to confirm this is a pre-AP car and
+  # only then write it. Never default-on, or a wrong car gets pre-AP TX.
+  force_preap_opt_in: bool = False
   # Session-only, never persisted: user confirmed Park on screen because the
   # comma can't read the gear. UI resets it on exit/re-entry, known non-Park
   # gear, movement, or gas, so it must be re-confirmed for each setup run.
@@ -137,6 +141,12 @@ def next_setup_step(s: SetupSnapshot) -> SetupStep:
   if s.fingerprint not in (None, PREAP_FINGERPRINT):
     return SetupStep("wrong_car", "This car isn\'t supported",
                      f"This is only for an early Model S built before Autopilot (pre-AP). Nothing was changed. Details: {s.fingerprint}", 1)
+  if not s.force_preap_opt_in:
+    return SetupStep("confirm_preap", "Is this an early Model S?",
+                     "This is only for a Model S built before Autopilot (2012-2014, no Autopilot). "
+                     "If your car has Autopilot, exit setup and do not continue - nothing was changed. "
+                     "Confirming turns on pre-AP steering for this car.", 1,
+                     "Yes, pre-AP, no Autopilot", "confirm_preap", "No, exit setup", "exit")
   if s.engaged:
     return SetupStep("engaged", "Turn openpilot off first", "Cancel openpilot, stop, and shift to Park.", 1)
   if not _stationary(s):

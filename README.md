@@ -1,4 +1,14 @@
-> **Tesla Open pre-AP on openpilot 1.0 (tester branch `preap-1.0`, unreleased):** this is the port of `teslaopen/preap` onto upstream openpilot v1.0. BLOCKED (2026-12-21 audit): do not install or road-test. Panda pin is wire-incompatible with 1.0 pandad and opendbc pin is 0.11-era; both rebases are in progress. Not validated on a car. The live install remains `teslaopen/preap` (https://installer.comma.ai/teslaopen/preap). Autospeed note: stalk following and stock cruise cannot brake, stop, or hold, and will not stop for red lights; model speed control only actuates with "openpilot Speed Control (gas + brake)" enabled (off by default). The NotAutopilot links below are the upstream project this builds on.
+> **Tesla Open pre-AP on openpilot 1.0 (tester branch `preap-1.0`, unreleased): BLOCKED / experimental.**
+> This is not a finished release and not a hard do-not-install: it is for **informed testers who understand
+> the limits, do the parked checks first, and report back**. If you will not do the parked checks and report
+> back, do not install this. Panda is now vendored in-tree from BogPilot's 1.0-testing tree (source only, no
+> prebuilt firmware - it builds on device) and opendbc is pinned to therotherman/opendbc `preap-1.0`
+> (SAFETY_TESLA flag 32, stalk-tap following kept). Not validated on a car yet. The live install remains
+> `teslaopen/preap` (https://installer.comma.ai/teslaopen/preap). Parked checks, known limits and the
+> BogPilot adoption record: `docs-nap/preap-1.0-adoption.md`. Autospeed note: stalk following and stock
+> cruise cannot brake, stop, or hold, and will not stop for red lights; model speed control only actuates
+> with "openpilot Speed Control (gas + brake)" enabled (off by default) and, on pre-AP, only with a fitted
+> pedal/iBooster. The NotAutopilot links below are the upstream project this builds on.
 
 <div align="center">
 
