@@ -1,5 +1,6 @@
 Version 0.11.1 (2026-12-21)
 ========================
+* Software settings, both screens: comma 4 gains the Software page the other branches already had (version/branch, check for updates, install, pick a software branch, uninstall; update/uninstall moved off the Device page), "Check for updates" is always shown (disabled while the car is on, with the car-off download warning), its state says checking / update available / up to date / failed in plain words, and the full branch name is shown without being cut off
 * No-pedal following fix: cars without a pedal box no longer get a false "pedal not calibrated" block; comma adjusts cruise set speed and slows with regen, no throttle control
 * Installer debug logging: install/build shows each step instead of only a slider; log at /data/install-debug.log, TESLAOPEN_INSTALL_DEBUG=0 disables
 * Fix Steering settings crash on 3X (Driving feel stepper) and add Follow/Driving feel to comma 4 Steering; publish openpilot 1.0 port status docs
