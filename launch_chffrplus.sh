@@ -26,6 +26,24 @@ function agnos_init {
   sudo chgrp gpu /dev/adsprpc-smd /dev/ion /dev/kgsl-3d0
   sudo chmod 660 /dev/adsprpc-smd /dev/ion /dev/kgsl-3d0
 
+
+  # Tesla Open: comma 4 (mici) must never flash an older/tici AGNOS manifest.
+  # AGNOS 20.4+ cannot downgrade without a reflash; attempting it in
+  # agnos_init kills first boot (black screen, back to setup). If the device
+  # AGNOS is newer than this branch expects, log it and continue unflashed.
+  DEVICE_MODEL=$(cat /sys/firmware/devicetree/base/model 2>/dev/null | tr -d '\0')
+  CURRENT_AGNOS=$(cat /VERSION 2>/dev/null)
+  install_step "launch: device=$DEVICE_MODEL AGNOS=$CURRENT_AGNOS branch expects $AGNOS_VERSION"
+  df -h /data 2>/dev/null | tail -1 | while read -r line; do install_step "launch: disk $line"; done
+  rm -rf /data/tmppilot 2>/dev/null
+  if echo "$DEVICE_MODEL" | grep -qi mici; then
+    NEWER=$(printf '%s\n%s\n' "$AGNOS_VERSION" "$CURRENT_AGNOS" | sort -V | tail -1)
+    if [ "$CURRENT_AGNOS" != "$AGNOS_VERSION" ] && [ "$NEWER" = "$CURRENT_AGNOS" ]; then
+      install_step "launch: comma 4 AGNOS $CURRENT_AGNOS newer than branch $AGNOS_VERSION - NOT flashing/downgrading, continuing"
+      return 0
+    fi
+  fi
+
   # Check if AGNOS update is required
   if [ $(< /VERSION) != "$AGNOS_VERSION" ]; then
     AGNOS_PY="$DIR/system/hardware/tici/agnos.py"
