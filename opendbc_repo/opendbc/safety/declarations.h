@@ -358,6 +358,12 @@ typedef struct {
   uint8_t tesla_preap_ignition_counter_prev;
   bool tesla_preap_ignition_counter_seen;
   int tesla_preap_radar_status;
+  uint32_t tesla_preap_last_spoof_tx_us;  // last host 0x45 spoof TX (echo suppression)
+  int tesla_preap_last_spoof_lever;
+  int tesla_preap_di_cruise_set;   // DI_state 0x368 byte 6 (DI_cruiseSet, display units)
+  bool tesla_preap_di_state_seen;
+  bool tesla_preap_speed_units_kph;  // DI_speedUnits, byte 3 bit 7
+  int tesla_preap_driver_max_set;  // latched driver maximum; -1 = unset (up-steps blocked)
   uint32_t tesla_preap_gtw_tx_count;
   uint32_t tesla_preap_gtw_last_addr;
 

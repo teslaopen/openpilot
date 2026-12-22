@@ -238,3 +238,87 @@ maximum ratchet; safety-board upward stalk bound feasible; no
 brake-now alert; recognition half-complete; first-generation
 Autopilot braking cap; control-process restart alert and log flood.
 Other agents: claim one, side branch, report with tests.
+
+## Incident: 79 percent abort, boot loop, silent logo (2026-12-21/22)
+
+Redacted root causes, for Claude and other agents. All four fixes below
+landed together on preapone first, then mirrored where applicable.
+Acronyms defined once: LFS (large-file storage, Git's system for big
+files; a fresh clone holds tiny placeholder text files until pulled),
+AGNOS (the comma device operating system), panda (the safety board).
+
+### 1. Comma 4 install abort at 79 percent — solved, deterministic
+`spinner_comma.png` pointed at a custom 726,167-byte LFS object that was
+never uploaded to the bucket `lfs.py` downloads from (404, checked
+twice). The installer percent only covers the clone (0-80); after it,
+a silent tail runs checkout, reset, submodule update, then
+`tools/lfs.sh pull` (about 912 megabytes, 246 objects). The 404 raised,
+the installer's assert aborted, setup restarted with no error shown.
+Every other pointer checked returned 206. Fix: restore the upstream
+spinner pointer (15,713 bytes); `lfs.py pull` collects per-object
+failures (only models/updater/fonts are critical, optional assets warn
+and continue), skips the driving model this device never loads, caps
+concurrency at 4; `tools/lfs.sh` always exits 0, logs to
+`/data/install-debug.log`, marks `/data/.lfs_incomplete`; the launcher
+retries an incomplete pull once, bounded, on screen. Rule: never ship
+a pointer to an object that does not exist. Before pushing any
+installer-facing branch, HEAD-check every LFS pointer and simulate the
+whole installer tail, not just the clone.
+
+### 2. Boot loop / stuck logo — reboot guard + one diagnostics screen
+The once-only reboot mark guarded only the already-staged AGNOS path;
+the updater-finished path rebooted unguarded, so an update that
+succeeded but did not take effect rebooted every boot. `sudo reboot`
+also fell through into build/manager. Large files were placeholders on
+first boot and the pull had been removed, so the updater/models/fonts
+could not run; build/manager exit codes were ignored behind the logo.
+Fix: `launch_boot_guard.sh` — `reboot_once` is the only reboot path
+(mark written, synced, read back before rebooting; refuses if the mark
+cannot persist; never falls through), boot-loop breaker (more than 3
+manager-less boots in 30 minutes skips the operating-system update),
+bounded waits everywhere, absolute package paths, placeholder pull
+restored through `tools/lfs.sh`, stale restart requests cleared in the
+manager, fail to a plain error screen (never exit the launcher, never
+auto-reboot). Diagnostics is ONE system: `openpilot/common/diag_state.py`
+(state) + `openpilot/system/ui/diag.py` (screen, both panel sizes,
+elapsed + last-update ticking, amber at 2 minutes stale, red at 10,
+log tail, Reboot button on failure). The boot guard writes through it;
+do not add a second status window. Honest limit: the AGNOS installer
+percent and boot logo are drawn before repo code runs and cannot be
+changed from this repo; the diagnostics screen takes over at the
+earliest repo moment.
+
+### 3. Audit blockers — cancel, driver maximum, panda bound, brake-now, recognition
+- Cancel under 600 ms after engage was suppressed in Python and panda.
+  Echo suppression now keys only off our own spoofed cancel transmit
+  time (300 ms window); fresh driver cancel is honored immediately.
+- Stalk following only slowed: the driver maximum ratcheted down with
+  readback. It is now captured once at engage, moved only by real
+  driver stalk input, published as `CarState.preapDriverMaxSpeed` @67.
+- Panda upward bound: panda latches the set-speed readback and driver
+  maximum; an up-step past the maximum (or with maximum unset / readback
+  never seen) is blocked, fail closed. This only adds a block.
+- Brake-now alert: `CarState.preapBrakeNow` @68 to
+  `EventName.preapBrakeNow` @116 (@115 was already taken on this base —
+  always re-check ordinals against the actual base), audible prompt,
+  "Brake Now". Ordinals: CarState @67/@68 were the next free.
+- Recognition gate: forced pre-Autopilot recognition only when nothing
+  matched, only with the persistent opt-in, only if the expected
+  messages are present on bus 0 with exact lengths.
+
+Still unproven on a car: set-speed readback layout, echo timing,
+driver-maximum capture from standby, brake-now audibility on both
+panels, diagnostics screen hand-off, fresh-install timing. First drive:
+daylight, foot ready, verify cancel right after engage and that the
+set speed walks down and back up but never past the driver maximum.
+
+Plain links:
+
+```
+installer.comma.ai/teslaopen/preapone
+installer.comma.ai/teslaopen/preap-1.0
+installer.comma.ai/teslaopen/preap
+installer.comma.ai/teslaopen/apone
+installer.comma.ai/teslaopen/ap1
+github.com/teslaopen/openpilot
+```

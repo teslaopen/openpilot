@@ -124,12 +124,18 @@ class CarController(CarControllerBase):
         accel=float(actuators.accel),
         v_ego_units=float(CS.out.vEgo) * to_units,
         set_speed_units=getattr(CS, "di_cruise_set_units", None),
-        max_speed_units=float(CC.hudControl.setSpeed) * to_units if CC.hudControl.setSpeed > 0 else None,
+        # Driver maximum, not hudControl.setSpeed/DI_cruiseSet readback:
+        # readback ratchets down with our own steps (audit blocker).
+        max_speed_units=(float(CS.out.preapDriverMaxSpeed) * to_units
+                         if getattr(CS.out, "preapDriverMaxSpeed", 0) > 0
+                         else (float(CC.hudControl.setSpeed) * to_units if CC.hudControl.setSpeed > 0 else None)),
         speed_units=units,
         di_cruise_state=getattr(CS, "di_cruise_state", "OFF"),
         gas_pressed=bool(CS.out.gasPressed),
         brake_pressed=bool(getattr(CS, "real_brake_pressed", False)),
       )
+
+    CS.preap_brake_now = bool(getattr(self.stalk_acc, "brake_now", False))
 
     # Stock-CC stalk spoofs (CANCEL / SET_ACCEL), the only 0x45 TX path
     can_sends.extend(self.stock_cc.update(CS, self.frame, self.tesla_can, CANBUS.party))

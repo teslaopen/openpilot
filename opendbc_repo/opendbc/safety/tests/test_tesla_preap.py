@@ -118,14 +118,24 @@ class TestTeslaPreapSafety(common.SafetyTestBase):
     self.safety.set_timer(2_000_000)
     self._rx(stalk_msg(1, self._stalk_counter))
     self.assertTrue(self.safety.get_controls_allowed())
-    # fresh counter but inside 600ms echo window: ignored
+    # fresh-counter driver cancel 300ms after engage: honored immediately
+    # (audit blocker: was ignored inside a 600ms window, steering stayed on)
     self._engage(t=3_000_000)
     self.safety.set_timer(3_300_000)
     self._rx(stalk_msg(1, 7))
+    self.assertFalse(self.safety.get_controls_allowed())
+
+  def test_own_spoofed_cancel_echo_ignored_held_driver_cancel_wins(self):
+    self._engage(t=1_000_000)
+    # host spoofs CANCEL (first-pull stock-CC kill); its echo must not
+    # exit panda controls
+    self.assertTrue(self._tx(msg(0x45, 0, [1] + [0] * 7)))
+    self.safety.set_timer(1_100_000)
+    self._rx(stalk_msg(1, 9))
     self.assertTrue(self.safety.get_controls_allowed())
-    # held cancel with fresh counter after window: cancels
-    self.safety.set_timer(3_700_000)
-    self._rx(stalk_msg(1, 8))
+    # driver holding cancel past the 300ms spoof-echo window cancels
+    self.safety.set_timer(1_400_000)
+    self._rx(stalk_msg(1, 10))
     self.assertFalse(self.safety.get_controls_allowed())
 
   def test_held_stalk_does_not_extend_echo_window(self):
@@ -138,7 +148,7 @@ class TestTeslaPreapSafety(common.SafetyTestBase):
     for i, t in enumerate((1_300_000, 1_500_000)):
       self.safety.set_timer(t)
       self._rx(stalk_msg(2, 2 + i))
-    self.safety.set_timer(1_650_000)  # >600ms after first pull
+    self.safety.set_timer(1_650_000)
     self._rx(stalk_msg(1, 5))
     self.assertFalse(self.safety.get_controls_allowed())
 
@@ -276,17 +286,78 @@ class TestTeslaPreapStalkAcc(common.SafetyTestBase):
     self.assertFalse(self._tx(spoof(32)))
     dat = bytearray(8)
     dat[1] = 2 << 4  # DI_cruiseState ENABLED
+    dat[6] = 65      # DI_cruiseSet
     self._rx(msg(0x368, 0, dat))
     self.assertTrue(self._tx(spoof(32)))
     # rate limit 200ms
     self.safety.set_timer(1_100_000)
     self.assertFalse(self._tx(spoof(32)))
+    # +1 step while ENABLED: only below the latched driver maximum.
+    # No stalk pull latched a maximum in this test, so fail closed.
     self.safety.set_timer(1_250_000)
-    self.assertTrue(self._tx(spoof(16)))  # +1 step while ENABLED
+    self.assertFalse(self._tx(spoof(16)))
     # 5-unit detents never
     self.safety.set_timer(1_500_000)
     self.assertFalse(self._tx(spoof(4)))
     self.assertFalse(self._tx(spoof(8)))
+
+
+
+class TestTeslaPreapUpwardBound(common.SafetyTestBase):
+  """Audit blocker: panda had no upward set-speed bound for stalk steps."""
+  SAFETY_MODEL = CarParams.SafetyModel.tesla
+  SAFETY_PARAM = FLAG_PREAP | FLAG_STALK_ACC
+
+  def _di_state(self, cruise_set, state=2):
+    dat = bytearray(8)
+    dat[1] = state << 4
+    dat[6] = cruise_set
+    self._rx(msg(0x368, 0, dat))
+
+  def _engage_at(self, cruise_set, t=1_000_000):
+    self.safety.set_timer(t)
+    self._rx(gear_msg(4))
+    self._rx(doors_msg(False))
+    self._di_state(cruise_set)
+    self._rx(stalk_msg(0, 1))
+    self._rx(stalk_msg(2, 2))  # pull: latches driver maximum = cruise_set
+    self.assertTrue(self.safety.get_controls_allowed())
+
+  def _spoof(self, lever):
+    return self._tx(msg(0x45, 0, [lever] + [0] * 7))
+
+  def test_up_step_blocked_at_driver_max_allowed_below(self):
+    self._engage_at(65)
+    self.safety.set_timer(1_300_000)
+    self.assertFalse(self._spoof(16))   # 65 -> 66 would pass driver max
+    self.assertTrue(self._spoof(32))    # down-step always allowed
+    self._di_state(64)
+    self.safety.set_timer(1_600_000)
+    self.assertTrue(self._spoof(16))    # back up to 65 is allowed
+
+  def test_readback_runaway_does_not_raise_latch(self):
+    self._engage_at(65)
+    self._di_state(70)  # set speed somehow above max: latch must not follow
+    self.safety.set_timer(1_300_000)
+    self.assertFalse(self._spoof(16))
+
+  def test_driver_stalk_up_raises_max_spoof_echo_does_not(self):
+    self._engage_at(65)
+    self._di_state(64)
+    self.safety.set_timer(1_300_000)
+    self.assertTrue(self._spoof(16))    # our step back to 65
+    # echo of our spoof (lever 16, fresh counter, <300ms after TX)
+    self.safety.set_timer(1_350_000)
+    self._rx(stalk_msg(16, 3))
+    self._rx(stalk_msg(0, 4))
+    self._di_state(65)
+    self.safety.set_timer(1_700_000)
+    self.assertFalse(self._spoof(16))   # max still 65
+    # real driver stalk up (no recent spoof) raises max to 66
+    self._rx(stalk_msg(16, 5))
+    self._rx(stalk_msg(0, 6))
+    self.safety.set_timer(2_000_000)
+    self.assertTrue(self._spoof(16))    # 65 -> 66 now within max
 
 
 class TestTeslaPreapGtw(common.SafetyTestBase):

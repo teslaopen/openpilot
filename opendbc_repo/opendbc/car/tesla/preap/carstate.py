@@ -135,7 +135,9 @@ def update_preap(cs, can_parsers):
     cs.cruise_buttons, cs.prev_cruise_buttons, curr_time_ms,
     ret.vEgo, cs.speed_units, use_pedal, pedal_long_allowed,
     long_control_allowed, real_brake_pressed, cs.di_cruise_state,
-    acc_spoof_ms=getattr(cs, "preap_acc_last_spoof_ms", 0))
+    acc_spoof_ms=getattr(cs, "preap_acc_last_spoof_ms", 0),
+    cancel_spoof_ms=getattr(cs, "preap_cancel_last_spoof_ms", 0),
+    di_cruise_set_units=cs.di_cruise_set_units)
   # Suppress brakePressed so generic brake-disengage path doesn't kill lateral
   ret.brakePressed = False
   ret.buttonEvents = button_events
@@ -177,6 +179,10 @@ def update_preap(cs, can_parsers):
     and cs.di_cruise_state not in ("STANDBY", "ENABLED")
   )
   ret.pedalLongActive = cs.enableLongControl and nap_conf.use_pedal
+  driver_max_units = getattr(cs.engagement, "driver_max_units", None)
+  if driver_max_units:
+    ret.preapDriverMaxSpeed = driver_max_units * (CV.MPH_TO_MS if cs.speed_units == "MPH" else CV.KPH_TO_MS)
+  ret.preapBrakeNow = bool(getattr(cs, "preap_brake_now", False))
 
   return ret
 

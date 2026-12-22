@@ -40,6 +40,11 @@ UP_INTERVAL_FRAMES = 70        # 0.7 s per 1-unit up step (gentle resume)
 # If this many steps produce no DI_cruiseSet movement, pause this long.
 UNANSWERED_STEP_LIMIT = 4
 UNANSWERED_PAUSE_FRAMES = 500  # 5 s
+# Brake-now alert: planner wants harder decel than this and stalk
+# following cannot deliver it (set speed already at the stock-cruise
+# floor, or readback dead/unanswered). Regen only -- driver must brake.
+BRAKE_NOW_ACCEL = -1.0
+BRAKE_NOW_CLEAR_ACCEL = -0.5
 # Driver stalk input wins: no stepping for this long after a real press.
 DRIVER_STALK_PAUSE_FRAMES = 300  # 3 s
 
@@ -55,6 +60,7 @@ class StalkACC:
     self.driver_pause_until_frame = -1
     self.expected_set = None  # display units, after our steps
     self.last_seen_set = None
+    self.brake_now = False
 
   def note_driver_stalk(self, frame):
     self.driver_pause_until_frame = frame + DRIVER_STALK_PAUSE_FRAMES
@@ -78,14 +84,14 @@ class StalkACC:
     if not active or di_cruise_state != "ENABLED" or gas_pressed or brake_pressed:
       self.expected_set = None
       self.unanswered_steps = 0
+      self.brake_now = False
       return None
     if set_speed_units is None or max_speed_units is None:
+      # Following blind with hard decel demand: tell the driver to brake.
+      self.brake_now = accel < BRAKE_NOW_ACCEL
       return None
     if not all(math.isfinite(x) for x in (accel, v_ego_units, set_speed_units, max_speed_units)):
       return None
-    if frame < self.pause_until_frame or frame < self.driver_pause_until_frame:
-      return None
-
     # Readback tracking: did the set speed move the way we stepped it?
     if self.last_seen_set is not None and set_speed_units != self.last_seen_set:
       self.unanswered_steps = 0
@@ -93,6 +99,17 @@ class StalkACC:
     self.last_seen_set = set_speed_units
 
     min_set = MIN_SET_SPEED.get(speed_units, MIN_SET_SPEED["MPH"])
+    # Brake-now: hard decel demanded but we cannot slow the car further --
+    # set speed at the floor, or steps unanswered (readback dead, paused).
+    # Computed before the pause return so it fires during the pause.
+    readback_dead = frame < self.pause_until_frame or self.unanswered_steps >= UNANSWERED_STEP_LIMIT
+    if accel < BRAKE_NOW_ACCEL and (set_speed_units <= min_set + 0.01 or readback_dead):
+      self.brake_now = True
+    elif accel > BRAKE_NOW_CLEAR_ACCEL:
+      self.brake_now = False
+
+    if frame < self.pause_until_frame or frame < self.driver_pause_until_frame:
+      return None
     # Where the planner wants the car, projected, capped at driver max and
     # floored at the stock-cruise minimum.
     desired = v_ego_units + accel * ACCEL_PROJECTION_S * (2.23694 if speed_units == "MPH" else 3.6)

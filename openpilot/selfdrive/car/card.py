@@ -204,8 +204,12 @@ class Car:
           self.v_cruise_helper.initialize_v_cruise(self.CS_prev, self.initial_cruise_speed)
       else:
         # Pre-AP pedal mode owns set-speed in carstate via pedal_speed_kph.
-        # Keep planner target aligned to that software-managed target.
-        preap_v_cruise_kph = float(CS.cruiseState.speed * CV.MS_TO_KPH)
+        # Stalk following owns it via preapDriverMaxSpeed: the driver-set
+        # maximum captured at engage. Using DI_cruiseSet (cruiseState.speed)
+        # here ratcheted the maximum down with every spoofed down-step, so
+        # following could slow but never speed back up (audit blocker).
+        driver_max_ms = float(getattr(CS, "preapDriverMaxSpeed", 0.0) or 0.0)
+        preap_v_cruise_kph = float((driver_max_ms if driver_max_ms > 0 else CS.cruiseState.speed) * CV.MS_TO_KPH)
         self.v_cruise_helper.v_cruise_kph_last = self.v_cruise_helper.v_cruise_kph
         self.v_cruise_helper.v_cruise_kph = preap_v_cruise_kph
         self.v_cruise_helper.v_cruise_cluster_kph = preap_v_cruise_kph

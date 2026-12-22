@@ -104,3 +104,40 @@ def test_kph_units():
                    speed_units="KPH", di_cruise_state="ENABLED",
                    gas_pressed=False, brake_pressed=False)
   assert btn == DECEL_SET
+
+
+def _upd(acc, frame, accel, set_speed, v_ego=30.0):
+  return acc.update(frame=frame, active=True, accel=accel, v_ego_units=v_ego,
+                    set_speed_units=set_speed, max_speed_units=65.0,
+                    speed_units="MPH", di_cruise_state="ENABLED",
+                    gas_pressed=False, brake_pressed=False)
+
+
+def test_brake_now_at_floor_hard_decel():
+  acc = StalkACC()
+  _upd(acc, 0, accel=-1.5, set_speed=18.0)  # at 18 mph floor
+  assert acc.brake_now
+  _upd(acc, 1, accel=0.0, set_speed=18.0)   # demand gone: clears
+  assert not acc.brake_now
+
+
+def test_no_brake_now_when_steps_can_still_slow():
+  acc = StalkACC()
+  _upd(acc, 0, accel=-1.5, set_speed=45.0, v_ego=45.0)
+  assert not acc.brake_now
+
+
+def test_brake_now_readback_dead():
+  acc = StalkACC()
+  # steps go unanswered: readback never moves from 45
+  for i in range(0, 2000, 10):
+    _upd(acc, i, accel=-1.5, set_speed=45.0, v_ego=45.0)
+  assert acc.brake_now
+
+
+def test_brake_now_unknown_readback_hard_decel():
+  acc = StalkACC()
+  acc.update(frame=0, active=True, accel=-1.5, v_ego_units=45.0,
+             set_speed_units=None, max_speed_units=65.0, speed_units="MPH",
+             di_cruise_state="ENABLED", gas_pressed=False, brake_pressed=False)
+  assert acc.brake_now

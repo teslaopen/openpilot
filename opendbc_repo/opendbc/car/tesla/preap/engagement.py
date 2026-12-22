@@ -5,8 +5,11 @@ from opendbc.car.tesla.values import CruiseButtons
 
 ButtonType = structs.CarState.ButtonEvent.Type
 
-# Echo filter windows: suppress auto-cancel echoes from spoofed stalk messages
-CANCEL_ECHO_WINDOW_MS = 600
+# Echo filter window: suppress only the echo of our own spoofed stalk
+# message, timed from its actual TX. A driver cancel is otherwise honored
+# immediately, including within 600 ms of the engage pull (audit blocker:
+# the old window keyed off the last non-cancel stalk action, so a cancel
+# right after engaging was ignored and steering stayed on).
 SPOOF_ECHO_WINDOW_MS = 300
 
 
@@ -26,6 +29,12 @@ class PreAPEngagement:
     self.prev_stalk_pull_time_ms = -1000
 
     self.pedal_speed_kph = 0.0
+    # Driver-set maximum for stalk following, in display units. Captured
+    # once at engage and moved only by real driver stalk up/down -- never
+    # by our spoofed steps or by DI_cruiseSet readback. (Audit blocker:
+    # vCruise was derived from DI_cruiseSet, so every down-step ratcheted
+    # the maximum down and following could never speed back up.)
+    self.driver_max_units = None
     self.longCtrlEvent = None
 
     self.preap_cc_cancel_needed = False
@@ -47,6 +56,7 @@ class PreAPEngagement:
       self.enableJustCC = False
       self.pending_enable = False
       self.pedal_speed_kph = 0.0
+      self.driver_max_units = None
       self.stalk_pull_time_ms = 0
       self.prev_stalk_pull_time_ms = -1000
       self.pending_cancel_at_ms = 0
@@ -57,7 +67,7 @@ class PreAPEngagement:
   def process_buttons(self, cruise_buttons, prev_cruise_buttons, curr_time_ms,
                       v_ego, speed_units, use_pedal, pedal_long_allowed,
                       long_control_allowed, real_brake_pressed, di_cruise_state="OFF",
-                      acc_spoof_ms=0):
+                      acc_spoof_ms=0, cancel_spoof_ms=0, di_cruise_set_units=None):
     button_events = []
 
     # Stalk-spoof intent flags are single-frame events. Clear at the top so
@@ -74,7 +84,7 @@ class PreAPEngagement:
       if self.enableDoublePull:
         self._handle_double_pull(curr_time_ms, v_ego, speed_units,
                                  use_pedal, pedal_long_allowed, long_control_allowed,
-                                 di_cruise_state)
+                                 di_cruise_state, di_cruise_set_units)
       else:
         carlog.debug("STALK single-pull engage — full control")
         self.cruiseEnabled = True
@@ -91,7 +101,8 @@ class PreAPEngagement:
 
     if cruise_buttons != prev_cruise_buttons:
       be = self._make_button_event(cruise_buttons, prev_cruise_buttons, curr_time_ms,
-                                   v_ego, speed_units, use_pedal, acc_spoof_ms)
+                                   v_ego, speed_units, use_pedal, acc_spoof_ms, cancel_spoof_ms,
+                                 di_cruise_set_units)
       button_events.append(be)
 
     # Double-pull window expired
@@ -125,9 +136,18 @@ class PreAPEngagement:
       self.pending_enable = False
     return can_engage
 
+  def _capture_driver_max(self, v_ego, speed_units, di_cruise_state, di_cruise_set_units):
+    # Cruise already ENABLED: the set speed on the cluster is the driver's
+    # maximum. Otherwise the engage spoof sets cruise at current speed.
+    if di_cruise_state == "ENABLED" and di_cruise_set_units:
+      self.driver_max_units = float(di_cruise_set_units)
+    else:
+      to_units = CV.MS_TO_MPH if speed_units == "MPH" else CV.MS_TO_KPH
+      self.driver_max_units = float(round(v_ego * to_units))
+
   def _handle_double_pull(self, curr_time_ms, v_ego, speed_units,
                           use_pedal, pedal_long_allowed, long_control_allowed,
-                          di_cruise_state="OFF"):
+                          di_cruise_state="OFF", di_cruise_set_units=None):
     self.prev_stalk_pull_time_ms = self.stalk_pull_time_ms
     self.stalk_pull_time_ms = curr_time_ms
     double_pull = (self.stalk_pull_time_ms - self.prev_stalk_pull_time_ms) < self.double_pull_window_ms
@@ -144,6 +164,8 @@ class PreAPEngagement:
         self.pedal_speed_kph = self._capture_target_speed(v_ego, speed_units)
       else:
         self.pedal_speed_kph = 0.0
+        if not use_pedal:
+          self._capture_driver_max(v_ego, speed_units, di_cruise_state, di_cruise_set_units)
         # Always fire engage_needed on a no-pedal double-pull. The first pull
         # already fired an immediate cancel; even if di_cruise_state still
         # reads ENABLED at this frame (CAN lag — DI hasn't observed the cancel
@@ -175,7 +197,8 @@ class PreAPEngagement:
         self.preap_last_cc_spoof_ms = curr_time_ms
 
   def _make_button_event(self, cruise_buttons, prev_cruise_buttons, curr_time_ms,
-                         v_ego, speed_units, use_pedal, acc_spoof_ms=0):
+                         v_ego, speed_units, use_pedal, acc_spoof_ms=0, cancel_spoof_ms=0,
+                         di_cruise_set_units=None):
     be = structs.CarState.ButtonEvent()
     be.pressed = cruise_buttons != CruiseButtons.IDLE
     state = cruise_buttons if be.pressed else prev_cruise_buttons
@@ -186,11 +209,12 @@ class PreAPEngagement:
         self.last_stalk_non_cancel_ms = curr_time_ms
 
     elif state == CruiseButtons.CANCEL:
-      # Suppress auto-cancel echoes from our spoofed stalk messages
-      is_echo = (
-        (self.cruiseEnabled and (curr_time_ms - self.last_stalk_non_cancel_ms) < CANCEL_ECHO_WINDOW_MS)
-        or ((curr_time_ms - self.preap_last_cc_spoof_ms) < SPOOF_ECHO_WINDOW_MS)
-      )
+      # Suppress only the echo of our own spoofed CANCEL, timed from its
+      # actual TX (cancel_spoof_ms, set by StockCCSpoofer). No window keyed
+      # off the engage pull: a fresh driver cancel always wins. A held
+      # cancel repeats with fresh frames and is honored once this short
+      # echo window passes.
+      is_echo = bool(cancel_spoof_ms) and 0 <= (curr_time_ms - cancel_spoof_ms) < SPOOF_ECHO_WINDOW_MS
       if not is_echo:
         carlog.debug("STALK CANCEL — disabling all control")
         be.type = ButtonType.cancel
@@ -200,6 +224,7 @@ class PreAPEngagement:
         self.enableJustCC = False
         self.pending_enable = False
         self.pedal_speed_kph = 0.0
+        self.driver_max_units = None
         self.stalk_pull_time_ms = 0
         self.prev_stalk_pull_time_ms = -1000
         self.pending_cancel_at_ms = 0
@@ -216,6 +241,16 @@ class PreAPEngagement:
         return be
       if be.pressed:
         self.last_driver_stalk_ms = curr_time_ms
+        # Real driver up/down (our spoof echo returned above) moves the
+        # driver maximum by the same step the DI applies natively.
+        if not use_pedal and self.cruiseEnabled and self.enableLongControl:
+          step = 5.0 if state in (CruiseButtons.RES_ACCEL_2ND, CruiseButtons.DECEL_2ND) else 1.0
+          if CruiseButtons.is_decel(state):
+            step = -step
+          base = self.driver_max_units
+          if base is None:
+            base = float(di_cruise_set_units) if di_cruise_set_units else 0.0
+          self.driver_max_units = min(250.0, max(0.0, base + step))
       if CruiseButtons.is_accel(state):
         be.type = ButtonType.accelCruise
       else:

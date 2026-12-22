@@ -72,6 +72,9 @@ class StockCCSpoofer:
       sent = self._send(CS, tesla_can, can_bus_party, CruiseButtons.CANCEL)
       if sent is not None:
         can_sends.append(sent)
+        # Actual TX time: engagement/panda echo suppression keys off this,
+        # never off the driver's engage pull.
+        CS.preap_cancel_last_spoof_ms = int(time.time() * 1000)
         self.cancel_pending = False
     elif self.pending_step_button is not None and frame % 10 == 0:
       # Stalk-ACC one-unit speed step (stalk_acc.py decides, panda bounds).

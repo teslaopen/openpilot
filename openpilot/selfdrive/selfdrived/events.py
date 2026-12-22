@@ -1081,6 +1081,14 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       Priority.LOW, VisualAlert.none, AudibleAlert.disengage, 0.8),
   },
 
+  EventName.preapBrakeNow: {
+    ET.WARNING: Alert(
+      "Brake Now",
+      "Following cannot slow enough - you brake",
+      AlertStatus.userPrompt, AlertSize.small,
+      Priority.HIGH, VisualAlert.brakePressed, AudibleAlert.prompt, 2.),
+  },
+
   EventName.teslaCCNotArmed: {
     ET.PERMANENT: NormalPermanentAlert("Arm Stock Cruise to Enable Speed Control"),
   },

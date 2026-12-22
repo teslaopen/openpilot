@@ -141,6 +141,7 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     teslaCCDisengaged @112;
     teslaCCNotArmed @113;
     pedalNotCalibrated @114;
+    preapBrakeNow @116;  # @115 is laneOffsetUnavailable on this base
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;

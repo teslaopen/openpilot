@@ -141,6 +141,30 @@ def fingerprint(can_recv: CanRecvCallable, can_send: CanSendCallable, set_obd_mu
     car_fingerprint = fixed_fingerprint
     source = CarParams.FingerprintSource.fixed
 
+  # Pre-AP recognition gate (audit blocker): with the explicit persistent
+  # opt-in (NAPForcePreAP, set only by guided setup) and a bus that passes
+  # CAN sanity, force the pre-AP fingerprint when nothing matched. A car
+  # that positively identifies as something else is never overridden, and
+  # a bus missing required pre-AP messages is never forced (fail closed).
+  if car_fingerprint is None and not fixed_fingerprint:
+    try:
+      from openpilot.common.params import Params
+      opt_in = Params().get_bool("NAPForcePreAP")
+    except Exception:
+      opt_in = False
+    if opt_in:
+      from opendbc.car.tesla.preap.recognition import decide_forced_preap, preap_can_sanity
+      forced = decide_forced_preap(car_fingerprint, opt_in, finger)
+      if forced is not None:
+        carlog.warning("Forcing pre-AP fingerprint: opt-in + CAN sanity passed")
+        car_fingerprint = forced
+        source = CarParams.FingerprintSource.fixed
+        exact_match = False
+      else:
+        _, problems = preap_can_sanity(finger.get(0, {}))
+        carlog.error({"event": "pre-AP opt-in but CAN sanity failed, not forcing",
+                      "problems": problems})
+
   carlog.error({"event": "fingerprinted", "car_fingerprint": str(car_fingerprint), "source": source, "fuzzy": not exact_match,
                 "cached": cached, "fw_count": len(car_fw), "ecu_responses": list(ecu_rx_addrs), "vin_rx_addr": vin_rx_addr,
                 "vin_rx_bus": vin_rx_bus, "fingerprints": repr(finger), "fw_query_time": fw_query_time})

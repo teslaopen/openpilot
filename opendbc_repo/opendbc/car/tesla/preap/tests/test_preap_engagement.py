@@ -289,3 +289,95 @@ class TestNoPedalUpDownPassthrough(unittest.TestCase):
 
 if __name__ == "__main__":
   unittest.main()
+
+
+class TestCancelTiming(unittest.TestCase):
+  """Audit blocker: driver cancel <600 ms after engage was ignored."""
+
+  def _engaged(self):
+    eng = PreAPEngagement(double_pull_enabled=True, double_pull_window_ms=750)
+    for t in (1000, 1300):  # double pull
+      eng.process_buttons(cruise_buttons=2, prev_cruise_buttons=0, curr_time_ms=t,
+                          v_ego=20.0, speed_units="MPH", use_pedal=False,
+                          pedal_long_allowed=False, long_control_allowed=True,
+                          real_brake_pressed=False, di_cruise_state="ENABLED")
+      eng.process_buttons(cruise_buttons=0, prev_cruise_buttons=2, curr_time_ms=t + 50,
+                          v_ego=20.0, speed_units="MPH", use_pedal=False,
+                          pedal_long_allowed=False, long_control_allowed=True,
+                          real_brake_pressed=False, di_cruise_state="ENABLED")
+    assert eng.cruiseEnabled and eng.enableLongControl
+    return eng
+
+  def _cancel(self, eng, t, cancel_spoof_ms=0):
+    return eng.process_buttons(cruise_buttons=1, prev_cruise_buttons=0, curr_time_ms=t,
+                               v_ego=20.0, speed_units="MPH", use_pedal=False,
+                               pedal_long_allowed=False, long_control_allowed=True,
+                               real_brake_pressed=False, di_cruise_state="ENABLED",
+                               cancel_spoof_ms=cancel_spoof_ms)
+
+  def test_cancel_200ms_after_engage_honored(self):
+    eng = self._engaged()
+    events = self._cancel(eng, 1500)  # 200 ms after second pull
+    self.assertFalse(eng.cruiseEnabled)
+    self.assertFalse(eng.enableLongControl)
+    self.assertEqual(events[0].type.raw, 5)  # ButtonType.cancel
+
+  def test_own_spoofed_cancel_echo_ignored(self):
+    eng = self._engaged()
+    self._cancel(eng, 1500, cancel_spoof_ms=1400)  # echo of our TX
+    self.assertTrue(eng.cruiseEnabled)
+
+  def test_held_cancel_after_echo_window_honored(self):
+    eng = self._engaged()
+    self._cancel(eng, 1500, cancel_spoof_ms=1400)
+    eng.process_buttons(cruise_buttons=0, prev_cruise_buttons=1, curr_time_ms=1600,
+                        v_ego=20.0, speed_units="MPH", use_pedal=False,
+                        pedal_long_allowed=False, long_control_allowed=True,
+                        real_brake_pressed=False, di_cruise_state="ENABLED",
+                        cancel_spoof_ms=1400)
+    self._cancel(eng, 1750, cancel_spoof_ms=1400)  # >300 ms after TX
+    self.assertFalse(eng.cruiseEnabled)
+
+
+class TestDriverMaxRatchet(unittest.TestCase):
+  """Audit blocker: down-steps ratcheted driver max down; never sped back up."""
+
+  def _press(self, eng, btn, t, di_set=65.0, acc_spoof_ms=0):
+    eng.process_buttons(cruise_buttons=btn, prev_cruise_buttons=0, curr_time_ms=t,
+                        v_ego=29.0, speed_units="MPH", use_pedal=False,
+                        pedal_long_allowed=False, long_control_allowed=True,
+                        real_brake_pressed=False, di_cruise_state="ENABLED",
+                        acc_spoof_ms=acc_spoof_ms, di_cruise_set_units=di_set)
+    eng.process_buttons(cruise_buttons=0, prev_cruise_buttons=btn, curr_time_ms=t + 50,
+                        v_ego=29.0, speed_units="MPH", use_pedal=False,
+                        pedal_long_allowed=False, long_control_allowed=True,
+                        real_brake_pressed=False, di_cruise_state="ENABLED",
+                        acc_spoof_ms=acc_spoof_ms, di_cruise_set_units=di_set)
+
+  def _engaged(self, di_set=65.0):
+    eng = PreAPEngagement(double_pull_enabled=True, double_pull_window_ms=750)
+    self._press(eng, 2, 1000, di_set)
+    self._press(eng, 2, 1300, di_set)
+    assert eng.enableLongControl
+    return eng
+
+  def test_capture_from_cluster_set_at_engage(self):
+    self.assertEqual(self._engaged(65.0).driver_max_units, 65.0)
+
+  def test_spoofed_down_step_echo_does_not_lower_max(self):
+    eng = self._engaged()
+    # our DECEL_SET spoof echoing back (acc_spoof_ms recent), DI set now 64
+    self._press(eng, 32, 5000, di_set=64.0, acc_spoof_ms=4900)
+    self.assertEqual(eng.driver_max_units, 65.0)
+
+  def test_driver_stalk_moves_max(self):
+    eng = self._engaged()
+    self._press(eng, 16, 5000)   # driver +1
+    self.assertEqual(eng.driver_max_units, 66.0)
+    self._press(eng, 8, 6000)    # driver -5
+    self.assertEqual(eng.driver_max_units, 61.0)
+
+  def test_cancel_clears_max(self):
+    eng = self._engaged()
+    self._press(eng, 1, 5000)
+    self.assertIsNone(eng.driver_max_units)

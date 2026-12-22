@@ -108,6 +108,8 @@ class CarEvents:
           from opendbc.car.tesla.preap.nap_conf import nap_conf
           if nap_conf.use_pedal and not nap_conf.pedal_calibrated:
             events.add(EventName.pedalNotCalibrated)
+          if getattr(CS, 'preapBrakeNow', False):
+            events.add(EventName.preapBrakeNow)
 
     return events
 
