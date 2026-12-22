@@ -127,3 +127,24 @@ in both layers, in therotherman/opendbc `preap-1.0`:
 BogPilot (panda vendoring + flag-32/rx_all design), NotAutopilot,
 Tinkla / BogGyver, comma.ai openpilot. MIT; see `LICENSE` and
 `panda/LICENSE`.
+
+## robot#2 independent check — 2026-12-21 17:40 PST
+
+Heads at check: preap-1.0 cd7479ac, preap bfc2f1ce, ap1-1.0 fc958163
+(all moving; verify with ls-remote before working).
+
+Warnings / fixes for coordinator (from AGENT-WORK-CHECK-2026-12-21):
+- ap1-1.0: README needs teslaopen banner + pointer to AP1.md before
+  general tester announcement. Speed Control off / AEB on verified in
+  params_keys.h defaults at c33dc9b89.
+- BogPilot adoption caveats: brake-steer latch (brake != disengage),
+  firmware emits 0x2B9 VIN, DEBUG signing/in-tree debug key decision,
+  comma 4 pre-AP untested, pedal-only regen longitudinal.
+- Cancel echo <=600ms and driver-max Python-only (above) remain the
+  stalk-following risks to prove parked: cancel-at-100ms test, DI_cruiseSet
+  readback on car.
+- Live preap remains tonight's GO path; preap-1.0 stays informed-tester
+  experimental until parked checks pass on a real car.
+- Evidence method: read-only API/diffs at exact SHAs, 0 tests run by
+  robot#2 (cloned trees execution-flagged). Coordinator: run safety suite
+  test_tesla_preap.py + py_compile and report counts here.
