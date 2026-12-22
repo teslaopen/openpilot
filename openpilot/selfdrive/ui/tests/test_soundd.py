@@ -30,3 +30,20 @@ class TestSoundd(OpenpilotTestCase):
     assert not check_selfdrive_timeout_alert(sm)
 
   # TODO: add test with micd for checking that soundd actually outputs sounds
+
+  def test_brake_now_starts_at_full_volume(self):
+    from openpilot.selfdrive.selfdrived.events import EVENTS, ET, EventName
+    from openpilot.selfdrive.ui.soundd import CRITICAL_MAX, INSTANT_MAX_ALERT_TYPES, MAX_VOLUME, MIN_VOLUME, Soundd
+    assert "preapBrakeNow/permanent" in INSTANT_MAX_ALERT_TYPES
+    sound = EVENTS[EventName.preapBrakeNow][ET.PERMANENT].audible_alert
+
+    s = Soundd()
+    s.update_alert(sound)
+    assert s.current_volume == MIN_VOLUME  # other critical alerts still ramp up
+
+    s = Soundd()
+    s.update_alert(sound, instant_max=True)
+    assert s.current_volume == MAX_VOLUME and s.current_sound == CRITICAL_MAX
+    first = s.get_sound_data(4096)
+    s.update_alert(sound, instant_max=True)  # repeats must not restart the sound
+    assert s.current_sound_frame == 4096 and abs(first).max() > 0

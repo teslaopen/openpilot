@@ -1087,6 +1087,13 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       "Following cannot slow enough - you brake",
       AlertStatus.userPrompt, AlertSize.small,
       Priority.HIGH, VisualAlert.brakePressed, AudibleAlert.prompt, 2.),
+    # preapBrakeNow starts after 0.5 s of missing deceleration. Another 0.5 s
+    # later, so at 1 s: loop the loudest sound at full volume (see soundd).
+    ET.PERMANENT: Alert(
+      "BRAKE NOW",
+      "Car is not slowing enough",
+      AlertStatus.critical, AlertSize.full,
+      Priority.HIGHEST, VisualAlert.fcw, AudibleAlert.warningSoft, .5, creation_delay=0.5),
   },
 
   EventName.teslaCCNotArmed: {

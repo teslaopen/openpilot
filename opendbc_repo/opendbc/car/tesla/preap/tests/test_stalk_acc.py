@@ -173,3 +173,18 @@ def test_hard_decel_steps_respect_panda_rate_limit():
       set_speed -= 1.0
   assert len(slots) > 5
   assert min(b - a for a, b in zip(slots, slots[1:], strict=False)) > 20
+
+
+def _brake(acc, frame, a_ego, accel=-0.9):
+  acc.update(frame=frame, active=True, accel=accel, v_ego_units=45.0,
+             set_speed_units=45.0 - frame // 50, max_speed_units=65.0, speed_units="MPH",
+             di_cruise_state="ENABLED", gas_pressed=False, brake_pressed=False, a_ego=a_ego)
+  return acc.brake_now
+
+
+def test_brake_now_stops_once_slowdown_is_delivered():
+  acc = StalkACC()
+  assert not any(_brake(acc, i, a_ego=0.0) for i in range(45))
+  assert all([_brake(acc, i, a_ego=0.0) for i in range(45, 150)][10:])      # nothing delivered: stays on
+  assert all(_brake(acc, i, a_ego=-0.4) for i in range(150, 250))    # not enough yet: stays on
+  assert not [_brake(acc, i, a_ego=-0.8) for i in range(250, 300)][-1]  # delivered: off

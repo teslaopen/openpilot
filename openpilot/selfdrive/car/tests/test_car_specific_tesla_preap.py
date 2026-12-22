@@ -91,3 +91,19 @@ def test_cruise_off_warns_in_stalk_following_mode():
          patch(NAP_USE_PEDAL_PATH, new_callable=PropertyMock, return_value=use_pedal):
       names = CarSpecificEvents(cp).update(cs, _make_cs(), car.CarControl.new_message()).names
     assert (EventName.teslaCCNotArmed in names) == expected
+
+
+def test_brake_now_turns_loud_one_second_into_missing_deceleration():
+  from openpilot.selfdrive.selfdrived.events import DT_CTRL, ET, Events
+  loud = log.SelfdriveState.AudibleAlert.warningSoft
+  events, started = Events(), None
+  for i in range(300):
+    events.clear()
+    events.add(EventName.preapBrakeNow)
+    best = max(events.create_alerts([ET.WARNING, ET.PERMANENT]), key=lambda a: a.priority)
+    if best.audible_alert == loud:
+      started = i * DT_CTRL
+      break
+  # the event itself starts after 0.5 s of missing deceleration (stalk_acc.py)
+  assert started is not None and abs(started - 0.5) < 0.05
+  assert best.alert_type == "preapBrakeNow/permanent"

@@ -54,6 +54,9 @@ BRAKE_NOW_CLEAR_ACCEL = -0.5
 # car is achieving, sustained. Tuneable constants, not car signals.
 BRAKE_NOW_GAP_ACCEL = -0.7
 BRAKE_NOW_GAP_FRAMES = 50  # 0.5 s at 100 Hz
+# The wanted slowdown is being delivered again: this close, for this long.
+BRAKE_NOW_DELIVERED_ACCEL = -0.3
+BRAKE_NOW_DELIVERED_FRAMES = 30  # 0.3 s
 # Driver stalk input wins: no stepping for this long after a real press.
 DRIVER_STALK_PAUSE_FRAMES = 300  # 3 s
 
@@ -71,6 +74,7 @@ class StalkACC:
     self.last_seen_set = None
     self.brake_now = False
     self.brake_gap_frames = 0
+    self.brake_ok_frames = 0
 
   def note_driver_stalk(self, frame):
     self.driver_pause_until_frame = frame + DRIVER_STALK_PAUSE_FRAMES
@@ -120,11 +124,13 @@ class StalkACC:
       self.brake_gap_frames += 1
     else:
       self.brake_gap_frames = 0
+    delivered = a_ego is not None and math.isfinite(a_ego) and (accel - a_ego) > BRAKE_NOW_DELIVERED_ACCEL
+    self.brake_ok_frames = self.brake_ok_frames + 1 if delivered else 0
     if accel < BRAKE_NOW_ACCEL and (set_speed_units <= min_set + 0.01 or readback_dead):
       self.brake_now = True
     elif self.brake_gap_frames >= BRAKE_NOW_GAP_FRAMES:
       self.brake_now = True
-    elif accel > BRAKE_NOW_CLEAR_ACCEL:
+    elif accel > BRAKE_NOW_CLEAR_ACCEL or self.brake_ok_frames >= BRAKE_NOW_DELIVERED_FRAMES:
       self.brake_now = False
 
     if frame < self.pause_until_frame or frame < self.driver_pause_until_frame:
@@ -137,7 +143,8 @@ class StalkACC:
 
     if desired <= set_speed_units - STEP_DEADBAND and set_speed_units > min_set:
       direction = -1
-      interval = DOWN_FAST_INTERVAL_FRAMES if accel < -1.0 else DOWN_INTERVAL_FRAMES
+      # step fast as well while the car is not slowing as much as wanted
+      interval = DOWN_FAST_INTERVAL_FRAMES if accel < -1.0 or self.brake_gap_frames > 0 else DOWN_INTERVAL_FRAMES
     elif desired >= set_speed_units + STEP_DEADBAND and set_speed_units < max_speed_units:
       direction = 1
       interval = UP_INTERVAL_FRAMES
