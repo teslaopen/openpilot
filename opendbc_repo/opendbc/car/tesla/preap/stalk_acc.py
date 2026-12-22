@@ -31,12 +31,17 @@ RES_ACCEL = 16   # UP_1ST, one unit up
 MIN_SET_SPEED = {"MPH": 18.0, "KPH": 29.0}
 # Seconds of planner accel projected into a desired set-speed offset.
 ACCEL_PROJECTION_S = 3.0
+# Stock cruise pulls up to a higher set speed gently (logged: about 0.1 m/s^2
+# per mph of difference), so aim further ahead when speeding back up.
+ACCEL_PROJECTION_UP_S = 4.0
 # Deadband in display units before a step is worth sending.
 STEP_DEADBAND = 0.8
 # Minimum frames (100 Hz) between steps.
 DOWN_INTERVAL_FRAMES = 50      # 0.5 s per 1-unit down step
-DOWN_FAST_INTERVAL_FRAMES = 25  # hard planner decel: 0.25 s
-UP_INTERVAL_FRAMES = 70        # 0.7 s per 1-unit up step (gentle resume)
+# Hard planner decel. TX goes out in 100 ms slots, so 25 frames came out as
+# 200 or 300 ms and the panda refused the ones under its 200 ms limit.
+DOWN_FAST_INTERVAL_FRAMES = 30  # 0.3 s
+UP_INTERVAL_FRAMES = 50        # 0.5 s per 1-unit up step
 # If this many steps produce no DI_cruiseSet movement, pause this long.
 UNANSWERED_STEP_LIMIT = 4
 UNANSWERED_PAUSE_FRAMES = 500  # 5 s
@@ -108,7 +113,10 @@ class StalkACC:
     # set speed at the floor, or steps unanswered (readback dead, paused).
     # Computed before the pause return so it fires during the pause.
     readback_dead = frame < self.pause_until_frame or self.unanswered_steps >= UNANSWERED_STEP_LIMIT
-    if a_ego is not None and math.isfinite(a_ego) and (accel - a_ego) < BRAKE_NOW_GAP_ACCEL:
+    # Only while slowing down is wanted: a car that merely accelerates faster
+    # than planned (cruise just switched on) also has a large gap.
+    if (a_ego is not None and math.isfinite(a_ego) and accel < BRAKE_NOW_CLEAR_ACCEL
+        and (accel - a_ego) < BRAKE_NOW_GAP_ACCEL):
       self.brake_gap_frames += 1
     else:
       self.brake_gap_frames = 0
@@ -123,7 +131,8 @@ class StalkACC:
       return None
     # Where the planner wants the car, projected, capped at driver max and
     # floored at the stock-cruise minimum.
-    desired = v_ego_units + accel * ACCEL_PROJECTION_S * (2.23694 if speed_units == "MPH" else 3.6)
+    projection = ACCEL_PROJECTION_UP_S if accel > 0 else ACCEL_PROJECTION_S
+    desired = v_ego_units + accel * projection * (2.23694 if speed_units == "MPH" else 3.6)
     desired = max(min_set, min(desired, max_speed_units))
 
     if desired <= set_speed_units - STEP_DEADBAND and set_speed_units > min_set:

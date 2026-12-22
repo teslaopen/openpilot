@@ -75,7 +75,10 @@ def get_preap_params(ret, fingerprint):
     # kp = 0, which is what PEDAL_LONG_KP_V was. Setting them here raised and
     # stopped card from starting whenever following or a pedal was enabled.
     ret.longitudinalTuning.kiBP = PEDAL_LONG_K_BP
-    ret.longitudinalTuning.kiV = PEDAL_LONG_KI_V
+    # Stalk following moves a set speed, which already integrates. Integrating
+    # on top wound up while cruise lagged: the car was asked for -1.1 m/s^2 when
+    # the planner wanted -0.5, and it was slow to speed up again.
+    ret.longitudinalTuning.kiV = PEDAL_LONG_KI_V if use_pedal else [0.0] * len(PEDAL_LONG_KI_V)
     # kf=1.0 feedforward: a_target passes through 1:1 to pedal mapping.
     # In 1.0 LongitudinalPIDTuning is a union; kf lives in the deprecated arm.
     ret.longitudinalTuning.deprecated.kf = 1.0

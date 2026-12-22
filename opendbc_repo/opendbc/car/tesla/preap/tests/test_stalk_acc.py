@@ -150,3 +150,26 @@ def test_brake_now_gap_sustained():
                set_speed_units=65.0, max_speed_units=65.0, speed_units="MPH",
                di_cruise_state="ENABLED", gas_pressed=False, brake_pressed=False, a_ego=0.0)
   assert acc.brake_now
+
+
+def test_no_brake_now_while_speeding_up():
+  # Logged on the car: cruise had just come on and pulled harder than planned,
+  # and the driver was told to brake although the planner wanted +0.8.
+  acc = StalkACC()
+  for i in range(200):
+    acc.update(frame=i, active=True, accel=0.8, v_ego_units=21.0,
+               set_speed_units=18.0, max_speed_units=42.0, speed_units="MPH",
+               di_cruise_state="ENABLED", gas_pressed=False, brake_pressed=False, a_ego=1.8)
+    assert not acc.brake_now
+
+
+def test_hard_decel_steps_respect_panda_rate_limit():
+  # TX happens on 100 ms slots; the panda refuses steps under 200 ms apart.
+  acc = StalkACC()
+  slots, set_speed = [], 60.0
+  for i in range(1000, 1400):
+    if _upd(acc, i, accel=-1.5, set_speed=set_speed, v_ego=60.0) is not None:
+      slots.append(-(-i // 10) * 10)
+      set_speed -= 1.0
+  assert len(slots) > 5
+  assert min(b - a for a, b in zip(slots, slots[1:], strict=False)) > 20

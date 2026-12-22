@@ -18,4 +18,7 @@ def test_car_params_build(monkeypatch, follow, pedal, param):
   assert CP.openpilotLongitudinalControl == (follow or pedal)
   assert CP.pcmCruise != (follow or pedal)
   assert len(CP.longitudinalTuning.kiBP) == len(CP.longitudinalTuning.kiV) > 0
+  # stalk following must not integrate on top of a set speed; the pedal still does
+  if follow or pedal:
+    assert any(CP.longitudinalTuning.kiV) == pedal
   CarInterface(CP)
