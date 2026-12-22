@@ -192,7 +192,7 @@ class LongitudinalPlanner:
     t_follow = get_T_FOLLOW(sm['selfdriveState'].personality, self.nap_follow_dist)
     safe_dist = get_safe_obstacle_distance(v_ego, t_follow)
     for lead in (sm['radarState'].leadOne, sm['radarState'].leadTwo):
-      if lead.status and lead.dRel <= 1.5 * max(safe_dist, 1.0):
+      if lead.present and lead.dRel <= 1.5 * max(safe_dist, 1.0):
         return True
     return False
 
@@ -214,7 +214,7 @@ class LongitudinalPlanner:
     # Adaptive accel: cap positive accel when close to a lead to prevent
     # overshoot -> regen -> overshoot oscillation (pre-port logic, now
     # applied to the selected output instead of the old accel_clip).
-    if self.nap_adaptive_accel and sm['radarState'].leadOne.status and output_a_target > 0:
+    if self.nap_adaptive_accel and sm['radarState'].leadOne.present and output_a_target > 0:
       follow_limit = _get_preap_follow_limit(v_ego)
       if follow_limit is not None:
         t_follow = get_T_FOLLOW(personality, self.nap_follow_dist)
