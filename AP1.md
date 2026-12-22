@@ -338,8 +338,11 @@ previous behaviour; nothing changes until you move one.
   speed** — the experimental Autospeed mode above. In the default mode,
   stock Tesla cruise (TACC) controls speed and keeps its own following
   settings; these three controls do nothing to it. Brisk never exceeds the
-  previous maximum acceleration, and emergency braking always keeps full
-  authority regardless of Braking Feel.
+  previous maximum acceleration. Only Smooth limits comfort braking (to
+  -1.0 metres per second squared); Standard (the default) and Firm have no
+  comfort cap, so default braking is exactly the previous braking.
+  Emergency braking, model-requested stops, end-to-end (e2e) model braking
+  and curve slowing are never capped, whatever Braking Feel is set to.
 
 ## If it says "Dashcam Mode" / "Car Unrecognized"
 

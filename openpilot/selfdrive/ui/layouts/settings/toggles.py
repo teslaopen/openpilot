@@ -49,9 +49,11 @@ DESCRIPTIONS = {
     "Brisk never exceeds the current maximum acceleration."
   ),
   "DrivingDecelProfile": tr_noop(
-    "How firmly openpilot brakes for comfort. Applies only when openpilot "
+    "How firmly openpilot brakes for comfort. Only Smooth limits comfort "
+    "braking; Standard and Firm do not. Applies only when openpilot "
     "controls speed (experimental); stock Tesla cruise is unchanged. "
-    "Emergency braking always keeps full authority."
+    "Emergency braking, model-requested stops and curve slowing always "
+    "keep full authority."
   ),
 }
 

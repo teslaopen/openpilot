@@ -15,22 +15,32 @@ aggressive value), accel/jerk factors are 1.0, and lane offset 0 produces
 exactly zero lateral correction (see lateral_offset.py, integrated with
 centering_at_zero=False).
 
-AP1 honesty note: on this branch stock Tesla TACC normally controls speed
-and openpilot only steers. The longitudinal prefs below are therefore only
-applied by the planner when openpilot longitudinal control is active
+First-generation Autopilot (AP1) honesty note: on this branch stock Tesla
+Traffic-Aware Cruise Control (TACC) normally controls speed and openpilot
+only steers. The longitudinal (speed) preferences below are therefore only
+applied by the planner when openpilot speed control is active
 (CP.openpilotLongitudinalControl, the experimental Autospeed mode); they do
-nothing to stock TACC, which keeps its own settings. The lane offset applies
-whenever openpilot steers.
+nothing to stock Tesla cruise, which keeps its own settings. The lane
+offset applies whenever openpilot steers.
 
 Safety bounds, by construction:
   * Accel factor scales the positive accel clip bound but is capped at the
     existing ceiling, so Brisk can never command more accel than today; its
     feel comes from the lower jerk cost. Gentle lowers the cap to 0.65x.
-  * The comfort decel cap only bounds the planner's *output target* in
-    non-emergency braking. It never scales the MPC a_min parameter, the
-    danger-zone cost, or the final PID accel limits in longcontrol, and
-    emergency braking (see is_emergency_braking) always keeps full
-    authority down to the existing ACCEL_MIN.
+  * Only Smooth has a comfort braking cap (-1.0 metres per second squared
+    on the planner's *output target*). Standard (the default) and Firm have
+    no comfort cap at all, so the defaults are exactly the historical
+    clip to [ACCEL_MIN, ACCEL_MAX] -- the existing strongest braking limit
+    and strongest acceleration limit.
+  * Even in Smooth, the cap never applies to emergency braking, to a
+    model-requested stop, to end-to-end (e2e, the driving model's own)
+    braking, or to curve slowing, and full authority is held for about
+    2 seconds after such braking clears so the cap cannot flap back on
+    mid-stop (see needs_full_braking_authority / FullAuthorityLatch).
+  * The cap never scales the model predictive control (MPC, the planner
+    that plans speed for a lead car) a_min parameter, the danger-zone
+    cost, or the final proportional-integral-derivative (PID) accel
+    limits in longcontrol.
 """
 from __future__ import annotations
 
@@ -57,8 +67,16 @@ ACCEL_CAP_FACTORS = {0: 0.65, 1: 1.0, 2: 1.25}   # Gentle / Standard / Brisk
 # and accel changes more (smoother), <1 lets accel build/release faster.
 ACCEL_JERK_COST_FACTORS = {0: 1.6, 1: 1.0, 2: 0.6}
 DECEL_JERK_COST_FACTORS = {0: 1.6, 1: 1.0, 2: 0.7}
-# Comfort decel cap on the planner output target, m/s^2 (negative).
-COMFORT_DECEL_CAPS = {0: -1.0, 1: -1.5, 2: -1.5}  # Smooth / Standard / Firm
+# Comfort braking cap on the planner output target, metres per second
+# squared (negative). Only Smooth caps comfort braking. Standard (the
+# default) and Firm are None: no comfort cap, so braking authority is
+# exactly as before this preference existed.
+COMFORT_DECEL_CAPS = {0: -1.0, 1: None, 2: None}  # Smooth / Standard / Firm
+
+# How long full braking authority is held after emergency / model-stop /
+# end-to-end / curve braking clears, so a Smooth comfort cap cannot come
+# back in the middle of the same stop.
+FULL_AUTHORITY_HOLD_SECONDS = 2.0
 
 # Mirrors long_mpc COMFORT_BRAKE / STOP_DISTANCE, duplicated here so this
 # module stays dependency-free (long_mpc imports the acados solver). Keep in
@@ -115,7 +133,8 @@ def jerk_cost_factor(accel_profile, decel_profile) -> float:
   return math.sqrt(a * d)
 
 
-def comfort_decel_cap(decel_profile) -> float:
+def comfort_decel_cap(decel_profile) -> float | None:
+  """Comfort braking cap, or None for no cap (Standard and Firm)."""
   return COMFORT_DECEL_CAPS[clamp_profile(decel_profile)]
 
 
@@ -133,17 +152,20 @@ def is_emergency_braking(v_ego: float, lead_present: bool, d_rel: float,
   """Whether comfort limits must not apply and full braking authority is kept.
 
   Emergency if any of:
-    * FCW is active (MPC crash counter), or
+    * forward collision warning (FCW) is active (the planner's crash
+      counter), or
     * forceDecel (unresponsive driver / soft disable) -- that path must
       never be softened by a comfort preference, or
     * a lead is present and the actual gap is at or inside the desired
       safe follow gap for the chosen following distance. Inside the desired
-      gap the MPC is already asking for at least comfort braking to restore
+      gap the planner is already asking for at least comfort braking to restore
       it, and if the lead brakes harder the required decel grows quickly;
       capping the output there could delay exactly the braking that matters.
       Outside the desired gap, braking harder than the comfort cap is by
       definition not needed to maintain the gap, so capping it only removes
-      harshness (e.g. e2e/curve braking), never needed authority.
+      harshness, never needed authority. Model-requested stops,
+      end-to-end (e2e) model braking and curve slowing are handled
+      separately in needs_full_braking_authority and are never capped.
   Non-finite inputs fail toward emergency (full authority), never toward
   capping.
   """
@@ -156,17 +178,70 @@ def is_emergency_braking(v_ego: float, lead_present: bool, d_rel: float,
   return d_rel <= safe_follow_gap(v_ego, v_lead, t_follow)
 
 
+def needs_full_braking_authority(emergency: bool, should_stop: bool,
+                                 e2e_a_target: float, curve_offset: float,
+                                 decel_profile) -> bool:
+  """Whether a comfort braking cap must not apply this cycle.
+
+  Full authority (no comfort cap) when any of:
+    * emergency braking (see is_emergency_braking), or
+    * any planner candidate wants to stop (model-requested stop), or
+    * curve slowing is active (curve_offset below zero), or
+    * the end-to-end (e2e) driving model's own braking target is already
+      stronger than the comfort cap would allow -- capping the winning
+      candidate must never weaken braking the model asked for. With no
+      comfort cap (Standard/Firm) the Smooth cap is used as the reference
+      so hard model braking still latches full authority if the driver
+      switches to Smooth mid-stop.
+  Non-finite model/curve inputs fail toward full authority.
+  """
+  if emergency or should_stop:
+    return True
+  if not (math.isfinite(e2e_a_target) and math.isfinite(curve_offset)):
+    return True
+  if curve_offset < 0.0:
+    return True
+  cap = comfort_decel_cap(decel_profile)
+  reference = cap if cap is not None else COMFORT_DECEL_CAPS[0]
+  return e2e_a_target < reference
+
+
+class FullAuthorityLatch:
+  """Hold full braking authority for about FULL_AUTHORITY_HOLD_SECONDS
+  after it was last needed, so a comfort cap cannot flap back on in the
+  middle of the same stop when the emergency condition briefly clears."""
+
+  def __init__(self, hold_seconds: float = FULL_AUTHORITY_HOLD_SECONDS):
+    self.hold_seconds = hold_seconds
+    self._remaining = 0.0
+
+  def reset(self) -> None:
+    self._remaining = 0.0
+
+  def update(self, needed: bool, dt: float) -> bool:
+    if needed:
+      self._remaining = self.hold_seconds
+      return True
+    if self._remaining > 0.0:
+      if math.isfinite(dt) and dt > 0.0:
+        self._remaining = max(0.0, self._remaining - dt)
+      return self._remaining > 0.0
+    return False
+
+
 def apply_longitudinal_caps(a_target: float, accel_profile, decel_profile,
                             existing_accel_max: float, existing_accel_min: float,
                             emergency: bool) -> float:
-  """Clip a planner accel target by the prefs.
+  """Clip a planner accel target by the preferences.
 
-  Upper bound: accel_cap() (<= existing ceiling). Lower bound: the comfort
-  decel cap when not emergency, else the existing ACCEL_MIN untouched.
-  With Standard/Standard and emergency=True this is exactly the historical
-  clip to [ACCEL_MIN, ACCEL_MAX]."""
+  Upper bound: accel_cap() (never above the existing ceiling). Lower
+  bound: the Smooth comfort braking cap when not emergency, otherwise
+  the existing ACCEL_MIN untouched. Standard and Firm have no comfort
+  cap, so with the Standard/Standard defaults this is exactly the
+  historical clip to [ACCEL_MIN, ACCEL_MAX], emergency or not."""
   hi = accel_cap(accel_profile, existing_accel_max)
-  lo = existing_accel_min if emergency else max(existing_accel_min, comfort_decel_cap(decel_profile))
+  cap = comfort_decel_cap(decel_profile)
+  lo = existing_accel_min if (emergency or cap is None) else max(existing_accel_min, cap)
   return max(lo, min(hi, a_target))
 
 
@@ -210,3 +285,40 @@ def read_driving_prefs(params) -> DrivingPrefs:
     )
   except Exception:
     return DrivingPrefs()
+
+
+class FailureLogLimiter:
+  """Rate-limit a repeated failure log: the first failure logs at once,
+  then at most once per interval (default 10 seconds) while it keeps
+  failing, instead of once per control cycle flooding the log. A success
+  (reset) makes the next failure a new episode that logs at once."""
+
+  def __init__(self, interval_seconds: float = 10.0):
+    self.interval_seconds = interval_seconds
+    self._last_log_time = None
+
+  def should_log(self, now: float) -> bool:
+    if self._last_log_time is None or now - self._last_log_time >= self.interval_seconds:
+      self._last_log_time = now
+      return True
+    return False
+
+  def reset(self) -> None:
+    self._last_log_time = None
+
+
+class OneTimeAlert:
+  """Fire once when a condition becomes true, stay quiet while it stays
+  true, and re-arm only after it has gone false again."""
+
+  def __init__(self):
+    self._alerted = False
+
+  def update(self, active: bool) -> bool:
+    if not active:
+      self._alerted = False
+      return False
+    if self._alerted:
+      return False
+    self._alerted = True
+    return True
