@@ -228,3 +228,13 @@ installer.comma.ai/teslaopen/preapone
 github.com/teslaopen/openpilot/tree/preapone
 github.com/LinuxLover3000/openpilot/tree/project-delta
 ```
+
+## Independent audit summary (2026-12-21, redacted)
+
+Open blockers, in order: stalk cancel ignored under 600 milliseconds
+after engage; follow-gap floor in planner (fixed: brake-authority
+floor now kept on live update); stalk following only slows, driver
+maximum ratchet; safety-board upward stalk bound feasible; no
+brake-now alert; recognition half-complete; first-generation
+Autopilot braking cap; control-process restart alert and log flood.
+Other agents: claim one, side branch, report with tests.
