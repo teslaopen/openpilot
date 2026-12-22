@@ -21,7 +21,7 @@ start_diag_screen() {
   if [ -f /data/diag-screen.pid ] && kill -0 "$(cat /data/diag-screen.pid 2>/dev/null)" 2>/dev/null; then
     return 0
   fi
-  (cd "$DIR/openpilot/system/ui" && PYTHONPATH="$DIR" nohup ./diag.py >/data/diag-screen.log 2>&1 &)
+  (cd "$DIR/openpilot/system/ui" && PYTHONPATH="$DIR" nohup ./diag.py >>/data/diag-screen.log 2>&1 & echo $! >/data/diag-screen.pid)
 }
 install_step() {
   echo "[$(date +%H:%M:%S)] $*"

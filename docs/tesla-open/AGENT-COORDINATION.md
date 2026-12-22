@@ -354,3 +354,15 @@ github.com/teslaopen/openpilot
   workstream, side branch or patches only, coordinator integrates and
   pushes live branches. Do not push over a live head you have not
   re-fetched.
+
+## Incident update: 3X logo after installer (2026-12-22, Claude notes checked)
+- Checked GitHub branches/issues/pull requests and coordination notes for
+  Claude findings before acting; no separate Claude side branch was live.
+- Evan: 3X passed installer, showed installing, then stuck on boot logo.
+  Diagnostics screen starts before large-file fonts are guaranteed present;
+  placeholder fonts could make it fail silently behind logo. Fix: user
+  interface font loading falls back to built-in font for placeholder/small
+  font files, diagnostics process id/log are recorded. Plain words:
+  LFS means large-file storage; AGNOS means device operating system.
+- Next proof: fresh install preapone on 3X and comma 4; photograph any
+  plain error/diagnostics screen instead of silent logo.
