@@ -13,6 +13,12 @@ import os
 import sys
 import types
 import unittest
+from typing import NamedTuple
+
+
+class MousePos(NamedTuple):
+  x: float
+  y: float
 
 
 def _load_stepper():
@@ -32,7 +38,13 @@ def _load_stepper():
 
   pyray.Rectangle, pyray.Vector2, pyray.Color = Rectangle, Vector2, Color
   pyray.get_mouse_position = lambda: Vector2(0, 0)
-  pyray.check_collision_point_rec = lambda pos, rect: False
+
+  def check_collision_point_rec(pos, rect):
+    # raylib_nb refuses anything but its own structs, unlike pyray
+    if type(pos) is not Vector2 or type(rect) is not Rectangle:
+      raise TypeError("check_collision_point_rec(): incompatible function arguments")
+    return rect.x <= pos.x < rect.x + rect.width and rect.y <= pos.y < rect.y + rect.height
+  pyray.check_collision_point_rec = check_collision_point_rec
   pyray.draw_rectangle_rounded = lambda *a: None
   pyray.draw_triangle_fan = lambda *a: None
   pyray.draw_rectangle = lambda *a: None
@@ -41,7 +53,7 @@ def _load_stepper():
   app = types.ModuleType("openpilot.system.ui.lib.application")
   app.gui_app = types.SimpleNamespace(font=lambda weight: object())
   app.FontWeight = types.SimpleNamespace(MEDIUM=1)
-  app.MousePos = Vector2
+  app.MousePos = MousePos
 
   measure = types.ModuleType("openpilot.system.ui.lib.text_measure")
   measure.measure_text_cached = lambda font, text, size: Vector2(len(text) * 10, size)
@@ -90,6 +102,25 @@ def _load_stepper():
 
 
 class TestStepperLayoutRegression(unittest.TestCase):
+  def test_arrow_presses_change_the_value(self):
+    # On the 3X each arrow press crashed the screen: the MousePos tuple was
+    # passed straight to raylib_nb, and the callback used a removed method.
+    mod = _load_stepper()
+    seen = []
+    action = mod.StepperAction(value=5, min_value=1, max_value=13, step=1, label_fn=str, callback=seen.append)
+    left, center, right = action._stepper_layout(action._rect)
+    action.is_pressed = True
+
+    def press(rect):
+      action._handle_mouse_release(MousePos(rect.x + rect.width / 2, rect.y + rect.height / 2))
+      action.render()
+
+    press(right)
+    press(right)
+    press(left)
+    press(center)
+    self.assertEqual(seen, [6, 7, 6])
+
   def test_render_does_not_crash_on_layout(self):
     mod = _load_stepper()
     seen = []

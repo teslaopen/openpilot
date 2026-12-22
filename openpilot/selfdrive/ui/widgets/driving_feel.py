@@ -108,9 +108,11 @@ class StepperAction(ItemAction):
       return
     left, _, right = self._stepper_layout(self._rect)
     new_value = self._value
-    if rl.check_collision_point_rec(mouse_pos, left):
+    # raylib_nb only takes its own Vector2, not the MousePos tuple
+    pos = rl.Vector2(mouse_pos.x, mouse_pos.y)
+    if rl.check_collision_point_rec(pos, left):
       new_value = self._clamp(self._value - self._step)
-    elif rl.check_collision_point_rec(mouse_pos, right):
+    elif rl.check_collision_point_rec(pos, right):
       new_value = self._clamp(self._value + self._step)
     if new_value != self._value:
       self._value = new_value
