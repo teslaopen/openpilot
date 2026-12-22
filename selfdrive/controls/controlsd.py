@@ -131,13 +131,18 @@ class Controls:
     self._frame += 1
     if self._frame % 100 == 0:  # ~1 s at DT_CTRL, live-editable
       self._lane_offset_cm = clamp_lane_offset_cm(self.params.get("DrivingLaneOffsetCm", return_default=True))
-    lat_inputs = inputs_from_model(model_v2, CS, self._lane_offset_cm, CC.latActive, dt=DT_CTRL)
-    if lat_inputs is None:
+    try:
+      lat_inputs = inputs_from_model(model_v2, CS, self._lane_offset_cm, CC.latActive, dt=DT_CTRL)
+      if lat_inputs is None:
+        self._lat_offset.reset()
+      else:
+        delta_curvature = self._lat_offset.update(lat_inputs).delta_curvature
+        if CC.latActive and math.isfinite(delta_curvature):
+          new_desired_curvature += delta_curvature
+    except Exception:
+      # Lane-position preference must never kill controlsd (Process Not Running).
+      cloudlog.exception("lane offset preference failed; applying zero correction")
       self._lat_offset.reset()
-    else:
-      delta_curvature = self._lat_offset.update(lat_inputs).delta_curvature
-      if CC.latActive:
-        new_desired_curvature += delta_curvature
     self.desired_curvature, curvature_limited = clip_curvature(CS.vEgo, self.desired_curvature, new_desired_curvature, lp.roll)
     lat_delay = self.sm["liveDelay"].lateralDelay + LAT_SMOOTH_SECONDS
 
