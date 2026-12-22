@@ -21,7 +21,7 @@ class TestClamping(unittest.TestCase):
     self.assertEqual(dp.clamp_follow_distance(1), 1)
     self.assertEqual(dp.clamp_follow_distance(7), 7)
     self.assertEqual(dp.clamp_follow_distance(0), 1)
-    self.assertEqual(dp.clamp_follow_distance(99), 7)
+    self.assertEqual(dp.clamp_follow_distance(99), 13)
     self.assertEqual(dp.clamp_follow_distance(None), 5)      # default
     self.assertEqual(dp.clamp_follow_distance("junk"), 5)
     self.assertEqual(dp.clamp_follow_distance(float("nan")), 5)
@@ -49,8 +49,8 @@ class TestClamping(unittest.TestCase):
 
 class TestFollowSeconds(unittest.TestCase):
   def test_mapping_matches_long_mpc(self):
-    # get_T_FOLLOW: 1..7 -> 0.7..1.9 s in 0.2 s steps; default 5 -> 1.5 s
-    expected = [0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 1.9]
+    # steps 1..13 -> 0.7..4.0 s; default 5 -> 1.5 s; >1.9 s allowed
+    expected = [0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 1.9, 2.2, 2.5, 2.8, 3.1, 3.5, 4.0]
     for step, seconds in enumerate(expected, start=1):
       self.assertAlmostEqual(dp.follow_seconds(step), seconds)
     self.assertAlmostEqual(dp.follow_seconds(dp.DEFAULT_FOLLOW_DISTANCE), 1.5)

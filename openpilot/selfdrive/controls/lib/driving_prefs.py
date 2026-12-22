@@ -36,7 +36,10 @@ DEFAULT_DECEL_PROFILE = 1   # Standard
 DEFAULT_LANE_OFFSET_CM = 0
 
 FOLLOW_DISTANCE_MIN = 1
-FOLLOW_DISTANCE_MAX = 7
+FOLLOW_DISTANCE_MAX = 13
+# Steps 1-7 unchanged (0.7..1.9 s); 8-13 extend well past 1.9 s to 4.0 s
+# (Evan 2026-12-21: any follow distance, more than 1.9 seconds).
+FOLLOW_SECONDS = (0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 1.9, 2.2, 2.5, 2.8, 3.1, 3.5, 4.0)
 
 ACCEL_GENTLE, ACCEL_STANDARD, ACCEL_BRISK = 0, 1, 2
 DECEL_SMOOTH, DECEL_STANDARD, DECEL_FIRM = 0, 1, 2
@@ -104,11 +107,9 @@ def clamp_lane_offset_cm(value) -> int:
 
 
 def follow_seconds(follow_distance) -> float:
-  """Seconds of gap for a follow-distance step.
-
-  Must match get_T_FOLLOW in longitudinal_mpc_lib/long_mpc.py:
-  1..7 -> 0.7..1.9 s in 0.2 s steps (default 5 -> 1.5 s)."""
-  return 0.7 + (clamp_follow_distance(follow_distance) - 1) * 0.2
+  """Seconds of gap for a follow-distance step (1..13 -> 0.7..4.0 s,
+  default 5 -> 1.5 s). Must match get_T_FOLLOW in long_mpc.py."""
+  return FOLLOW_SECONDS[clamp_follow_distance(follow_distance) - 1]
 
 
 def accel_cap_factor(accel_profile) -> float:
