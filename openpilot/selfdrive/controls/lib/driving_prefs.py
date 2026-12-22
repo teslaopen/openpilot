@@ -172,3 +172,40 @@ def e2e_autospeed_allowed(is_preap: bool, alpha_longitudinal_enabled: bool, brak
   # have no brake authority, so model stop/curve requests must never
   # actuate through cruise taps. Require a fitted pedal/iBooster path.
   return bool(alpha_longitudinal_enabled and brake_authority)
+
+
+class FailureLogLimiter:
+  """Rate-limit a repeated failure log: the first failure logs at once,
+  then at most once per interval (default 10 seconds) while it keeps
+  failing, instead of once per control cycle flooding the log. A success
+  (reset) makes the next failure a new episode that logs at once."""
+
+  def __init__(self, interval_seconds: float = 10.0):
+    self.interval_seconds = interval_seconds
+    self._last_log_time = None
+
+  def should_log(self, now: float) -> bool:
+    if self._last_log_time is None or now - self._last_log_time >= self.interval_seconds:
+      self._last_log_time = now
+      return True
+    return False
+
+  def reset(self) -> None:
+    self._last_log_time = None
+
+
+class OneTimeAlert:
+  """Fire once when a condition becomes true, stay quiet while it stays
+  true, and re-arm only after it has gone false again."""
+
+  def __init__(self):
+    self._alerted = False
+
+  def update(self, active: bool) -> bool:
+    if not active:
+      self._alerted = False
+      return False
+    if self._alerted:
+      return False
+    self._alerted = True
+    return True

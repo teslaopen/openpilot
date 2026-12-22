@@ -132,6 +132,27 @@ class TestAutospeedGating(unittest.TestCase):
     self.assertTrue(dp.e2e_autospeed_allowed(is_preap=False, alpha_longitudinal_enabled=True))
 
 
+class TestFailureLogLimiterAndOneTimeAlert(unittest.TestCase):
+  def test_log_first_then_once_per_ten_seconds(self):
+    limiter = dp.FailureLogLimiter()
+    self.assertTrue(limiter.should_log(100.0))    # first failure logs at once
+    self.assertFalse(limiter.should_log(100.01))  # next control cycle: quiet
+    self.assertFalse(limiter.should_log(109.9))
+    self.assertTrue(limiter.should_log(110.0))    # 10 seconds later: log again
+    self.assertFalse(limiter.should_log(115.0))
+    limiter.reset()                               # success ends the episode
+    self.assertTrue(limiter.should_log(116.0))    # new failure logs at once
+
+  def test_one_time_alert_rearms_after_clearing(self):
+    alert = dp.OneTimeAlert()
+    self.assertFalse(alert.update(False))
+    self.assertTrue(alert.update(True))    # fires once
+    self.assertFalse(alert.update(True))   # stays quiet while active
+    self.assertFalse(alert.update(True))
+    self.assertFalse(alert.update(False))  # clearing re-arms it
+    self.assertTrue(alert.update(True))    # next episode fires again
+
+
 if __name__ == "__main__":
   unittest.main()
 
