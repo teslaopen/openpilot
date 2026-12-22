@@ -61,6 +61,13 @@ class ManagerProcess(ABC):
   enabled = True
   name = ""
   shutting_down = False
+  restart_if_crash = False
+  _last_restart = 0.0
+
+  def restart(self) -> None:
+    self._last_restart = time.monotonic()
+    self.stop(sig=signal.SIGKILL)
+    self.start()
 
   @abstractmethod
   def start(self) -> None:
@@ -130,12 +137,13 @@ class ManagerProcess(ABC):
 class NativeProcess(ManagerProcess):
   launcher: Callable[..., None]
 
-  def __init__(self, name, cwd, cmdline, should_run, enabled=True):
+  def __init__(self, name, cwd, cmdline, should_run, enabled=True, restart_if_crash=False):
     self.name = name
     self.cwd = cwd
     self.cmdline = cmdline
     self.should_run = should_run
     self.enabled = enabled
+    self.restart_if_crash = restart_if_crash
     self.launcher = nativelauncher
 
   def start(self) -> None:
@@ -156,11 +164,12 @@ class NativeProcess(ManagerProcess):
 class PythonProcess(ManagerProcess):
   launcher: Callable[..., None]
 
-  def __init__(self, name, module, should_run, enabled=True):
+  def __init__(self, name, module, should_run, enabled=True, restart_if_crash=False):
     self.name = name
     self.module = module
     self.should_run = should_run
     self.enabled = enabled
+    self.restart_if_crash = restart_if_crash
     self.launcher = launcher
 
   def start(self) -> None:
@@ -225,6 +234,14 @@ def ensure_running(procs: ValuesView[ManagerProcess], started: bool, params: Par
   running = []
   for p in procs:
     if p.enabled and p.name not in not_run and p.should_run(started, params, CP):
+      # Tesla Open: restart a crashed process that opted in (controlsd).
+      # Back off at least 5 s between restarts so a process that crashes
+      # on startup cannot spin in a tight crash loop. Restarting never
+      # re-engages driving by itself; the driver must cancel, then pull.
+      if p.restart_if_crash and p.proc is not None and not p.shutting_down and not p.proc.is_alive() \
+          and time.monotonic() - p._last_restart >= 5:
+        cloudlog.error(f"Restarting {p.name} (exitcode {p.proc.exitcode})")
+        p.restart()
       running.append(p)
     else:
       p.stop(block=False)
