@@ -1,26 +1,20 @@
 [submodule "panda"]
   path = panda
   url = https://github.com/NotAutopilot/panda.git
-  shallow = true  # Tesla Open: installer has no --shallow-submodules; full tinygrad history stalls clone at ~75%
   branch = master-nap
 [submodule "opendbc"]
   path = opendbc_repo
   url = https://github.com/therotherman/opendbc.git
-  shallow = true  # Tesla Open: installer has no --shallow-submodules; full tinygrad history stalls clone at ~75%
   branch = preap-acc
 [submodule "msgq"]
   path = msgq_repo
   url = ../../commaai/msgq.git
-  shallow = true  # Tesla Open: installer has no --shallow-submodules; full tinygrad history stalls clone at ~75%
 [submodule "rednose_repo"]
   path = rednose_repo
   url = ../../commaai/rednose.git
-  shallow = true  # Tesla Open: installer has no --shallow-submodules; full tinygrad history stalls clone at ~75%
 [submodule "teleoprtc_repo"]
   path = teleoprtc_repo
   url = ../../commaai/teleoprtc
-  shallow = true  # Tesla Open: installer has no --shallow-submodules; full tinygrad history stalls clone at ~75%
 [submodule "tinygrad"]
   path = tinygrad_repo
   url = https://github.com/tinygrad/tinygrad.git
-  shallow = true  # Tesla Open: installer has no --shallow-submodules; full tinygrad history stalls clone at ~75%
