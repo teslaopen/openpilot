@@ -425,7 +425,9 @@ static void tesla_preap_rx_hook(const CANPacket_t *msg) {
   }
 
   // STW_ACTN_RQ (0x45): stalk engagement with echo-filtered cancel.
-  // MC_STW_ACTN_RQ counter (byte 6 low nibble) dedupes retransmitted/echo
+  // MC_STW_ACTN_RQ counter (byte 6 HIGH nibble, DBC 52|4@1+; the low bits
+  // are WprSw6Posn, the wiper switch, which does not change frame to frame,
+  // so reading them hid every stalk pull and cancel) dedupes retransmitted/echo
   // frames: a frame with the same counter as the previous one is not a new
   // driver action. Engage only on the lever transition into RWD. A cancel
   // with a fresh counter is honored immediately -- including within 600 ms
@@ -433,7 +435,7 @@ static void tesla_preap_rx_hook(const CANPacket_t *msg) {
   // spoofed CANCEL within PREAP_SPOOF_ECHO_WINDOW_US of its TX. A held
   // cancel repeats with fresh counters and cancels once that passes.
   if (msg->addr == 0x45U) {
-    const uint8_t counter = msg->data[6] & 0x0FU;
+    const uint8_t counter = msg->data[6] >> 4;
     const int lever = (int)msg->data[0] & 0x3F;
     const bool new_counter = !safety.tesla_preap_stalk_counter_seen ||
                              (counter != safety.tesla_preap_stalk_counter_prev);

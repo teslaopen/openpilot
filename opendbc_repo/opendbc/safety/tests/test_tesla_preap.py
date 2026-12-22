@@ -47,10 +47,10 @@ def doors_msg(open_=False):
   return msg(0x318, 0, dat)
 
 
-def stalk_msg(lever, counter):
+def stalk_msg(lever, counter, wiper=0):
   dat = bytearray(8)
   dat[0] = lever & 0x3F
-  dat[6] = counter & 0xF
+  dat[6] = ((counter & 0xF) << 4) | (wiper & 0x7)  # MC_STW_ACTN_RQ 52|4, WprSw6Posn 48|3
   return msg(0x45, 0, dat)
 
 
@@ -95,6 +95,23 @@ class TestTeslaPreapSafety(common.SafetyTestBase):
     self._rx(stalk_msg(0, 4))
     self._rx(stalk_msg(2, 5))
     self.assertTrue(self.safety.get_controls_allowed())
+
+  def test_stalk_counter_is_high_nibble(self):
+    # On the car the low bits of byte 6 are the wiper switch and stay
+    # constant. The pull and the cancel must both be seen anyway.
+    for wiper in range(8):
+      self._reset_safety_hooks()
+      self.safety.init_tests()
+      self.safety.set_timer(1_000_000)
+      self._rx(gear_msg(4))
+      self._rx(doors_msg(False))
+      for counter in range(10):
+        self._rx(stalk_msg(0, counter, wiper))
+      self._rx(stalk_msg(2, 10, wiper))
+      self.assertTrue(self.safety.get_controls_allowed(), wiper)
+      self._rx(stalk_msg(0, 11, wiper))
+      self._rx(stalk_msg(1, 12, wiper))
+      self.assertFalse(self.safety.get_controls_allowed(), wiper)
 
   def test_engage_stale_gear_no_engage(self):
     self.safety.set_timer(1_000_000)
