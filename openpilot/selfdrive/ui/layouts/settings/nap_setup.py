@@ -3,7 +3,8 @@ import time
 from collections.abc import Callable
 
 import pyray as rl
-from openpilot.cereal import car, log, messaging
+from openpilot.cereal import log, messaging
+from opendbc.car.structs import car
 from openpilot.common.nap_setup_state import PEDAL_INSTALLED, PEDAL_NONE, SetupSnapshot, epas_ui_ready, next_setup_step
 from openpilot.common.params import Params
 from openpilot.selfdrive.ui.ui_state import ui_state

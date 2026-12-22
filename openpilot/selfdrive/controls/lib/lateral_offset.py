@@ -324,10 +324,10 @@ class LateralOffsetCorrector:
     lo = inp.left_line_y + CAR_HALF_WIDTH_M + LANE_MARGIN_M
     hi = inp.right_line_y - CAR_HALF_WIDTH_M - LANE_MARGIN_M
     if (inp.left_edge_y is not None and math.isfinite(inp.left_edge_y)
-            and (inp.left_edge_std is None or inp.left_edge_std < EDGE_STD_MAX)):
+            and (inp.left_edge_std is not None and inp.left_edge_std < EDGE_STD_MAX)):
       lo = max(lo, inp.left_edge_y + CAR_HALF_WIDTH_M + EDGE_MARGIN_M)
     if (inp.right_edge_y is not None and math.isfinite(inp.right_edge_y)
-            and (inp.right_edge_std is None or inp.right_edge_std < EDGE_STD_MAX)):
+            and (inp.right_edge_std is not None and inp.right_edge_std < EDGE_STD_MAX)):
       hi = min(hi, inp.right_edge_y - CAR_HALF_WIDTH_M - EDGE_MARGIN_M)
     desired_target = lane_center + pref_m
     if lo <= hi:

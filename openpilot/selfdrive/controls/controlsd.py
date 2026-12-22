@@ -138,7 +138,9 @@ class Controls:
     self._frame += 1
     if self._frame % 100 == 0:  # ~1 s at DT_CTRL, live-editable
       self._lane_offset_cm = clamp_lane_offset_cm(self.params.get("DrivingLaneOffsetCm", return_default=True))
-    lat_inputs = inputs_from_model(model_v2, CS, self._lane_offset_cm, CC.latActive, dt=DT_CTRL)
+    _is_preap = (self.CP.brand == 'tesla' and self.CP.carFingerprint == 'TESLA_MODEL_S_PREAP')
+    _maneuver = self.sm.valid['lateralManeuverPlan']
+    lat_inputs = inputs_from_model(model_v2, CS, self._lane_offset_cm if (_is_preap and not _maneuver) else 0, CC.latActive, dt=DT_CTRL)
     if lat_inputs is None:
       self._lat_offset.reset()
     else:

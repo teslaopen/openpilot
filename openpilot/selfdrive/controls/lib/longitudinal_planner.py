@@ -89,7 +89,7 @@ class LongitudinalPlanner:
   def update(self, sm):
     self._frame += 1
     if self._is_preap and self._frame % 20 == 0:  # ~1 s cadence, live-editable
-      self._alpha_longitudinal = self._params.get_bool("AlphaLongitudinalEnabled")
+      # AlphaLongitudinalEnabled snapshotted at init (audit S1-3): no mid-drive switch-on
       self.nap_follow_dist = clamp_follow_distance(self._params.get("NAPFollowDistance", return_default=True))
       self.nap_adaptive_accel = self._params.get_bool("NAPAdaptiveAccel")
       self.driving_accel_profile = clamp_accel_profile(self._params.get("DrivingAccelProfile", return_default=True))
