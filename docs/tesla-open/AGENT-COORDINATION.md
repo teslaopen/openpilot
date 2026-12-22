@@ -508,3 +508,25 @@ the device photos below).
   log; (3) verify Reboot tap on both screens; (4) parked checks,
   then set-40-while-going-35 readback proof. Following never
   brakes; brake pedal alone may not stop steering.
+
+## 2026-12-22 morning: manager import probe caught the real error
+
+- Device photo on preapone 87c6511: diagnostics probe worked and
+  showed the actual error line: TypeError, PythonProcess got an
+  unexpected keyword argument 'restart_if_crash', process_config.py
+  line 101 (controlsd). The manager died at import time on every
+  1.0 branch. Live preap already supported the argument; the 1.0
+  port of the restart fix only added the call-site argument, never
+  the support in process.py. apone/ap1 additionally had the list
+  comma inside the comment, a syntax error once imports got that far.
+- Fix: PythonProcess and NativeProcess accept restart_if_crash;
+  ensure_running restarts an opted-in dead process, at most once
+  per 5 seconds so a startup crash cannot spin. Restarting never
+  re-engages driving; driver must cancel, then pull. Missing comma
+  fixed on apone/ap1. Keyword-argument audit of every process
+  construction in process_config.py against the class signatures:
+  clean on all four branches. Restart/backoff/opt-out verified
+  with a stubbed-import test.
+- Next: reinstall preapone, confirm manager stays up, test Reboot
+  button, parked checks, set-40-while-going-35 readback proof.
+  Following never brakes; brake pedal alone may not stop steering.
