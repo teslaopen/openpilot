@@ -1,0 +1,34 @@
+From a7460fc36c4eb434da70cd3f0e66a5cb6680ab0a Mon Sep 17 00:00:00 2001
+From: "Claude audit (agent C)" <agent-c@teslaopen.invalid>
+Date: Tue, 22 Dec 2026 08:25:37 +0000
+Subject: [PATCH] cereal: fix laneOffsetUnavailable ordinals so log.capnp
+ compiles
+
+ControlsState.laneOffsetUnavailable reused @66, which the inline
+deprecated personality field already holds (Duplicate ordinal).
+EventName.laneOffsetUnavailable was @115 on a base whose last
+EventName is below that (Skipped ordinal). capnp rejects both, so
+cereal cannot be built or imported and openpilot cannot start.
+
+ControlsState: @66 -> @67. EventName: @115 -> next sequential
+(preap @106, ap1/ap1-1.0 @107; preap-1.0 keeps @115).
+---
+ openpilot/cereal/log.capnp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/openpilot/cereal/log.capnp b/openpilot/cereal/log.capnp
+index 0faece680..8c0fe1919 100644
+--- a/openpilot/cereal/log.capnp
++++ b/openpilot/cereal/log.capnp
+@@ -898,7 +898,7 @@ struct ControlsState @0x97ff69c53601abf1 {
+   curvature @37 :Float32;  # path curvature from vehicle model
+   desiredCurvature @61 :Float32;  # lag adjusted curvatures used by lateral controllers
+   forceDecel @51 :Bool;
+-  laneOffsetUnavailable @66 :Bool;  # lane position preference failed; aiming for lane centre
++  laneOffsetUnavailable @67 :Bool;  # lane position preference failed; aiming for lane centre
+ 
+   lateralControlState :union {
+     pidState @53 :LateralPIDState;
+-- 
+2.43.0
+
