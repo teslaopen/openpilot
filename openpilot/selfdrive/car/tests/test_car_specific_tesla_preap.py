@@ -2,20 +2,22 @@
 
 CarSpecificEvents must raise pedalNotCalibrated only when:
   carFingerprint == TESLA_MODEL_S_PREAP  (pre-AP car)
-  and not pcmCruise                      (pedal mode — we're the longitudinal actuator)
+  and not pcmCruise                      (openpilot longitudinal)
+  and nap_conf.use_pedal                 (pedal box fitted — NOT stalk
+                                          cruise-tap following, which has
+                                          no pedal to calibrate)
   and nap_conf.pedal_calibrated is False (calibration not trusted)
-
-All three conditions together.
 """
 from unittest.mock import PropertyMock, patch  # noqa: TID251
 
 from cereal import car, log
 
-from openpilot.selfdrive.car.car_specific import CarSpecificEvents
+from openpilot.selfdrive.car.car_events import CarEvents as CarSpecificEvents
 
 
 EventName = log.OnroadEvent.EventName
 NAP_CONF_PATH = "opendbc.car.tesla.preap.nap_conf.NAPConf.pedal_calibrated"
+NAP_USE_PEDAL_PATH = "opendbc.car.tesla.preap.nap_conf.NAPConf.use_pedal"
 
 
 def _make_cp(*, fingerprint="TESLA_MODEL_S_PREAP", brand="tesla", pcm_cruise=False,
@@ -35,8 +37,9 @@ def _make_cs():
   return cs
 
 
-def _run(cp, calibrated):
-  with patch(NAP_CONF_PATH, new_callable=PropertyMock, return_value=calibrated):
+def _run(cp, calibrated, use_pedal=True):
+  with patch(NAP_CONF_PATH, new_callable=PropertyMock, return_value=calibrated), \
+       patch(NAP_USE_PEDAL_PATH, new_callable=PropertyMock, return_value=use_pedal):
     ce = CarSpecificEvents(cp)
     events = ce.update(_make_cs(), _make_cs(), car.CarControl.new_message())
   return events.names
@@ -66,3 +69,11 @@ def test_silent_on_non_preap_tesla():
 def test_silent_on_non_tesla_brand():
   cp = _make_cp(fingerprint="HONDA_CIVIC_2022", brand="honda", pcm_cruise=True, op_long=False)
   assert EventName.pedalNotCalibrated not in _run(cp, calibrated=False)
+
+
+def test_silent_in_stalk_following_mode_no_pedal():
+  # Regression: stalk cruise-tap following sets pcmCruise=False +
+  # openpilotLongitudinalControl=True with NO pedal box. It must not
+  # demand pedal calibration ("there is no pedal to calibrate").
+  cp = _make_cp(pcm_cruise=False, op_long=True)
+  assert EventName.pedalNotCalibrated not in _run(cp, calibrated=False, use_pedal=False)
