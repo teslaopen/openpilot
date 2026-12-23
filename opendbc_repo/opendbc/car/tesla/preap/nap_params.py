@@ -67,6 +67,7 @@ class NAPParamKeys:
 
   # Speed tests (speed_test.py)
   SPEED_TEST_REQUEST = "NAPSpeedTestRequest"
+  CRUISE_TUNE = "NAPCruiseTune"
   SPEED_TEST_RESULT = "NAPSpeedTestResult"
 
   # Advanced

@@ -1141,6 +1141,31 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
 
   # None of these end engagement. Lowest priorities, so every warning that
   # needs the driver to act is shown and heard instead of them.
+  # Cruise went off for a stop (light, sign, stopped cars) and comes back by itself
+  EventName.preapCruiseWaiting: {
+    ET.WARNING: Alert(
+      "Cruise Comes Back After The Stop",
+      "",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlert.none, .2),
+  },
+
+  EventName.preapCruiseReady: {
+    ET.WARNING: Alert(
+      "Let Go Of The Pedal For Cruise",
+      "",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlert.none, .2),
+  },
+
+  EventName.preapCruiseBack: {
+    ET.WARNING: Alert(
+      "Cruise Is Back On",
+      "",
+      AlertStatus.normal, AlertSize.small,
+      Priority.MID, VisualAlert.none, AudibleAlert.engage, 3.),
+  },
+
   EventName.preapHoodOpen: {
     ET.PERMANENT: NormalPermanentAlert("Hood Open", priority=Priority.LOWEST),
   },

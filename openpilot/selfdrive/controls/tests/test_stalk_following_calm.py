@@ -119,11 +119,14 @@ class TestStalkFollowingCalm(OpenpilotTestCase):
     assert not self.cancelled
     assert 2.0 * v0 < min(gap[1000:]) and max(gap[1000:]) < 4.3 * v0
 
-  def test_one_step_then_watch(self):
+  def test_one_change_then_quiet(self):
+    # a car ahead that drives 4 mph slower: one change of speed, no back and forth
     v0 = 67 * MPH
-    _, set_speed, _ = self._drive(lambda t: 66 * MPH, v0, 3.0 * v0 + 6.0, 40)
-    taps = np.flatnonzero(np.diff(set_speed))
-    assert len(taps) and np.min(np.diff(taps), initial=10**6) >= 300, taps
+    v, set_speed, gap = self._drive(lambda t: 63 * MPH, v0, 3.0 * v0 + 6.0, 60)
+    steps = np.diff(set_speed)
+    assert steps.min() < 0 and np.count_nonzero(steps) <= 8, np.flatnonzero(steps)
+    assert np.ptp(v[4000:]) < 1.5, np.ptp(v[4000:])
+    assert min(gap) > 2.0 * v0
 
   def test_keeps_the_gap_when_the_lead_slows(self):
     # closest gap in metres; the 3 to 4 s aim that surged reached 88.1 at 4 s

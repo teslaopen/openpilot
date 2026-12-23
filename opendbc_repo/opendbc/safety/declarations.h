@@ -343,6 +343,7 @@ typedef struct {
   // tesla pre-AP (SAFETY_TESLA_PREAP)
   int tesla_preap_di_cruise_state;
   uint32_t tesla_preap_last_stalk_step_us;
+  bool tesla_preap_last_step_five;  // that step was a 5-unit one
   int tesla_preap_pedal_can;
   int tesla_preap_gear;
   bool tesla_preap_gear_seen;

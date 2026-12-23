@@ -145,6 +145,13 @@ def test_cruise_dropped_alert_says_it_comes_back():
   assert "twice" in _alerts([(False, False, True)] * 10)[-1].alert_text_2
 
 
+def test_the_driver_is_told_that_cruise_returns_after_a_stop():
+  frames = [("waiting",)] * 20 + [("ready",)] * 20 + [("back",)] + [("none",)] * 100
+  shown = [a.alert_type if a else "" for a in _alerts(frames, fields=("preapCruiseReturn",))]
+  assert shown[10] == "preapCruiseWaiting/warning" and shown[39] == "preapCruiseReady/warning"
+  assert shown[45] == shown[100] == "preapCruiseBack/warning"  # one frame of it stays for a few seconds
+
+
 DOOR_FIELDS = ("preapHoodOpen", "preapDoorOpen", "preapHoodOpened", "preapDoorOpened")
 
 

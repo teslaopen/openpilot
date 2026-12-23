@@ -266,7 +266,16 @@ def update_preap(cs, can_parsers):
   cruise_missing = following_without_cruise(cs, stock_cruise_engaged, ret.vEgo, curr_time_ms)
   # We cancelled cruise ourselves for full regen: that alert says so already.
   ret.preapCruiseDropped = bool(getattr(cs, "preap_cruise_dropped", False)) and stock_cruise_engaged
-  ret.teslaCCNotArmed = (stock_cruise_engaged and not ret.preapCruiseDropped and
+  # Cruise is off for a stop and comes back by itself (stalk_acc.py)
+  if stock_cruise_engaged:
+    if getattr(cs, "preap_cruise_resumed", False):
+      ret.preapCruiseReturn = "back"
+    elif getattr(cs, "preap_stop_ready", False):
+      ret.preapCruiseReturn = "ready"
+    elif getattr(cs, "preap_stop_wait", False):
+      ret.preapCruiseReturn = "waiting"
+  cruise_returns = ret.preapCruiseDropped or str(ret.preapCruiseReturn) != "none"
+  ret.teslaCCNotArmed = (stock_cruise_engaged and not cruise_returns and
                          (cs.di_cruise_state not in ("STANDBY", "ENABLED") or cruise_missing))
   ret.pedalLongActive = cs.enableLongControl and nap_conf.use_pedal
   driver_max_units = getattr(cs.engagement, "driver_max_units", None)

@@ -27,10 +27,13 @@ Safety shape:
 """
 import math
 
+from opendbc.car.tesla.preap.cruise_tune import CruiseTune
+
 # STW_ACTN_RQ SpdCtrlLvr_Stat values (values.py CruiseButtons); duplicated
 # here so this pure module stays importable without the full car stack.
 DT = 0.01        # 100 Hz
 DECEL_SET = 32   # DN_1ST, one unit down
+DECEL_5 = 8      # DN_2ND, five units down (panda: 500 ms before and after one)
 RES_ACCEL = 16   # UP_1ST, one unit up
 
 # Stock cruise will not hold below roughly this speed; stepping the set
@@ -69,21 +72,46 @@ STEP_DEADBAND_CALM = 1.2
 CALM_ACCEL = 0.1
 # Minimum frames (100 Hz) between steps.
 DOWN_INTERVAL_FRAMES = 50      # 0.5 s per 1-unit down step
+FIVE_INTERVAL_FRAMES = 60      # panda: 500 ms before and after a 5 unit step
 # Hard planner decel. TX goes out in 100 ms slots, so 25 frames came out as
 # 200 or 300 ms and the panda refused the ones under its 200 ms limit.
 DOWN_FAST_INTERVAL_FRAMES = 30  # 0.3 s
 # Up steps gain about 1 mph per second: speeding up can wait, and a lead the
 # camera loses for a moment must not make the car surge.
-UP_INTERVAL_FRAMES = {"MPH": 100, "KPH": 60}
-# Steady following: change the set speed by one, watch what it does, then decide
-# again. The wait is 5 s while little is asked and shrinks to the intervals above
-# as more is asked for a while (CALM_FILTER_S), so a shaky camera does not become
-# a run of taps but a real slowdown still gets one.
-CALM_FILTER_S = 1.0
-CALM_WAIT_S = 5.0
-CALM_DOWN = (0.12, 0.45)       # m/s^2: full wait, no wait
-CALM_UP = (0.15, 0.5)
-UNDO_MARGIN = 0.5  # mph or km/h: a step back towards the car's own speed need not wait
+UP_INTERVAL_FRAMES = 50
+UP_UNANSWERED_FRAMES = 100  # the panda waits this long too when the set speed has not moved
+# Ordinary speed changes: hold, or change the speed smoothly, nothing in between.
+# One tap pulls about 0.3 m/s^2 and that fades in 1.5 s, so taps 2 to 5 s apart
+# are separate pushes. Here the next tap goes out while the last one still pulls:
+# timed by the car's measured speed and acceleration, with the start and the end
+# of the change shaped (CruiseTune.jerk_up, jerk_down). The numbers that describe
+# the car are in cruise_tune.py.
+MPH_TO_MS = 0.44704
+KPH_TO_MPH = 0.621371
+CALM_FILTER_S = 1.0     # the request without its short spikes
+# The camera sees the lead's speed about this late, and the planner asks for
+# about this much less per m/s that the car still has to change (1/s).
+LEAD_SEEN_S = 1.0
+LEAD_SPEED_GAIN = 0.45
+# Holding: what a small request must add up to (m/s) before the speed changes.
+# Noise averages out. 0.2 m/s^2 takes 7 s, 0.4 takes 2 s, a real slowdown (FIRM_*) none.
+START_IGNORE = 0.14
+START_DEBT = 0.45
+START_FORGET_S = 4.0
+MOVE_END = 0.04         # m/s^2 left of the request: done changing
+MOVE_KEEP = 0.25        # a request this strong that lasts is not done, whatever the taps so far should do
+LASTING_FILTER_S = 3.0
+MOVE_ACCEL = 0.25       # slower than this the pull of one tap ends before the next
+# m/s^2 at 35 and 55 mph. A lead the camera loses for a moment must not make the
+# car surge on the highway; after a stoplight it may go up quicker. In simulation
+# the car gives about 0.1 more than this.
+MOVE_UP_MAX = (0.55, 0.38)
+MOVE_UP_MAX_MPH = (35.0, 55.0)
+CORRECT = 0.25          # share of the measured acceleration error to correct
+AHEAD_LAG = 0.5         # share of lag_s to act ahead of
+STEP_MARGIN = 0.6
+FIRM_TAKES_OVER = 0.1
+CATCH_UP_ACCEL = 0.05
 # If this many steps produce no DI_cruiseSet movement, pause this long.
 UNANSWERED_STEP_LIMIT = 4
 UNANSWERED_PAUSE_FRAMES = 500  # 5 s
@@ -136,11 +164,29 @@ REGEN_FADE_SPEED = {"MPH": 20.0, "KPH": 32.0}
 # Afterwards cruise is switched back on by itself, at the car's speed, and then
 # steps up to the driver's maximum. It used to stay off until a double pull, so
 # after a lane change away from a slow car the car just kept slowing.
-RESUME_ACCEL = 0.05          # the planner wants no more slowing than this
-RESUME_FRAMES = 100          # for 1 s
+# Lifting off slows about twice as hard as cruise, so waiting until no slowing at
+# all was wanted left the car 4 mph too slow behind a car that had only slowed down.
+RESUME_ACCEL = -0.15         # the planner wants no more slowing than this
+RESUME_FRAMES = 60           # for 0.6 s
 RESUME_RETRY_FRAMES = 300
 RESUME_MAX_TRIES = 3
+RESUMED_WITHIN_FRAMES = 200    # on again this soon after a request: that was us
 RESUME_GIVE_UP_FRAMES = 6000 # 60 s after the cancel it is the driver's again
+# Stoplights. The model plans a stop, at a light, a sign or behind stopped cars (it
+# cannot tell which): cruise goes off early and steering stays on. The driver has
+# to finish the stop, and that brake does not end this one: once the car drives
+# faster than RESUME_STOP_SPEED again and the accelerator is released, cruise is set
+# at the car's speed and goes back up to the driver's maximum.
+STOP_FRAMES = 200              # 2 s of planned stop before cruise goes off for it
+STOP_CANCEL_ACCEL = -0.9       # more than cruise gives, less than lifting off gives
+STOP_CANCEL_SLOW = -0.2        # below STOP_SLOW_SPEED cruise would soon end anyway
+STOP_SLOW_SPEED = {"MPH": 25.0, "KPH": 40.0}
+STOP_RECENT_FRAMES = 300       # the plan comes and goes: this long ago still counts
+STOP_BRAKED_FRAMES = 1500      # the driver may brake up to 15 s before the model sees the stop
+STOP_WAIT_FRAMES = 60000       # give up after 10 minutes
+RESUME_STOP_SPEED = {"MPH": 18.0, "KPH": 29.0}
+RESUME_STOP_ACCEL = -0.3       # a car ahead that is still close: hold the speed, then step down
+RESUME_STOP_FRAMES = 30        # 0.3 s after the accelerator is released
 # Set speed this far below the car's own speed: go back up quickly. That only
 # ends slowing nobody wants any more, it does not speed the car up.
 CATCH_UP_BELOW = {"MPH": 1.5, "KPH": 2.5}
@@ -152,9 +198,11 @@ DRIVER_STALK_PAUSE_FRAMES = 300  # 3 s
 class StalkACC:
   """Pure step-decision state machine. One update per carcontroller frame."""
 
-  def __init__(self):
+  def __init__(self, tune=None):
+    self.tune = tune or CruiseTune()
     self.last_step_frame = -10**9
     self.last_direction = 0
+    self.last_five = False
     self.unanswered_steps = 0
     self.pause_until_frame = -1
     self.driver_pause_until_frame = -1
@@ -166,6 +214,13 @@ class StalkACC:
     self.a_ego_filtered = None  # what the car is really doing, m/s^2
     self.accel_calm = 0.0       # the request without its short spikes
     self.accel_last = 0.0       # the request as it has lasted
+    self.accel_lasting = 0.0    # and for longer
+    self.v_seen = None          # the car's speed as late as the camera sees the lead's
+    self.accel_left = 0.0       # what will be left of the request after the taps sent so far
+    self.debt = 0.0
+    self.moving = 0             # -1, 0, 1: a speed change is under way
+    self.a_ref = 0.0            # the acceleration being aimed for
+    self.a_ref_late = 0.0
     # Hard slowdown (see REGEN_DROP_*)
     self.regen_drop = False      # we cancelled cruise and the driver has not taken over yet
     self.cancel_request = False  # one frame: send a stalk cancel
@@ -180,12 +235,86 @@ class StalkACC:
     self.resume_frames = 0
     self.resume_tries = 0
     self.resume_frame = -10**9
+    # Stop (see STOP_*)
+    self.stop_wait = False       # cruise went off for a stop and comes back after it
+    self.stop_ready = False      # it comes back as soon as the accelerator is released
+    self.resumed = False         # one frame: cruise is back on by itself
+    self.stop_frames = 0
+    self.stop_frame = -10**9     # when the model last planned a stop
+    self.wait_frame = -10**9
+    self.stop_resume_frames = 0
+    self.stop_resume_tries = 0
+    self.cruise_on_frame = -10**9
+    self.braked_frame = -10**9   # when the driver's brake ended cruise
 
   def note_driver_stalk(self, frame):
     self.driver_pause_until_frame = frame + DRIVER_STALK_PAUSE_FRAMES
     self.expected_set = None
     self.unanswered_steps = 0
     self._clear_drop()
+    self._clear_stop()
+
+  def _clear_stop(self):
+    self.stop_wait = False
+    self.stop_ready = False
+    self.stop_frame = -10**9
+    self.braked_frame = -10**9
+    self.stop_frames = 0
+
+  def _update_stop(self, frame, stop_ahead, cruise_on, v_ego_units, speed_units, gas_pressed, brake_pressed):
+    """Did cruise go off for a stop, and may it come back by itself after it?"""
+    self.stop_frames = self.stop_frames + 1 if stop_ahead else 0
+    if stop_ahead:
+      self.stop_frame = frame
+    if cruise_on:
+      self.cruise_on_frame = frame
+      self.braked_frame = -10**9
+      self.stop_wait = self.stop_ready = False
+      return
+    fast = v_ego_units > RESUME_STOP_SPEED.get(speed_units, RESUME_STOP_SPEED["MPH"])
+    recent = frame - self.stop_frame <= STOP_RECENT_FRAMES
+    if brake_pressed:
+      if frame - self.cruise_on_frame <= STOP_RECENT_FRAMES and self.braked_frame < self.cruise_on_frame:
+        self.braked_frame = frame
+      if self.stop_wait and fast and not recent:
+        self._clear_stop()  # after the stop the driver's brake counts as always
+    for_stop = self.regen_drop or frame - self.braked_frame <= STOP_BRAKED_FRAMES
+    if not self.stop_wait and recent and for_stop:
+      self.stop_wait = True
+      self.wait_frame = frame
+      self.stop_resume_frames = 0
+      self.stop_resume_tries = 0
+    if self.stop_wait and frame - self.wait_frame > STOP_WAIT_FRAMES:
+      self._clear_stop()
+    self.stop_ready = self.stop_wait and fast and gas_pressed and not brake_pressed and not stop_ahead
+
+  def _cancel_for_stop(self, accel, v_ego_units, speed_units):
+    if self.stop_frames < STOP_FRAMES:
+      return False
+    slow = v_ego_units < STOP_SLOW_SPEED.get(speed_units, STOP_SLOW_SPEED["MPH"])
+    return accel <= STOP_CANCEL_ACCEL or (slow and accel <= STOP_CANCEL_SLOW)
+
+  def _update_stop_resume(self, frame, accel, stop_ahead, v_ego_units, max_speed_units, speed_units):
+    wanted = (accel >= RESUME_STOP_ACCEL and not stop_ahead and max_speed_units is not None and
+              v_ego_units > RESUME_STOP_SPEED.get(speed_units, RESUME_STOP_SPEED["MPH"]))
+    self.stop_resume_frames = self.stop_resume_frames + 1 if wanted else 0
+    if self.stop_resume_frames >= RESUME_STOP_FRAMES and frame - self.resume_frame >= RESUME_RETRY_FRAMES:
+      if self.stop_resume_tries >= RESUME_MAX_TRIES:
+        self._clear_stop()
+        self._clear_drop()
+      else:
+        self.stop_resume_tries += 1
+        self._request_resume(frame, accel)
+
+  def _request_resume(self, frame, accel):
+    self.resume_request = True
+    self.resume_frame = frame
+    self.accel_calm = self.accel_last = accel
+    self._hold()
+
+  def _hold(self):
+    self.moving, self.debt, self.a_ref, self.a_ref_late = 0, 0.0, 0.0, 0.0
+    self.v_seen = None
 
   def _clear_drop(self):
     self.regen_drop = False
@@ -229,8 +358,65 @@ class StalkACC:
     else:
       self.a_ego_filtered += (a_ego - self.a_ego_filtered) * DT / (A_EGO_FILTER_S + DT)
 
+  def _update_shape(self, accel, v_ego_units, set_speed_units, to_mph):
+    """The request as following may use it: no spikes, no sudden starts or ends."""
+    t = self.tune
+    self.accel_last += (accel - self.accel_last) * DT / (FIRM_LAST_S + DT)
+    self.accel_calm += (accel - self.accel_calm) * DT / (CALM_FILTER_S + DT)
+    self.accel_lasting += (accel - self.accel_lasting) * DT / (LASTING_FILTER_S + DT)
+    self.v_seen = v_ego_units if self.v_seen is None else self.v_seen + (v_ego_units - self.v_seen) * DT / (LEAD_SEEN_S + DT)
+    # What will be left of the request once the taps already sent have done their
+    # work? Without this every tap is followed by one or two too many.
+    pending = (set_speed_units - self.v_seen) * to_mph * MPH_TO_MS
+    left = self.accel_calm - LEAD_SPEED_GAIN * pending
+    if self.accel_calm * left <= 0:
+      left = 0.0
+    self.accel_left = left if abs(left) < abs(self.accel_calm) else self.accel_calm
+    share = min(1.0, max(0.0, (v_ego_units * to_mph - MOVE_UP_MAX_MPH[0]) / (MOVE_UP_MAX_MPH[1] - MOVE_UP_MAX_MPH[0])))
+    up_max = min(t.max_up, MOVE_UP_MAX[0] + share * (MOVE_UP_MAX[1] - MOVE_UP_MAX[0]))
+    if self.accel_calm >= up_max:
+      self.accel_left = self.accel_calm  # a free road asks for more than there is: keep going
+
+    # Hold the set speed until a small request has added up to something. A shaky
+    # camera averages out, a real change starts sooner the stronger it is.
+    if self.moving == 0:
+      over = max(0.0, abs(self.accel_left) - START_IGNORE) * math.copysign(1.0, self.accel_left)
+      if over * self.debt < 0:
+        self.debt = 0.0
+      self.debt = self.debt + over * DT if over else self.debt * (1 - DT / START_FORGET_S)
+      if abs(self.debt) >= START_DEBT:
+        self.moving = 1 if self.debt > 0 else -1
+        self.debt = 0.0
+    elif self.accel_left * self.moving < MOVE_END and min(self.accel_calm * self.moving, self.accel_lasting * self.moving) < MOVE_KEEP:
+      self.moving = 0
+      self.debt = 0.0
+
+    # While it changes speed, change it briskly enough that the pull of one tap
+    # runs into the next: slower than MOVE_ACCEL each tap is a push of its own.
+    if self.moving > 0:
+      target = min(up_max, max(MOVE_ACCEL, self.accel_calm))
+    elif self.moving < 0:
+      target = max(-t.max_down, min(-MOVE_ACCEL, self.accel_calm))
+    else:
+      target = 0.0
+    jerk = t.jerk_up if target > self.a_ref else t.jerk_down
+    self.a_ref += min(jerk * DT, max(-jerk * DT, target - self.a_ref))
+    # the same, as late as the car is, to compare with what it does
+    self.a_ref_late += (self.a_ref - self.a_ref_late) * DT / (t.delay_s + t.lag_s + A_EGO_FILTER_S + DT)
+
+  def _smooth_set(self, v_ego_units, to_mph):
+    """The set speed that gives a_ref by the time a tap sent now has an effect."""
+    t = self.tune
+    a = self.a_ref
+    a_ego = self.a_ego_filtered if self.a_ego_filtered is not None else a
+    if self.a_ego_filtered is not None:
+      a += CORRECT * (self.a_ref_late - self.a_ego_filtered)
+    offset = a / (t.gain_up if a > 0 else t.gain_down)
+    ahead = a_ego * (t.delay_s + AHEAD_LAG * t.lag_s) / MPH_TO_MS
+    return v_ego_units + (offset + ahead) / to_mph
+
   def _desired_set(self, accel, v_ego_units, speed_units):
-    """The set speed that makes stock cruise do what the planner asks."""
+    """The set speed that makes stock cruise do what the planner asks, at once."""
     to_units = 2.23694 if speed_units == "MPH" else 3.6
     offset = accel * ACCEL_PROJECTION_S
     if self.a_ego_filtered is not None:
@@ -247,17 +433,6 @@ class StalkACC:
     now = (accel - FIRM_START) / (FIRM_DECEL - FIRM_START)
     lasting = (self.accel_last - FIRM_LAST[0]) / (FIRM_LAST[1] - FIRM_LAST[0]) if accel < 0 else 0.0
     return min(1.0, max(0.0, now, lasting))
-
-  def _wait_frames(self, accel, direction, shortest, ahead):
-    """Frames to watch the last step before the next one. ahead: set speed minus car speed."""
-    if ahead * direction < -UNDO_MARGIN:
-      return shortest
-    strength = -min(self.accel_calm, 0.0) if direction < 0 else max(self.accel_calm, 0.0)
-    lo, hi = CALM_DOWN if direction < 0 else CALM_UP
-    calm = min(1.0, max(0.0, (hi - strength) / (hi - lo)))
-    if direction < 0:
-      calm = min(calm, 1.0 - self._firm(accel))
-    return shortest + calm * (CALM_WAIT_S / DT - shortest)
 
   def _update_brake_now(self, accel, stuck):
     if accel < BRAKE_NOW_ACCEL and stuck:
@@ -282,34 +457,47 @@ class StalkACC:
     self.resume_frames = self.resume_frames + 1 if wanted else 0
     if (self.resume_frames >= RESUME_FRAMES and self.resume_tries < RESUME_MAX_TRIES and
         frame - self.resume_frame >= RESUME_RETRY_FRAMES):
-      self.resume_request = True
-      self.resume_frame = frame
       self.resume_tries += 1
-      self.accel_calm = self.accel_last = accel
+      self._request_resume(frame, accel)
 
   def reset(self):
-    self.__init__()
+    self.__init__(self.tune)
 
   def update(self, *, frame, active, accel, v_ego_units, set_speed_units,
              max_speed_units, speed_units, di_cruise_state,
-             gas_pressed, brake_pressed, a_ego=None, cancel_allowed=True, hold_steps=False):
+             gas_pressed, brake_pressed, a_ego=None, cancel_allowed=True, hold_steps=False, stop_ahead=False):
     """Return a CruiseButtons value to spoof this frame, or None.
 
     Also sets cancel_request (send one stalk cancel this frame),
     resume_request (switch cruise back on), regen_drop and brake_now.
 
     Speeds are in display units (mph or kph per speed_units).
-    active: planner longitudinal is live (longActive + engaged).
+    active: engaged with speed control, in Drive.
+    gas_pressed: the driver's foot, or anything else that pauses speed control.
     accel: planner/PID accel request, m/s^2.
     set_speed_units: DI_cruiseSet readback, or None if unknown.
     max_speed_units: driver-set maximum (vCruise), never exceeded.
     cancel_allowed: False shortly after any other spoofed cancel.
     hold_steps: cruise is being switched on, no steps yet.
+    stop_ahead: the model plans a stop.
     """
     self.cancel_request = False
+    cruise_on = di_cruise_state in ("ENABLED", "OVERRIDE")
+    self.resumed = cruise_on and frame - self.resume_frame <= RESUMED_WITHIN_FRAMES
+    if self.resumed:
+      self.resume_frame = -10**9
     self.resume_request = False
+    if active:
+      self._update_stop(frame, stop_ahead, cruise_on, v_ego_units, speed_units, gas_pressed, brake_pressed)
+    else:
+      self._clear_stop()
+      self.cruise_on_frame = -10**9
     if self.regen_drop and self.drop_seen and frame - self.cancel_frame > RESUME_GIVE_UP_FRAMES:
       self._clear_drop()
+    if self.stop_wait and not self.regen_drop and not brake_pressed and not gas_pressed:
+      # The driver braked for the stop. Nothing to do until the car drives again.
+      if math.isfinite(accel) and math.isfinite(v_ego_units):
+        self._update_stop_resume(frame, accel, stop_ahead, v_ego_units, max_speed_units, speed_units)
     # The accelerator only pauses this: letting go of it brings cruise back.
     if active and gas_pressed and not brake_pressed and self.regen_drop and di_cruise_state != "ENABLED":
       self.drop_seen = True
@@ -322,6 +510,9 @@ class StalkACC:
       self.unanswered_steps = 0
       self.brake_now = False
       self._clear_drop()
+      self._hold()
+      if gas_pressed:
+        self.stop_resume_frames = self.stop_resume_tries = 0
       return None
     if self.regen_drop:
       if di_cruise_state != "ENABLED":
@@ -336,7 +527,10 @@ class StalkACC:
           self._request_cancel(frame, cancel_allowed)
         self._after_drop(accel, a_ego, v_ego_units, speed_units)
         if self.drop_seen and math.isfinite(accel) and math.isfinite(v_ego_units):
-          self._update_resume(frame, accel, v_ego_units, max_speed_units, speed_units)
+          if self.stop_wait:
+            self._update_stop_resume(frame, accel, stop_ahead, v_ego_units, max_speed_units, speed_units)
+          else:
+            self._update_resume(frame, accel, v_ego_units, max_speed_units, speed_units)
         return None
     if set_speed_units is None or max_speed_units is None:
       # Following blind with hard decel demand: tell the driver to brake.
@@ -358,8 +552,8 @@ class StalkACC:
     stuck = set_speed_units <= min_set + 0.01 or readback_dead
     self._update_gap(accel, a_ego)
     self._update_a_ego(a_ego)
-    self.accel_last += (accel - self.accel_last) * DT / (FIRM_LAST_S + DT)
-    self.accel_calm += (accel - self.accel_calm) * DT / (CALM_FILTER_S + DT)
+    to_mph = 1.0 if speed_units == "MPH" else KPH_TO_MPH
+    self._update_shape(accel, v_ego_units, set_speed_units, to_mph)
     self._update_brake_now(accel, stuck)
 
     # Hard slowdown: cancel cruise for full regen.
@@ -370,36 +564,51 @@ class StalkACC:
     self.limit_frames = self.limit_frames + 1 if held_back else 0
     self.accel_slow += (accel - self.accel_slow) * DT / (REGEN_DROP_EASING_S + DT)
     if (self.hard_frames >= REGEN_DROP_FRAMES or self.stuck_frames >= REGEN_DROP_STUCK_FRAMES or
-        self.limit_frames >= REGEN_DROP_LIMIT_FRAMES):
+        self.limit_frames >= REGEN_DROP_LIMIT_FRAMES or
+        self._cancel_for_stop(accel, v_ego_units, speed_units)):
       self._request_cancel(frame, cancel_allowed)
       if self.regen_drop:
         return None
 
     if hold_steps or frame < self.pause_until_frame or frame < self.driver_pause_until_frame:
       return None
-    # Where the planner wants the car, projected, capped at driver max and
-    # floored at the stock-cruise minimum.
-    desired = self._desired_set(accel, v_ego_units, speed_units)
+    # Where cruise has to be set, capped at driver max and floored at the
+    # stock-cruise minimum. An ordinary change is shaped to be smooth; a real
+    # slowdown is not, it takes whichever of the two is lower.
+    step, firm = STEP_MARGIN, 0.0
+    desired = self._smooth_set(v_ego_units, to_mph) if self.moving else set_speed_units
+    if accel < 0:
+      firm = self._firm(accel)
+      quick = self._desired_set(accel, v_ego_units, speed_units)
+      if firm >= FIRM_TAKES_OVER and quick <= set_speed_units - STEP_DEADBAND and quick < desired:
+        desired = quick
+        step = STEP_DEADBAND
+    catch_up = v_ego_units - set_speed_units > CATCH_UP_BELOW.get(speed_units, CATCH_UP_BELOW["MPH"]) and accel > -CATCH_UP_ACCEL
+    if catch_up:
+      desired = max(desired, v_ego_units)
+    if set_speed_units > max_speed_units:  # the driver just lowered it
+      desired = min(desired, max_speed_units)
     desired = max(min_set, min(desired, max_speed_units))
-    last_step_up = accel > 0 and set_speed_units + 1.0 >= max_speed_units - 0.01
-    deadband = STEP_DEADBAND_CALM if abs(accel) < CALM_ACCEL and not last_step_up else STEP_DEADBAND
+    if self.moving > 0 and max_speed_units - 1.01 <= set_speed_units < max_speed_units and desired >= max_speed_units - step:
+      desired = max_speed_units + 1.0  # the driver's own speed must be reached
 
-    if desired <= set_speed_units - deadband and set_speed_units > min_set:
+    since = frame - self.last_step_frame
+    if desired <= set_speed_units - step and set_speed_units > min_set:
       direction = -1
       # step fast as well while the car is not slowing as much as wanted
       interval = DOWN_FAST_INTERVAL_FRAMES if accel < -1.0 or self.brake_gap_frames > 0 else DOWN_INTERVAL_FRAMES
-    elif desired >= set_speed_units + deadband and set_speed_units < max_speed_units:
+    elif desired >= set_speed_units + step and set_speed_units < max_speed_units:
       direction = 1
-      interval = UP_INTERVAL_FRAMES.get(speed_units, UP_INTERVAL_FRAMES["MPH"])
-      if v_ego_units - set_speed_units > CATCH_UP_BELOW.get(speed_units, CATCH_UP_BELOW["MPH"]):
-        interval = UP_CATCH_UP_FRAMES
+      interval = UP_CATCH_UP_FRAMES if catch_up else UP_INTERVAL_FRAMES
+      if self.unanswered_steps:
+        interval = max(interval, UP_UNANSWERED_FRAMES)
     else:
       return None
-
-    over_max = direction < 0 and set_speed_units > max_speed_units  # the driver just lowered it
-    wait = interval if over_max else self._wait_frames(accel, direction, interval, set_speed_units - v_ego_units)
-    if frame - self.last_step_frame < wait:
+    if since < (max(interval, FIVE_INTERVAL_FRAMES) if self.last_five else interval):
       return None
+    # The 5 unit detent gives the same slowdown with a sharper start: off by default
+    five = (direction < 0 and self.tune.five_down and desired <= set_speed_units - 5.0 and
+            set_speed_units - 5.0 >= min_set and since >= FIVE_INTERVAL_FRAMES)
 
     # A step up must never take the set speed past the driver maximum.
     if direction > 0 and set_speed_units + 1.0 > max_speed_units + 0.01:
@@ -414,5 +623,8 @@ class StalkACC:
     self.last_step_frame = frame
     self.last_direction = direction
     self.unanswered_steps += 1
-    self.expected_set = set_speed_units + direction
+    self.last_five = five
+    self.expected_set = set_speed_units + (-5.0 if five else direction)
+    if five:
+      return DECEL_5
     return DECEL_SET if direction < 0 else RES_ACCEL

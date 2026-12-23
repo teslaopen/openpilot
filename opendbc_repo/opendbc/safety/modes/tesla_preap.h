@@ -62,6 +62,12 @@ void can_set_checksum(CANPacket_t *packet);
 // After firm steering, or our own cancel in a hard slowdown, the next pull may
 // keep the driver's earlier maximum this long (KEEP_MAX_MS in engagement.py).
 #define PREAP_KEEP_MAX_US          90000000U
+// 5-unit down steps (lever 8): longer spacing before and after one, and never
+// under the speed stock cruise holds. 5-unit up steps are never allowed.
+#define PREAP_STEP_WAIT_US          200000U
+#define PREAP_FIVE_STEP_WAIT_US     500000U
+#define PREAP_MIN_SET_MPH           18
+#define PREAP_MIN_SET_KPH           29
 #define PREAP_PULL_CANCEL_US        1000000U  // a host cancel this soon after a pull belongs to that pull
 #define PREAP_GEAR_FRESH_US         500000U  // engage needs a known gear seen within 500ms
 #define PREAP_GEAR_INVALID          0         // DI_gear DI_GEAR_INVALID (init: unknown)
@@ -600,9 +606,10 @@ static bool tesla_preap_tx_hook(const CANPacket_t *msg) {
     // CANCEL (1) always allowed. SET_ACCEL (16) engage spoof only while
     // controls allowed; as a +1 speed step (cruise ENABLED) it also needs
     // the stalk-ACC flag. DECEL 1-unit (32) is a speed step: stalk-ACC
-    // flag + controls + cruise ENABLED + 200ms rate limit. 5-unit detents
-    // (4/8) and MAIN (2) spoofs are never allowed. Apart from CANCEL,
-    // nothing is allowed outside Drive.
+    // flag + controls + cruise ENABLED + 200ms rate limit. DECEL 5-unit (8)
+    // is the same with 500ms before and after it and a lowest set speed.
+    // ACCEL 5-unit (4) and MAIN (2) spoofs are never allowed. Apart from
+    // CANCEL, nothing is allowed outside Drive.
     const int lever = (int)msg->data[0] & 0x3F;
     const bool in_drive = safety.tesla_preap_gear == PREAP_GEAR_DRIVE;
     const bool is_speed_step = (lever == 32) || (lever == 8) || (lever == 4) ||
@@ -627,13 +634,18 @@ static bool tesla_preap_tx_hook(const CANPacket_t *msg) {
          // must not let two steps through and overshoot the maximum
          ((safety_get_ts_elapsed(now_us, safety.tesla_preap_last_up_step_us) < PREAP_UP_STEP_WAIT_US) &&
           (safety.tesla_preap_di_cruise_set <= safety.tesla_preap_last_up_step_set)));
+      const int min_set = safety.tesla_preap_speed_units_kph ? PREAP_MIN_SET_KPH : PREAP_MIN_SET_MPH;
+      const bool five_step_too_low = (lever == 8) &&
+        (!safety.tesla_preap_di_state_seen || ((safety.tesla_preap_di_cruise_set - 5) < min_set));
+      const uint32_t step_wait = ((lever == 8) || safety.tesla_preap_last_step_five) ? PREAP_FIVE_STEP_WAIT_US : PREAP_STEP_WAIT_US;
       if (!safety_setup.tesla_preap_stalk_acc || !safety.controls_allowed || !in_drive ||
-          (safety.tesla_preap_di_cruise_state != 2) || (lever == 8) || (lever == 4) ||
-          up_step_over_max ||
-          (safety_get_ts_elapsed(now_us, safety.tesla_preap_last_stalk_step_us) < 200000U)) {
+          (safety.tesla_preap_di_cruise_state != 2) || (lever == 4) ||
+          up_step_over_max || five_step_too_low ||
+          (safety_get_ts_elapsed(now_us, safety.tesla_preap_last_stalk_step_us) < step_wait)) {
         violation = true;
       } else {
         safety.tesla_preap_last_stalk_step_us = now_us;
+        safety.tesla_preap_last_step_five = lever == 8;
         if (lever == 16) {
           safety.tesla_preap_last_up_step_us = now_us;
           safety.tesla_preap_last_up_step_set = safety.tesla_preap_di_cruise_set;
@@ -720,6 +732,7 @@ static safety_config tesla_preap_init(uint16_t param) {
 
   safety.tesla_preap_di_cruise_state = 0;
   safety.tesla_preap_last_stalk_step_us = 0U;
+  safety.tesla_preap_last_step_five = false;
   safety.tesla_preap_pedal_can = -1;
   safety.tesla_preap_gear = PREAP_GEAR_INVALID;  // unknown until DI_torque2 seen
   safety.tesla_preap_gear_seen = false;

@@ -8,7 +8,7 @@ from openpilot.selfdrive.ui.lib.car_set_speed import car_set_speed
 
 
 def state(car, driver, **kw):
-  fields = {"pedalLongActive": False, "preapCruiseDropped": False, "teslaCCNotArmed": False} | kw
+  fields = {"pedalLongActive": False, "preapCruiseDropped": False, "teslaCCNotArmed": False, "preapCruiseReturn": "none"} | kw
   return SimpleNamespace(preapDriverMaxSpeed=driver * CV.MPH_TO_MS, cruiseState=SimpleNamespace(speed=car * CV.MPH_TO_MS), **fields)
 
 
@@ -30,6 +30,7 @@ def test_shown_only_when_different():
   (CP(), state(0, 75)),
   (CP(), state(68, 75, preapCruiseDropped=True)),  # cruise is off
   (CP(), state(68, 75, teslaCCNotArmed=True)),
+  (CP(), state(45, 75, preapCruiseReturn="waiting")),
   (CP(), state(68, 75, pedalLongActive=True)),
 ])
 def test_hidden_everywhere_else(params, car_state):

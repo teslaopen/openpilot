@@ -273,5 +273,6 @@ class LongitudinalPlanner:
     longitudinalPlan.aTarget = float(self.output_a_target)
     longitudinalPlan.shouldStop = bool(self.output_should_stop)
     longitudinalPlan.allowBrake = True
+    longitudinalPlan.preapStopAhead = bool(self._stalk_following and self.model_stop.active)
 
     pm.send('longitudinalPlan', plan_send)

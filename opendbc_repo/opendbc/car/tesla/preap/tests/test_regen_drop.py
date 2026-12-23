@@ -23,10 +23,13 @@ class Car:
     self.cruise, self.set_speed, self.t, self.sent, self.pending = STANDBY, 0, time.time(), [], []
     self.brake, self.body = False, {}  # body: GTW_carState signals
     self.gear = 4  # Drive
+    self.gas, self.stop_ahead = False, False
 
   def step(self, accel=0.0, lever=IDLE, frames=1):
     for _ in range(frames):
       self.t += 0.01
+      if self.brake:
+        self.cruise = STANDBY
       kph = self.speed * (1.609344 if self.units == "MPH" else 1.0)
       # our own frame comes back on the bus, as the car's gateway may do
       levers = [lever] + (self.pending if self.echo else [])
@@ -34,13 +37,15 @@ class Car:
       msgs = [self.packer.make_can_msg("STW_ACTN_RQ", 0, {"SpdCtrlLvr_Stat": x, "DTR_Dist_Rq": 255, "MC_STW_ACTN_RQ": i}) for i, x in enumerate(levers)]
       msgs += [self.packer.make_can_msg("DI_state", 0, {"DI_cruiseState": self.cruise, "DI_cruiseSet": self.set_speed,
                                                        "DI_speedUnits": 0 if self.units == "MPH" else 1}),
+               self.packer.make_can_msg("DI_torque1", 0, {"DI_pedalPos": 20 if self.gas or self.cruise == ENABLED else 0}),
                self.packer.make_can_msg("DI_torque2", 0, {"DI_gear": self.gear}),
                self.packer.make_can_msg("BrakeMessage", 0, {"driverBrakeStatus": 2 if self.brake else 1}),
                self.packer.make_can_msg("ESP_B", 0, {"ESP_vehicleSpeed": kph}),
                self.packer.make_can_msg("GTW_carState", 0, self.body)]
       with patch("time.time", return_value=self.t):
         CS = self.CI.update([(int(self.t * 1e9), msgs)])
-        CC = car.CarControl.new_message(enabled=True, latActive=True, longActive=bool(CS.cruiseState.enabled))
+        CC = car.CarControl.new_message(enabled=True, latActive=True, longActive=bool(CS.cruiseState.enabled and not CS.gasPressed))
+        CC.preapStopAhead = self.stop_ahead
         CC.actuators.accel = accel
         _, sends = self.CI.apply(CC.as_reader(), int(self.t * 1e9))
       for addr, dat, bus in sends:
@@ -51,7 +56,8 @@ class Car:
           if x == CANCEL:
             self.cruise = STANDBY
           elif x == UP and self.cruise == STANDBY:
-            self.cruise, self.set_speed = ENABLED, round(self.speed)
+            if self.speed * (1.0 if self.units == "MPH" else 0.6214) >= 18:
+              self.cruise, self.set_speed = ENABLED, round(self.speed)
           elif self.cruise == ENABLED:
             self.set_speed += 1 if x == UP else -1
     self.CS = CS

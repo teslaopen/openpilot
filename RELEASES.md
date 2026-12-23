@@ -8,7 +8,9 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * Autospeed is bounded on no-brake paths: stalk following and stock cruise cannot brake, stop, or hold. Full model speed control (curves, red lights) only actuates with "openpilot Speed Control (gas + brake)" enabled (off by default, alpha) and a fitted pedal/iBooster
 * Stalk following slows for red lights and stop signs the model sees, with regen only: it can miss them, and the driver finishes every stop
 * Stalk following cancels cruise for full regen when it has to slow hard. Steering stays on, and cruise comes back by itself once no more slowing is needed
-* Stalk following: 3 second gap by default, 2 at least, floating a second either way with 1 mph steps. The setting starts over at 3 seconds. Pre-AP cars only
+* Stalk following: 3 second gap by default, 2 at least, floating a second either way. The setting starts over at 3 seconds. Pre-AP cars only
+* Stalk following changes speed smoothly: the next 1 mph step goes out before the pull of the last one fades, timed by the car's own speed
+* At a red light or another stop the model plans, cruise goes off, steering stays on, and cruise comes back by itself above 18 mph once the accelerator is released, up to the speed from before
 * A double pull takes the present speed as the maximum, not the car's old set speed. After a lane change by hand it keeps the earlier maximum
 * The screens show the car's own cruise speed next to MAX when following has set it lower
 * Stalk following holds a steady speed on the highway instead of surging; it speeds up more gently

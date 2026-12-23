@@ -1,5 +1,5 @@
 """Red lights in stalk following: the model may slow the car for a stop, and nothing else."""
-from unittest.mock import PropertyMock, patch  # noqa: TID251
+from unittest.mock import MagicMock, PropertyMock, patch  # noqa: TID251
 
 import numpy as np
 
@@ -63,6 +63,25 @@ class TestModelStop(OpenpilotTestCase):
     assert abs(out[-1] + 2.0) < 0.05      # then all of it
     assert planner.mpc.source == log.LongitudinalPlan.LongitudinalPlanSource.e2e
     assert min(self._run(planner, 3.0)[-10:]) > -0.1  # light turned green
+
+  def test_planned_stop_is_published_for_stalk_following_only(self):
+    def published(planner):
+      sm, pm = MagicMock(), MagicMock()
+      sm.logMonoTime = {'modelV2': 0}
+      sm.all_checks.return_value = True
+      sm.__getitem__.return_value = log.RadarState.new_message()
+      planner.publish(sm, pm)
+      return pm.send.call_args[0][1].longitudinalPlan.preapStopAhead
+    planner = self._planner()
+    self._run(planner, 1.0)
+    assert not published(planner)
+    self._run(planner, 3.0, decel=2.0)
+    assert published(planner)
+    self._run(planner, 3.0)
+    assert not published(planner)
+    pedal = self._planner(pedal=True)
+    self._run(pedal, 3.0, decel=2.0)
+    assert not published(pedal)
 
   def test_one_bad_frame_does_nothing(self):
     planner = self._planner()

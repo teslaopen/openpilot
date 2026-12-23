@@ -216,6 +216,7 @@ struct CarState {
   preapDoorOpen @71 :Bool;  # pre-AP: a side door reads open; does not block engagement
   preapHoodOpened @72 :Bool;  # pre-AP: hood went from closed to open while moving
   preapDoorOpened @73 :Bool;  # pre-AP: a side door went from closed to open while moving
+  preapCruiseReturn @75 :PreapCruiseReturn;  # pre-AP stalk following: cruise went off for a stop and comes back by itself
   preapSpeedTest @74 :PreapSpeedTest;  # pre-AP stalk following: open road speed test (preap/speed_test.py)
 
   # cruise state
@@ -261,6 +262,13 @@ struct CarState {
     deprecated :group {
       speedOffset @3 :Float32;
     }
+  }
+
+  enum PreapCruiseReturn {
+    none @0;
+    waiting @1;  # off for a stop
+    ready @2;    # fast enough again: comes back when the accelerator is released
+    back @3;     # just switched back on
   }
 
   struct PreapSpeedTest {
@@ -408,6 +416,8 @@ struct CarControl {
   orientationNED @13 :List(Float32);
   angularVelocity @14 :List(Float32);
   currentCurvature @17 :Float32;  # From vehicle model
+
+  preapStopAhead @19 :Bool;  # pre-AP stalk following: the model plans a stop
 
   driverMonitoringEscalation @18 :Bool; # trigger the car's stock driver monitoring escalation
 

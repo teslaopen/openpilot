@@ -13,7 +13,8 @@ def car_set_speed(CP, car_state, is_metric: bool) -> int | None:
     return None
   if car_state.preapDriverMaxSpeed <= 0 or car_state.cruiseState.speed < 1 or car_state.pedalLongActive:
     return None
-  if car_state.preapCruiseDropped or car_state.teslaCCNotArmed:  # cruise is off
+  cruise_waits = str(car_state.preapCruiseReturn) in ("waiting", "ready")
+  if car_state.preapCruiseDropped or car_state.teslaCCNotArmed or cruise_waits:  # cruise is off
     return None
   to_units = CV.MS_TO_KPH if is_metric else CV.MS_TO_MPH
   car, driver = round(car_state.cruiseState.speed * to_units), round(car_state.preapDriverMaxSpeed * to_units)

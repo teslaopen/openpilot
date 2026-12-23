@@ -13,6 +13,13 @@ GearShifter = structs.CarState.GearShifter
 EventName = log.OnroadEvent.EventName
 NetworkLocation = structs.CarParams.NetworkLocation
 
+# CarState.preapCruiseReturn -> event
+CRUISE_RETURN_EVENTS = {
+  "waiting": EventName.preapCruiseWaiting,
+  "ready": EventName.preapCruiseReady,
+  "back": EventName.preapCruiseBack,
+}
+
 # CarState.preapSpeedTest.state -> event. "waiting" shows on the page only.
 SPEED_TEST_EVENTS = {
   "ready": EventName.preapSpeedTestReady,
@@ -134,6 +141,9 @@ class CarEvents:
             events.add(EventName.preapBrakeNow)
           if getattr(CS, 'preapCruiseDropped', False):
             events.add(EventName.preapRegenOnly)
+          cruise_return = CRUISE_RETURN_EVENTS.get(str(CS.preapCruiseReturn))
+          if cruise_return is not None:
+            events.add(cruise_return)
           speed_test = SPEED_TEST_EVENTS.get(str(CS.preapSpeedTest.state))
           if speed_test is not None:
             events.add(speed_test)

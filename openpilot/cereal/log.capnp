@@ -153,6 +153,9 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     preapSpeedTestRunning @125;
     preapSpeedTestDone @126;
     preapSpeedTestEnded @127;
+    preapCruiseWaiting @128;
+    preapCruiseReady @129;
+    preapCruiseBack @130;
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;
@@ -1270,6 +1273,7 @@ struct LongitudinalPlan @0xe00b5b3eba12876c {
   shouldStop @37: Bool;
   allowThrottle @38: Bool;
   allowBrake @39: Bool;
+  preapStopAhead @41 :Bool;  # pre-AP stalk following: the model plans a stop (model_stop.py)
 
 
   solverExecutionTime @35 :Float32;

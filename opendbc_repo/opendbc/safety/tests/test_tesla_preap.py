@@ -411,10 +411,9 @@ class TestTeslaPreapStalkAcc(common.SafetyTestBase):
     # No stalk pull latched a maximum in this test, so fail closed.
     self.safety.set_timer(1_250_000)
     self.assertFalse(self._tx(spoof(16)))
-    # 5-unit detents never
+    # 5 units up never
     self.safety.set_timer(1_500_000)
     self.assertFalse(self._tx(spoof(4)))
-    self.assertFalse(self._tx(spoof(8)))
 
 
 
@@ -439,6 +438,68 @@ class TestTeslaPreapUpwardBound(common.SafetyTestBase):
 
   def _spoof(self, lever):
     return self._tx(msg(0x45, 0, [lever] + [0] * 7))
+
+  def test_five_down_needs_the_same_as_one_down(self):
+    self._engage_at(65)
+    self.safety.set_timer(2_000_000)
+    self.safety.set_controls_allowed(False)
+    self.assertFalse(self._spoof(8))
+    self.safety.set_controls_allowed(True)
+    self._di_state(65, state=1)          # cruise not on
+    self.assertFalse(self._spoof(8))
+    self._di_state(65)
+    self._rx(gear_msg(NEUTRAL))
+    self.assertFalse(self._spoof(8))
+    self._rx(gear_msg(DRIVE))
+    self.assertTrue(self._spoof(8))
+    self.safety.set_safety_hooks(self.SAFETY_MODEL, FLAG_PREAP)  # no stalk-ACC flag
+    self.safety.init_tests()
+    self._engage_at(65)
+    self.safety.set_timer(2_000_000)
+    self.assertFalse(self._spoof(8))
+
+  def test_five_down_spacing(self):
+    # (first lever, second lever, shortest wait in ms)
+    for first, second, wait in ((32, 32, 200), (32, 8, 500), (8, 32, 500), (8, 8, 500), (8, 16, 500)):
+      for ms, allowed in ((wait - 1, False), (wait, True)):
+        self._reset_safety_hooks()
+        self.safety.init_tests()
+        self._engage_at(65)
+        self.safety.set_timer(3_000_000)
+        self.assertTrue(self._spoof(first))
+        self._di_state(60)
+        self.safety.set_timer(3_000_000 + ms * 1000)
+        self.assertEqual(self._spoof(second), allowed, (first, second, ms))
+
+  def test_five_down_never_goes_under_the_cruise_minimum(self):
+    for kph, lowest in ((False, 23), (True, 34)):
+      for cruise_set, allowed in ((lowest, True), (lowest - 1, False), (0, False)):
+        self._reset_safety_hooks()
+        self.safety.init_tests()
+        self._engage_at(65)
+        dat = bytearray(8)
+        dat[1], dat[3], dat[6] = 2 << 4, 0x80 if kph else 0, cruise_set
+        self._rx(msg(0x368, 0, dat))
+        self.safety.set_timer(3_000_000)
+        self.assertEqual(self._spoof(8), allowed, (kph, cruise_set))
+        self.assertTrue(self._spoof(32) or allowed)  # one unit stays possible
+
+  def test_five_up_is_never_allowed(self):
+    self._engage_at(65)
+    self._di_state(50)
+    for t in (2_000_000, 4_000_000, 9_000_000):
+      self.safety.set_timer(t)
+      self.assertFalse(self._spoof(4))
+
+  def test_echo_of_our_five_down_does_not_lower_the_maximum(self):
+    self._engage_at(65)
+    self.safety.set_timer(2_000_000)
+    self.assertTrue(self._spoof(8))
+    self.safety.set_timer(2_050_000)
+    self._rx(stalk_msg(8, 3))
+    self._rx(stalk_msg(0, 4))
+    self._di_state(60)
+    self.assertTrue(self._up_allowed_at(64, 6_000_000))
 
   def test_up_step_blocked_at_driver_max_allowed_below(self):
     self._engage_at(65)

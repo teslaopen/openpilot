@@ -46,7 +46,7 @@ class CarController(CarControllerBase):
                       CANBUS.autopilot_party: CANPacker(dbc_names[Bus.party])}
       self.preap_long = PreAPLongController()
       self.stock_cc = StockCCSpoofer()
-      self.stalk_acc = StalkACC()
+      self.stalk_acc = StalkACC(_nap_conf.cruise_tune)
       self.speed_test = SpeedTest(five_down=FIVE_DOWN_AVAILABLE)
       self._speed_test_request = None
       self._speed_test_failed = False
@@ -170,7 +170,7 @@ class CarController(CarControllerBase):
         frame=self.frame,
         # enableLongControl is only set by a double pull. A single pull is
         # steering only: never touch the driver's cruise speed there.
-        active=bool(CC.longActive and CS.cruiseEnabled and CS.enableLongControl and CS.preap_in_drive),
+        active=bool(CC.enabled and CS.cruiseEnabled and CS.enableLongControl and CS.preap_in_drive),
         accel=float(actuators.accel),
         v_ego_units=float(CS.out.vEgo) * to_units,
         set_speed_units=getattr(CS, "di_cruise_set_units", None),
@@ -181,12 +181,14 @@ class CarController(CarControllerBase):
                          else (float(CC.hudControl.setSpeed) * to_units if CC.hudControl.setSpeed > 0 else None)),
         speed_units=units,
         di_cruise_state=getattr(CS, "di_cruise_state", "OFF"),
-        gas_pressed=bool(CS.out.gasPressed),
+        # The accelerator also clears longActive. It only pauses following.
+        gas_pressed=bool(CS.out.gasPressed or not CC.longActive),
         brake_pressed=bool(getattr(CS, "real_brake_pressed", False)),
         a_ego=float(getattr(CS.out, "aEgo", 0.0)),
         hold_steps=self.stock_cc.engaging or self.speed_test.active,
         # Panda treats only one of our cancels per second as our own echo.
         cancel_allowed=int(_time.time() * 1000) - getattr(CS, "preap_cancel_last_spoof_ms", 0) >= CANCEL_SPACING_MS,
+        stop_ahead=bool(CC.preapStopAhead),
       )
       if self.stalk_acc.cancel_request:
         CS.preap_cc_cancel_needed = True
@@ -200,6 +202,9 @@ class CarController(CarControllerBase):
 
     CS.preap_brake_now = self.stalk_acc.brake_now
     CS.preap_cruise_dropped = self.stalk_acc.regen_drop
+    CS.preap_stop_wait = self.stalk_acc.stop_wait
+    CS.preap_stop_ready = self.stalk_acc.stop_ready
+    CS.preap_cruise_resumed = self.stalk_acc.resumed
 
     # Stock-CC stalk spoofs (CANCEL / SET_ACCEL), the only 0x45 TX path
     can_sends.extend(self.stock_cc.update(CS, self.frame, self.tesla_can, CANBUS.party))

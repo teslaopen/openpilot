@@ -5,6 +5,7 @@ import os
 import tempfile
 
 from opendbc.car.carlog import carlog
+from opendbc.car.tesla.preap.cruise_tune import CruiseTune
 from opendbc.car.tesla.preap.nap_params import NAPParamKeys, FOLLOW_MAX_SPEED_DEFAULT, clamp_follow_max_speed
 
 try:
@@ -195,6 +196,17 @@ class NAPConf:
   def follow_max_speed(self):
     """Top speed for following, mph."""
     return clamp_follow_max_speed(self._get_param_float(NAPParamKeys.FOLLOW_MAX_SPEED, 'follow_max_speed', FOLLOW_MAX_SPEED_DEFAULT))
+
+  @property
+  def cruise_tune(self):
+    """How stock cruise answers the stalk (cruise_tune.py). Defaults when nothing usable is saved."""
+    data = None
+    if _PARAMS_AVAILABLE:
+      try:
+        data = _params.get(NAPParamKeys.CRUISE_TUNE)
+      except Exception as exc:
+        self._params_unavailable(NAPParamKeys.CRUISE_TUNE, exc)
+    return CruiseTune.from_json(data)
 
   @property
   def speed_test_request(self):
