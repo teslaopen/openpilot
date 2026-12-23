@@ -2,6 +2,7 @@ import numpy as np
 
 from opendbc.car import get_safety_config, structs
 from opendbc.car.carlog import carlog
+from opendbc.car.interfaces import ACCEL_MIN
 from opendbc.car.tesla.preap.nap_conf import nap_conf
 
 # Safety param flags matching tesla_preap.h. Pre-AP uses the stock
@@ -24,7 +25,12 @@ except ImportError:
   _params = None
 
 
-def get_preap_accel_limits(current_speed):
+def is_stalk_following(CP):
+  """Following by stepping stock cruise's set speed (no pedal)."""
+  return len(CP.safetyConfigs) > 0 and bool(CP.safetyConfigs[0].safetyParam & PREAP_FLAG_STALK_ACC)
+
+
+def get_preap_accel_limits(current_speed, CP=None):
   personality = 1
   if _params is not None:
     try:
@@ -33,7 +39,11 @@ def get_preap_accel_limits(current_speed):
       pass
   profile = ACCEL_PREAP_PROFILES.get(personality, ACCEL_PREAP_PROFILES[1])
   a_max = float(np.interp(current_speed, ACCEL_PREAP_BP, profile))
-  return -1.5, a_max
+  # Stalk following never sends an acceleration to the car. Clipping the request
+  # at the pedal's -1.5 only hid how hard the planner wanted to slow, so regen
+  # alone looked like enough and the brake-now alert went quiet.
+  a_min = ACCEL_MIN if CP is not None and is_stalk_following(CP) else -1.5
+  return a_min, a_max
 
 
 def get_preap_params(ret, fingerprint):

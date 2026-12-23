@@ -219,7 +219,10 @@ def update_preap(cs, can_parsers):
   ret.teslaCCDisengaged = cs.pccEvent == "teslaCCDisengaged"
   stock_cruise_engaged = not nap_conf.use_pedal and cs.cruiseEnabled and cs.enableLongControl
   cruise_missing = following_without_cruise(cs, stock_cruise_engaged, ret.vEgo, curr_time_ms)
-  ret.teslaCCNotArmed = stock_cruise_engaged and (cs.di_cruise_state not in ("STANDBY", "ENABLED") or cruise_missing)
+  # We cancelled cruise ourselves for full regen: that alert says so already.
+  ret.preapCruiseDropped = bool(getattr(cs, "preap_cruise_dropped", False)) and stock_cruise_engaged
+  ret.teslaCCNotArmed = (stock_cruise_engaged and not ret.preapCruiseDropped and
+                         (cs.di_cruise_state not in ("STANDBY", "ENABLED") or cruise_missing))
   ret.pedalLongActive = cs.enableLongControl and nap_conf.use_pedal
   driver_max_units = getattr(cs.engagement, "driver_max_units", None)
   if driver_max_units:

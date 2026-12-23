@@ -15,7 +15,7 @@ class CarInterface(CarInterfaceBase):
   @staticmethod
   def get_pid_accel_limits(CP, current_speed, cruise_speed):
     if CP.carFingerprint == CAR.TESLA_MODEL_S_PREAP:
-      return get_preap_accel_limits(current_speed)
+      return get_preap_accel_limits(current_speed, CP)
     return CarInterfaceBase.get_pid_accel_limits(CP, current_speed, cruise_speed)
 
   @staticmethod

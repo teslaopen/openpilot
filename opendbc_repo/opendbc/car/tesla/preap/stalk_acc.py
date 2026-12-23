@@ -18,6 +18,11 @@ Safety shape:
   pauses instead of running away against a cruise that is not listening.
 - Driver stalk input, gas, brake, cancel, or cruise not ENABLED all stop
   stepping immediately. Panda independently bounds the same messages.
+- Hard slowdown: set-speed steps are slow and stop at the cruise minimum, so
+  when the planner keeps asking for more than the car delivers, stock cruise
+  is cancelled once. That gives the same regen as lifting off the accelerator,
+  which is limited, fades at low speed and is weak on a cold or full battery.
+  Nothing here switches cruise back on: only the driver does.
 """
 import math
 
@@ -57,6 +62,26 @@ BRAKE_NOW_GAP_FRAMES = 50  # 0.5 s at 100 Hz
 # The wanted slowdown is being delivered again: this close, for this long.
 BRAKE_NOW_DELIVERED_ACCEL = -0.3
 BRAKE_NOW_DELIVERED_FRAMES = 30  # 0.3 s
+# Hard slowdown: cancel stock cruise for full regen. The car must be missing
+# the request by this much, so nothing happens while steps are doing the job.
+REGEN_DROP_SHORTFALL = 0.3
+# Either a hard request, for 6 planner frames so that a one-frame spike never
+# does it. Cruise stays off until the driver acts, so this must stay rare: in
+# simulation a car cutting in 30 m ahead at the same speed asks for up to -1.4.
+REGEN_DROP_ACCEL = -1.5
+REGEN_DROP_FRAMES = 30         # 0.3 s
+# Or steps cannot slow the car any more (set speed at the cruise minimum,
+# as when rolling up to a light, or steps unanswered).
+REGEN_DROP_STUCK_ACCEL = -0.5
+REGEN_DROP_STUCK_FRAMES = 50   # 0.5 s
+# Cancel again if cruise ignores it. Longer than 1 s: the panda opens its
+# own-cancel echo window at most once per second, and an echo outside that
+# window would count as the driver's cancel and drop steering.
+CANCEL_RETRY_FRAMES = 120
+CANCEL_MAX_TRIES = 5
+# Regen fades below about this speed: once cruise is cancelled, warn right
+# away instead of waiting for the slowdown to go missing.
+REGEN_FADE_SPEED = {"MPH": 20.0, "KPH": 32.0}
 # Driver stalk input wins: no stepping for this long after a real press.
 DRIVER_STALK_PAUSE_FRAMES = 300  # 3 s
 
@@ -75,31 +100,100 @@ class StalkACC:
     self.brake_now = False
     self.brake_gap_frames = 0
     self.brake_ok_frames = 0
+    # Hard slowdown (see REGEN_DROP_*)
+    self.regen_drop = False      # we cancelled cruise and the driver has not taken over yet
+    self.cancel_request = False  # one frame: send a stalk cancel
+    self.drop_seen = False       # cruise has left ENABLED since our cancel
+    self.hard_frames = 0
+    self.stuck_frames = 0
+    self.cancel_frame = -10**9
+    self.cancel_tries = 0
 
   def note_driver_stalk(self, frame):
     self.driver_pause_until_frame = frame + DRIVER_STALK_PAUSE_FRAMES
     self.expected_set = None
     self.unanswered_steps = 0
+    self._clear_drop()
+
+  def _clear_drop(self):
+    self.regen_drop = False
+    self.drop_seen = False
+    self.hard_frames = 0
+    self.stuck_frames = 0
+    self.brake_gap_frames = 0
+    self.cancel_tries = 0
+
+  def _request_cancel(self, frame, cancel_allowed):
+    if cancel_allowed and self.cancel_tries < CANCEL_MAX_TRIES and frame - self.cancel_frame >= CANCEL_RETRY_FRAMES:
+      self.cancel_request = True
+      self.cancel_frame = frame
+      self.cancel_tries += 1
+      self.regen_drop = True
+
+  def _update_gap(self, accel, a_ego):
+    # Only while slowing down is wanted: a car that merely accelerates faster
+    # than planned (cruise just switched on) also has a large gap.
+    known = a_ego is not None and math.isfinite(a_ego)
+    missing = known and accel < BRAKE_NOW_CLEAR_ACCEL and (accel - a_ego) < BRAKE_NOW_GAP_ACCEL
+    self.brake_gap_frames = self.brake_gap_frames + 1 if missing else 0
+    delivered = known and (accel - a_ego) > BRAKE_NOW_DELIVERED_ACCEL
+    self.brake_ok_frames = self.brake_ok_frames + 1 if delivered else 0
+
+  def _update_brake_now(self, accel, stuck):
+    if accel < BRAKE_NOW_ACCEL and stuck:
+      self.brake_now = True
+    elif self.brake_gap_frames >= BRAKE_NOW_GAP_FRAMES:
+      self.brake_now = True
+    elif accel > BRAKE_NOW_CLEAR_ACCEL or self.brake_ok_frames >= BRAKE_NOW_DELIVERED_FRAMES:
+      self.brake_now = False
+
+  def _after_drop(self, accel, a_ego, v_ego_units, speed_units):
+    """Cruise is cancelled, or about to be: only the warning is left to do."""
+    if not all(math.isfinite(x) for x in (accel, v_ego_units)):
+      return
+    self._update_gap(accel, a_ego)
+    self._update_brake_now(accel, False)
+    if accel < BRAKE_NOW_CLEAR_ACCEL and v_ego_units <= REGEN_FADE_SPEED.get(speed_units, REGEN_FADE_SPEED["MPH"]):
+      self.brake_now = True
 
   def reset(self):
     self.__init__()
 
   def update(self, *, frame, active, accel, v_ego_units, set_speed_units,
              max_speed_units, speed_units, di_cruise_state,
-             gas_pressed, brake_pressed, a_ego=None):
+             gas_pressed, brake_pressed, a_ego=None, cancel_allowed=True):
     """Return a CruiseButtons value to spoof this frame, or None.
+
+    Also sets cancel_request (send one stalk cancel this frame), regen_drop
+    and brake_now.
 
     Speeds are in display units (mph or kph per speed_units).
     active: planner longitudinal is live (longActive + engaged).
     accel: planner/PID accel request, m/s^2.
     set_speed_units: DI_cruiseSet readback, or None if unknown.
     max_speed_units: driver-set maximum (vCruise), never exceeded.
+    cancel_allowed: False shortly after any other spoofed cancel.
     """
-    if not active or di_cruise_state != "ENABLED" or gas_pressed or brake_pressed:
+    self.cancel_request = False
+    if not active or gas_pressed or brake_pressed or (di_cruise_state != "ENABLED" and not self.regen_drop):
       self.expected_set = None
       self.unanswered_steps = 0
       self.brake_now = False
+      self._clear_drop()
       return None
+    if self.regen_drop:
+      if di_cruise_state != "ENABLED":
+        self.drop_seen = True
+      elif self.drop_seen:
+        # Cruise is back on and we never switch it on: the driver did.
+        self._clear_drop()
+      if self.regen_drop:
+        # No steps from here on: a step that lands on a cancelled cruise can
+        # switch it back on.
+        if not self.drop_seen:
+          self._request_cancel(frame, cancel_allowed)
+        self._after_drop(accel, a_ego, v_ego_units, speed_units)
+        return None
     if set_speed_units is None or max_speed_units is None:
       # Following blind with hard decel demand: tell the driver to brake.
       self.brake_now = accel < BRAKE_NOW_ACCEL
@@ -117,21 +211,18 @@ class StalkACC:
     # set speed at the floor, or steps unanswered (readback dead, paused).
     # Computed before the pause return so it fires during the pause.
     readback_dead = frame < self.pause_until_frame or self.unanswered_steps >= UNANSWERED_STEP_LIMIT
-    # Only while slowing down is wanted: a car that merely accelerates faster
-    # than planned (cruise just switched on) also has a large gap.
-    if (a_ego is not None and math.isfinite(a_ego) and accel < BRAKE_NOW_CLEAR_ACCEL
-        and (accel - a_ego) < BRAKE_NOW_GAP_ACCEL):
-      self.brake_gap_frames += 1
-    else:
-      self.brake_gap_frames = 0
-    delivered = a_ego is not None and math.isfinite(a_ego) and (accel - a_ego) > BRAKE_NOW_DELIVERED_ACCEL
-    self.brake_ok_frames = self.brake_ok_frames + 1 if delivered else 0
-    if accel < BRAKE_NOW_ACCEL and (set_speed_units <= min_set + 0.01 or readback_dead):
-      self.brake_now = True
-    elif self.brake_gap_frames >= BRAKE_NOW_GAP_FRAMES:
-      self.brake_now = True
-    elif accel > BRAKE_NOW_CLEAR_ACCEL or self.brake_ok_frames >= BRAKE_NOW_DELIVERED_FRAMES:
-      self.brake_now = False
+    stuck = set_speed_units <= min_set + 0.01 or readback_dead
+    self._update_gap(accel, a_ego)
+    self._update_brake_now(accel, stuck)
+
+    # Hard slowdown: cancel cruise for full regen.
+    short = a_ego is not None and math.isfinite(a_ego) and (a_ego - accel) > REGEN_DROP_SHORTFALL
+    self.hard_frames = self.hard_frames + 1 if short and accel <= REGEN_DROP_ACCEL else 0
+    self.stuck_frames = self.stuck_frames + 1 if short and stuck and accel < REGEN_DROP_STUCK_ACCEL else 0
+    if self.hard_frames >= REGEN_DROP_FRAMES or self.stuck_frames >= REGEN_DROP_STUCK_FRAMES:
+      self._request_cancel(frame, cancel_allowed)
+      if self.regen_drop:
+        return None
 
     if frame < self.pause_until_frame or frame < self.driver_pause_until_frame:
       return None

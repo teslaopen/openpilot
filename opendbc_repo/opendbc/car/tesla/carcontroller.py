@@ -14,6 +14,10 @@ from opendbc.car.common.conversions import Conversions as CV
 import time as _time
 
 
+# Least time between two spoofed stalk cancels (panda: PREAP_SPOOF_ECHO_REARM_US)
+CANCEL_SPACING_MS = 1100
+
+
 def get_safety_CP():
   # We use the TESLA_MODEL_Y platform for lateral limiting to match safety
   # A Model 3 at 40 m/s using the Model Y limits sees a <0.3% difference in max angle (from curvature factor)
@@ -136,9 +140,16 @@ class CarController(CarControllerBase):
         gas_pressed=bool(CS.out.gasPressed),
         brake_pressed=bool(getattr(CS, "real_brake_pressed", False)),
         a_ego=float(getattr(CS.out, "aEgo", 0.0)),
+        # Panda treats only one of our cancels per second as our own echo.
+        cancel_allowed=int(_time.time() * 1000) - getattr(CS, "preap_cancel_last_spoof_ms", 0) >= CANCEL_SPACING_MS,
       )
+      if self.stalk_acc.cancel_request:
+        CS.preap_cc_cancel_needed = True
+    else:
+      self.stalk_acc.reset()
 
-    CS.preap_brake_now = bool(getattr(self.stalk_acc, "brake_now", False))
+    CS.preap_brake_now = self.stalk_acc.brake_now
+    CS.preap_cruise_dropped = self.stalk_acc.regen_drop
 
     # Stock-CC stalk spoofs (CANCEL / SET_ACCEL), the only 0x45 TX path
     can_sends.extend(self.stock_cc.update(CS, self.frame, self.tesla_can, CANBUS.party))

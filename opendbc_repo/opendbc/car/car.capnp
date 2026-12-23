@@ -211,6 +211,7 @@ struct CarState {
   teslaCCNotArmed @66 :Bool;   # pre-AP: lateral engaged but stock CC not in STANDBY/ENABLED  # car is transiently refusing engagement, used to prevent a fault if engaged
   preapDriverMaxSpeed @67 :Float32;  # pre-AP stalk following: driver-set maximum (m/s, 0=unset); never ratchets with DI_cruiseSet steps
   preapBrakeNow @68 :Bool;  # pre-AP stalk following cannot slow enough; driver must brake
+  preapCruiseDropped @69 :Bool;  # pre-AP stalk following cancelled stock cruise for full regen; only the driver switches it back on
 
   # cruise state
   cruiseState @10 :CruiseState;

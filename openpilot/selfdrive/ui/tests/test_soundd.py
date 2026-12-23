@@ -47,3 +47,19 @@ class TestSoundd(OpenpilotTestCase):
     first = s.get_sound_data(4096)
     s.update_alert(sound, instant_max=True)  # repeats must not restart the sound
     assert s.current_sound_frame == 4096 and abs(first).max() > 0
+
+  def test_brake_now_is_not_interrupted_when_cruise_drops(self):
+    # beep, then the loudest sound. Cruise being cancelled only adds alerts of
+    # lower priority, so selfdrived keeps publishing the same one.
+    from openpilot.selfdrive.selfdrived.events import EVENTS, ET, EventName
+    from openpilot.selfdrive.ui.soundd import CRITICAL_MAX, MAX_VOLUME, Soundd
+    beep, loud = (EVENTS[EventName.preapBrakeNow][t].audible_alert for t in (ET.WARNING, ET.PERMANENT))
+    s = Soundd()
+    for _ in range(10):
+      s.update_alert(beep)
+      s.get_sound_data(1024)
+    assert s.current_volume < MAX_VOLUME
+    for i in range(1, 40):
+      s.update_alert(loud, instant_max=True)
+      assert s.current_volume == MAX_VOLUME and s.current_sound == CRITICAL_MAX
+      assert abs(s.get_sound_data(1024)).max() >= 0 and s.current_sound_frame == 1024 * i  # never restarts

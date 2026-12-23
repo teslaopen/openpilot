@@ -1,0 +1,101 @@
+"""Hard slowdown through the real car interface: CAN in, stalk frames out."""
+import time
+from unittest.mock import patch  # noqa: TID251
+
+from opendbc.can import CANPacker
+from opendbc.car import gen_empty_fingerprint
+from opendbc.car.structs import car
+from opendbc.car.tesla.interface import CarInterface
+from opendbc.car.tesla.preap.nap_conf import NAPConf
+
+IDLE, CANCEL, MAIN, UP, DOWN = 0, 1, 2, 16, 32
+STANDBY, ENABLED = 1, 2
+
+
+class Car:
+  """100 Hz loop with a stock cruise that obeys the stalk."""
+  def __init__(self, monkeypatch, mph=60, units="MPH", echo=True):
+    monkeypatch.setattr(NAPConf, "follow_lead_enabled", property(lambda self: True))
+    monkeypatch.setattr(NAPConf, "use_pedal", property(lambda self: False))
+    CP = CarInterface.get_params("TESLA_MODEL_S_PREAP", gen_empty_fingerprint(), [], False, False, False)
+    self.CI, self.packer = CarInterface(CP), CANPacker("tesla_preap")
+    self.speed, self.units, self.echo = mph, units, echo
+    self.cruise, self.set_speed, self.t, self.sent, self.pending = STANDBY, 0, time.time(), [], []
+    self.brake = False
+
+  def step(self, accel=0.0, lever=IDLE, frames=1):
+    for _ in range(frames):
+      self.t += 0.01
+      kph = self.speed * (1.609344 if self.units == "MPH" else 1.0)
+      # our own frame comes back on the bus, as the car's gateway may do
+      levers = [lever] + (self.pending if self.echo else [])
+      self.pending = []
+      msgs = [self.packer.make_can_msg("STW_ACTN_RQ", 0, {"SpdCtrlLvr_Stat": x, "DTR_Dist_Rq": 255, "MC_STW_ACTN_RQ": i}) for i, x in enumerate(levers)]
+      msgs += [self.packer.make_can_msg("DI_state", 0, {"DI_cruiseState": self.cruise, "DI_cruiseSet": self.set_speed,
+                                                       "DI_speedUnits": 0 if self.units == "MPH" else 1}),
+               self.packer.make_can_msg("DI_torque2", 0, {"DI_gear": 4}),
+               self.packer.make_can_msg("BrakeMessage", 0, {"driverBrakeStatus": 2 if self.brake else 1}),
+               self.packer.make_can_msg("ESP_B", 0, {"ESP_vehicleSpeed": kph}),
+               self.packer.make_can_msg("GTW_carState", 0, {})]
+      with patch("time.time", return_value=self.t):
+        CS = self.CI.update([(int(self.t * 1e9), msgs)])
+        CC = car.CarControl.new_message(enabled=True, latActive=True, longActive=bool(CS.cruiseState.enabled))
+        CC.actuators.accel = accel
+        _, sends = self.CI.apply(CC.as_reader(), int(self.t * 1e9))
+      for addr, dat, bus in sends:
+        if addr == 0x45:
+          x = dat[0] & 0x3F
+          self.sent.append(x)
+          self.pending.append(x)
+          if x == CANCEL:
+            self.cruise = STANDBY
+          elif x == UP and self.cruise == STANDBY:
+            self.cruise, self.set_speed = ENABLED, round(self.speed)
+          elif self.cruise == ENABLED:
+            self.set_speed += 1 if x == UP else -1
+    self.CS = CS
+    return CS
+
+  def double_pull(self):
+    for lever in (IDLE, MAIN, IDLE, MAIN, IDLE):
+      self.step(lever=lever, frames=10)
+    self.step(frames=100)
+    assert self.cruise == ENABLED and self.CS.cruiseState.enabled
+    self.sent.clear()
+
+
+def test_hard_slowdown_cancels_cruise_and_keeps_steering(monkeypatch):
+  c = Car(monkeypatch)
+  c.double_pull()
+  CS = c.step(accel=-2.5, frames=70)
+  assert c.sent[-1] == CANCEL and c.cruise == STANDBY
+  assert CS.cruiseState.enabled               # our cancel echoed back is not the driver's: steering stays
+  assert CS.preapCruiseDropped and CS.preapBrakeNow
+  sent = len(c.sent)
+  CS = c.step(accel=-2.5, frames=500)
+  assert len(c.sent) == sent and c.cruise == STANDBY  # nothing switches cruise back on
+  assert CS.cruiseState.enabled and CS.preapBrakeNow
+  assert not CS.teslaCCNotArmed               # "cruise is off" must not compete with it
+  c.brake = True
+  CS = c.step(accel=-2.5, frames=5)
+  assert not CS.preapBrakeNow and not CS.preapCruiseDropped and CS.cruiseState.enabled
+  c.brake = False
+  assert c.step(frames=5).teslaCCNotArmed     # now say how to resume
+  c.double_pull()
+  assert not c.CS.preapCruiseDropped
+
+
+def test_no_step_after_the_cancel(monkeypatch):
+  c = Car(monkeypatch)
+  c.double_pull()
+  c.step(accel=-1.6, frames=300)
+  assert DOWN in c.sent[:-1] or c.sent == [CANCEL]
+  assert c.sent.count(CANCEL) == 1 and c.sent[-1] == CANCEL
+
+
+def test_planner_can_ask_for_more_than_regen(monkeypatch):
+  c = Car(monkeypatch)
+  assert CarInterface.get_pid_accel_limits(c.CI.CP, 20.0, 30.0)[0] == -3.5
+  monkeypatch.setattr(NAPConf, "use_pedal", property(lambda self: True))
+  CP = CarInterface.get_params("TESLA_MODEL_S_PREAP", gen_empty_fingerprint(), [], False, False, False)
+  assert CarInterface.get_pid_accel_limits(CP, 20.0, 30.0)[0] == -1.5  # the pedal really sends it

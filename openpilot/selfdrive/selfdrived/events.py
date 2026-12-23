@@ -1096,8 +1096,18 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       Priority.HIGHEST, VisualAlert.fcw, AudibleAlert.warningSoft, .5, creation_delay=0.5),
   },
 
+  # Following cancelled stock cruise to get full regen. preapBrakeNow has
+  # priority over this and gets loud when regen is not enough.
+  EventName.preapRegenOnly: {
+    ET.WARNING: Alert(
+      "Cruise Is Off, Regen Only",
+      "Brake to stop, or pull the stalk twice to resume",
+      AlertStatus.userPrompt, AlertSize.mid,
+      Priority.MID, VisualAlert.brakePressed, AudibleAlert.prompt, .2),
+  },
+
   EventName.teslaCCNotArmed: {
-    ET.PERMANENT: NormalPermanentAlert("Cruise Is Off, No Speed Control", "Set a speed with the stalk"),
+    ET.PERMANENT: NormalPermanentAlert("Cruise Is Off, No Speed Control", "Pull the stalk twice to resume"),
   },
 
   EventName.userBookmark: {

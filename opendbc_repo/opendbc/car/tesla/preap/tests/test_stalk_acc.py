@@ -188,3 +188,85 @@ def test_brake_now_stops_once_slowdown_is_delivered():
   assert all([_brake(acc, i, a_ego=0.0) for i in range(45, 150)][10:])      # nothing delivered: stays on
   assert all(_brake(acc, i, a_ego=-0.4) for i in range(150, 250))    # not enough yet: stays on
   assert not [_brake(acc, i, a_ego=-0.8) for i in range(250, 300)][-1]  # delivered: off
+
+
+def hard(acc, frames, *, accel=-2.0, a_ego=0.0, v_ego=60.0, set_speed=60.0, cruise="ENABLED", start=1000, units="MPH", **kw):
+  """Steady inputs. Returns the frames that asked for a cancel and those that sent a step."""
+  kw = {"gas_pressed": False, "brake_pressed": False, **kw}
+  cancels, steps = [], []
+  for i in range(start, start + frames):
+    btn = acc.update(frame=i, active=True, accel=accel, v_ego_units=v_ego, set_speed_units=set_speed, max_speed_units=70.0,
+                     speed_units=units, di_cruise_state=cruise, a_ego=a_ego, **kw)
+    if acc.cancel_request:
+      cancels.append(i)
+      assert btn is None
+    if btn is not None:
+      steps.append(i)
+  return cancels, steps
+
+
+def test_hard_slowdown_cancels_cruise_once_and_stops_stepping():
+  acc = StalkACC()
+  cancels, _ = hard(acc, 60)
+  assert cancels == [1029] and acc.regen_drop  # 0.3 s of it
+  # cruise is off: no step may follow, it could switch cruise back on
+  assert hard(acc, 1000, cruise="STANDBY", start=1060, a_ego=-1.5) == ([], [])
+  assert acc.regen_drop
+
+
+def test_spikes_and_ordinary_slowing_keep_cruise():
+  acc = StalkACC()
+  for k in range(20):  # one bad planner frame (50 ms) every half second
+    assert hard(acc, 5, accel=-3.5, start=1000 + 50 * k)[0] == []
+    assert hard(acc, 45, accel=-0.2, a_ego=-0.2, start=1005 + 50 * k)[0] == []
+  assert hard(StalkACC(), 60, accel=-1.4)[0] == []                 # a car cutting in at the same speed
+  assert hard(StalkACC(), 60, accel=-1.5, a_ego=-1.3)[0] == []     # steps already deliver it
+
+
+def test_slowing_at_the_cruise_minimum_cancels():
+  # Rolling up to a light: cruise holds 18 mph and cannot be set lower.
+  acc = StalkACC()
+  assert hard(acc, 60, accel=-0.7, v_ego=18.5, set_speed=18.0)[0] == [1049]
+  assert hard(StalkACC(), 300, accel=-0.3, v_ego=18.5, set_speed=18.0)[0] == []  # following slow traffic
+  assert hard(StalkACC(), 60, accel=-0.7, v_ego=29.5, set_speed=29.0, units="KPH")[0] == [1049]
+
+
+def test_brake_now_survives_our_own_cancel():
+  acc = StalkACC()
+  hard(acc, 60)
+  assert acc.brake_now
+  for i in range(300):  # regen is not enough: no gap in the warning
+    hard(acc, 1, cruise="STANDBY", accel=-3.0, a_ego=-1.5, start=1060 + i)
+    assert acc.brake_now
+  hard(acc, 40, cruise="STANDBY", accel=-1.4, a_ego=-1.5, start=1400)  # now it is
+  assert not acc.brake_now and acc.regen_drop
+  hard(acc, 1, cruise="STANDBY", accel=-1.4, a_ego=-1.5, v_ego=19.0, start=1500)  # regen fades here
+  assert acc.brake_now
+
+
+def test_driver_takes_over_from_a_hard_slowdown():
+  for foot in ("gas_pressed", "brake_pressed"):
+    for cruise in ("ENABLED", "STANDBY"):  # before and after cruise reacts to the cancel
+      acc = StalkACC()
+      hard(acc, 60)
+      assert hard(acc, 200, cruise=cruise, start=1060, **{foot: True}) == ([], [])
+      assert not acc.brake_now and not acc.regen_drop
+
+
+def test_driver_switching_cruise_back_on_is_respected():
+  acc = StalkACC()
+  hard(acc, 60)
+  hard(acc, 100, cruise="STANDBY", start=1060, a_ego=-1.5)
+  cancels, steps = hard(acc, 100, accel=0.5, start=1160, set_speed=50.0, v_ego=50.0)
+  assert cancels == [] and steps and not acc.regen_drop
+
+
+def test_ignored_cancel_is_repeated_slowly():
+  # The panda takes one of our cancels per second as our own echo. Any faster
+  # and an echo would count as the driver's cancel and drop steering.
+  acc = StalkACC()
+  cancels, steps = hard(acc, 3000)
+  assert len(cancels) == 5 and min(b - a for a, b in zip(cancels, cancels[1:], strict=False)) > 110
+  assert not [s for s in steps if s > cancels[0]]
+  assert acc.brake_now
+  assert hard(StalkACC(), 200, cancel_allowed=False)[0] == []  # another cancel just went out

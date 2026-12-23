@@ -107,3 +107,38 @@ def test_brake_now_turns_loud_one_second_into_missing_deceleration():
   # the event itself starts after 0.5 s of missing deceleration (stalk_acc.py)
   assert started is not None and abs(started - 0.5) < 0.05
   assert best.alert_type == "preapBrakeNow/permanent"
+
+
+def _alerts(frames):
+  """Alert shown each frame for (brake_now, cruise_dropped, not_armed) CarState flags."""
+  from openpilot.selfdrive.selfdrived.alertmanager import AlertManager
+  from openpilot.selfdrive.selfdrived.events import ET, Events
+  ce, events, am, shown = CarSpecificEvents(_make_cp(pcm_cruise=False, op_long=True)), Events(), AlertManager(), []
+  with patch(NAP_USE_PEDAL_PATH, new_callable=PropertyMock, return_value=False):
+    for i, (brake_now, dropped, not_armed) in enumerate(frames):
+      cs = _make_cs()
+      cs.preapBrakeNow, cs.preapCruiseDropped, cs.teslaCCNotArmed = brake_now, dropped, not_armed
+      events.clear()
+      events.add_from_msg(ce.update(cs, _make_cs(), car.CarControl.new_message()).to_msg())
+      am.add_many(i, events.create_alerts([ET.PERMANENT, ET.WARNING]))
+      am.process_alerts(i, set())
+      shown.append(am.current_alert)
+  return shown
+
+
+def test_alarm_escalates_and_our_own_cruise_cancel_does_not_interrupt_it():
+  # quiet beep, loudest sound 0.5 s later, cruise cancelled in between or after
+  for drop_at in (10, 80):
+    shown = _alerts([(True, i >= drop_at, False) for i in range(300)])
+    types = [a.alert_type for a in shown]
+    assert types[0] == "preapBrakeNow/warning"
+    loud = types.index("preapBrakeNow/permanent")
+    assert 48 <= loud <= 52
+    assert set(types[:loud]) == {"preapBrakeNow/warning"} and set(types[loud:]) == {"preapBrakeNow/permanent"}
+
+
+def test_cruise_dropped_alert_says_how_to_resume():
+  shown = _alerts([(False, True, False)] * 10)[-1]
+  assert shown.alert_type == "preapRegenOnly/warning"
+  assert "Brake to stop" in shown.alert_text_2 and "twice" in shown.alert_text_2
+  assert "twice" in _alerts([(False, False, True)] * 10)[-1].alert_text_2

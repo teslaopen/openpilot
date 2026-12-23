@@ -113,6 +113,8 @@ class CarEvents:
             events.add(EventName.teslaCCNotArmed)
           if getattr(CS, 'preapBrakeNow', False):
             events.add(EventName.preapBrakeNow)
+          if getattr(CS, 'preapCruiseDropped', False):
+            events.add(EventName.preapRegenOnly)
 
     return events
 

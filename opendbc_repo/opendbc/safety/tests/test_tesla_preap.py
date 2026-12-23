@@ -155,6 +155,24 @@ class TestTeslaPreapSafety(common.SafetyTestBase):
     self._rx(stalk_msg(1, 10))
     self.assertFalse(self.safety.get_controls_allowed())
 
+  def test_repeated_hard_slowdown_cancel_keeps_steering(self):
+    # stalk_acc.py repeats an ignored cancel no faster than every 1.1 s, so
+    # each echo still counts as our own and steering is not dropped
+    self._engage(t=1_000_000)
+    for i in range(5):
+      t = 1_300_000 + i * 1_100_000
+      self.safety.set_timer(t)
+      self._rx(gear_msg(4))
+      self.assertTrue(self._tx(msg(0x45, 0, [1] + [0] * 7)))
+      self.safety.set_timer(t + 100_000)
+      self._rx(stalk_msg(1, 9 - i))
+      self._rx(stalk_msg(0, 14 - i))
+      self.assertTrue(self.safety.get_controls_allowed())
+    # the driver's own cancel in between still works
+    self.safety.set_timer(t + 500_000)
+    self._rx(stalk_msg(1, 3))
+    self.assertFalse(self.safety.get_controls_allowed())
+
   def test_held_stalk_does_not_extend_echo_window(self):
     self.safety.set_timer(1_000_000)
     self._rx(gear_msg(4))
