@@ -166,7 +166,11 @@ def face_orientation_from_model(orient_model, pos_model, rpy_calib):
 
 
 class DriverMonitoring:
-  def __init__(self, rhd_saved=False, settings=None, always_on=False):
+  def __init__(self, rhd_saved=False, settings=None, always_on=False, enabled=True):
+    # Testing-branch off switch. Default on. When off, face detection and
+    # calibration still run (so turning back on is instant), but no alerts,
+    # no disengagement, no lockout and no forced deceleration are produced.
+    self.enabled = enabled
     # init policy settings
     self.settings = settings if settings is not None else DRIVER_MONITOR_SETTINGS()
     self.always_on_sleep_filter = AlwaysOnSleepFilter(self.settings)
@@ -367,6 +371,13 @@ class DriverMonitoring:
       self.always_on_sleep_filter.reset()
 
   def _update_events(self, driver_engaged, op_engaged, lowspeed, wrong_gear):
+    if not self.enabled:
+      # Off for testing: stay at full awareness, never alert or lock out.
+      self._reset_awareness()
+      self.alert_level = AlertLevel.none
+      self.driver_interacting = driver_engaged
+      self.always_on_sleep_filter.warning = False
+      return
     self.always_on_sleep_filter.update_warning(self.active_policy == MonitoringPolicy.vision)
     self.sleep_alert_1_cnt_cooldown = max(self.sleep_alert_1_cnt_cooldown - 1, 0)
     alert_level_prev = self.alert_level
@@ -452,18 +463,18 @@ class DriverMonitoring:
     dat = messaging.new_message('driverMonitoringState', valid=valid)
     dm = dat.driverMonitoringState
 
-    dm.lockout = self.lockout_active
+    dm.lockout = self.enabled and self.lockout_active
     dm.lockoutCount = self.lockout_count
-    dm.lockoutUntilRestart = self.sleep_alert_1_cnt >= self.settings._EXCESSIVE_SLEEP_ALERT_LOCKOUT_COUNT
+    dm.lockoutUntilRestart = self.enabled and self.sleep_alert_1_cnt >= self.settings._EXCESSIVE_SLEEP_ALERT_LOCKOUT_COUNT
     if self.lockout_active and not dm.lockoutUntilRestart:
       dm.lockoutMinutesRemaining = max(1, round((self.lockout_duration - self.lockout_time_elapsed) * DT_DMON / 60.))
     dm.alert3Count = self.alert_3_cnt
     dm.sleepAlert1Count = self.sleep_alert_1_cnt
     dm.noResponseCount = self.no_response_cnt
-    dm.noResponseForceDecel = self.alert_level == AlertLevel.three and self.cnt_since_alert_3 >= self.no_response_timeout
+    dm.noResponseForceDecel = self.enabled and self.alert_level == AlertLevel.three and self.cnt_since_alert_3 >= self.no_response_timeout
     dm.alwaysOn = self.always_on
-    dm.alwaysOnLockout = self.always_on and self.awareness <= self.threshold_alert_2
-    dm.alertLevel = self.alert_level
+    dm.alwaysOnLockout = self.enabled and self.always_on and self.awareness <= self.threshold_alert_2
+    dm.alertLevel = self.alert_level if self.enabled else AlertLevel.none
     dm.activePolicy = self.active_policy
     dm.isRHD = self.wheel_on_right
     dm.rhdCalibration.calibratedPercent = to_percent(self.wheelpos_offsetter.filtered_stat.n / self.settings._WHEELPOS_FILTER_MIN_COUNT)
@@ -486,8 +497,8 @@ class DriverMonitoring:
     dm.visionPolicyState.pose.yawCalib.offset = self.pose.yaw_offsetter.filtered_stat.M
     dm.visionPolicyState.pose.uncertainty = self.model_std_max
     dm.visionPolicyState.wheeltouchFallbackPercent = to_percent(self.hi_stds / self.settings._HI_STD_FALLBACK_TIME)
-    dm.visionPolicyState.uncertainOffroadAlertPercent = to_percent(self.dcam_uncertain_cnt / self.settings._DCAM_UNCERTAIN_ALERT_COUNT)
-    dm.visionPolicyState.alwaysOnSleep.warning = self.always_on_sleep_filter.warning
+    dm.visionPolicyState.uncertainOffroadAlertPercent = to_percent(self.dcam_uncertain_cnt / self.settings._DCAM_UNCERTAIN_ALERT_COUNT) if self.enabled else 0
+    dm.visionPolicyState.alwaysOnSleep.warning = self.enabled and self.always_on_sleep_filter.warning
     dm.visionPolicyState.alwaysOnSleep.validCount = self.always_on_sleep_filter.frames
     dm.visionPolicyState.alwaysOnSleep.cooldownCount = self.always_on_sleep_filter.warning_cooldown
 

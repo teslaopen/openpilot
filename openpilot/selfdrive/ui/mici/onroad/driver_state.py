@@ -117,8 +117,15 @@ class DriverStateRenderer(Widget):
     rl.draw_texture_ex(self._dm_person, person_pos, 0.0, 1.0, rl.Color(person_color.r, person_color.g, person_color.b, int(person_alpha)))
     rl.draw_texture_ex(self._dm_person_highlight, person_pos, 0.0, 1.0, rl.Color(255, 255, 255, int(person_alpha * warning)))
 
+    # Driver monitoring off for testing: red slash, no cone.
+    if not ui_state.driver_monitoring_enabled:
+      pad = self._rect.width * 0.18
+      rl.draw_line_ex(rl.Vector2(self._rect.x + pad, self._rect.y + self._rect.height - pad),
+                      rl.Vector2(self._rect.x + self._rect.width - pad, self._rect.y + pad),
+                      max(3.0, self._rect.width * 0.07), rl.Color(255, 60, 60, 255))
+
     green_amount = self._color_fade_filter.update(0.0 if self._awareness_unfull or self._warning else 1.0)
-    if self.effective_active and self._dimmed < 1:
+    if ui_state.driver_monitoring_enabled and self.effective_active and self._dimmed < 1:
       source_rect = rl.Rectangle(0, 0, self._dm_cone.width, self._dm_cone.height)
       dest_rect = rl.Rectangle(
         self._rect.x + self._rect.width / 2,

@@ -4,7 +4,8 @@ from openpilot.cereal import log
 from dataclasses import dataclass
 from openpilot.selfdrive.ui import UI_BORDER_SIZE
 from openpilot.selfdrive.ui.ui_state import ui_state
-from openpilot.system.ui.lib.application import gui_app
+from openpilot.system.ui.lib.application import gui_app, FontWeight
+from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 
 AlertSize = log.SelfdriveState.AlertSize
@@ -99,6 +100,19 @@ class DriverStateRenderer(Widget):
     # Set arc color based on engaged state
     self.arc_color = self.engaged_color if ui_state.engaged else self.disengaged_color
     self.arc_color.a = int(0.4 * 255 * (1.0 - self.dm_fade_state))  # Fade out when inactive
+
+    # Driver monitoring off for testing: plain persistent reminder.
+    if not ui_state.driver_monitoring_enabled:
+      r = BTN_SIZE // 2 - 18
+      rl.draw_line_ex(rl.Vector2(self.position_x - r, self.position_y + r),
+                      rl.Vector2(self.position_x + r, self.position_y - r),
+                      14, rl.Color(255, 60, 60, 255))
+      font = gui_app.font(FontWeight.BOLD)
+      label = "monitor off"
+      text_w = measure_text_cached(font, label, 44).x
+      rl.draw_text_ex(font, label,
+                      rl.Vector2(self.position_x - text_w / 2, self.position_y + BTN_SIZE // 2 + 8),
+                      44, 0, rl.Color(255, 60, 60, 255))
 
     # Draw arcs
     if self.h_arc_data:

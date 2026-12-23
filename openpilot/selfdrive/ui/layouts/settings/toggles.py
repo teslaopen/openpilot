@@ -6,6 +6,14 @@ from openpilot.system.ui.widgets.scroller_tici import Scroller
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.layouts.settings.initial_cruise_speed import InitialCruiseSpeedControl
+from openpilot.system.ui.widgets import DialogResult
+from openpilot.system.ui.widgets.confirm_dialog import ConfirmDialog
+from openpilot.system.ui.lib.application import gui_app
+from openpilot.selfdrive.monitoring.toggle import (
+  PARAM_DRIVER_MONITORING_ENABLED, SETTING_DESCRIPTION, SETTING_DESCRIPTION_OFF,
+  driver_monitoring_enabled,
+  WARNING_TEXT, WARNING_TITLE,
+)
 
 PERSONALITY_TO_INT = log.LongitudinalPersonality.schema.enumerants
 
@@ -26,6 +34,7 @@ DESCRIPTIONS = {
     "without a turn signal activated while driving over 31 mph (50 km/h)."
   ),
   "AlwaysOnDM": tr_noop("Enable driver monitoring even when openpilot is not engaged."),
+  PARAM_DRIVER_MONITORING_ENABLED: tr_noop(SETTING_DESCRIPTION),
   'RecordFront': tr_noop("Upload data from the cabin camera and help improve the driver monitoring algorithm."),
   "IsMetric": tr_noop("Display speed in km/h instead of mph."),
   "RecordAudio": tr_noop("Record and store microphone audio while driving. The audio will be included in the dashcam video in comma connect."),
@@ -55,6 +64,12 @@ class TogglesLayout(Widget):
         lambda: tr("Enable Lane Departure Warnings"),
         DESCRIPTIONS["IsLdwEnabled"],
         "warning.png",
+        False,
+      ),
+      PARAM_DRIVER_MONITORING_ENABLED: (
+        lambda: tr("Driver Monitoring (testing off switch)"),
+        DESCRIPTIONS[PARAM_DRIVER_MONITORING_ENABLED],
+        "monitoring.png",
         False,
       ),
       "AlwaysOnDM": (
@@ -162,6 +177,11 @@ class TogglesLayout(Widget):
     # refresh toggles from params to mirror external changes
     for param in self._toggle_defs:
       self._toggles[param].action_item.set_state(self._params.get_bool(param))
+    # Plain indicator while it is off.
+    dm_on = driver_monitoring_enabled(self._params)
+    self._toggles[PARAM_DRIVER_MONITORING_ENABLED].action_item.set_state(dm_on)
+    self._toggles[PARAM_DRIVER_MONITORING_ENABLED].set_description(
+      lambda on=dm_on: tr(SETTING_DESCRIPTION if on else SETTING_DESCRIPTION_OFF))
 
     # these toggles need restart, block while engaged
     for toggle_def in self._toggle_defs:
@@ -172,6 +192,22 @@ class TogglesLayout(Widget):
     self._scroller.render(rect)
 
   def _toggle_callback(self, state: bool, param: str):
+    if param == PARAM_DRIVER_MONITORING_ENABLED and not state:
+      # Turning monitoring off needs the warning acknowledged first.
+      # Put the switch back to on until the driver confirms.
+      self._toggles[param].action_item.set_state(True)
+
+      def confirm_callback(result: int):
+        if result == DialogResult.CONFIRM:
+          self._params.put_bool(PARAM_DRIVER_MONITORING_ENABLED, False, block=True)
+        self._update_toggles()
+
+      content = f"<h1>{WARNING_TITLE}</h1><br>" + "".join(
+        f"<p>{paragraph}</p><br>" for paragraph in WARNING_TEXT.split("\n\n"))
+      dlg = ConfirmDialog(content, tr("Turn it off"), cancel_text=tr("Keep it on"),
+                          rich=True, callback=confirm_callback)
+      gui_app.push_widget(dlg)
+      return
     self._params.put_bool(param, state, block=True)
     if param == "IsMetric":
       self._update_toggles()

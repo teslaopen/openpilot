@@ -39,6 +39,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"DoUninstall", {CLEAR_ON_MANAGER_START, BOOL}},
     {"DriverTooDistracted", {CLEAR_ON_MANAGER_START | CLEAR_ON_IGNITION_ON, BOOL}},
     {"DriverLockoutCount", {CLEAR_ON_MANAGER_START | CLEAR_ON_IGNITION_ON, INT, "0"}},
+    {"DriverMonitoringEnabled", {PERSISTENT, BOOL, "1"}},  // testing branches: off switch, default on, warning in settings
     {"AlphaLongitudinalEnabled", {PERSISTENT | DEVELOPMENT_ONLY, BOOL}},
     {"ExperimentalMode", {CLEAR_ON_MANAGER_START, BOOL}},
     {"ExperimentalModeConfirmed", {PERSISTENT, BOOL}},

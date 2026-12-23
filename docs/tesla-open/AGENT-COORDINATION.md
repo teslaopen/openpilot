@@ -530,3 +530,40 @@ the device photos below).
 - Next: reinstall preapone, confirm manager stays up, test Reboot
   button, parked checks, set-40-while-going-35 readback proof.
   Following never brakes; brake pedal alone may not stop steering.
+
+## 2026-12-22 evening: driver monitoring off switch (preapone)
+
+- Evan directed: engineers want an off switch for driver monitoring on
+  the testing branches, able to be turned off, with a warning. He
+  approved processing the repository and said "Yes, preapone push".
+- Setting: `DriverMonitoringEnabled`, persistent, default on. The
+  boolean reader returns false for unset settings, so every reader
+  uses `driver_monitoring_enabled()` in
+  `openpilot/selfdrive/monitoring/toggle.py`, which defaults to on;
+  the manager also writes declared defaults at startup. Never read
+  this setting with the plain boolean reader.
+- Off means: face detection and calibration still run, but no
+  distraction alerts, no disengagement for looking away, no lockout,
+  no always-on sleep warning, no forced deceleration. Steering and
+  speed help unchanged. The monitoring process re-reads the setting
+  live (every 40 frames), so no reboot is needed either way.
+- Settings, mirrored both screens: large screen Settings > Driving
+  toggles, "Driver Monitoring (testing off switch)", warning dialog
+  with "Turn it off" / "Keep it on" before it turns off; small screen
+  Driving settings, "driver monitoring (testing off switch)", warning
+  cards first, then slide to confirm. Turning back on is one tap, no
+  warning. While off, settings say so plainly and the driving screen
+  shows a red slash over the driver face (large screen also reads
+  "monitor off").
+- Warning wording lives in `toggle.py` (WARNING_TEXT / WARNING_LINES);
+  keep both screens using that one source.
+- Tests: new `test_driver_monitoring_off_switch` in
+  `test_monitoring.py` (default on, off suppresses alerts/lockout/
+  forced deceleration for a fully distracted driver, back on restores
+  red alert). Host environment here lacks the message library, so the
+  full test file could not run; syntax compile clean and a stubbed
+  gate test passed. Not device-tested yet: verify on comma 4 and
+  comma 3X that the warning shows, off suppresses alerts, the red
+  slash shows, and turning back on restores warnings.
+- Mirrors were already diverged before this change (preap-1.0 and
+  therotherman preapone/preap-1.0 behind preapone); not force-pushed.

@@ -2,12 +2,54 @@ from openpilot.cereal import log
 
 from openpilot.system.ui.widgets.scroller import NavScroller
 from openpilot.selfdrive.ui.mici.widgets.button import BigParamControl, BigMultiParamToggle
+from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, SettingDescriptionDialog
+from openpilot.selfdrive.monitoring.toggle import (
+  PARAM_DRIVER_MONITORING_ENABLED, WARNING_LINES, WARNING_TITLE,
+  driver_monitoring_enabled,
+)
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.ui.layouts.settings.common import restart_needed_callback
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.mici.layouts.settings.initial_cruise_speed import InitialCruiseSpeedButton
 
 PERSONALITY_TO_INT = log.LongitudinalPersonality.schema.enumerants
+
+
+class DriverMonitoringControl(BigParamControl):
+  """Driver monitoring switch. On is normal. Turning it off takes two
+  deliberate steps: read the warning cards, then slide to confirm.
+  Turning it back on is one tap, no warning."""
+
+  def __init__(self):
+    super().__init__("driver monitoring\n(testing off switch)", PARAM_DRIVER_MONITORING_ENABLED,
+                     description="On is normal. Off is testing only\nand asks for confirmation first.")
+    self._warning_seen = False
+    self.set_checked(driver_monitoring_enabled(self.params))
+
+  def _handle_mouse_release(self, mouse_pos):
+    if not self._checked:
+      # Turning back on: easy, no warning.
+      self._warning_seen = False
+      super()._handle_mouse_release(mouse_pos)
+      return
+    # Turning off: do not flip the switch or write the setting yet.
+    if not self._warning_seen:
+      self._warning_seen = True
+      gui_app.push_widget(SettingDescriptionDialog(WARNING_TITLE, "\n".join(WARNING_LINES)))
+      return
+
+    def confirm():
+      self._warning_seen = False
+      self.set_checked(False)
+      self.params.put_bool(PARAM_DRIVER_MONITORING_ENABLED, False, block=True)
+
+    icon = gui_app.texture("icons_mici/buttons/button_circle_red.png", 180, 180)
+    gui_app.push_widget(BigConfirmationDialog("slide to turn\ndriver monitor off", icon, confirm, red=True))
+
+  def refresh(self):
+    # Do not clear _warning_seen here: returning from the warning cards
+    # refreshes the panel, and the next tap must reach slide-to-confirm.
+    self.set_checked(driver_monitoring_enabled(self.params))
 
 
 class DrivingLayoutMici(NavScroller):
@@ -24,6 +66,7 @@ class DrivingLayoutMici(NavScroller):
     ldw_toggle = BigParamControl("lane departure warnings", "IsLdwEnabled",
                                  description="Warn when you drift across a detected lane line.\n" +
                                              "Only above 31 mph (50 km/h), with no turn signal.")
+    dm_toggle = DriverMonitoringControl()
     always_on_dm_toggle = BigParamControl("always-on driver monitor", "AlwaysOnDM", description="Monitor the driver even when openpilot is not engaged.")
     enable_openpilot = BigParamControl("enable openpilot", "OpenpilotEnabledToggle", toggle_callback=restart_needed_callback,
                                        description="Enable to use openpilot driver assistance.\n" +
@@ -32,6 +75,7 @@ class DrivingLayoutMici(NavScroller):
     self._scroller.add_widgets([
       self._personality_toggle,
       self._initial_cruise_speed,
+      dm_toggle,
       always_on_dm_toggle,
       ldw_toggle,
       enable_openpilot,
@@ -39,6 +83,7 @@ class DrivingLayoutMici(NavScroller):
 
     # Toggle lists
     self._refresh_toggles = (
+      (PARAM_DRIVER_MONITORING_ENABLED, dm_toggle),
       ("IsLdwEnabled", ldw_toggle),
       ("AlwaysOnDM", always_on_dm_toggle),
       ("OpenpilotEnabledToggle", enable_openpilot),
@@ -76,3 +121,5 @@ class DrivingLayoutMici(NavScroller):
     # Refresh toggles from params to mirror external changes
     for key, item in self._refresh_toggles:
       item.set_checked(ui_state.params.get_bool(key))
+      if isinstance(item, DriverMonitoringControl):
+        item.refresh()

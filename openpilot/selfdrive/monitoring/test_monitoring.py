@@ -371,3 +371,30 @@ class TestMonitoring(OpenpilotTestCase):
     with patch.object(AlwaysOnSleepFilter, 'update'):
       normal_levels, _ = self._run_seq([sleep] * 380 + [msg_ATTENTIVE] * 40, always_false, [True] * 419 + [False], always_false)
     assert levels == normal_levels
+
+  # testing-branch off switch: default on; off suppresses alerts, lockout and
+  # forced deceleration even for a fully distracted driver; back on restores them
+  def test_driver_monitoring_off_switch(self):
+    assert DriverMonitoring().enabled
+    dm = DriverMonitoring(enabled=False)
+    alert_lvls = []
+    for idx in range(len(always_distracted)):
+      dm._update_states(always_distracted[idx], [0, 0, 0], 0, True, False)
+      dm._update_events(False, True, False, False)
+      alert_lvls.append(dm.alert_level)
+    assert all(a == 0 for a in alert_lvls)
+    assert dm.awareness == 1.
+    assert not dm.lockout_active
+    msg = dm.get_state_packet().driverMonitoringState
+    assert msg.alertLevel == 0
+    assert not msg.lockout and not msg.lockoutUntilRestart
+    assert not msg.alwaysOnLockout and not msg.noResponseForceDecel
+    assert msg.visionPolicyState.uncertainOffroadAlertPercent == 0
+    assert not msg.visionPolicyState.alwaysOnSleep.warning
+
+    # Turning it back on restores normal alerting.
+    dm.enabled = True
+    for idx in range(int(DISTRACTED_SECONDS_TO_RED / DT_DMON) + 1):
+      dm._update_states(always_distracted[idx], [0, 0, 0], 0, True, False)
+      dm._update_events(False, True, False, False)
+    assert dm.alert_level == 3
