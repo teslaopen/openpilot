@@ -8,6 +8,7 @@ Documentation for contributors working on NotAutopilot. These are NAP-specific �
 - **[architecture.md](architecture.md)** — Pre-AP Model S design overview: standalone safety model, radar emulation, pedal interceptor
 - **[safety-model.md](safety-model.md)** — panda safety invariants for the Pre-AP target
 - **[engagement.md](engagement.md)** — stalk FSM, pedal-vs-no-pedal engagement paths, brake behavior
+- **[speed-tests.md](speed-tests.md)** — open road speed tests and the values they give for smoother speed changes
 - **[local-development.md](local-development.md)** — UV setup, local replay, UI, webcam manager, and focused test workflows
 
 ## Layout

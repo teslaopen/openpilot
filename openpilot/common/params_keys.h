@@ -170,6 +170,8 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPRadarBehindNosecone", {CLEAR_ON_MANAGER_START, BOOL}},
     {"NAPRadarEnabled", {CLEAR_ON_MANAGER_START, BOOL}},
     {"NAPRadarOffset", {CLEAR_ON_MANAGER_START, FLOAT, "0.0"}},
+    {"NAPSpeedTestRequest", {CLEAR_ON_MANAGER_START | CLEAR_ON_ONROAD_TRANSITION | CLEAR_ON_OFFROAD_TRANSITION, STRING}},  // preap/speed_test.py
+    {"NAPSpeedTestResult", {PERSISTENT, JSON}},  // last measured cruise response, shown on the speed test page
     {"NAPScriptRunning", {CLEAR_ON_MANAGER_START, BOOL}},
     {"NAPEpasRiskAccepted", {CLEAR_ON_MANAGER_START, BOOL}},
     {"NAPSetupEpasState", {PERSISTENT, STRING, "unknown"}},

@@ -216,6 +216,7 @@ struct CarState {
   preapDoorOpen @71 :Bool;  # pre-AP: a side door reads open; does not block engagement
   preapHoodOpened @72 :Bool;  # pre-AP: hood went from closed to open while moving
   preapDoorOpened @73 :Bool;  # pre-AP: a side door went from closed to open while moving
+  preapSpeedTest @74 :PreapSpeedTest;  # pre-AP stalk following: open road speed test (preap/speed_test.py)
 
   # cruise state
   cruiseState @10 :CruiseState;
@@ -259,6 +260,45 @@ struct CarState {
 
     deprecated :group {
       speedOffset @3 :Float32;
+    }
+  }
+
+  struct PreapSpeedTest {
+    state @0 :State;
+    test @1 :UInt8;       # which test, 0 = none yet
+    reason @2 :Reason;    # why it is waiting, or why it ended
+    series @3 :Bool;      # the next test gets ready after this one
+    step @4 :UInt16;      # speed steps sent in this run
+    startSet @5 :Float32; # set speed at the start, cluster units
+
+    enum State {
+      off @0;
+      waiting @1;   # armed, conditions not right yet
+      ready @2;     # a stalk tap up starts it
+      starting @3;
+      running @4;
+      done @5;
+      ended @6;     # ended early, see reason
+    }
+
+    enum Reason {
+      none @0;
+      brake @1;
+      gas @2;
+      stalk @3;
+      steering @4;
+      turnSignal @5;
+      notEngaged @6;
+      stopped @7;     # stop button on the page
+      cruiseOff @8;
+      carAhead @9;
+      slowing @10;    # following wants to slow for something
+      notSteady @11;
+      tooSlow @12;
+      tooFast @13;
+      noResponse @14; # the set speed did not follow a step
+      noSpeed @15;
+      timeout @16;
     }
   }
 

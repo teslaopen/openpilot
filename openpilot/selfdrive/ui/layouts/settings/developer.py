@@ -1,4 +1,5 @@
 from openpilot.common.params import Params
+from openpilot.selfdrive.ui.layouts.settings.speed_tests import SpeedTestsPage
 from openpilot.selfdrive.ui.widgets.ssh_key import ssh_key_item
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.widgets import Widget
@@ -125,7 +126,15 @@ class DeveloperLayout(Widget):
       callback=self._on_update_history,
     )
 
+    self._speed_tests_btn = button_item(
+      lambda: tr("Speed tests and tuning"),
+      lambda: tr("OPEN"),
+      description=lambda: tr("Exact speed, short test drives that measure how cruise answers, and the values that make speed changes smooth."),
+      callback=lambda: gui_app.push_widget(SpeedTestsPage()),
+    )
+
     self._scroller = Scroller([
+      self._speed_tests_btn,
       self._adb_toggle,
       self._ssh_toggle,
       self._ssh_keys,

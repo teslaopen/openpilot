@@ -149,6 +149,10 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     preapDoorOpened @121;
     preapReverse @122;
     preapGearUnknown @123;
+    preapSpeedTestReady @124;
+    preapSpeedTestRunning @125;
+    preapSpeedTestDone @126;
+    preapSpeedTestEnded @127;
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;

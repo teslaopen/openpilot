@@ -197,6 +197,16 @@ class NAPConf:
     return clamp_follow_max_speed(self._get_param_float(NAPParamKeys.FOLLOW_MAX_SPEED, 'follow_max_speed', FOLLOW_MAX_SPEED_DEFAULT))
 
   @property
+  def speed_test_request(self):
+    """What the speed test page asked for last, or None (speed_test.py)."""
+    if _PARAMS_AVAILABLE:
+      try:
+        return _params.get(NAPParamKeys.SPEED_TEST_REQUEST)
+      except Exception as exc:
+        self._params_unavailable(NAPParamKeys.SPEED_TEST_REQUEST, exc)
+    return None
+
+  @property
   def radar_enabled(self):
     return self._get_param_bool(NAPParamKeys.RADAR_ENABLED, 'radar_enabled')
 

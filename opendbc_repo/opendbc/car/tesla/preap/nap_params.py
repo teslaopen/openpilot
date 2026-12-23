@@ -65,6 +65,10 @@ class NAPParamKeys:
   IBOOSTER_ENABLED = "NAPiBoosterEnabled"
   BRAKE_FACTOR = "NAPBrakeFactor"
 
+  # Speed tests (speed_test.py)
+  SPEED_TEST_REQUEST = "NAPSpeedTestRequest"
+  SPEED_TEST_RESULT = "NAPSpeedTestResult"
+
   # Advanced
   FORCE_PRE_AP = "NAPForcePreAP"
 

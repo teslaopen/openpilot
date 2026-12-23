@@ -13,6 +13,15 @@ GearShifter = structs.CarState.GearShifter
 EventName = log.OnroadEvent.EventName
 NetworkLocation = structs.CarParams.NetworkLocation
 
+# CarState.preapSpeedTest.state -> event. "waiting" shows on the page only.
+SPEED_TEST_EVENTS = {
+  "ready": EventName.preapSpeedTestReady,
+  "starting": EventName.preapSpeedTestRunning,
+  "running": EventName.preapSpeedTestRunning,
+  "done": EventName.preapSpeedTestDone,
+  "ended": EventName.preapSpeedTestEnded,
+}
+
 
 class CarEvents:
   def __init__(self, CP: structs.CarParams):
@@ -125,6 +134,9 @@ class CarEvents:
             events.add(EventName.preapBrakeNow)
           if getattr(CS, 'preapCruiseDropped', False):
             events.add(EventName.preapRegenOnly)
+          speed_test = SPEED_TEST_EVENTS.get(str(CS.preapSpeedTest.state))
+          if speed_test is not None:
+            events.add(speed_test)
 
     return events
 

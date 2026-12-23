@@ -377,6 +377,33 @@ def longitudinal_maneuver_alert(CP: car.CarParams, CS: car.CarState, sm: messagi
                Priority.LOW, VisualAlert.none, audible_alert, 0.2)
 
 
+def speed_test_ready_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  return Alert(f"Speed Test {CS.preapSpeedTest.test} Ready: Tap Stalk Up", "",
+               AlertStatus.normal, AlertSize.small,
+               Priority.LOW, VisualAlert.none, AudibleAlert.preAlert, .2)
+
+
+def speed_test_running_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  to_units = CV.MS_TO_KPH if metric else CV.MS_TO_MPH
+  speeds = f"{CS.vEgo * to_units:.1f}, cruise {CS.cruiseState.speed * to_units:.0f}"
+  return Alert(f"Speed Test {CS.preapSpeedTest.test}: {speeds}", "",
+               AlertStatus.normal, AlertSize.small,
+               Priority.LOWER, VisualAlert.none, AudibleAlert.engage, .2)
+
+
+def speed_test_done_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  return Alert(f"Speed Test {CS.preapSpeedTest.test} Done", "Normal following is back",
+               AlertStatus.normal, AlertSize.mid,
+               Priority.LOW, VisualAlert.none, AudibleAlert.preAlert, .2)
+
+
+def speed_test_ended_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  from opendbc.car.tesla.preap.speed_test import REASON_TEXT
+  return Alert(f"Speed Test {CS.preapSpeedTest.test} Ended", REASON_TEXT.get(str(CS.preapSpeedTest.reason), ""),
+               AlertStatus.normal, AlertSize.mid,
+               Priority.LOW, VisualAlert.none, AudibleAlert.refuse, .2)
+
+
 def personality_changed_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
   personality = str(personality).title()
   return NormalPermanentAlert(f"Driving Personality: {personality}", duration=1.5)
@@ -1154,6 +1181,24 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       "Steering Paused, Gear Unknown",
       AlertStatus.userPrompt, AlertSize.full,
       Priority.MID, VisualAlert.steerRequired, AudibleAlert.warningSoft, .2, creation_delay=0.3),
+  },
+
+  # Open road speed test (preap/speed_test.py). Low priority: any warning about
+  # driving is shown and heard instead. Not the disengage sound, steering stays on.
+  EventName.preapSpeedTestReady: {
+    ET.PERMANENT: speed_test_ready_alert,
+  },
+
+  EventName.preapSpeedTestRunning: {
+    ET.PERMANENT: speed_test_running_alert,
+  },
+
+  EventName.preapSpeedTestDone: {
+    ET.PERMANENT: speed_test_done_alert,
+  },
+
+  EventName.preapSpeedTestEnded: {
+    ET.PERMANENT: speed_test_ended_alert,
   },
 
   EventName.teslaCCNotArmed: {

@@ -5,6 +5,7 @@ from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigToggle, Big
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigDialog, BigInputDialog, BigConfirmationCircleButton
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.ui.layouts.settings.common import restart_needed_callback
+from openpilot.selfdrive.ui.mici.layouts.settings.speed_tests import SpeedTestsLayoutMici
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.widgets.ssh_key import SshKeyFetcher
 
@@ -90,7 +91,12 @@ class DeveloperLayoutMici(NavScroller):
                                               toggle_callback=lambda checked: (gui_app.set_show_touches(checked), gui_app.set_show_fps(checked)),
                                               description="Show touch locations and the UI frame rate.")
 
+    speed_tests_panel = SpeedTestsLayoutMici()
+    speed_tests_btn = BigButton("speed tests\nand tuning", "")
+    speed_tests_btn.set_click_callback(lambda: gui_app.push_widget(speed_tests_panel))
+
     self._scroller.add_widgets([
+      speed_tests_btn,
       self._adb_toggle,
       self._ssh_toggle,
       self._ssh_keys_btn,

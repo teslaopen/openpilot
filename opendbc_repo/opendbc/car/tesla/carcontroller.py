@@ -1,6 +1,7 @@
 import numpy as np
 from opendbc.can import CANPacker
-from opendbc.car import Bus
+from opendbc.car import Bus, ButtonType
+from opendbc.car.carlog import carlog
 from opendbc.car.lateral import apply_steer_angle_limits_vm
 from opendbc.car.interfaces import CarControllerBase
 from opendbc.car.tesla.teslacan import TeslaCAN
@@ -8,7 +9,9 @@ from opendbc.car.tesla.values import CarControllerParams, CANBUS, CAR
 from opendbc.car.vehicle_model import VehicleModel
 from opendbc.car.tesla.preap.carcontroller import PreAPLongController, init_preap_can
 from opendbc.car.tesla.preap.stock_cc_spoofer import StockCCSpoofer
+from opendbc.car.tesla.preap import stalk_acc as _stalk_acc
 from opendbc.car.tesla.preap.stalk_acc import StalkACC
+from opendbc.car.tesla.preap.speed_test import SpeedTest
 from opendbc.car.tesla.preap.gears import steering_paused
 from opendbc.car.tesla.preap.nap_conf import nap_conf as _nap_conf
 from opendbc.car.common.conversions import Conversions as CV
@@ -17,6 +20,8 @@ import time as _time
 
 # Least time between two spoofed stalk cancels (panda: PREAP_SPOOF_ECHO_REARM_US)
 CANCEL_SPACING_MS = 1100
+# The panda takes the 5 mph down detent (tesla_preap.h)
+FIVE_DOWN_AVAILABLE = hasattr(_stalk_acc, "DECEL_5")
 
 
 def get_safety_CP():
@@ -42,6 +47,9 @@ class CarController(CarControllerBase):
       self.preap_long = PreAPLongController()
       self.stock_cc = StockCCSpoofer()
       self.stalk_acc = StalkACC()
+      self.speed_test = SpeedTest(five_down=FIVE_DOWN_AVAILABLE)
+      self._speed_test_request = None
+      self._speed_test_failed = False
       self._last_driver_stalk_ms = -10000
       self.tesla_can = init_preap_can(dbc_names, self.packers)
       # Limiter vehicle model must match the safety VM params
@@ -91,6 +99,38 @@ class CarController(CarControllerBase):
     self.frame += 1
     return new_actuators, can_sends
 
+  def _update_speed_test(self, CC, CS, units, to_units):
+    """Open road speed test, armed from the settings page. Uses following's state of the last frame."""
+    if self._speed_test_failed:
+      return
+    try:
+      self._speed_test_step(CC, CS, units, to_units)
+    except Exception:
+      # Never let a test take steering down with it
+      carlog.exception("speed test failed, off until the next start")
+      self._speed_test_failed = True
+      self.speed_test = SpeedTest()
+    CS.preap_speed_test = self.speed_test.status()
+
+  def _speed_test_step(self, CC, CS, units, to_units):
+    if self.frame % 20 == 0:
+      self._speed_test_request = _nap_conf.speed_test_request
+    pressed = [be.type for be in CS.out.buttonEvents if be.pressed and be.type != ButtonType.unknown]
+    self.speed_test.update(
+      frame=self.frame, request=self._speed_test_request,
+      v=float(CS.out.vEgo) * to_units, set_speed=getattr(CS, "di_cruise_set_units", None),
+      max_speed=float(CS.out.preapDriverMaxSpeed) * to_units, units=units,
+      accel=float(CC.actuators.accel), a_ego=float(CS.out.aEgo),
+      long_active=bool(CC.longActive and CS.cruiseEnabled and CS.enableLongControl and CS.preap_in_drive),
+      cruise_on=getattr(CS, "di_cruise_state", "OFF") == "ENABLED",
+      lead=bool(CC.hudControl.leadVisible),
+      gas=bool(CS.out.gasPressed) or getattr(CS, "di_cruise_state", "OFF") == "OVERRIDE",
+      brake=bool(getattr(CS, "real_brake_pressed", False)),
+      steering_pressed=bool(CS.out.steeringPressed), steering_override=bool(CS.out.steeringDisengage),
+      turn_signal=bool(CS.out.leftBlinker or CS.out.rightBlinker),
+      driver_up=ButtonType.accelCruise in pressed, driver_stalk=len(pressed) > 0,
+      following_busy=self.stalk_acc.brake_now or self.stalk_acc.regen_drop or self.stock_cc.engaging,
+    )
 
   def _update_preap(self, CC, CS):
     actuators = CC.actuators
@@ -125,6 +165,7 @@ class CarController(CarControllerBase):
           self.stalk_acc.note_driver_stalk(self.frame)
       units = getattr(CS, "speed_units", "MPH") or "MPH"
       to_units = CV.MS_TO_MPH if units == "MPH" else CV.MS_TO_KPH
+      self._update_speed_test(CC, CS, units, to_units)
       CS.preap_acc_step_button = self.stalk_acc.update(
         frame=self.frame,
         # enableLongControl is only set by a double pull. A single pull is
@@ -143,7 +184,7 @@ class CarController(CarControllerBase):
         gas_pressed=bool(CS.out.gasPressed),
         brake_pressed=bool(getattr(CS, "real_brake_pressed", False)),
         a_ego=float(getattr(CS.out, "aEgo", 0.0)),
-        hold_steps=self.stock_cc.engaging,
+        hold_steps=self.stock_cc.engaging or self.speed_test.active,
         # Panda treats only one of our cancels per second as our own echo.
         cancel_allowed=int(_time.time() * 1000) - getattr(CS, "preap_cancel_last_spoof_ms", 0) >= CANCEL_SPACING_MS,
       )
@@ -151,6 +192,9 @@ class CarController(CarControllerBase):
         CS.preap_cc_cancel_needed = True
       if self.stalk_acc.resume_request:
         CS.preap_cc_engage_needed = True
+      # Brake Now and a cancel decided this frame come before the test's step
+      if self.speed_test.active and not (self.stalk_acc.brake_now or self.stalk_acc.regen_drop):
+        CS.preap_acc_step_button = self.speed_test.button
     else:
       self.stalk_acc.reset()
 
