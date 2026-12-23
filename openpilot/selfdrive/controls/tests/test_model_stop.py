@@ -91,3 +91,8 @@ class TestModelStop(OpenpilotTestCase):
     stop = ModelStop()
     assert not any(stop.update(20.0, [20.0, 0.0]) for _ in range(9))
     assert stop.accel(-3.0) == -1.4 and stop.accel(0.7) == 0.0
+
+  def test_top_speed_setting_defaults_to_75(self):
+    # a comma that never saved the setting
+    from opendbc.car.tesla.preap.nap_params import NAPParamKeys, DEFAULTS
+    assert self.params.get(NAPParamKeys.FOLLOW_MAX_SPEED, return_default=True) == 75 == DEFAULTS[NAPParamKeys.FOLLOW_MAX_SPEED]

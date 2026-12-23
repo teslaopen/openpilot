@@ -19,7 +19,10 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   RESTORE_EPAS_INSTRUCTIONS,
   acknowledgments_html,
 )
-from opendbc.car.tesla.preap.nap_params import NAPParamKeys, DEFAULTS
+from opendbc.car.tesla.preap.nap_params import (
+  NAPParamKeys, DEFAULTS, FOLLOW_MAX_SPEED_MAX, FOLLOW_MAX_SPEED_MIN, FOLLOW_MAX_SPEED_STEP,
+  clamp_follow_max_speed, follow_max_speed_label,
+)
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.layouts.settings.nap_setup import GuidedSetup, SetupAdapter
 from openpilot.selfdrive.ui.layouts.settings.extra_cameras import ExtraCamerasCheck
@@ -123,6 +126,20 @@ class NAPLayout(Widget):
       "It stops following below about 18 mph. Pressing the brake alone may leave steering on - push the stalk away or steer firmly to turn it off. Restart after changing. A pedal box, if fitted, takes over instead.",
       needs_reboot=True,
     )
+
+    self._max_speed_stepper = StepperAction(
+      value=clamp_follow_max_speed(self._params.get(NAPParamKeys.FOLLOW_MAX_SPEED, return_default=True)),
+      min_value=FOLLOW_MAX_SPEED_MIN, max_value=FOLLOW_MAX_SPEED_MAX, step=FOLLOW_MAX_SPEED_STEP,
+      label_fn=lambda v: follow_max_speed_label(v, ui_state.is_metric),
+      callback=lambda v: self._params.put(NAPParamKeys.FOLLOW_MAX_SPEED, v),
+      center_width=300,
+    )
+    self._all_items.append(stepper_item(
+      "Top speed",
+      "Following never sets cruise above this speed. If cruise is already set higher, it is tapped down to it. "
+      "Your own set speed still applies when it is lower.",
+      self._max_speed_stepper,
+    ))
 
     self._add_driving_feel_section()
 
@@ -245,6 +262,7 @@ class NAPLayout(Widget):
 
   def _refresh_driving_feel(self):
     """Sync Driving feel controls from params, clamped to valid values."""
+    self._max_speed_stepper.set_value(clamp_follow_max_speed(self._params.get(NAPParamKeys.FOLLOW_MAX_SPEED, return_default=True)))
     self._lane_stepper.set_value(clamp_lane_offset_cm(self._params.get(PARAM_LANE_OFFSET_CM, return_default=True)))
     self._gap_stepper.set_value(clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True)))
     self._accel_item.action_item.set_selected_button(

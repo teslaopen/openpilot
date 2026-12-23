@@ -5,7 +5,7 @@ import os
 import tempfile
 
 from opendbc.car.carlog import carlog
-from opendbc.car.tesla.preap.nap_params import NAPParamKeys
+from opendbc.car.tesla.preap.nap_params import NAPParamKeys, FOLLOW_MAX_SPEED_DEFAULT, clamp_follow_max_speed
 
 try:
   from openpilot.common.params import Params
@@ -33,6 +33,7 @@ DEFAULT_CONFIG = {
   'pedal_calib_zero': 0.0,
   'pedal_calib_factor': 1.0,
   'follow_lead_enabled': True,
+  'follow_max_speed': FOLLOW_MAX_SPEED_DEFAULT,
   'radar_enabled': False,
   'radar_behind_nosecone': False,
   'radar_offset': 0.0,
@@ -189,6 +190,11 @@ class NAPConf:
   @follow_lead_enabled.setter
   def follow_lead_enabled(self, value):
     self._put_param_bool(NAPParamKeys.FOLLOW_LEAD_ENABLED, 'follow_lead_enabled', value)
+
+  @property
+  def follow_max_speed(self):
+    """Top speed for following, mph."""
+    return clamp_follow_max_speed(self._get_param_float(NAPParamKeys.FOLLOW_MAX_SPEED, 'follow_max_speed', FOLLOW_MAX_SPEED_DEFAULT))
 
   @property
   def radar_enabled(self):

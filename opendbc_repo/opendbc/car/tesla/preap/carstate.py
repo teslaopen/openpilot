@@ -6,7 +6,7 @@ from opendbc.can import CANParser
 from opendbc.car import Bus, structs
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.tesla.values import DBC, CANBUS, GEAR_MAP, STEER_THRESHOLD
-from opendbc.car.tesla.preap.nap_params import NAPParamKeys
+from opendbc.car.tesla.preap.nap_params import NAPParamKeys, follow_max_speed_units
 from opendbc.car.tesla.preap.nap_conf import nap_conf, PEDAL_DI_PRESSED
 
 try:
@@ -226,6 +226,10 @@ def update_preap(cs, can_parsers):
   ret.pedalLongActive = cs.enableLongControl and nap_conf.use_pedal
   driver_max_units = getattr(cs.engagement, "driver_max_units", None)
   if driver_max_units:
+    # Top speed setting: a cap on what following may ask for. The driver's own
+    # maximum stays as it was, so raising the setting later brings it back.
+    if stock_cruise_engaged and nap_conf.follow_lead_enabled:
+      driver_max_units = min(driver_max_units, follow_max_speed_units(nap_conf.follow_max_speed, cs.speed_units))
     ret.preapDriverMaxSpeed = driver_max_units * (CV.MPH_TO_MS if cs.speed_units == "MPH" else CV.KPH_TO_MS)
   ret.preapBrakeNow = bool(getattr(cs, "preap_brake_now", False))
 

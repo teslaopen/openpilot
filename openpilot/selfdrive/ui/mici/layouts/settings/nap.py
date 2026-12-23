@@ -24,7 +24,10 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   CALIBRATE_PEDAL_INSTRUCTIONS,
 )
 from openpilot.selfdrive.ui.layouts.settings.nap_setup import GuidedSetup, SetupAdapter
-from opendbc.car.tesla.preap.nap_params import NAPParamKeys
+from openpilot.selfdrive.ui.mici.layouts.settings.initial_cruise_speed import SpeedPicker
+from openpilot.selfdrive.ui.ui_state import ui_state
+from opendbc.car.tesla.preap.nap_params import (NAPParamKeys, clamp_follow_max_speed, follow_max_speed_choices,
+                                                follow_max_speed_label, follow_max_speed_units)
 
 
 def _reboot_dialog() -> None:
@@ -48,6 +51,34 @@ def _confirm_then_flash(slider_title: str, runner_title: str, instructions: str,
     launch_script(runner_title, instructions, module)
   icon = gui_app.texture("icons_mici/buttons/button_circle_red.png", 180, 180)
   gui_app.push_widget(BigConfirmationDialog(slider_title, icon, confirm, red=True))
+
+
+class FollowMaxSpeedButton(BigButton):
+  """Top speed for following: opens the same speed picker as the initial max speed."""
+  def __init__(self):
+    super().__init__("top speed", " ", description="Following never sets cruise above this.\n" +
+                                                   "If cruise is set higher, it is tapped down to it.")
+    self._picker = SpeedPicker(self.refresh, self._get_options, self._set_speed)
+    self.set_click_callback(lambda: gui_app.push_widget(self._picker))
+    self.refresh()
+
+  @staticmethod
+  def _saved() -> int:
+    return clamp_follow_max_speed(ui_state.params.get(NAPParamKeys.FOLLOW_MAX_SPEED, return_default=True))
+
+  @staticmethod
+  def _display() -> list[int]:
+    return [follow_max_speed_units(mph, "KPH" if ui_state.is_metric else "MPH") for mph in follow_max_speed_choices()]
+
+  def _get_options(self) -> tuple[list[int], int]:
+    choices, saved = follow_max_speed_choices(), self._saved()
+    return self._display(), min(range(len(choices)), key=lambda i: abs(choices[i] - saved))
+
+  def _set_speed(self, speed: int):
+    ui_state.params.put(NAPParamKeys.FOLLOW_MAX_SPEED, follow_max_speed_choices()[self._display().index(speed)], block=True)
+
+  def refresh(self):
+    self.set_value(follow_max_speed_label(self._saved(), ui_state.is_metric))
 
 
 class NAPLayoutMici(NavScroller):
@@ -115,6 +146,8 @@ class NAPLayoutMici(NavScroller):
     follow_btn = BigParamControl("follow the car\nin front", NAPParamKeys.FOLLOW_LEAD_ENABLED,
                                  toggle_callback=_reboot_on_toggle)
 
+    self._max_speed_btn = FollowMaxSpeedButton()
+
     lane_values = list(range(-60, 61, 10))
     lane_btn = BigMultiToggle("lane position", [lane_offset_label(v) for v in lane_values],
                               select_callback=lambda label: self._params.put(
@@ -134,6 +167,7 @@ class NAPLayoutMici(NavScroller):
     self._scroller.add_widgets([
       guided_btn,
       follow_btn,
+      self._max_speed_btn,
       lane_btn,
       gap_btn,
       accel_btn,

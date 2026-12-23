@@ -6,6 +6,38 @@ the UI settings panel and Tesla Pre-AP car code.
 
 Storage: openpilot Params system (params_keys.h)
 """
+import math
+
+# Top speed for following, stored in mph on every car
+FOLLOW_MAX_SPEED_MIN = 25
+FOLLOW_MAX_SPEED_MAX = 75
+FOLLOW_MAX_SPEED_STEP = 5
+FOLLOW_MAX_SPEED_DEFAULT = 75
+
+
+def clamp_follow_max_speed(value) -> int:
+  try:
+    value = float(value)
+  except (TypeError, ValueError):
+    return FOLLOW_MAX_SPEED_DEFAULT
+  if not math.isfinite(value):
+    return FOLLOW_MAX_SPEED_DEFAULT
+  return int(max(FOLLOW_MAX_SPEED_MIN, min(FOLLOW_MAX_SPEED_MAX, round(value))))
+
+
+def follow_max_speed_units(mph, speed_units) -> int:
+  """The setting in the units of the cluster, rounded down to a speed cruise can be set to."""
+  mph = clamp_follow_max_speed(mph)
+  return mph if speed_units == "MPH" else int(mph * 1.609344)
+
+
+def follow_max_speed_choices() -> list[int]:
+  return list(range(FOLLOW_MAX_SPEED_MIN, FOLLOW_MAX_SPEED_MAX + 1, FOLLOW_MAX_SPEED_STEP))
+
+
+def follow_max_speed_label(mph, is_metric: bool) -> str:
+  units = "KPH" if is_metric else "MPH"
+  return f"{follow_max_speed_units(mph, units)} {'km/h' if is_metric else 'mph'}"
 
 
 class NAPParamKeys:
@@ -14,6 +46,7 @@ class NAPParamKeys:
   PEDAL_ENABLED = "NAPPedalEnabled"
   FOLLOW_DISTANCE = "NAPFollowDistance"
   FOLLOW_LEAD_ENABLED = "NAPFollowLeadEnabled"  # stalk-emulated ACC, no pedal
+  FOLLOW_MAX_SPEED = "NAPFollowMaxSpeed"  # mph, 25-75
   # Pedal Hardware
   PEDAL_PROFILE = "NAPPedalProfile"
   PEDAL_CAN_BUS = "NAPPedalCanBus"
@@ -42,6 +75,7 @@ DEFAULTS = {
   NAPParamKeys.PEDAL_ENABLED: False,
   NAPParamKeys.FOLLOW_DISTANCE: 13,  # 4.0 s
   NAPParamKeys.FOLLOW_LEAD_ENABLED: True,
+  NAPParamKeys.FOLLOW_MAX_SPEED: FOLLOW_MAX_SPEED_DEFAULT,
   NAPParamKeys.PEDAL_PROFILE: 4,
   NAPParamKeys.PEDAL_CAN_BUS: 2,
   NAPParamKeys.PEDAL_CALIB_DONE: False,
