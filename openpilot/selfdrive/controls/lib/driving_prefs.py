@@ -14,7 +14,8 @@ Safety boundaries (do not weaken):
   * Accel factor only scales the planner's positive output clip bound and
     the result is capped at the existing get_max_accel() ceiling.
   * Comfort decel cap never reduces braking in an emergency: emergency
-    always returns the full -1.5 m/s^2 (the pre-AP PID floor).
+    always returns the full -1.5 m/s^2 (the pedal's PID floor), and the
+    planner then does not apply the cap at all.
   * Nothing here touches the MPC a_min/a_max, the planner emergency
     (negative) clip path in an emergency, or danger-zone costs.
 """
@@ -154,10 +155,9 @@ def e2e_autospeed_allowed(is_preap: bool, alpha_longitudinal_enabled: bool, brak
   Upstream 1.0 always includes the model candidate in the planner's
   min(mpc, cruise, e2e) selection. On pre-AP cars without gas+brake
   authority (stalk-tap following, or stock dumb cruise) that candidate
-  must be excluded: stalk taps cannot brake, stop, or hold, so a model
-  request to stop at a red light could only tap the set speed down
-  toward the cruise floor and fight the driver. Excluding it restores
-  the pre-1.0 preap behaviour (MPC following + cruise cap only).
+  must be excluded: stalk taps cannot brake, stop, or hold. The one part
+  stalk following does use is slowing down while the model plans to stop
+  (model_stop.py), added separately in the planner.
 
   Autospeed is allowed on pre-AP only when the driver has explicitly
   enabled "openpilot Speed Control (gas + brake)"
@@ -168,8 +168,8 @@ def e2e_autospeed_allowed(is_preap: bool, alpha_longitudinal_enabled: bool, brak
   if not is_preap:
     return True
   # Fail-closed (audit S1-3): alpha alone is not enough. Stalk-tap cars
-  # have no brake authority, so model stop/curve requests must never
-  # actuate through cruise taps. Require a fitted pedal/iBooster path.
+  # have no brake authority, so the model must never set their speed in
+  # general. Require a fitted pedal/iBooster path.
   return bool(alpha_longitudinal_enabled and brake_authority)
 
 

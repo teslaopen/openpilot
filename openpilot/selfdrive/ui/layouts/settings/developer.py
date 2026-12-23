@@ -21,7 +21,7 @@ DESCRIPTIONS = {
   ),
   'alpha_longitudinal': tr_noop(
     "<b>WARNING: openpilot speed control is alpha-quality on this car and turns off Tesla Automatic Emergency Braking (AEB).</b><br><br>" +
-    "Off (default): cruise / stalk following controls speed and cannot brake or stop for red lights or stop signs. " +
+    "Off (default): cruise / stalk following controls speed. Following slows for red lights and stop signs with regen only, so you brake to stop. " +
     "On: openpilot controls gas and brake itself (pedal box / iBooster), so it can slow for curves and stop at red lights and stop signs. " +
     "Changing this setting will restart openpilot if the car is powered on."
   ),

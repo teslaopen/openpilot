@@ -118,7 +118,9 @@ class NAPLayout(Widget):
       NAPParamKeys.FOLLOW_LEAD_ENABLED,
       "Follow the car in front",
       "Adaptive cruise without a pedal box: comma taps cruise down and up for you, up to the speed you set. "
-      "It cannot brake or stop for you and stops following below about 18 mph. Pressing the brake alone may leave steering on - push the stalk away or steer firmly to turn it off. Restart after changing. A pedal box, if fitted, takes over instead.",
+      "It also slows for red lights and stop signs it sees, but it can miss them and only has regen: you always finish the stop. "
+      "When it has to slow hard it switches cruise off for full regen. Pull the stalk twice to resume. "
+      "It stops following below about 18 mph. Pressing the brake alone may leave steering on - push the stalk away or steer firmly to turn it off. Restart after changing. A pedal box, if fitted, takes over instead.",
       needs_reboot=True,
     )
 
@@ -214,7 +216,7 @@ class NAPLayout(Widget):
     self._all_items.append(stepper_item(
       "Following gap",
       "Time gap kept to the car in front while following. Bigger is calmer and leaves more room. "
-      "Following still cannot brake or stop for you, and stops below about 18 mph.",
+      "Following only has regen, so you still brake to stop, and it ends below about 18 mph.",
       self._gap_stepper,
     ))
 
@@ -232,8 +234,8 @@ class NAPLayout(Widget):
     self._decel_item = multiple_button_item(
       "Braking feel",
       "How firmly the car slows for traffic ahead. Smooth eases off earlier and gentler when there is plenty of room; "
-      "it never reduces slowing when the car ahead is close. Firm feels more decisive, within today's limit. "
-      "Following cannot brake or stop for you.",
+      "it never reduces slowing when the car ahead is close or for a red light. Firm feels more decisive, within what regen can do. "
+      "Following cannot use the brakes: you brake to stop.",
       list(DECEL_PROFILE_LABELS),
       clamp_decel_profile(self._params.get(PARAM_DECEL_PROFILE, return_default=True)),
       button_width=210,

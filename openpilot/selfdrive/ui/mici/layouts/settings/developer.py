@@ -22,7 +22,7 @@ class AlphaLongConfirmPage(NavScroller):
                     gui_app.texture("icons_mici/setup/warning.png", 64, 64)),
       GreyBigButton("", "WARNING: speed control is alpha-quality and may disable Automatic Emergency Braking (AEB)"),
       GreyBigButton("", "On this car, openpilot defaults to the stock system's built-in ACC."),
-      GreyBigButton("", "On: openpilot controls gas and brake. Off (default): cruise/stalk following cannot brake or stop for red lights."),
+      GreyBigButton("", "On: openpilot controls gas and brake. Off (default): stalk following only slows with regen, you brake to stop at red lights."),
       accept,
     ])
 
@@ -81,7 +81,8 @@ class DeveloperLayoutMici(NavScroller):
                                           description="Run lateral maneuvers for testing steering control.")
     self._alpha_long_toggle = BigToggle("speed control (gas + brake)", initial_state=ui_state.params.get_bool("AlphaLongitudinalEnabled"),
                                         toggle_callback=self._on_alpha_long_enabled,
-                                        description="openpilot controls gas and brake itself. Off by default; cruise/stalk following cannot stop for red lights. This may disable Automatic Emergency " +
+                                        description="openpilot controls gas and brake itself. Off by default; stalk following only slows with regen, " +
+                                                    "you brake to stop at red lights. This may disable Automatic Emergency " +
                                                     "Braking (AEB).")
     self._navigation_toggle = BigParamControl("navigation (alpha)", "NavigationEnabled",
                                               description="Turn-by-turn navigation with a route map. Set a destination from comma connect.")

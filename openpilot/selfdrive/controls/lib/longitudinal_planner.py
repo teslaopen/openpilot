@@ -19,6 +19,7 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (accel_clip_bound, cl
                                                              clamp_follow_distance, comfort_decel_cap, e2e_autospeed_allowed,
                                                              jerk_cost_factor, DECEL_SMOOTH, DEFAULT_ACCEL_PROFILE,
                                                              DEFAULT_DECEL_PROFILE)
+from openpilot.selfdrive.controls.lib.model_stop import ModelStop
 from openpilot.common.params import Params
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, should_stop
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
@@ -77,6 +78,9 @@ class LongitudinalPlanner:
     self._alpha_longitudinal = self._params.get_bool("AlphaLongitudinalEnabled") if self._is_preap else False
     # Brake authority only with fitted pedal box or iBooster (audit S1-3).
     self._brake_authority = bool(self._is_preap and (self._params.get_bool("NAPPedalEnabled") or self._params.get_bool("NAPiBoosterEnabled")))
+    # Following by stepping stock cruise: the model may only slow it for a stop.
+    self._stalk_following = self._is_preap and CP.openpilotLongitudinalControl and not self._params.get_bool("NAPPedalEnabled")
+    self.model_stop = ModelStop(dt)
     self.nap_follow_dist = clamp_follow_distance(self._params.get("NAPFollowDistance", return_default=True), brake_authority=self._brake_authority) if self._is_preap else None
     self.nap_adaptive_accel = self._params.get_bool("NAPAdaptiveAccel") if self._is_preap else False
     self.driving_accel_profile = clamp_accel_profile(self._params.get("DrivingAccelProfile", return_default=True)) if self._is_preap else DEFAULT_ACCEL_PROFILE
@@ -123,6 +127,7 @@ class LongitudinalPlanner:
       self.a_cruise = self.output_a_target
       self.accel_boost.reset()
       self.curve_speed.reset()
+      self.model_stop.reset()
 
     # Prevent divergence, smooth in current v_ego
     self.v_desired_filter.x = max(0.0, self.v_desired_filter.update(v_ego))
@@ -166,15 +171,17 @@ class LongitudinalPlanner:
 
     candidates = [(output_a_target_mpc, self.mpc.source, output_should_stop_mpc),
                   (self.a_cruise, LongitudinalPlanSource.cruise, cruise_should_stop)]
-    # Autospeed bounding (pre-AP): the e2e/model candidate (incl. curve
-    # slowdown and model shouldStop) is only actuated with gas+brake
-    # authority explicitly enabled. On stalk-tap following / stock
-    # cruise it is excluded entirely, so output stays within stalk-tap
-    # authority: MPC following + driver set-speed cap, no stoplight
-    # stopping claim, no tapping down toward a stop. See
-    # driving_prefs.e2e_autospeed_allowed.
+    # Autospeed bounding (pre-AP): the full e2e/model candidate (incl. curve
+    # slowdown) is only actuated with gas+brake authority explicitly
+    # enabled, see driving_prefs.e2e_autospeed_allowed. Stalk following only
+    # takes the model's own request, without curve offset or accel boost,
+    # while the model plans to stop, and only to slow down. Regen cannot
+    # finish a stop: stalk_acc.py tells the driver to brake.
+    model_stop = self._stalk_following and self.model_stop.update(v_ego, sm['modelV2'].velocity.x)
     if e2e_autospeed_allowed(self._is_preap, self._alpha_longitudinal, self._brake_authority):
       candidates.append((output_a_target_e2e, LongitudinalPlanSource.e2e, output_should_stop_e2e))
+    elif model_stop:
+      candidates.append((self.model_stop.accel(sm['modelV2'].action.desiredAcceleration), LongitudinalPlanSource.e2e, output_should_stop_e2e))
 
     output_a_target, self.mpc.source, _ = min(candidates, key=lambda c: c[0])
     self.output_should_stop = any(should_stop for _, _, should_stop in candidates)
@@ -187,7 +194,7 @@ class LongitudinalPlanner:
     self.v_desired_filter.x = self.v_desired_filter.x + self.dt * (self.output_a_target + a_prev) / 2.0
 
   def _is_decel_emergency(self, sm, v_ego):
-    if self.fcw or sm['controlsState'].forceDecel:
+    if self.fcw or sm['controlsState'].forceDecel or (self._stalk_following and self.model_stop.active):
       return True
     t_follow = get_T_FOLLOW(sm['selfdriveState'].personality, self.nap_follow_dist)
     safe_dist = get_safe_obstacle_distance(v_ego, t_follow)
@@ -204,9 +211,9 @@ class LongitudinalPlanner:
     if output_a_target > 0:
       output_a_target = min(output_a_target, accel_clip_bound(ACCEL_MAX, self.driving_accel_profile, ACCEL_MAX))
 
-    # Comfort decel cap (Smooth only, never in an emergency). Standard/
-    # Firm cap (-1.5) is the downstream pre-AP PID floor and is not
-    # applied here, matching pre-port Standard behaviour exactly.
+    # Comfort decel cap (Smooth only, never in an emergency or for a planned
+    # stop). Standard/Firm are not capped here: the pedal's -1.5 is its PID
+    # floor downstream, and stalk following has no floor above ACCEL_MIN.
     self._decel_emergency = self._is_decel_emergency(sm, v_ego)
     if self.driving_decel_profile == DECEL_SMOOTH and not self._decel_emergency:
       output_a_target = max(output_a_target, comfort_decel_cap(self.driving_decel_profile, emergency=False))
