@@ -10,8 +10,9 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * Stalk following cancels cruise for full regen when it has to slow hard. Steering stays on; pull the stalk twice to resume
 * Stalk following holds a steady speed on the highway instead of surging; it speeds up more gently
 * Top speed setting for stalk following: 25 to 75 mph, 75 by default
-* An open trunk or hood no longer keeps openpilot off. The hood shows a small warning while it reads open
-* "Ignore door sensors (broken handle)" setting, off by default: an open side door then only warns
+* Open doors, trunk and hood no longer keep openpilot off or turn it off. A door or the hood shows a small warning while it reads open
+* Steering can be switched on and stays on in P, R, N and D, and is paused while in reverse. Leaving Drive ends cruise only. Push the stalk away or turn the wheel firmly to end steering
+* Stalk following cancels cruise sooner when cruise holds regen back in a longer hard slowdown
 * Dec 21 fixes carried over: Driving feel UI crash fix, comma 4 Steering parity (Follow the car in front + driving feel)
 * Driving feel, guided EPAS setup (15 s preflight wait), extra-cameras check, and update-dialog scroll fix carried over; defaults unchanged
 

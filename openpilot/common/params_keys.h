@@ -157,7 +157,6 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPFollowLeadEnabled", {PERSISTENT, BOOL, "1"}},  // on for testers; pre-AP with no pedal only
     {"NAPFollowMaxSpeed", {PERSISTENT, INT, "75"}},  // mph, 25-75: following never sets cruise above this
     {"NAPForcePreAP", {PERSISTENT, BOOL}},  // explicit opt-in only (audit S1-1): never default-on
-    {"NAPIgnoreDoors", {PERSISTENT, BOOL, "0"}},  // side doors only, for a broken handle sensor: off by default
     {"NAPiBoosterEnabled", {CLEAR_ON_MANAGER_START, BOOL}},
     {"NAPPedalCalibDone", {PERSISTENT, BOOL}},
     {"NAPPedalCalibFactor", {PERSISTENT, FLOAT, "1.0"}},

@@ -347,8 +347,6 @@ typedef struct {
   int tesla_preap_gear;
   bool tesla_preap_gear_seen;
   uint32_t tesla_preap_gear_ts;
-  bool tesla_preap_doors_open;
-  bool tesla_preap_doors_seen;
   uint32_t tesla_preap_last_stalk_engage_us;
   uint8_t tesla_preap_stalk_counter_prev;
   bool tesla_preap_stalk_counter_seen;
@@ -421,7 +419,6 @@ typedef struct {
   bool tesla_preap_radar_emulation;
   bool tesla_preap_radar_behind_nosecone;
   bool tesla_preap_stalk_acc;
-  bool tesla_preap_ignore_doors;
   int tesla_preap_radar_position;
   int tesla_preap_radar_epas_type;
 

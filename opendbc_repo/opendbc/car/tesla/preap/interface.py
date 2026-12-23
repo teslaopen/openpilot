@@ -13,7 +13,7 @@ PREAP_FLAG_ENABLE_PEDAL = 1
 PREAP_FLAG_RADAR_EMULATION = 2
 PREAP_FLAG_RADAR_BEHIND_NOSECONE = 4
 PREAP_FLAG_STALK_ACC = 8
-PREAP_FLAG_IGNORE_DOORS = 16
+# 16 was the "ignore door sensors" opt-in; do not reuse
 from opendbc.car.tesla.preap.constants import (
   ACCEL_PREAP_BP, ACCEL_PREAP_PROFILES,
   PEDAL_LONG_K_BP, PEDAL_LONG_KI_V,
@@ -29,11 +29,6 @@ except ImportError:
 def is_stalk_following(CP):
   """Following by stepping stock cruise's set speed (no pedal)."""
   return len(CP.safetyConfigs) > 0 and bool(CP.safetyConfigs[0].safetyParam & PREAP_FLAG_STALK_ACC)
-
-
-def ignores_doors(CP):
-  """Side doors are ignored. Taken from the safety param, so this and the panda always agree."""
-  return len(CP.safetyConfigs) > 0 and bool(CP.safetyConfigs[0].safetyParam & PREAP_FLAG_IGNORE_DOORS)
 
 
 def get_preap_accel_limits(current_speed, CP=None):
@@ -71,8 +66,6 @@ def get_preap_params(ret, fingerprint):
     flags |= PREAP_FLAG_RADAR_BEHIND_NOSECONE
   if stalk_acc:
     flags |= PREAP_FLAG_STALK_ACC
-  if nap_conf.ignore_doors:
-    flags |= PREAP_FLAG_IGNORE_DOORS
 
   ret.safetyConfigs = [
     get_safety_config(structs.CarParams.SafetyModel.tesla, int(flags)),

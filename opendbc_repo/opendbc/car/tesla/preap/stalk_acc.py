@@ -94,6 +94,20 @@ REGEN_DROP_FRAMES = 30         # 0.3 s
 # as when rolling up to a light, or steps unanswered).
 REGEN_DROP_STUCK_ACCEL = -0.5
 REGEN_DROP_STUCK_FRAMES = 50   # 0.5 s
+# Or cruise holds regen back: told to slow a lot (set speed well below the car's
+# speed) it gives less than is wanted and less than lifting off would, and the
+# request is not easing. After a car cuts in at the same speed the request eases
+# within about 2 s, so that does not switch cruise off.
+REGEN_DROP_LIMIT_ACCEL = -0.8
+REGEN_DROP_LIMIT_FRAMES = 150  # 1.5 s
+REGEN_DROP_LIMIT_BELOW = {"MPH": 4.0, "KPH": 6.5}
+REGEN_DROP_EASING_S = 0.5
+REGEN_DROP_EASING_ACCEL = 0.02
+# Lifting off gives about 50 kW (a figure from the project's lead engineer, not measured
+# here) in a 2200 kg car, plus drag.
+FULL_REGEN_W_PER_KG = 50e3 / 2200
+FULL_REGEN_MAX = 1.5
+FULL_REGEN_MARGIN = 0.85
 # Cancel again if cruise ignores it. Longer than 1 s: the panda opens its
 # own-cancel echo window at most once per second, and an echo outside that
 # window would count as the driver's cancel and drop steering.
@@ -127,6 +141,8 @@ class StalkACC:
     self.drop_seen = False       # cruise has left ENABLED since our cancel
     self.hard_frames = 0
     self.stuck_frames = 0
+    self.limit_frames = 0
+    self.accel_slow = 0.0        # the request, 0.5 s late
     self.cancel_frame = -10**9
     self.cancel_tries = 0
 
@@ -141,6 +157,7 @@ class StalkACC:
     self.drop_seen = False
     self.hard_frames = 0
     self.stuck_frames = 0
+    self.limit_frames = 0
     self.brake_gap_frames = 0
     self.cancel_tries = 0
 
@@ -159,6 +176,13 @@ class StalkACC:
     self.brake_gap_frames = self.brake_gap_frames + 1 if missing else 0
     delivered = known and (accel - a_ego) > BRAKE_NOW_DELIVERED_ACCEL
     self.brake_ok_frames = self.brake_ok_frames + 1 if delivered else 0
+
+  def _cruise_holds_back(self, accel, a_ego, v_ego_units, set_speed_units, speed_units):
+    told = v_ego_units - set_speed_units >= REGEN_DROP_LIMIT_BELOW.get(speed_units, REGEN_DROP_LIMIT_BELOW["MPH"])
+    easing = accel > self.accel_slow + REGEN_DROP_EASING_ACCEL
+    v = max(v_ego_units / (2.23694 if speed_units == "MPH" else 3.6), 1.0)
+    full_regen = min(FULL_REGEN_W_PER_KG / v, FULL_REGEN_MAX) + 0.06 + 0.00025 * v * v
+    return told and not easing and a_ego > -FULL_REGEN_MARGIN * full_regen
 
   def _update_a_ego(self, a_ego):
     if a_ego is None or not math.isfinite(a_ego):
@@ -260,7 +284,11 @@ class StalkACC:
     short = a_ego is not None and math.isfinite(a_ego) and (a_ego - accel) > REGEN_DROP_SHORTFALL
     self.hard_frames = self.hard_frames + 1 if short and accel <= REGEN_DROP_ACCEL else 0
     self.stuck_frames = self.stuck_frames + 1 if short and stuck and accel < REGEN_DROP_STUCK_ACCEL else 0
-    if self.hard_frames >= REGEN_DROP_FRAMES or self.stuck_frames >= REGEN_DROP_STUCK_FRAMES:
+    held_back = short and accel <= REGEN_DROP_LIMIT_ACCEL and self._cruise_holds_back(accel, a_ego, v_ego_units, set_speed_units, speed_units)
+    self.limit_frames = self.limit_frames + 1 if held_back else 0
+    self.accel_slow += (accel - self.accel_slow) * DT / (REGEN_DROP_EASING_S + DT)
+    if (self.hard_frames >= REGEN_DROP_FRAMES or self.stuck_frames >= REGEN_DROP_STUCK_FRAMES or
+        self.limit_frames >= REGEN_DROP_LIMIT_FRAMES):
       self._request_cancel(frame, cancel_allowed)
       if self.regen_drop:
         return None

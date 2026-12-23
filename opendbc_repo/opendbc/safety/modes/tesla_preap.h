@@ -53,15 +53,28 @@ void can_set_checksum(CANPacket_t *packet);
 #define PREAP_FLAG_RADAR_EMULATION        2U
 #define PREAP_FLAG_RADAR_BEHIND_NOSECONE  4U
 #define PREAP_FLAG_STALK_ACC              8U
-#define PREAP_FLAG_IGNORE_DOORS           16U  // driver opted out of the side doors (broken handle sensor)
+// 16U was the "ignore door sensors" opt-in; doors no longer matter here. Do not reuse.
 
 #define PREAP_SPOOF_ECHO_WINDOW_US 300000U  // echo of our own 0x45 spoof TX only
 #define PREAP_SPOOF_ECHO_REARM_US  1000000U // a host spoof may open the echo window at most once per second
 #define PREAP_UP_STEP_WAIT_US      1000000U // after an up-step, wait for readback to move (or 1 s)
 #define PREAP_DRIVER_MOVE_SYNC_US  3000000U // after a real driver down move, follow readback down for 3 s
-#define PREAP_GEAR_FRESH_US         500000U  // engage needs Drive seen within 500ms
+#define PREAP_GEAR_FRESH_US         500000U  // engage needs a known gear seen within 500ms
+#define PREAP_GEAR_INVALID          0         // DI_gear DI_GEAR_INVALID (init: unknown)
+#define PREAP_GEAR_PARK             1         // DI_gear DI_GEAR_P
+#define PREAP_GEAR_REVERSE          2         // DI_gear DI_GEAR_R
 #define PREAP_GEAR_DRIVE            4         // DI_gear DI_GEAR_D
-#define PREAP_GEAR_INVALID          0         // DI_gear DI_GEAR_INVALID (init: unknown, not Drive)
+
+// P, R, N or D. Invalid (0), SNA (7) and unused values are unknown.
+static bool preap_gear_known(void) {
+  return (safety.tesla_preap_gear >= PREAP_GEAR_PARK) && (safety.tesla_preap_gear <= PREAP_GEAR_DRIVE);
+}
+
+// Steering stays engaged in every gear, but no steering command goes out in
+// reverse (the model looks forward) or while the gear is unknown.
+static bool preap_steer_gear_ok(void) {
+  return preap_gear_known() && (safety.tesla_preap_gear != PREAP_GEAR_REVERSE);
+}
 
 // Read 4 bytes little-endian, zero-filling past the actual frame length so
 // short frames (e.g. ESP_115h, 6 bytes) never read stale buffer bytes.
@@ -398,31 +411,22 @@ static void tesla_preap_rx_hook(const CANPacket_t *msg) {
     }
   }
 
-  // DI_torque2 (0x118): gear. Init is unknown (not Drive); leaving Drive
-  // (including to invalid/SNA) exits controls.
+  // DI_torque2 (0x118): gear. Init is unknown. A gear change does not exit
+  // controls: the TX hook pauses steering in reverse or an unknown gear, and
+  // allows cruise steps and the pedal only in Drive. Leaving Drive for another
+  // known gear clears the driver maximum, so speed can go up again only after
+  // a new stalk pull in Drive.
   if (msg->addr == 0x118U) {
     safety.tesla_preap_gear = ((int)msg->data[1] >> 4) & 0x07;
     safety.tesla_preap_gear_seen = true;
     safety.tesla_preap_gear_ts = microsecond_timer_get();
-    if (safety.tesla_preap_gear != PREAP_GEAR_DRIVE) {
-      pcm_cruise_check(false);  // also re-arms cruise_engaged_prev for next pull
+    if (preap_gear_known() && (safety.tesla_preap_gear != PREAP_GEAR_DRIVE)) {
+      safety.tesla_preap_driver_max_set = -1;
     }
   }
 
-  // GTW_carState (0x318): side doors. The hood (byte 6) and the trunk
-  // (byte 5) do not block or exit controls.
-  if (msg->addr == 0x318U) {
-    const int d_fl = ((int)msg->data[1] >> 4) & 0x03;
-    const int d_fr = ((int)msg->data[1] >> 6) & 0x03;
-    const int d_rl = ((int)msg->data[2] >> 6) & 0x03;
-    const int d_rr = ((int)msg->data[3] >> 5) & 0x03;
-    const bool door_open = (d_fl == 1) || (d_fr == 1) || (d_rl == 1) || (d_rr == 1);
-    safety.tesla_preap_doors_open = door_open && !safety_setup.tesla_preap_ignore_doors;
-    safety.tesla_preap_doors_seen = true;
-    if (safety.tesla_preap_doors_open) {
-      pcm_cruise_check(false);
-    }
-  }
+  // GTW_carState (0x318) carries the doors, hood and trunk. None of them
+  // block or exit controls; the message is only watched for lost communication.
 
   // STW_ACTN_RQ (0x45): stalk engagement with echo-filtered cancel.
   // MC_STW_ACTN_RQ counter (byte 6 HIGH nibble, DBC 52|4@1+; the low bits
@@ -442,10 +446,9 @@ static void tesla_preap_rx_hook(const CANPacket_t *msg) {
     if (new_counter) {
       const uint32_t now_us = microsecond_timer_get();
       if ((lever == 2) && (safety.tesla_preap_stalk_lever_prev != 2)) {  // RWD pull = enable
-        const bool gear_fresh_drive = safety.tesla_preap_gear_seen &&
-                                      (safety.tesla_preap_gear == PREAP_GEAR_DRIVE) &&
-                                      (safety_get_ts_elapsed(now_us, safety.tesla_preap_gear_ts) < PREAP_GEAR_FRESH_US);
-        if (gear_fresh_drive && safety.tesla_preap_doors_seen && !safety.tesla_preap_doors_open) {
+        const bool gear_fresh = safety.tesla_preap_gear_seen && preap_gear_known() &&
+                                (safety_get_ts_elapsed(now_us, safety.tesla_preap_gear_ts) < PREAP_GEAR_FRESH_US);
+        if (gear_fresh) {
           // A fresh pull transition is a new engage request even if a
           // previous exit (heartbeat, rx lag) left cruise_engaged_prev set.
           pcm_cruise_check(false);
@@ -454,8 +457,11 @@ static void tesla_preap_rx_hook(const CANPacket_t *msg) {
           // Latch the driver maximum for the upward bound: cluster set
           // speed if cruise is ENABLED, else current speed (the engage
           // spoof sets cruise there). Implausible/absent readback leaves
-          // it unset and up-steps stay blocked (fail closed).
-          if ((safety.tesla_preap_di_cruise_state == 2) && safety.tesla_preap_di_state_seen &&
+          // it unset and up-steps stay blocked (fail closed), as they do
+          // for a pull outside Drive.
+          if (safety.tesla_preap_gear != PREAP_GEAR_DRIVE) {
+            safety.tesla_preap_driver_max_set = -1;
+          } else if ((safety.tesla_preap_di_cruise_state == 2) && safety.tesla_preap_di_state_seen &&
               (safety.tesla_preap_di_cruise_set >= 1) && (safety.tesla_preap_di_cruise_set <= 200)) {
             safety.tesla_preap_driver_max_set = safety.tesla_preap_di_cruise_set;
           } else {
@@ -532,6 +538,9 @@ static bool tesla_preap_tx_hook(const CANPacket_t *msg) {
     if ((steer_control_type != 0) && (steer_control_type != 1)) {
       violation = true;
     }
+    if (steer_control_enabled && !preap_steer_gear_ok()) {
+      violation = true;
+    }
   } else if (msg->addr == 0x214U) {  // EPB_epasControl: EAC allow
     const int epas_control_type = (int)msg->data[0] & 0x07;  // EPB_epasEACAllow
     if (msg->bus != 0U) {
@@ -540,9 +549,9 @@ static bool tesla_preap_tx_hook(const CANPacket_t *msg) {
     if (epas_control_type > 1) {
       violation = true;
     }
-    // Enabling EPAS external angle control requires controls_allowed;
-    // disabling (mode 0) is always allowed.
-    if ((epas_control_type == 1) && !safety.controls_allowed) {
+    // Enabling EPAS external angle control requires controls_allowed and a
+    // gear it may steer in; disabling (mode 0) is always allowed.
+    if ((epas_control_type == 1) && (!safety.controls_allowed || !preap_steer_gear_ok())) {
       violation = true;
     }
   } else if (msg->addr == 0x45U) {  // STW_ACTN_RQ stalk spoof, bus 0 only
@@ -550,8 +559,10 @@ static bool tesla_preap_tx_hook(const CANPacket_t *msg) {
     // controls allowed; as a +1 speed step (cruise ENABLED) it also needs
     // the stalk-ACC flag. DECEL 1-unit (32) is a speed step: stalk-ACC
     // flag + controls + cruise ENABLED + 200ms rate limit. 5-unit detents
-    // (4/8) and MAIN (2) spoofs are never allowed.
+    // (4/8) and MAIN (2) spoofs are never allowed. Apart from CANCEL,
+    // nothing is allowed outside Drive.
     const int lever = (int)msg->data[0] & 0x3F;
+    const bool in_drive = safety.tesla_preap_gear == PREAP_GEAR_DRIVE;
     const bool is_speed_step = (lever == 32) || (lever == 8) || (lever == 4) ||
                                ((lever == 16) && (safety.tesla_preap_di_cruise_state == 2));
     if (msg->bus != 0U) {
@@ -559,7 +570,7 @@ static bool tesla_preap_tx_hook(const CANPacket_t *msg) {
     } else if (lever == 1) {
       // cancel: always allowed
     } else if ((lever == 16) && !is_speed_step) {
-      if (!safety.controls_allowed) {
+      if (!safety.controls_allowed || !in_drive) {
         violation = true;
       }
     } else if (is_speed_step) {
@@ -574,7 +585,7 @@ static bool tesla_preap_tx_hook(const CANPacket_t *msg) {
          // must not let two steps through and overshoot the maximum
          ((safety_get_ts_elapsed(now_us, safety.tesla_preap_last_up_step_us) < PREAP_UP_STEP_WAIT_US) &&
           (safety.tesla_preap_di_cruise_set <= safety.tesla_preap_last_up_step_set)));
-      if (!safety_setup.tesla_preap_stalk_acc || !safety.controls_allowed ||
+      if (!safety_setup.tesla_preap_stalk_acc || !safety.controls_allowed || !in_drive ||
           (safety.tesla_preap_di_cruise_state != 2) || (lever == 8) || (lever == 4) ||
           up_step_over_max ||
           (safety_get_ts_elapsed(now_us, safety.tesla_preap_last_stalk_step_us) < 200000U)) {
@@ -617,7 +628,7 @@ static bool tesla_preap_tx_hook(const CANPacket_t *msg) {
       const bool pedal_enable = (msg->data[4] & 0x80U) != 0U;
       const int raw_gas_cmd = ((int)msg->data[0] << 8) | (int)msg->data[1];
       if (pedal_enable) {
-        if (!get_longitudinal_allowed()) {
+        if (!get_longitudinal_allowed() || (safety.tesla_preap_gear != PREAP_GEAR_DRIVE)) {
           violation = true;
         }
       } else if (raw_gas_cmd > 500) {
@@ -655,7 +666,6 @@ static safety_config tesla_preap_init(uint16_t param) {
   safety_setup.tesla_preap_radar_emulation = GET_FLAG(param, PREAP_FLAG_RADAR_EMULATION);
   safety_setup.tesla_preap_radar_behind_nosecone = GET_FLAG(param, PREAP_FLAG_RADAR_BEHIND_NOSECONE);
   safety_setup.tesla_preap_stalk_acc = GET_FLAG(param, PREAP_FLAG_STALK_ACC);
-  safety_setup.tesla_preap_ignore_doors = GET_FLAG(param, PREAP_FLAG_IGNORE_DOORS);
   safety_setup.tesla_preap_radar_position = safety_setup.tesla_preap_radar_behind_nosecone ? 1 : 0;
   safety_setup.tesla_preap_radar_epas_type = 0;
 
@@ -665,8 +675,6 @@ static safety_config tesla_preap_init(uint16_t param) {
   safety.tesla_preap_gear = PREAP_GEAR_INVALID;  // unknown until DI_torque2 seen
   safety.tesla_preap_gear_seen = false;
   safety.tesla_preap_gear_ts = 0U;
-  safety.tesla_preap_doors_open = false;
-  safety.tesla_preap_doors_seen = false;
   safety.tesla_preap_last_stalk_engage_us = 0U;
   safety.tesla_preap_stalk_counter_prev = 0U;
   safety.tesla_preap_stalk_counter_seen = false;

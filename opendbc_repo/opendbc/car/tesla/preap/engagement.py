@@ -1,9 +1,11 @@
 from opendbc.car import structs
 from opendbc.car.carlog import carlog
 from opendbc.car.common.conversions import Conversions as CV
+from opendbc.car.tesla.preap.gears import gear_is_known
 from opendbc.car.tesla.values import CruiseButtons
 
 ButtonType = structs.CarState.ButtonEvent.Type
+GearShifter = structs.CarState.GearShifter
 
 # Echo filter window: suppress only the echo of our own spoofed stalk
 # message, timed from its actual TX. A driver cancel is otherwise honored
@@ -69,8 +71,12 @@ class PreAPEngagement:
   def process_buttons(self, cruise_buttons, prev_cruise_buttons, curr_time_ms,
                       v_ego, speed_units, use_pedal, pedal_long_allowed,
                       long_control_allowed, real_brake_pressed, di_cruise_state="OFF",
-                      acc_spoof_ms=0, cancel_spoof_ms=0, di_cruise_set_units=None):
+                      acc_spoof_ms=0, cancel_spoof_ms=0, di_cruise_set_units=None,
+                      gear_shifter=GearShifter.drive):
     button_events = []
+    # Speed control works in Drive only. In the other gears a pull gives steering.
+    long_control_allowed = long_control_allowed and gear_shifter == GearShifter.drive
+    pedal_long_allowed = pedal_long_allowed and long_control_allowed
 
     # Stalk-spoof intent flags are single-frame events. Clear at the top so
     # downstream consumers (StockCCSpoofer) see them only on the frame they
@@ -95,8 +101,9 @@ class PreAPEngagement:
         float(di_cruise_set_units) < self.driver_max_units):
       self.driver_max_units = float(di_cruise_set_units)
 
-    # MAIN button: rising edge only
-    if cruise_buttons == CruiseButtons.MAIN and prev_cruise_buttons != CruiseButtons.MAIN:
+    # MAIN button: rising edge only. The panda ignores a pull while the gear is unknown.
+    if (cruise_buttons == CruiseButtons.MAIN and prev_cruise_buttons != CruiseButtons.MAIN and
+        gear_is_known(gear_shifter)):
       carlog.debug("STALK MAIN | cruiseEnabled=%s enableLong=%s pending=%s pedal=%s doublePull=%s",
                    self.cruiseEnabled, self.enableLongControl, self.pending_enable,
                    use_pedal, self.enableDoublePull)
@@ -114,9 +121,9 @@ class PreAPEngagement:
           self.pedal_speed_kph = self._capture_target_speed(v_ego, speed_units)
         else:
           self.pedal_speed_kph = 0.0
-          if not use_pedal:
+          if not use_pedal and long_control_allowed:
             self._capture_driver_max(v_ego, speed_units, di_cruise_state, di_cruise_set_units)
-          if not use_pedal and di_cruise_state == "STANDBY":
+          if not use_pedal and long_control_allowed and di_cruise_state == "STANDBY":
             self.preap_cc_engage_needed = True
             self.preap_last_cc_spoof_ms = curr_time_ms
 
@@ -145,17 +152,35 @@ class PreAPEngagement:
 
     return button_events
 
-  def check_can_engage(self, door_open, gear_shifter, seatbelt_unlatched):
-    """Check engagement prerequisites. Resets state if blocked."""
-    in_drive = gear_shifter == structs.CarState.GearShifter.drive
-    can_engage = not door_open and in_drive and not seatbelt_unlatched
-    if not can_engage and self.cruiseEnabled:
-      carlog.debug("ENGAGE BLOCKED: door=%s gear=%s seatbelt=%s", door_open, gear_shifter, seatbelt_unlatched)
+  def check_can_engage(self, seatbelt_unlatched):
+    """Check engagement prerequisites. Resets state if blocked. Doors and gears never block."""
+    if seatbelt_unlatched and self.cruiseEnabled:
+      carlog.debug("ENGAGE BLOCKED: seatbelt")
       self.cruiseEnabled = False
       self.enableLongControl = False
       self.enableJustCC = False
       self.pending_enable = False
-    return can_engage
+    return not seatbelt_unlatched
+
+  def handle_gear(self, gear_shifter, di_cruise_state="OFF"):
+    """Leaving Drive ends speed control and keeps steering.
+
+    A gear that briefly reads unknown changes nothing here. Until it is known
+    again, the car controller and the panda send no speed or steering commands.
+    """
+    if not gear_is_known(gear_shifter) or gear_shifter == GearShifter.drive or not self.enableLongControl:
+      return
+    self.enableLongControl = False
+    self.enableJustCC = True
+    self.pending_enable = False
+    self.pedal_speed_kph = 0.0
+    self.driver_max_units = None
+    self.stalk_pull_time_ms = 0
+    self.prev_stalk_pull_time_ms = -1000
+    self.longCtrlEvent = "pccDisabled"
+    self.preap_cc_engage_needed = False
+    if di_cruise_state == "ENABLED":  # the car should have dropped it already
+      self.preap_cc_cancel_needed = True
 
   def _capture_driver_max(self, v_ego, speed_units, di_cruise_state, di_cruise_set_units):
     # Cruise already ENABLED: the set speed on the cluster is the driver's
@@ -185,7 +210,7 @@ class PreAPEngagement:
         self.pedal_speed_kph = self._capture_target_speed(v_ego, speed_units)
       else:
         self.pedal_speed_kph = 0.0
-        if not use_pedal:
+        if not use_pedal and long_control_allowed:
           self._capture_driver_max(v_ego, speed_units, di_cruise_state, di_cruise_set_units)
         # Always fire engage_needed on a no-pedal double-pull. The first pull
         # already fired an immediate cancel; even if di_cruise_state still
@@ -193,7 +218,7 @@ class PreAPEngagement:
         # yet), our cancel is in-flight and will land within ~100ms, dropping
         # DI to STANDBY. The spoofer's ENGAGING phase exits cleanly if DI is
         # observed ENABLED on any frame, so a no-op retry costs nothing.
-        if not use_pedal:
+        if not use_pedal and long_control_allowed:
           self.preap_cc_engage_needed = True
           self.preap_last_cc_spoof_ms = curr_time_ms
     else:

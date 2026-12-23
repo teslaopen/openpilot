@@ -3,6 +3,7 @@ from opendbc.car.structs import car
 from opendbc.car import DT_CTRL, structs
 from opendbc.car.car_helpers import interfaces
 from opendbc.car.interfaces import MAX_CTRL_SPEED
+from opendbc.car.tesla.preap.gears import steering_paused
 from opendbc.car.toyota.values import ToyotaFlags
 
 from openpilot.selfdrive.selfdrived.events import Events
@@ -93,10 +94,15 @@ class CarEvents:
 
     elif self.CP.brand == 'tesla':
       if self.CP.carFingerprint == "TESLA_MODEL_S_PREAP":
-        # Hood, and side doors the driver chose to ignore: warn, never disengage
-        for field in ('preapHoodOpen', 'preapDoorIgnored', 'preapHoodOpened', 'preapDoorOpened'):
+        # Hood and doors: warn, never disengage
+        for field in ('preapHoodOpen', 'preapDoorOpen', 'preapHoodOpened', 'preapDoorOpened'):
           if getattr(CS, field, False):
             events.add(getattr(EventName, field))
+        # Steering stays engaged in every gear, but is paused in these two
+        if CS.gearShifter == GearShifter.reverse:
+          events.add(EventName.preapReverse)
+        elif steering_paused(CS.gearShifter):
+          events.add(EventName.preapGearUnknown)
         if self.CP.pcmCruise:
           if getattr(CS, 'teslaCCEngaged', False):
             events.add(EventName.teslaCCEngaged)
@@ -140,9 +146,11 @@ class CarEvents:
       events.add(EventName.doorOpen)
     if CS.seatbeltUnlatched:
       events.add(EventName.seatbeltNotLatched)
-    if CS.gearShifter != GearShifter.drive and CS.gearShifter not in CI.DRIVABLE_GEARS:
+    # Pre-AP Tesla: a gear change does not end steering (see preapReverse in update)
+    any_gear = self.CP.brand == "tesla" and self.CP.carFingerprint == "TESLA_MODEL_S_PREAP"
+    if CS.gearShifter != GearShifter.drive and CS.gearShifter not in CI.DRIVABLE_GEARS and not any_gear:
       events.add(EventName.wrongGear)
-    if CS.gearShifter == GearShifter.reverse:
+    if CS.gearShifter == GearShifter.reverse and not any_gear:
       events.add(EventName.reverseGear)
     if not CS.cruiseState.available:
       events.add(EventName.wrongCarMode)

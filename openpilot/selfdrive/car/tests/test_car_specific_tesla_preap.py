@@ -145,10 +145,10 @@ def test_cruise_dropped_alert_says_how_to_resume():
   assert "twice" in _alerts([(False, False, True)] * 10)[-1].alert_text_2
 
 
-DOOR_FIELDS = ("preapHoodOpen", "preapDoorIgnored", "preapHoodOpened", "preapDoorOpened")
+DOOR_FIELDS = ("preapHoodOpen", "preapDoorOpen", "preapHoodOpened", "preapDoorOpened")
 
 
-def test_open_hood_and_ignored_door_only_warn():
+def test_open_hood_and_door_only_warn():
   from openpilot.selfdrive.selfdrived.events import ET, EVENTS
   for field in DOOR_FIELDS:
     assert set(EVENTS[getattr(EventName, field)]) == {ET.PERMANENT}  # nothing here disengages or blocks
@@ -169,7 +169,7 @@ def test_door_and_hood_alerts_never_delay_brake_now():
 
 def test_opened_alert_is_heard_then_the_small_one_stays():
   sound = log.SelfdriveState.AudibleAlert
-  for steady, opened in (("preapHoodOpen", "preapHoodOpened"), ("preapDoorIgnored", "preapDoorOpened")):
+  for steady, opened in (("preapHoodOpen", "preapHoodOpened"), ("preapDoorOpen", "preapDoorOpened")):
     shown = _alerts([(True, i < 100) for i in range(300)], (steady, opened))
     assert shown[0].alert_type == f"{opened}/permanent" and shown[0].audible_alert != sound.none
     assert shown[-1].alert_type == f"{steady}/permanent" and shown[-1].audible_alert == sound.none
@@ -182,3 +182,63 @@ def test_first_brake_now_beep_is_never_swallowed():
   beep = EVENTS[EventName.preapBrakeNow][ET.WARNING].audible_alert
   for name, et in ((EventName.preapRegenOnly, ET.WARNING), (EventName.preapDoorOpened, ET.PERMANENT), (EventName.preapHoodOpened, ET.PERMANENT)):
     assert EVENTS[name][et].audible_alert != beep
+
+
+GEARS = ("park", "reverse", "neutral", "drive", "unknown")
+
+
+def _engage_and_shift(gear, start="drive", fingerprint="TESLA_MODEL_S_PREAP", **later):
+  """Steering state after engaging in one gear and shifting to another, with the real state machine."""
+  from openpilot.selfdrive.selfdrived.events import Events
+  from openpilot.selfdrive.selfdrived.state import StateMachine
+  cp, sm, prev, state = _make_cp(fingerprint=fingerprint, pcm_cruise=False, op_long=True), StateMachine(), _make_cs(), []
+  prev.gearShifter = start
+  ce, events = CarSpecificEvents(cp), Events()
+  with patch(NAP_USE_PEDAL_PATH, new_callable=PropertyMock, return_value=False):
+    for i in range(600):  # 6 s, longer than a soft disable takes
+      cs = _make_cs()
+      cs.gearShifter = start if i < 100 else gear
+      cs.cruiseState.enabled = i >= 50
+      if i >= 200:
+        for field, value in later.items():
+          setattr(cs, field, value)
+      events.clear()
+      events.add_from_msg(ce.update(cs, prev, car.CarControl.new_message()).to_msg())
+      state.append(sm.update(events))
+      prev = cs
+  return state
+
+
+def test_steering_stays_on_in_every_gear():
+  for start in GEARS[:-1]:
+    for gear in GEARS:
+      state = _engage_and_shift(gear, start)
+      assert state[90] == (True, True), start        # engages in this gear
+      assert set(state[100:]) == {(True, True)}, (start, gear)
+
+
+def test_wheel_override_still_ends_it_in_every_gear():
+  for gear in GEARS:
+    state = _engage_and_shift(gear, steeringDisengage=True)
+    assert state[199] == (True, True) and state[-1] == (False, False), gear
+
+
+def test_other_teslas_still_disengage_outside_drive():
+  for gear in ("park", "reverse", "neutral"):
+    assert _engage_and_shift(gear, fingerprint="TESLA_MODEL_3")[-1][0] is False, gear
+
+
+def test_gear_alerts():
+  from openpilot.selfdrive.selfdrived.events import ET, EVENTS
+  sound = log.SelfdriveState.AudibleAlert
+  assert set(EVENTS[EventName.preapReverse]) == {ET.PERMANENT, ET.WARNING}
+  assert set(EVENTS[EventName.preapGearUnknown]) == {ET.WARNING}
+  assert EVENTS[EventName.preapReverse][ET.WARNING].audible_alert == sound.none
+  # losing steering on the road without choosing to must be heard
+  assert EVENTS[EventName.preapGearUnknown][ET.WARNING].audible_alert == sound.warningSoft
+  for gear, expected in (("reverse", EventName.preapReverse), ("unknown", EventName.preapGearUnknown), ("park", None), ("neutral", None), ("drive", None)):
+    cs = _make_cs()
+    cs.gearShifter = gear
+    names = CarSpecificEvents(_make_cp()).update(cs, _make_cs(), car.CarControl.new_message()).names
+    assert {EventName.preapReverse, EventName.preapGearUnknown} & set(names) == ({expected} if expected else set())
+    assert not {EventName.reverseGear, EventName.wrongGear} & set(names)

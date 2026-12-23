@@ -57,7 +57,8 @@ class PreAPLongController:
     # of long_active. long_active is False during gas press (gasOverride
     # sets OVERRIDE_LONGITUDINAL), but we still need to track state and
     # send pedal commands for smooth transitions.
-    pedal_engaged = requested_long and pedal_long_allowed
+    # The panda blocks pedal commands outside Drive too.
+    pedal_engaged = requested_long and pedal_long_allowed and getattr(CS, "preap_in_drive", True)
 
     # --- Engage transition ---
     requested_long_rising = (not self.prev_requested_long) and requested_long

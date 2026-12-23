@@ -17,7 +17,8 @@ FLAG_PREAP = 32
 FLAG_PEDAL = 1
 FLAG_RADAR = 2
 FLAG_STALK_ACC = 8
-FLAG_IGNORE_DOORS = 16
+
+PARK, REVERSE, NEUTRAL, DRIVE = 1, 2, 3, 4
 
 SIDE_DOORS = ("DOOR_STATE_FL", "DOOR_STATE_FR", "DOOR_STATE_RL", "DOOR_STATE_RR")
 HOOD_AND_TRUNK = ("DOOR_STATE_FrontTrunk", "BOOT_STATE")
@@ -45,13 +46,6 @@ def gear_msg(gear=4):
   return msg(0x118, 0, dat)
 
 
-def doors_msg(open_=False):
-  dat = bytearray(8)
-  if open_:
-    dat[1] = 1 << 4  # DOOR_STATE_FL = OPEN
-  return msg(0x318, 0, dat)
-
-
 def body_msg(**signals):
   """GTW_carState built from the DBC, so the panda's bits are checked against it."""
   addr, dat, bus = CANPacker("tesla_preap").make_can_msg("GTW_carState", 0, signals)
@@ -63,6 +57,11 @@ def stalk_msg(lever, counter, wiper=0):
   dat[0] = lever & 0x3F
   dat[6] = ((counter & 0xF) << 4) | (wiper & 0x7)  # MC_STW_ACTN_RQ 52|4, WprSw6Posn 48|3
   return msg(0x45, 0, dat)
+
+
+def steer_msg(enabled, deg=0):
+  angle_can = 16384 + round(deg * 10)
+  return msg(0x488, 0, [(angle_can >> 8) & 0x7F, angle_can & 0xFF, (1 if enabled else 0) << 6, 0])
 
 
 def ignition_msg(on=True, counter=0, bus=0):
@@ -81,7 +80,6 @@ class TestTeslaPreapSafety(common.SafetyTestBase):
   def _engage(self, t=1_000_000):
     self.safety.set_timer(t)
     self._rx(gear_msg(4))
-    self._rx(doors_msg(False))
     # real stalk counter increments every frame; idle then pull
     self._stalk_counter = (self._stalk_counter + 1) % 16
     self._rx(stalk_msg(0, self._stalk_counter))
@@ -91,20 +89,14 @@ class TestTeslaPreapSafety(common.SafetyTestBase):
 
   # --- engagement gating ---
 
-  def test_engage_requires_fresh_drive_and_doors_seen(self):
+  def test_engage_requires_gear_seen(self):
     # gear unknown at init: stalk pull does not engage
     self.safety.set_timer(1_000_000)
     self._rx(stalk_msg(2, 1))
     self.assertFalse(self.safety.get_controls_allowed())
-    # Drive seen but doors never seen: no engage
     self._rx(gear_msg(4))
     self._rx(stalk_msg(0, 2))
     self._rx(stalk_msg(2, 3))
-    self.assertFalse(self.safety.get_controls_allowed())
-    # doors seen closed + fresh Drive: engage
-    self._rx(doors_msg(False))
-    self._rx(stalk_msg(0, 4))
-    self._rx(stalk_msg(2, 5))
     self.assertTrue(self.safety.get_controls_allowed())
 
   def test_stalk_counter_is_high_nibble(self):
@@ -115,7 +107,6 @@ class TestTeslaPreapSafety(common.SafetyTestBase):
       self.safety.init_tests()
       self.safety.set_timer(1_000_000)
       self._rx(gear_msg(4))
-      self._rx(doors_msg(False))
       for counter in range(10):
         self._rx(stalk_msg(0, counter, wiper))
       self._rx(stalk_msg(2, 10, wiper))
@@ -127,18 +118,9 @@ class TestTeslaPreapSafety(common.SafetyTestBase):
   def test_engage_stale_gear_no_engage(self):
     self.safety.set_timer(1_000_000)
     self._rx(gear_msg(4))
-    self._rx(doors_msg(False))
     self.safety.set_timer(1_000_000 + 600_000)  # gear 600ms old
     self._rx(stalk_msg(2, 1))
     self.assertFalse(self.safety.get_controls_allowed())
-
-  def test_leave_drive_and_door_open_exit(self):
-    self._engage()
-    self._rx(gear_msg(1))  # Park
-    self.assertFalse(self.safety.get_controls_allowed())
-    self._engage(t=2_000_000)
-    self._rx(doors_msg(True))
-    self.assertEqual(self.safety.get_controls_allowed(), bool(self.SAFETY_PARAM & FLAG_IGNORE_DOORS))
 
   def _open_then_pull(self, part):
     self._reset_safety_hooks()
@@ -157,27 +139,72 @@ class TestTeslaPreapSafety(common.SafetyTestBase):
     self._rx(body_msg(**{part: 1}))
     return self.safety.get_controls_allowed()
 
-  def test_hood_and_trunk_never_block(self):
-    for part in HOOD_AND_TRUNK:
+  def test_doors_hood_and_trunk_never_block(self):
+    for part in (*SIDE_DOORS, *HOOD_AND_TRUNK):
       with self.subTest(part=part):
         self.assertTrue(self._open_then_pull(part))
         self.assertTrue(self._pull_then_open(part))
 
-  def test_each_side_door(self):
-    ignored = bool(self.SAFETY_PARAM & FLAG_IGNORE_DOORS)
-    for part in SIDE_DOORS:
-      with self.subTest(part=part):
-        self.assertEqual(self._open_then_pull(part), ignored)
-        self.assertEqual(self._pull_then_open(part), ignored)
+  def test_open_door_does_not_hide_a_cancel(self):
+    self.assertTrue(self._pull_then_open("DOOR_STATE_FL"))
+    self._rx(stalk_msg(1, 9))
+    self.assertFalse(self.safety.get_controls_allowed())
 
-  def test_open_door_changes_nothing_else(self):
-    # whatever reads open, leaving Drive and the driver's cancel still end it
-    for exit_msg in (gear_msg(1), stalk_msg(1, 9)):
-      self.assertTrue(self._pull_then_open("BOOT_STATE"))
-      if self.SAFETY_PARAM & FLAG_IGNORE_DOORS:
-        self.assertTrue(self._pull_then_open("DOOR_STATE_FL"))
-      self._rx(exit_msg)
-      self.assertFalse(self.safety.get_controls_allowed())
+  # --- gears ---
+
+  def test_engage_in_every_known_gear(self):
+    for gear in range(8):
+      self._reset_safety_hooks()
+      self.safety.init_tests()
+      self.safety.set_timer(1_000_000)
+      self._rx(gear_msg(gear))
+      self._rx(stalk_msg(0, 1))
+      self._rx(stalk_msg(2, 2))
+      self.assertEqual(self.safety.get_controls_allowed(), gear in (PARK, REVERSE, NEUTRAL, DRIVE), gear)
+
+  def test_gear_change_never_exits_and_driver_exits_work_in_every_gear(self):
+    for exit_msg in (stalk_msg(1, 9), epas_msg(counter=1, hands=3)):
+      for gear in range(8):
+        self._reset_safety_hooks()
+        self.safety.init_tests()
+        self._engage()
+        self._rx(gear_msg(gear))
+        self.assertTrue(self.safety.get_controls_allowed(), gear)
+        self._rx(exit_msg)
+        self.assertFalse(self.safety.get_controls_allowed(), gear)
+
+  def test_no_steering_in_reverse_or_unknown_gear(self):
+    self._engage()
+    for gear in (*range(8), DRIVE):
+      self._rx(gear_msg(gear))
+      ok = gear in (PARK, NEUTRAL, DRIVE)
+      self.assertEqual(ok, self._tx(steer_msg(True)), gear)
+      self.assertEqual(ok, self._tx(msg(0x214, 0, [1, 0, 0])), gear)
+      # letting go is always allowed
+      self.assertTrue(self._tx(steer_msg(False)), gear)
+      self.assertTrue(self._tx(msg(0x214, 0, [0, 0, 0])), gear)
+
+  def test_angle_limits_hold_in_every_steering_gear(self):
+    for gear in (PARK, NEUTRAL, DRIVE):
+      self._reset_safety_hooks()
+      self.safety.init_tests()
+      self._engage()
+      self._rx(gear_msg(gear))
+      for i in range(6):
+        self._rx(epas_msg(counter=1 + i))
+      self.assertTrue(self._tx(steer_msg(True)), gear)
+      self.assertFalse(self._tx(steer_msg(True, deg=400)), gear)  # past the 360 degree limit
+      for _ in range(6):
+        self._rx(msg(0x155, 0, [0] * 5 + [36, 0, 0]))  # 92 km/h
+      self.assertTrue(self._tx(steer_msg(True, deg=0.3)), gear)
+      self.assertFalse(self._tx(steer_msg(True, deg=20)), gear)   # too fast a turn at speed
+
+  def test_no_cruise_engage_outside_drive(self):
+    self._engage()
+    for gear in range(8):
+      self._rx(gear_msg(gear))
+      self.assertEqual(gear == DRIVE, self._tx(msg(0x45, 0, [16] + [0] * 7)), gear)
+      self.assertTrue(self._tx(msg(0x45, 0, [1] + [0] * 7)), gear)  # cancel always
 
   def test_cancel_echo_counter_and_timing(self):
     self._engage(t=1_000_000)
@@ -226,7 +253,6 @@ class TestTeslaPreapSafety(common.SafetyTestBase):
   def test_held_stalk_does_not_extend_echo_window(self):
     self.safety.set_timer(1_000_000)
     self._rx(gear_msg(4))
-    self._rx(doors_msg(False))
     self._rx(stalk_msg(2, 1))
     self.assertTrue(self.safety.get_controls_allowed())
     # holding RWD with fresh counters must not refresh engage timestamp
@@ -264,6 +290,7 @@ class TestTeslaPreapSafety(common.SafetyTestBase):
   # --- TX gates ---
 
   def test_epas_control_gate(self):
+    self._rx(gear_msg(DRIVE))
     for mode, controls, should in ((0, False, True), (0, True, True),
                                    (1, False, False), (1, True, True),
                                    (2, True, False), (7, True, False)):
@@ -278,18 +305,13 @@ class TestTeslaPreapSafety(common.SafetyTestBase):
     self.assertFalse(self._tx(msg(0x2B9, 2, bytes(8))))
 
   def test_steering_control_gate(self):
-    def steer(enabled, angle_can=16384):
-      dat = bytearray(4)
-      dat[0] = (angle_can >> 8) & 0x7F
-      dat[1] = angle_can & 0xFF
-      dat[2] = (1 if enabled else 0) << 6
-      return msg(0x488, 0, dat)
+    self._rx(gear_msg(DRIVE))
     self.safety.set_controls_allowed(False)
-    self.assertTrue(self._tx(steer(False)))
-    self.assertFalse(self._tx(steer(True)))
+    self.assertTrue(self._tx(steer_msg(False)))
+    self.assertFalse(self._tx(steer_msg(True)))
     self.safety.set_controls_allowed(True)
     self._rx(epas_msg(counter=1))
-    self.assertTrue(self._tx(steer(True)))
+    self.assertTrue(self._tx(steer_msg(True)))
     # invalid control types
     dat = bytearray(4)
     dat[0] = 0x40
@@ -308,16 +330,12 @@ class TestTeslaPreapSafety(common.SafetyTestBase):
     self.assertTrue(self._tx(spoof(1)))    # cancel always
     self.assertFalse(self._tx(spoof(16)))  # engage spoof needs controls
     self.assertFalse(self._tx(spoof(2)))   # MAIN never
+    self._rx(gear_msg(DRIVE))
     self.safety.set_controls_allowed(True)
     self.assertTrue(self._tx(spoof(16)))
     self.assertFalse(self._tx(spoof(32)))  # speed step needs stalk-ACC flag + cruise ENABLED
     self.assertFalse(self._tx(spoof(4)))
     self.assertFalse(self._tx(spoof(8)))
-
-
-class TestTeslaPreapIgnoreDoors(TestTeslaPreapSafety):
-  """Side doors ignored by the driver's choice: everything else still holds."""
-  SAFETY_PARAM = FLAG_PREAP | FLAG_IGNORE_DOORS
 
 
 class TestTeslaPreapPedal(common.SafetyTestBase):
@@ -336,15 +354,21 @@ class TestTeslaPreapPedal(common.SafetyTestBase):
     # interceptor not seen yet: fail closed on both buses
     self.assertFalse(self._tx(self._pedal_cmd(0, True)))
     self.assertFalse(self._tx(self._pedal_cmd(2, True)))
+    self._rx(gear_msg(DRIVE))
     # seen on bus 2
     self._rx(msg(0x552, 2, [0x01, 0xC2, 0, 0, 0, 0]))  # raw 450, not pressed
     self.assertFalse(self._tx(self._pedal_cmd(0, True)))
     self.assertTrue(self._tx(self._pedal_cmd(2, True)))
     # ENABLE=0 passthrough: near-zero only
     self.assertTrue(self._tx(self._pedal_cmd(2, False, raw=450)))
+    for gear in range(8):
+      self._rx(gear_msg(gear))
+      self.assertEqual(gear == DRIVE, self._tx(self._pedal_cmd(2, True)), gear)
+    self._rx(gear_msg(DRIVE))
     self.assertFalse(self._tx(self._pedal_cmd(2, False, raw=900)))
 
   def test_pedal_enable_requires_longitudinal_allowed(self):
+    self._rx(gear_msg(DRIVE))
     self._rx(msg(0x552, 2, [0x01, 0xC2, 0, 0, 0, 0]))
     self.safety.set_controls_allowed(False)
     self.assertFalse(self._tx(self._pedal_cmd(2, True)))
@@ -370,6 +394,7 @@ class TestTeslaPreapStalkAcc(common.SafetyTestBase):
   def test_speed_steps_rate_limited_and_cruise_gated(self):
     def spoof(lever):
       return msg(0x45, 0, [lever] + [0] * 7)
+    self._rx(gear_msg(DRIVE))
     self.safety.set_controls_allowed(True)
     self.safety.set_timer(1_000_000)
     # cruise not ENABLED yet
@@ -407,7 +432,6 @@ class TestTeslaPreapUpwardBound(common.SafetyTestBase):
   def _engage_at(self, cruise_set, t=1_000_000):
     self.safety.set_timer(t)
     self._rx(gear_msg(4))
-    self._rx(doors_msg(False))
     self._di_state(cruise_set)
     self._rx(stalk_msg(0, 1))
     self._rx(stalk_msg(2, 2))  # pull: latches driver maximum = cruise_set
@@ -424,6 +448,22 @@ class TestTeslaPreapUpwardBound(common.SafetyTestBase):
     self._di_state(64)
     self.safety.set_timer(1_600_000)
     self.assertTrue(self._spoof(16))    # back up to 65 is allowed
+
+  def test_no_speed_steps_outside_drive_and_new_pull_needed_after(self):
+    for gear in (*range(DRIVE), 5, 6, 7):
+      self._reset_safety_hooks()
+      self.safety.init_tests()
+      self._engage_at(65)
+      self._di_state(60)
+      self._rx(gear_msg(gear))
+      self.safety.set_timer(1_300_000)
+      self.assertFalse(self._spoof(16), gear)
+      self.assertFalse(self._spoof(32), gear)
+      # back in Drive: speed goes up again only after a new pull, unless the
+      # gear was just unreadable for a moment
+      self._rx(gear_msg(DRIVE))
+      self.assertEqual(self._spoof(16), gear not in (PARK, REVERSE, NEUTRAL), gear)
+      self.assertTrue(self.safety.get_controls_allowed())
 
   def test_readback_runaway_does_not_raise_latch(self):
     self._engage_at(65)

@@ -1114,7 +1114,7 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
     ET.PERMANENT: NormalPermanentAlert("Hood Open", priority=Priority.LOWEST),
   },
 
-  EventName.preapDoorIgnored: {
+  EventName.preapDoorOpen: {
     ET.PERMANENT: NormalPermanentAlert("Door Reads Open", priority=Priority.LOWEST),
   },
 
@@ -1132,6 +1132,28 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       "Check the doors",
       AlertStatus.userPrompt, AlertSize.mid,
       Priority.LOWER, VisualAlert.none, AudibleAlert.refuse, .2),
+  },
+
+  # Pre-AP stays engaged in every gear. PERMANENT is the same screen as reverseGear.
+  EventName.preapReverse: {
+    ET.PERMANENT: Alert(
+      "Reverse\nGear",
+      "",
+      AlertStatus.normal, AlertSize.full,
+      Priority.LOWEST, VisualAlert.none, AudibleAlert.none, .2, creation_delay=0.5),
+    ET.WARNING: Alert(
+      "Steering Paused in Reverse",
+      "It steers again in a forward gear",
+      AlertStatus.normal, AlertSize.mid,
+      Priority.LOWER, VisualAlert.none, AudibleAlert.none, .2),
+  },
+
+  EventName.preapGearUnknown: {
+    ET.WARNING: Alert(
+      "TAKE CONTROL",
+      "Steering Paused, Gear Unknown",
+      AlertStatus.userPrompt, AlertSize.full,
+      Priority.MID, VisualAlert.steerRequired, AudibleAlert.warningSoft, .2, creation_delay=0.3),
   },
 
   EventName.teslaCCNotArmed: {
@@ -1212,6 +1234,14 @@ if HARDWARE.get_device_type() == 'mici':
         Priority.LOWEST, VisualAlert.none, AudibleAlert.none, .2, creation_delay=0.5),
       ET.USER_DISABLE: UserImmediateDisableAlert("Reverse"),
       ET.NO_ENTRY: NoEntryAlert("Reverse"),
+    },
+    EventName.preapReverse: {
+      ET.PERMANENT: Alert(
+        "Reverse",
+        "",
+        AlertStatus.normal, AlertSize.full,
+        Priority.LOWEST, VisualAlert.none, AudibleAlert.none, .2, creation_delay=0.5),
+      ET.WARNING: EVENTS[EventName.preapReverse][ET.WARNING],
     },
     EventName.personalityChanged: {},
   })

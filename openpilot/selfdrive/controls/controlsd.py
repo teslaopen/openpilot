@@ -12,6 +12,7 @@ from openpilot.common.realtime import config_realtime_process, DT_CTRL, Priority
 from openpilot.common.swaglog import cloudlog
 
 from opendbc.car.car_helpers import interfaces
+from opendbc.car.tesla.preap.gears import steering_paused
 from opendbc.car.vehicle_model import VehicleModel
 from openpilot.selfdrive.controls.lib.drive_helpers import clip_curvature
 from openpilot.selfdrive.controls.lib.driving_prefs import FailureLogLimiter, clamp_lane_offset_cm
@@ -133,6 +134,10 @@ class Controls:
     standstill = abs(CS.vEgo) <= max(self.CP.minSteerSpeed, 0.3) or CS.standstill
     CC.latActive = self.sm['selfdriveState'].active and not CS.steerFaultTemporary and not CS.steerFaultPermanent and \
                    (not standstill or self.CP.steerAtStandstill)
+    # Pre-AP stays engaged in every gear, with steering paused in reverse. The
+    # desired curvature follows the wheel meanwhile, so it resumes from there.
+    if self.CP.carFingerprint == 'TESLA_MODEL_S_PREAP' and steering_paused(CS.gearShifter):
+      CC.latActive = False
     CC.longActive = CC.enabled and not any(e.overrideLongitudinal for e in self.sm['onroadEvents']) and self.CP.openpilotLongitudinalControl
 
     actuators = CC.actuators

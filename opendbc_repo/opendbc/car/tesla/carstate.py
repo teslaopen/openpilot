@@ -46,6 +46,7 @@ class CarState(CarStateBase):
       self.longCtrlEvent = None
       self.preap_cc_cancel_needed = False
       self.preap_cc_engage_needed = False
+      self.preap_in_drive = False
       self.pedal = PedalFeedback()
       self.pedal_interceptor_value = 0.0
       self.pedal_timeout = True

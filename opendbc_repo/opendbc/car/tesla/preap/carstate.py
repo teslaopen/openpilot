@@ -7,7 +7,7 @@ from opendbc.car import Bus, structs
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.tesla.values import DBC, CANBUS, GEAR_MAP, STEER_THRESHOLD
 from opendbc.car.tesla.preap.nap_params import NAPParamKeys, follow_max_speed_units
-from opendbc.car.tesla.preap.interface import ignores_doors
+from opendbc.car.tesla.preap.gears import GearShifter
 from opendbc.car.tesla.preap.nap_conf import nap_conf, PEDAL_DI_PRESSED
 
 try:
@@ -88,17 +88,15 @@ class OpenedWhileMoving:
 
 
 def update_doors(cs, ret, state, curr_time_ms):
-  """Side doors end engagement unless the driver chose to ignore them. Hood and trunk never do."""
+  """Doors, hood and trunk only warn. None of them block or end engagement."""
   is_open = {s: cs.can_defines["GTW_carState"][s].get(int(state[s]), "OPEN") == "OPEN" for s in (*_DOORS, _HOOD)}
   if not hasattr(cs, "preap_opened"):
     cs.preap_opened = {s: OpenedWhileMoving() for s in is_open}
   opened = {s: cs.preap_opened[s].update(is_open[s], ret.vEgo, curr_time_ms) for s in is_open}
 
-  door_open = any(is_open[s] for s in _DOORS)
-  ignored = ignores_doors(cs.CP)
-  ret.doorOpen = door_open and not ignored
-  ret.preapDoorIgnored = door_open and ignored
-  ret.preapDoorOpened = ignored and any(opened[s] for s in _DOORS)
+  ret.doorOpen = False  # this one would end engagement
+  ret.preapDoorOpen = any(is_open[s] for s in _DOORS)
+  ret.preapDoorOpened = any(opened[s] for s in _DOORS)
   ret.preapHoodOpen = is_open[_HOOD]
   ret.preapHoodOpened = opened[_HOOD]
 
@@ -171,7 +169,9 @@ def update_preap(cs, can_parsers):
 
   ret.cruiseState.standstill = False
   ret.standstill = cruise_state == "STANDSTILL"
-  ret.accFaulted = cruise_state == "FAULT"
+  # A cruise fault ends cruise only: accFaulted would end steering too. The
+  # driver sees teslaCCNotArmed ("Cruise Is Off, No Speed Control") instead.
+  ret.accFaulted = False
 
   # Gear
   ret.gearShifter = GEAR_MAP[cs.can_defines["DI_torque2"]["DI_gear"].get(int(cp_chassis.vl["DI_torque2"]["DI_gear"]), "DI_GEAR_INVALID")]
@@ -217,18 +217,21 @@ def update_preap(cs, can_parsers):
     long_control_allowed, real_brake_pressed, cs.di_cruise_state,
     acc_spoof_ms=getattr(cs, "preap_acc_last_spoof_ms", 0),
     cancel_spoof_ms=getattr(cs, "preap_cancel_last_spoof_ms", 0),
-    di_cruise_set_units=cs.di_cruise_set_units)
+    di_cruise_set_units=cs.di_cruise_set_units,
+    gear_shifter=ret.gearShifter)
+  cs.engagement.handle_gear(ret.gearShifter, cs.di_cruise_state)
   # Suppress brakePressed so generic brake-disengage path doesn't kill lateral
   ret.brakePressed = False
   ret.buttonEvents = button_events
 
-  can_engage = cs.engagement.check_can_engage(ret.doorOpen, ret.gearShifter, ret.seatbeltUnlatched)
+  can_engage = cs.engagement.check_can_engage(ret.seatbeltUnlatched)
   ret.cruiseState.enabled = cs.engagement.cruiseEnabled and can_engage
 
   # Bridge engagement state for carcontroller
   cs.cruiseEnabled = cs.engagement.cruiseEnabled
   cs.enableLongControl = cs.engagement.enableLongControl
   cs.enableJustCC = cs.engagement.enableJustCC
+  cs.preap_in_drive = ret.gearShifter == GearShifter.drive
   cs.pedal_speed_kph = cs.engagement.pedal_speed_kph
   cs.longCtrlEvent = cs.engagement.longCtrlEvent
   cs.preap_cc_cancel_needed = cs.engagement.preap_cc_cancel_needed

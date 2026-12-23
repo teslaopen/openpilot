@@ -316,3 +316,25 @@ def test_up_steps_gain_one_mph_per_second():
                        gas_pressed=False, brake_pressed=False, a_ego=0.5)
       set_speed += btn == RES_ACCEL
     assert abs((set_speed - 60) / 10 - rate) <= 0.11
+
+
+def test_cancels_when_cruise_holds_regen_back():
+  # told to slow by 5 mph or more, giving 0.65 m/s^2 when 1.0 is wanted: lifting off gives more
+  assert hard(StalkACC(), 200, accel=-1.0, a_ego=-0.65, set_speed=54.0)[0] == [1149]  # 1.5 s of it
+  assert hard(StalkACC(), 200, accel=-1.0, a_ego=-0.65, v_ego=100.0, set_speed=90.0, units="KPH")[0] == [1149]
+
+
+def test_cruise_stays_on_when_a_cancel_gains_nothing():
+  kw = {"accel": -1.0, "a_ego": -0.65, "set_speed": 54.0}
+  assert hard(StalkACC(), 140, **kw)[0] == []                            # not long enough
+  assert hard(StalkACC(), 300, **{**kw, "accel": -0.75})[0] == []        # ordinary slowing
+  assert hard(StalkACC(), 300, **{**kw, "a_ego": -0.75})[0] == []        # it delivers
+  for a_ego, request in (
+    (-1.0, lambda i: -1.4),                                                      # as much regen as there is at 60 mph
+    (-0.65, lambda i: -1.45 if i < 100 else min(-1.45 + 0.004 * (i - 100), 0)),  # a car cut in at our speed: eases by itself
+  ):
+    acc, set_speed = StalkACC(), 54.0
+    for i in range(300):  # cruise answers each step
+      cancels, steps = hard(acc, 1, accel=request(i), a_ego=a_ego, set_speed=set_speed, start=1000 + i)
+      assert cancels == []
+      set_speed -= len(steps)

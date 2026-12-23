@@ -66,6 +66,11 @@ class StockCCSpoofer:
       self.pending_step_button = CS.preap_acc_step_button
       CS.preap_acc_step_button = None
 
+    # Outside Drive only CANCEL may go out (the panda blocks the rest too)
+    if not getattr(CS, "preap_in_drive", True):
+      self.pending_step_button = None
+      self.cc_engage_phase = _PHASE_IDLE
+
     # --- TX one frame per slot (frame % 10 == 0, i.e. every 100 ms) ---
     cancel_ready = (frame - self.cancel_frame) >= CANCEL_DELAY_FRAMES
     if self.cancel_pending and cancel_ready and frame % 10 == 0:

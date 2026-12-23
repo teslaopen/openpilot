@@ -9,6 +9,7 @@ from opendbc.car.vehicle_model import VehicleModel
 from opendbc.car.tesla.preap.carcontroller import PreAPLongController, init_preap_can
 from opendbc.car.tesla.preap.stock_cc_spoofer import StockCCSpoofer
 from opendbc.car.tesla.preap.stalk_acc import StalkACC
+from opendbc.car.tesla.preap.gears import steering_paused
 from opendbc.car.tesla.preap.nap_conf import nap_conf as _nap_conf
 from opendbc.car.common.conversions import Conversions as CV
 import time as _time
@@ -95,7 +96,9 @@ class CarController(CarControllerBase):
     actuators = CC.actuators
     can_sends = []
 
-    lat_active = CC.latActive and CS.hands_on_level < 3
+    # Paused in reverse and in an unknown gear: engaged, but no steering command.
+    # apply_angle_last then follows the wheel, so steering resumes from there.
+    lat_active = CC.latActive and CS.hands_on_level < 3 and not steering_paused(CS.out.gearShifter)
 
     if self.frame % 2 == 0:
       self.apply_angle_last = apply_steer_angle_limits_vm(actuators.steeringAngleDeg, self.apply_angle_last, CS.out.vEgoRaw, CS.out.steeringAngleDeg,
@@ -126,7 +129,7 @@ class CarController(CarControllerBase):
         frame=self.frame,
         # enableLongControl is only set by a double pull. A single pull is
         # steering only: never touch the driver's cruise speed there.
-        active=bool(CC.longActive and CS.cruiseEnabled and CS.enableLongControl),
+        active=bool(CC.longActive and CS.cruiseEnabled and CS.enableLongControl and CS.preap_in_drive),
         accel=float(actuators.accel),
         v_ego_units=float(CS.out.vEgo) * to_units,
         set_speed_units=getattr(CS, "di_cruise_set_units", None),

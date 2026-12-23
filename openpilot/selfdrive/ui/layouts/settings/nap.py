@@ -141,16 +141,6 @@ class NAPLayout(Widget):
       self._max_speed_stepper,
     ))
 
-    self._all_items.append(section_header_item("Doors"))
-    self._add_toggle(
-      NAPParamKeys.IGNORE_DOORS,
-      "Ignore door sensors (broken handle)",
-      "For a door that reads open when it is shut. On: an open side door no longer keeps openpilot off or turns it off, "
-      "and that goes for all four doors. You get a small warning while a door reads open and a sound if one opens while driving. "
-      "Restart after changing. The trunk and hood never turn openpilot off, whatever this is set to.",
-      needs_reboot=True,
-    )
-
     self._add_driving_feel_section()
 
     # Manual tools remain available, with the same preliminary parked-car

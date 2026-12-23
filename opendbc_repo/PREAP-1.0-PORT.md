@@ -37,9 +37,11 @@ on branch `preap-1.0`.
      controls exit immediately on engage or you see safety RX invalid with
      a healthy EPAS, stop and report — your EPAS firmware's checksum may
      differ. Do not just disable the check.
-   - Stalk pull in Park / with a door open must NOT engage. Stalk pull in
-     Drive with doors closed engages; push away cancels; hands-on override
-     (level 3) disengages; opening a door or leaving Drive disengages.
+   - Stalk pull engages steering in P, R, N and D, with doors open or shut;
+     cruise only in Drive. No steering command goes out in reverse. Push
+     away cancels and hands-on override (level 3) disengages in every gear;
+     opening a door or changing gear does not. The EPAS may refuse to steer
+     in Park or standing still (EPB inhibit, minimum speed): not tested.
    - Steering: with latActive, EPB_epasControl mode 1 is sent; without
      controls_allowed panda blocks mode 1. Confirm EPAS transitions
      INHIBITED -> AVAILABLE/ACTIVE on engage and back on cancel, parked,
@@ -97,11 +99,12 @@ on branch `preap-1.0`.
   allowed); Python sends mode 1 only while latActive.
 - 0x2B9 DAS_control removed from the TX whitelist and blocked in the hook.
 - Stalk cancel echo: MC_STW_ACTN_RQ counter dedupe + 600 ms window; holding
-  the stalk no longer extends the window; re-engage after gear/door/heartbeat
+  the stalk no longer extends the window; re-engage after heartbeat/rx-lag
   exits works (cruise_engaged_prev re-armed).
 - EPAS 0x370 RX checksum + counter enforced.
-- Gear init is unknown (not Drive); engage requires fresh (<500 ms) Drive
-  and doors seen closed. Leaving Drive / door open exits controls.
+- Gear init is unknown; engage requires a fresh (<500 ms) known gear. Gear
+  changes and doors do not exit controls. The TX hook blocks steering in
+  reverse or an unknown gear, and speed commands outside Drive.
 - Pedal TX restricted to the bus the interceptor was seen on; blocked
   until seen (fail closed).
 - Legacy Tesla CAN ignition (0x348 GTW_status, per-bus counter) added to
