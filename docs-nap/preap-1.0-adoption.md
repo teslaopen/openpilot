@@ -110,8 +110,9 @@ in both layers, in therotherman/opendbc `preap-1.0`:
 
 ## Known limits
 
-- **No braking, no AEB, no blind spot check.** The turn signal alone starts
-  a lane change after 1.5 s (`engagement.md`). Pedal mode is
+- **No braking, no AEB, no blind spot check.** Lane changes are off
+  until a crash warning is accepted; then the turn signal alone starts one
+  after 1.5 s (`engagement.md`). Pedal mode is
   regen-only decel; stalk following taps cruise set speed (never above
   your set maximum in Python, ~18 mph floor), cancels cruise for full
   regen when it has to slow hard, and cannot brake, stop, or hold. It

@@ -172,3 +172,12 @@ def find_preset_index(presets: list, value, default: int = 0) -> int:
     return presets.index(value)
   except ValueError:
     return min(range(len(presets)), key=lambda i: abs(presets[i] - value))
+
+# Lane changes on the turn signal (pre-AP). Both screens show the warning, and
+# the switch only goes on once the driver has accepted it.
+LANE_CHANGE_WARNING = "You will crash if you do not ensure a clear lane."
+LANE_CHANGE_WARNING_WHY = "Nothing checks your blind spot."
+LANE_CHANGE_DESCRIPTION = " ".join((
+  "Off: the car never changes lanes. On: above 20 mph the car changes lanes 1.5 seconds after you signal,",
+  "without a push on the wheel. That includes signaling for an exit. Nothing checks your blind spot.",
+))

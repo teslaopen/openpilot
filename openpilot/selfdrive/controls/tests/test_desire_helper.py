@@ -4,8 +4,10 @@ from opendbc.car import gen_empty_fingerprint
 from opendbc.car.car_helpers import interfaces
 from opendbc.car.honda.values import CAR as HONDA
 from opendbc.car.structs import car
+from opendbc.car.tesla.preap.nap_params import DEFAULTS, NAPParamKeys
 from opendbc.car.tesla.values import CAR as TESLA, CruiseButtons
 from openpilot.cereal import log
+from openpilot.common.params import Params
 from openpilot.common.realtime import DT_MDL
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.selfdrive.controls.lib.desire_helper import DesireHelper, signal_only_lane_change
@@ -17,8 +19,8 @@ CHANGE_TIME = 4.0  # the pretend model needs this long for one change
 
 
 class Drive:
-  def __init__(self, signal_only=True):
-    self.dh = DesireHelper(signal_only=signal_only)
+  def __init__(self, signal_only=True, allowed=True):
+    self.dh = DesireHelper(signal_only=signal_only, allowed=allowed)
     self.t, self.starts, self.changing_since = 0.0, [], None
 
   def run(self, seconds, left=False, right=False, mph=60, active=True, torque=0.0, lane=True, **cs):
@@ -148,6 +150,33 @@ class TestSignalOnly(OpenpilotTestCase):
     assert d.state == State.laneChangeStarting
     d.run(1, left=True)
     assert d.state == State.off
+
+
+class TestSwitch(OpenpilotTestCase):
+  """The switch in the settings, off until the crash warning is accepted."""
+  def test_off_means_no_lane_changes_at_all(self):
+    for side, torque in (("left", 2), ("right", -2)):
+      d = Drive(allowed=False).run(1).run(10, **{side: True}).run(10, torque=torque, **{side: True})
+      assert not d.starts and d.state == State.off
+
+  def test_off_by_default(self):
+    assert not Params().get_bool(NAPParamKeys.SIGNAL_LANE_CHANGE)
+    assert DEFAULTS[NAPParamKeys.SIGNAL_LANE_CHANGE] is False
+
+  def test_a_signal_from_before_it_was_accepted_does_not_count(self):
+    d = Drive(allowed=False).run(1).run(1, left=True)
+    d.dh.allowed = True
+    assert not d.run(30, left=True).starts
+    assert len(d.run(1).run(30, left=True).starts) == 1
+
+  def test_switching_off_cancels_a_waiting_change_only(self):
+    waiting, moving = Drive().run(1).run(1, left=True), Drive().run(1).run(2, left=True)
+    for d in (waiting, moving):
+      d.dh.allowed = False
+      d.run(0.1, left=True)
+    assert waiting.state == State.off
+    assert moving.state == State.laneChangeStarting
+    assert not waiting.run(30, left=True).starts and len(moving.run(30, left=True).starts) == 1
 
 
 class TestStock(OpenpilotTestCase):

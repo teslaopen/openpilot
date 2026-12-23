@@ -48,8 +48,9 @@ class SignalPull:
 
 
 class DesireHelper:
-  def __init__(self, signal_only=False):
+  def __init__(self, signal_only=False, allowed=True):
     self.signal_only = signal_only
+    self.allowed = allowed  # signal_only: the driver accepted the crash warning in the settings
     self.signal = SignalPull()
     self.lane_change_state = LaneChangeState.off
     self.lane_change_direction = LaneChangeDirection.none
@@ -130,7 +131,8 @@ class DesireHelper:
 
     Only a pull made while openpilot is steering above the minimum speed counts.
     A signal that was already on when steering started, or that is still on after a
-    change, does nothing until it is pulled again.
+    change, does nothing until it is pulled again. Without `allowed` there are no
+    lane changes at all. One that has started finishes: the model already has it.
     """
     self.signal.update(carstate.leftBlinker, carstate.rightBlinker)
     self.lane_change_timer += DT_MDL
@@ -143,7 +145,7 @@ class DesireHelper:
       if done or self.lane_change_timer > LANE_CHANGE_TIME_MAX:
         self._set_state(LaneChangeState.off)
 
-    elif below_lane_change_speed:
+    elif below_lane_change_speed or not self.allowed:
       self._set_state(LaneChangeState.off)
 
     elif self.signal.new:

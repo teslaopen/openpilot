@@ -74,7 +74,9 @@ Capability limits (not bugs): pre-AP has no emergency braking (no DAS/AEB) — t
 
 ## Lane changes on the turn signal
 
-With steering on and above 20 mph, a pull of the turn signal starts a lane change after 1.5 s. No push on the wheel is needed (`signal_only_lane_change` in `desire_helper.py`, pre-AP only; other cars keep the push).
+With the switch on, steering on and above 20 mph, a pull of the turn signal starts a lane change after 1.5 s. No push on the wheel is needed (`signal_only_lane_change` in `desire_helper.py`, pre-AP only; other cars keep the push).
+
+Off by default. The switch is in the NAP settings on both screens (`NAPSignalLaneChange`) and goes on only after the driver accepts "You will crash if you do not ensure a clear lane." While it is off the car makes no lane changes at all, not even with a push on the wheel. The driving model process reads it once a second, so it works without a restart; off cancels a change that is still waiting, not one that has started.
 
 **Nothing checks the blind spot.** Pre-AP carstate has no blind spot signal, so the driver has to look before every signal. A signal for an exit or a turn above 20 mph starts a lane change too: switch steering off first, or signal below 20 mph.
 

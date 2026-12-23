@@ -16,6 +16,9 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   BACKUP_EPAS_INSTRUCTIONS,
   CALIBRATE_PEDAL_INSTRUCTIONS,
   FLASH_EPAS_INSTRUCTIONS,
+  LANE_CHANGE_DESCRIPTION,
+  LANE_CHANGE_WARNING,
+  LANE_CHANGE_WARNING_WHY,
   RESTORE_EPAS_INSTRUCTIONS,
   acknowledgments_html,
 )
@@ -140,6 +143,13 @@ class NAPLayout(Widget):
       "Your own set speed still applies when it is lower.",
       self._max_speed_stepper,
     ))
+
+    self._lane_change_item = toggle_item(
+      "Lane changes on the turn signal", description=LANE_CHANGE_DESCRIPTION,
+      initial_state=self._params.get_bool(NAPParamKeys.SIGNAL_LANE_CHANGE), callback=self._on_lane_change_toggle,
+    )
+    self._toggle_map[NAPParamKeys.SIGNAL_LANE_CHANGE] = self._lane_change_item
+    self._all_items.append(self._lane_change_item)
 
     self._add_driving_feel_section()
 
@@ -292,6 +302,21 @@ class NAPLayout(Widget):
     )
     self._toggle_map[param_key] = item
     self._all_items.append(item)
+
+  def _on_lane_change_toggle(self, state: bool):
+    """Off is one tap. On only after the crash warning is accepted."""
+    if not state:
+      self._params.put_bool(NAPParamKeys.SIGNAL_LANE_CHANGE, False, block=True)
+      return
+    self._lane_change_item.action_item.set_state(False)
+
+    def confirm_callback(result: int):
+      if result == DialogResult.CONFIRM:
+        self._params.put_bool(NAPParamKeys.SIGNAL_LANE_CHANGE, True, block=True)
+      self._refresh_toggles()
+
+    content = f"<h1>{LANE_CHANGE_WARNING}</h1><br><p>{LANE_CHANGE_WARNING_WHY}</p>"
+    gui_app.push_widget(ConfirmDialog(content, "I accept", cancel_text="Keep it off", rich=True, callback=confirm_callback))
 
   # ── Script runner ──
 

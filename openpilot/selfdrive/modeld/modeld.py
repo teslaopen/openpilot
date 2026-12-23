@@ -30,6 +30,7 @@ from openpilot.cereal.services import SERVICE_LIST
 from openpilot.cereal.visionipc import VisionStreamType
 from msgq.visionipc import VisionIpcClient, VisionBuf
 from opendbc.car.car_helpers import get_demo_car_params
+from opendbc.car.tesla.preap.nap_params import NAPParamKeys
 from openpilot.common.swaglog import cloudlog
 from openpilot.common.params import Params
 from openpilot.common.hardware.usb import cable_connected, usb_host_connected
@@ -349,7 +350,8 @@ def main(demo=False):
   long_delay = CP.longitudinalActuatorDelay + LONG_SMOOTH_SECONDS
   prev_action = log.ModelDataV2.Action()
 
-  DH = DesireHelper(signal_only=signal_only_lane_change(CP))
+  signal_only = signal_only_lane_change(CP)
+  DH = DesireHelper(signal_only=signal_only, allowed=not signal_only or params.get_bool(NAPParamKeys.SIGNAL_LANE_CHANGE))
 
   while True:
     # Keep receiving frames until we are at least 1 frame ahead of previous extra frame
@@ -467,6 +469,8 @@ def main(demo=False):
       l_lane_change_prob = desire_state[log.Desire.laneChangeLeft]
       r_lane_change_prob = desire_state[log.Desire.laneChangeRight]
       lane_change_prob = l_lane_change_prob + r_lane_change_prob
+      if signal_only and meta_main.frame_id % ModelConstants.MODEL_RUN_FREQ == 0:  # the switch in the settings works right away
+        DH.allowed = params.get_bool(NAPParamKeys.SIGNAL_LANE_CHANGE)
       DH.update(sm['carState'], sm['carControl'].latActive, lane_change_prob)
       modelv2_send.modelV2.meta.laneChangeState = DH.lane_change_state
       modelv2_send.modelV2.meta.laneChangeDirection = DH.lane_change_direction

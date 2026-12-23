@@ -47,6 +47,8 @@ class NAPParamKeys:
   FOLLOW_DISTANCE = "NAPFollowGap"  # 1-7 = 2.0-4.0 s, also the stalk dial's seven positions
   FOLLOW_LEAD_ENABLED = "NAPFollowLeadEnabled"  # stalk-emulated ACC, no pedal
   FOLLOW_MAX_SPEED = "NAPFollowMaxSpeed"  # mph, 25-75
+  SIGNAL_LANE_CHANGE = "NAPSignalLaneChange"  # lane changes on the turn signal, after a crash warning
+
   # Pedal Hardware
   PEDAL_PROFILE = "NAPPedalProfile"
   PEDAL_CAN_BUS = "NAPPedalCanBus"
@@ -81,6 +83,7 @@ DEFAULTS = {
   NAPParamKeys.FOLLOW_DISTANCE: 5,  # 3.0 s
   NAPParamKeys.FOLLOW_LEAD_ENABLED: True,
   NAPParamKeys.FOLLOW_MAX_SPEED: FOLLOW_MAX_SPEED_DEFAULT,
+  NAPParamKeys.SIGNAL_LANE_CHANGE: False,
   NAPParamKeys.PEDAL_PROFILE: 4,
   NAPParamKeys.PEDAL_CAN_BUS: 2,
   NAPParamKeys.PEDAL_CALIB_DONE: False,

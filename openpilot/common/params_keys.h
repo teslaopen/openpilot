@@ -156,6 +156,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"DrivingLaneOffsetCm", {PERSISTENT, INT, "0"}},   // -60..60 step 10, + = right
     {"NAPFollowLeadEnabled", {PERSISTENT, BOOL, "1"}},  // on for testers; pre-AP with no pedal only
     {"NAPFollowMaxSpeed", {PERSISTENT, INT, "75"}},  // mph, 25-75: following never sets cruise above this
+    {"NAPSignalLaneChange", {PERSISTENT, BOOL}},  // pre-AP lane changes: off until the crash warning is accepted
     {"NAPForcePreAP", {PERSISTENT, BOOL}},  // explicit opt-in only (audit S1-1): never default-on
     {"NAPiBoosterEnabled", {CLEAR_ON_MANAGER_START, BOOL}},
     {"NAPPedalCalibDone", {PERSISTENT, BOOL}},
