@@ -11,6 +11,15 @@ GAP = 20
 LABEL_FONT_SIZE = 44
 
 
+def draw_stepper_arrow(cx: float, cy: float, direction: int, color: rl.Color):
+  tip = rl.Vector2(cx + direction * 26, cy)
+  top = rl.Vector2(cx - direction * 20, cy - 30)
+  bottom = rl.Vector2(cx - direction * 20, cy + 30)
+  # raylib_nb has no draw_triangle; a 3-point fan is the same shape. It wants counter-clockwise winding
+  points = [tip, bottom, top] if direction < 0 else [tip, top, bottom]
+  rl.draw_triangle_fan(points, 3, color)
+
+
 class StepperAction(ItemAction):
   """Left/right arrow stepper with a centre label (and optional lane viz).
 
@@ -59,15 +68,7 @@ class StepperAction(ItemAction):
       bg = rl.Color(57, 57, 57, 255)
       fg = rl.Color(228, 228, 228, 255)
     rl.draw_rectangle_rounded(rect, 0.35, 20, bg)
-    cx, cy = rect.x + rect.width / 2, rect.y + rect.height / 2
-    tip = rl.Vector2(cx + direction * 26, cy)
-    top = rl.Vector2(cx - direction * 20, cy - 30)
-    bottom = rl.Vector2(cx - direction * 20, cy + 30)
-    # raylib_nb has no draw_triangle; a 3-point fan is the same shape. It wants counter-clockwise winding
-    if direction < 0:
-      rl.draw_triangle_fan([tip, bottom, top], 3, fg)
-    else:
-      rl.draw_triangle_fan([tip, top, bottom], 3, fg)
+    draw_stepper_arrow(rect.x + rect.width / 2, rect.y + rect.height / 2, direction, fg)
 
   def _draw_lane_viz(self, rect: rl.Rectangle):
     # Top-down lane: two lines, car marker shifted by the preference.
