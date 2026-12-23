@@ -6,7 +6,8 @@
 > (SAFETY_TESLA flag 32, stalk-tap following kept). Not validated on a car yet. The live install remains
 > `teslaopen/preap` (https://installer.comma.ai/teslaopen/preap). Parked checks, known limits and the
 > BogPilot adoption record: `docs-nap/preap-1.0-adoption.md`. Autospeed note: stalk following and stock
-> cruise cannot brake, stop, or hold, and will not stop for red lights; model speed control only actuates
+> cruise cannot brake, stop, or hold. Stalk following slows for red lights it sees with regen only, can miss
+> them, and leaves the stop to you; full model speed control only actuates
 > with "openpilot Speed Control (gas + brake)" enabled (off by default) and, on pre-AP, only with a fitted
 > pedal/iBooster. The NotAutopilot links below are the upstream project this builds on.
 

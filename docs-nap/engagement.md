@@ -43,9 +43,13 @@ Interface flags for this mode: `openpilotLongitudinalControl=False`, `pcmCruise=
 
 1. Interface flags flip to `openpilotLongitudinalControl=True`, `pcmCruise=False`, and panda gets `PREAP_FLAG_STALK_ACC` (8). The planner runs on the vision lead (optional Bosch radar improves it) with the driver-set maximum as `vCruise`.
 2. Double-pull engages steering and spoofs stock cruise engage as above. Single pull stays steering-only.
-3. `stalk_acc.py` turns planner accel into one-unit stalk steps (`DECEL_SET`/`RES_ACCEL` on `0x45`): down steps at most every 0.5 s (0.25 s under hard planner decel), up steps every 0.7 s, never above the driver-set maximum, never below the stock-cruise minimum (18 mph / 29 kph). Set-speed readback is `DI_cruiseSet`; if steps go unanswered 4 times, stepping pauses 5 s instead of running away.
+3. `stalk_acc.py` turns planner accel into one-unit stalk steps (`DECEL_SET`/`RES_ACCEL` on `0x45`): down steps at most every 0.5 s (0.3 s under hard planner decel), up steps every 0.5 s, never above the driver-set maximum or the top speed setting, never below the stock-cruise minimum (18 mph / 29 kph). Set-speed readback is `DI_cruiseSet`; if steps go unanswered 4 times, stepping pauses 5 s instead of running away.
 4. Driver stalk up/down sets a new maximum and pauses stepping 3 s; our own step echoes are suppressed so they never move the maximum. Gas, brake, cancel, or cruise leaving ENABLED stops stepping immediately.
-5. This emulates the pedal with cruise taps. It cannot use the friction brakes, cannot follow below the cruise minimum, and cannot stop or hold the car. The driver brakes when traffic slows a lot or stops. AP1 stock TACC can friction-brake via its iBooster; pre-AP cannot match that.
+5. Red lights and stop signs: the planner adds the driving model's own request while the model plans to stop (`model_stop.py`: planned speed within 10 s below 40% of the current speed, at most 10 m/s, for about 0.5 s). It can only slow the car. For its first second it is limited to -1.4 m/s², so a short false stop taps the set speed down but does not cancel cruise. The model's curve slowdown and accel boost are not used here. The model can miss a light and can see one that is not there.
+6. Hard slowdown: stepping is slow and ends at the cruise minimum. When the planner asks for -1.5 m/s² or more for 0.3 s and the car is more than 0.3 m/s² short of it, or slowing below -0.5 m/s² is still wanted with cruise at its minimum (or not answering steps) for 0.5 s, `stalk_acc.py` cancels stock cruise once. That gives the same regen as lifting off the accelerator: limited, fading below about 20 mph, weak with a cold or full battery or with the car's regen setting on Low. It is not emergency braking. The full-screen BRAKE NOW alert keeps its own timing: a beep after 0.5 s of missing slowdown and the loudest sound 0.5 s later. Cruise being cancelled does not interrupt it.
+7. After that cancel steering stays on and cruise stays off until the driver acts, so the car keeps slowing on regen even if the reason is gone. The screen says "Cruise Is Off, Regen Only". Accelerator or brake takes over, and a double pull resumes following.
+8. Top speed setting (`NAPFollowMaxSpeed`, mph, 25 to 75, default 75): following never steps the set speed above the lower of this and the driver-set maximum. If cruise is already set higher, it is stepped down to it at up to 2 mph a second. On a car that shows km/h the cap is rounded down to whole km/h (75 mph = 120 km/h). The panda does not know this setting; it bounds steps by the driver-set maximum only.
+9. This emulates the pedal with cruise taps. It cannot use the friction brakes, cannot follow below the cruise minimum, and cannot stop or hold the car. The driver brakes when traffic slows a lot or stops, and finishes every stop at a light. AP1 stock TACC can friction-brake via its iBooster; pre-AP cannot match that.
 
 Set-speed readback layout (fixed 2026-12-18 after a tester saw half speed on screen: set 28 mph, comma showed 14): `DI_cruiseSet` is byte 6 (bit 48, 8-bit, scale 1) and `DI_digitalSpeed` is byte 4 (bit 32, 8-bit, scale 1), matching tesla-unity. The old pre-19.16 layout in tesla_preap.dbc read road speed through a 0.5-scale field, halving the display and making stalk-ACC readback track road speed instead of set speed. On a new car/firmware, still confirm the comma set speed matches the cluster and moves one unit per stalk tap before road-testing following; the unanswered-step pause bounds stepping if readback is wrong.
 
@@ -94,8 +98,7 @@ curve slowdown and a model `shouldStop` (red lights). On pre-AP that
 candidate is only actuated when "openpilot Speed Control (gas + brake)"
 (`AlphaLongitudinalEnabled`, off by default) is enabled — the
 pedal/iBooster path with real brake authority. In stalk-following and
-stock-cruise modes the e2e candidate is excluded in the planner
-(`driving_prefs.e2e_autospeed_allowed`), so planner output stays within
-stalk-tap authority: MPC following up to the driver-set maximum, never
-tapping down toward a stop, no stoplight stopping. The driver still
-brakes when traffic slows a lot or stops.
+stock-cruise modes that candidate is excluded in the planner
+(`driving_prefs.e2e_autospeed_allowed`). Stalk following only takes the
+model's request while the model plans to stop, and only to slow down (see
+point 5 above). The driver still brakes to finish the stop.

@@ -111,8 +111,10 @@ in both layers, in therotherman/opendbc `preap-1.0`:
 
 - **No braking, no AEB, no turn-signal lane change.** Pedal mode is
   regen-only decel; stalk following taps cruise set speed (never above
-  your set maximum in Python, ~18 mph floor) and cannot brake, stop, or
-  hold. Brake pedal is always yours.
+  your set maximum in Python, ~18 mph floor), cancels cruise for full
+  regen when it has to slow hard, and cannot brake, stop, or hold. It
+  slows for red lights it sees but can miss them. Brake pedal is always
+  yours.
 - Not validated on a car. Panda firmware builds on device; if the build
   or flash fails, stop and report — do not substitute a BogPilot prebuilt.
 - EPAS checksum/counter enforced in panda; other RX checksums ignored
