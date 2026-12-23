@@ -66,7 +66,22 @@ What still ends steering: pushing the stalk away, firm steering (level 3), drive
 
 Exact on/off: double-pull = steering + following; single pull = steering only; stalk up/down = top speed; stalk cancel or firm steering = off. Brake alone may leave steering on.
 
-Capability limits (not bugs): pre-AP has no emergency braking (no DAS/AEB) — the driver brakes. The turn signal does not trigger a lane change or turn; steer yourself. Lateral control needs lane lines on both sides; with one line and a curb/median on the other side it can drift toward the curb — take over there.
+Capability limits (not bugs): pre-AP has no emergency braking (no DAS/AEB) — the driver brakes. The turn signal starts a lane change (next section) but never a turn; steer turns yourself. Lateral control needs lane lines on both sides; with one line and a curb/median on the other side it can drift toward the curb — take over there.
+
+## Lane changes on the turn signal
+
+With steering on and above 20 mph, a pull of the turn signal starts a lane change after 1.5 s. No push on the wheel is needed (`signal_only_lane_change` in `desire_helper.py`, pre-AP only; other cars keep the push).
+
+**Nothing checks the blind spot.** Pre-AP carstate has no blind spot signal, so the driver has to look before every signal. A signal for an exit or a turn above 20 mph starts a lane change too: switch steering off first, or signal below 20 mph.
+
+- One pull gives one change. A lever left on after the change does nothing until it is off for 0.6 s and pulled again. Pulls made during a change are ignored.
+- A signal that was already on when steering started, or that came on below 20 mph, starts nothing.
+- **Before it starts** (1.5 s): signal off, a push on the wheel against the signal, or slowing below 20 mph cancels it. So does anything that ends steering.
+- **After it starts:** only ending steering stops it: push the cruise stalk away, or turn the wheel firmly (level 3). The driver then has the wheel. Signal off does not stop it, because the driving model gets the request once and finishes by itself, and a light tap ends its three flashes during the change anyway.
+- The brake does not stop it, before or after: steering stays on with the brake on this car.
+- Pulling the other way during the wait starts a new 1.5 s for that side.
+
+Not known from the car yet: whether `BC_indicatorLStatus` / `RStatus` stay at 1 between flashes. The code works either way (dark for up to 0.6 s still counts as on, but a change never starts while the status is dark). If three flashes last less than 1.5 s, a light tap starts nothing: use the full lever.
 
 ## Stalk spoofing and echo filters
 

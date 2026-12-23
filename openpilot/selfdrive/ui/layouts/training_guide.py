@@ -471,6 +471,7 @@ class TrainingGuide(Widget):
           tr_noop("If you are traveling above 20 mph (32 km/h), openpilot can perform a lane change."),
           tr_noop("Keep in mind that it is not capable of checking if a lane change is safe. This is your job."),
           tr_noop("Once initiated, openpilot will change lanes regardless if another vehicle is present."),
+          tr_noop("On a pre-Autopilot Model S, the turn signal alone starts a lane change after 1.5 seconds, without a nudge."),
         ),
       ), GRAY, nxt),
       PhotoStep("lane_change", tr_noop("Perform Lane Change"), (

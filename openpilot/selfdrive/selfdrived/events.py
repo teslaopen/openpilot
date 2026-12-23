@@ -11,6 +11,7 @@ import openpilot.cereal.messaging as messaging
 from openpilot.common.constants import CV
 from openpilot.common.git import get_short_branch
 from openpilot.common.realtime import DT_CTRL
+from openpilot.selfdrive.controls.lib.desire_helper import signal_only_lane_change
 from openpilot.selfdrive.locationd.calibrationd import MIN_SPEED_FILTER
 from openpilot.common.hardware import HARDWARE
 
@@ -227,6 +228,15 @@ def get_display_speed(speed_ms: float, metric: bool) -> str:
 # ********** alert callback functions **********
 
 AlertCallbackType = Callable[[car.CarParams, car.CarState, messaging.SubMaster, bool, int, log.ControlsState], Alert]
+
+
+def pre_lane_change_alert(text_1: str, text_2: str, signal_only_text_1: str, signal_only_text_2: str) -> AlertCallbackType:
+  """Cars that change lanes on the turn signal alone must not be told to steer first."""
+  def func(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+    text = (signal_only_text_1, signal_only_text_2) if signal_only_lane_change(CP) else (text_1, text_2)
+    return Alert(*text, AlertStatus.normal, AlertSize.mid if text[1] else AlertSize.small,
+                 Priority.LOW, VisualAlert.none, AudibleAlert.none, .1)
+  return func
 
 
 def soft_disable_alert(alert_text_2: str) -> AlertCallbackType:
@@ -647,19 +657,13 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
   },
 
   EventName.preLaneChangeLeft: {
-    ET.WARNING: Alert(
-      "Steer Left to Start Lane Change Once Safe",
-      "",
-      AlertStatus.normal, AlertSize.small,
-      Priority.LOW, VisualAlert.none, AudibleAlert.none, .1),
+    ET.WARNING: pre_lane_change_alert("Steer Left to Start Lane Change Once Safe", "",
+                                      "Moving Left Soon, Check Your Blind Spot", ""),
   },
 
   EventName.preLaneChangeRight: {
-    ET.WARNING: Alert(
-      "Steer Right to Start Lane Change Once Safe",
-      "",
-      AlertStatus.normal, AlertSize.small,
-      Priority.LOW, VisualAlert.none, AudibleAlert.none, .1),
+    ET.WARNING: pre_lane_change_alert("Steer Right to Start Lane Change Once Safe", "",
+                                      "Moving Right Soon, Check Your Blind Spot", ""),
   },
 
   EventName.laneChangeBlocked: {
@@ -1239,18 +1243,12 @@ if HARDWARE.get_device_type() == 'mici':
         Priority.LOW, VisualAlert.none, AudibleAlert.none, .2),
     },
     EventName.preLaneChangeLeft: {
-      ET.WARNING: Alert(
-        "Steer Left",
-        "Confirm Lane Change",
-        AlertStatus.normal, AlertSize.mid,
-        Priority.LOW, VisualAlert.none, AudibleAlert.none, .1),
+      ET.WARNING: pre_lane_change_alert("Steer Left", "Confirm Lane Change",
+                                        "Moving Left", "Check Blind Spot"),
     },
     EventName.preLaneChangeRight: {
-      ET.WARNING: Alert(
-        "Steer Right",
-        "Confirm Lane Change",
-        AlertStatus.normal, AlertSize.mid,
-        Priority.LOW, VisualAlert.none, AudibleAlert.none, .1),
+      ET.WARNING: pre_lane_change_alert("Steer Right", "Confirm Lane Change",
+                                        "Moving Right", "Check Blind Spot"),
     },
     EventName.laneChangeBlocked: {
       ET.WARNING: Alert(
