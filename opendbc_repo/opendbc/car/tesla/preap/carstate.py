@@ -143,7 +143,7 @@ def update_preap(cs, can_parsers):
     "EAC_ERROR_HIGH_ANGLE_SAFETY", "EAC_ERROR_HIGH_ANGLE_RATE_SAFETY",
   )
   ret.steeringDisengage = cs.hands_on_level >= 3 or epas_rejecting
-  cs.engagement.handle_steering_disengage(ret.steeringDisengage)
+  cs.engagement.handle_steering_disengage(ret.steeringDisengage, _current_time_millis())
 
   # Cruise state
   cruise_state = cs.can_defines["DI_state"]["DI_cruiseState"].get(int(cp_chassis.vl["DI_state"]["DI_cruiseState"]), None)
@@ -211,6 +211,10 @@ def update_preap(cs, can_parsers):
   pedal_long_allowed = use_pedal and pedal_transform_valid
   long_control_allowed = (not use_pedal) or pedal_transform_valid
 
+  if getattr(cs, "preap_cruise_dropped", False):  # our own cancel in a hard slowdown
+    cs.engagement.keep_driver_max(curr_time_ms)
+  # Top speed setting: a cap on what following may ask for
+  max_cap_units = None if use_pedal or not nap_conf.follow_lead_enabled else follow_max_speed_units(nap_conf.follow_max_speed, cs.speed_units)
   button_events = cs.engagement.process_buttons(
     cs.cruise_buttons, cs.prev_cruise_buttons, curr_time_ms,
     ret.vEgo, cs.speed_units, use_pedal, pedal_long_allowed,
@@ -218,7 +222,7 @@ def update_preap(cs, can_parsers):
     acc_spoof_ms=getattr(cs, "preap_acc_last_spoof_ms", 0),
     cancel_spoof_ms=getattr(cs, "preap_cancel_last_spoof_ms", 0),
     di_cruise_set_units=cs.di_cruise_set_units,
-    gear_shifter=ret.gearShifter)
+    gear_shifter=ret.gearShifter, max_cap_units=max_cap_units)
   cs.engagement.handle_gear(ret.gearShifter, cs.di_cruise_state)
   # Suppress brakePressed so generic brake-disengage path doesn't kill lateral
   ret.brakePressed = False
@@ -236,6 +240,7 @@ def update_preap(cs, can_parsers):
   cs.longCtrlEvent = cs.engagement.longCtrlEvent
   cs.preap_cc_cancel_needed = cs.engagement.preap_cc_cancel_needed
   cs.preap_cc_engage_needed = cs.engagement.preap_cc_engage_needed
+  cs.preap_v_units = ret.vEgo * (CV.MS_TO_MPH if cs.speed_units == "MPH" else CV.MS_TO_KPH)
   cs.preap_driver_stalk_ms = cs.engagement.last_driver_stalk_ms
 
   # Comma Pedal parsing

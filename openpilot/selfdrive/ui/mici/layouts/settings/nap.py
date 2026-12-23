@@ -12,7 +12,8 @@ from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigMultiParamT
 from openpilot.selfdrive.controls.lib.driving_prefs import (
   ACCEL_PROFILE_LABELS, DECEL_PROFILE_LABELS, PARAM_ACCEL_PROFILE,
   PARAM_DECEL_PROFILE, PARAM_FOLLOW_DISTANCE, PARAM_LANE_OFFSET_CM,
-  clamp_follow_distance, clamp_lane_offset_cm, follow_seconds, lane_offset_label,
+  FOLLOW_DISTANCE_MAX, FOLLOW_DISTANCE_MIN,
+  clamp_follow_distance, clamp_lane_offset_cm, preap_follow_seconds, lane_offset_label,
 )
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog
 from openpilot.common.extra_cameras import check_extra_cameras
@@ -155,11 +156,11 @@ class NAPLayoutMici(NavScroller):
     lane_btn.set_value(lane_offset_label(clamp_lane_offset_cm(
       self._params.get(PARAM_LANE_OFFSET_CM, return_default=True))))
 
-    gap_values = list(range(1, 14))  # 0.7..4.0 s
-    gap_btn = BigMultiToggle("following gap", [f"{follow_seconds(v):.1f} s" for v in gap_values],
+    gap_values = list(range(FOLLOW_DISTANCE_MIN, FOLLOW_DISTANCE_MAX + 1))
+    gap_btn = BigMultiToggle("following gap", [f"{preap_follow_seconds(v):.1f} s" for v in gap_values],
                              select_callback=lambda label: self._params.put(
-                               PARAM_FOLLOW_DISTANCE, gap_values[[f"{follow_seconds(v):.1f} s" for v in gap_values].index(label)]))
-    gap_btn.set_value(f"{follow_seconds(clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True))):.1f} s")
+                               PARAM_FOLLOW_DISTANCE, gap_values[[f"{preap_follow_seconds(v):.1f} s" for v in gap_values].index(label)]))
+    gap_btn.set_value(f"{preap_follow_seconds(clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True))):.1f} s")
 
     accel_btn = BigMultiParamToggle("acceleration", PARAM_ACCEL_PROFILE, list(ACCEL_PROFILE_LABELS))
     decel_btn = BigMultiParamToggle("braking feel", PARAM_DECEL_PROFILE, list(DECEL_PROFILE_LABELS))

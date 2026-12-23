@@ -143,11 +143,14 @@ class CarController(CarControllerBase):
         gas_pressed=bool(CS.out.gasPressed),
         brake_pressed=bool(getattr(CS, "real_brake_pressed", False)),
         a_ego=float(getattr(CS.out, "aEgo", 0.0)),
+        hold_steps=self.stock_cc.engaging,
         # Panda treats only one of our cancels per second as our own echo.
         cancel_allowed=int(_time.time() * 1000) - getattr(CS, "preap_cancel_last_spoof_ms", 0) >= CANCEL_SPACING_MS,
       )
       if self.stalk_acc.cancel_request:
         CS.preap_cc_cancel_needed = True
+      if self.stalk_acc.resume_request:
+        CS.preap_cc_engage_needed = True
     else:
       self.stalk_acc.reset()
 

@@ -138,10 +138,10 @@ def test_alarm_escalates_and_our_own_cruise_cancel_does_not_interrupt_it():
     assert set(types[:loud]) == {"preapBrakeNow/warning"} and set(types[loud:]) == {"preapBrakeNow/permanent"}
 
 
-def test_cruise_dropped_alert_says_how_to_resume():
+def test_cruise_dropped_alert_says_it_comes_back():
   shown = _alerts([(False, True, False)] * 10)[-1]
   assert shown.alert_type == "preapRegenOnly/warning"
-  assert "Brake to stop" in shown.alert_text_2 and "twice" in shown.alert_text_2
+  assert "Brake to stop" in shown.alert_text_2 and "by itself" in shown.alert_text_2
   assert "twice" in _alerts([(False, False, True)] * 10)[-1].alert_text_2
 
 

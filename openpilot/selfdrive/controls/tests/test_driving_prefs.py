@@ -21,10 +21,10 @@ class TestClamping(unittest.TestCase):
     self.assertEqual(dp.clamp_follow_distance(1), 1)
     self.assertEqual(dp.clamp_follow_distance(7), 7)
     self.assertEqual(dp.clamp_follow_distance(0), 1)
-    self.assertEqual(dp.clamp_follow_distance(99), 13)
-    self.assertEqual(dp.clamp_follow_distance(None), 13)      # default
-    self.assertEqual(dp.clamp_follow_distance("junk"), 13)
-    self.assertEqual(dp.clamp_follow_distance(float("nan")), 13)
+    self.assertEqual(dp.clamp_follow_distance(99), 7)
+    self.assertEqual(dp.clamp_follow_distance(None), 5)      # default
+    self.assertEqual(dp.clamp_follow_distance("junk"), 5)
+    self.assertEqual(dp.clamp_follow_distance(float("nan")), 5)
 
   def test_profiles(self):
     for clamp in (dp.clamp_accel_profile, dp.clamp_decel_profile):
@@ -48,12 +48,15 @@ class TestClamping(unittest.TestCase):
 
 
 class TestFollowSeconds(unittest.TestCase):
-  def test_mapping_matches_long_mpc(self):
-    # steps 1..13 -> 0.7..4.0 s; default 5 -> 1.5 s; >1.9 s allowed
-    expected = [0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 1.9, 2.2, 2.5, 2.8, 3.1, 3.5, 4.0]
-    for step, seconds in enumerate(expected, start=1):
-      self.assertAlmostEqual(dp.follow_seconds(step), seconds)
-    self.assertAlmostEqual(dp.follow_seconds(dp.DEFAULT_FOLLOW_DISTANCE), 4.0)
+  def test_two_seconds_at_least_three_by_default(self):
+    seconds = [dp.preap_follow_seconds(step) for step in range(dp.FOLLOW_DISTANCE_MIN, dp.FOLLOW_DISTANCE_MAX + 1)]
+    self.assertEqual(seconds, [2.0, 2.2, 2.5, 2.8, 3.0, 3.5, 4.0])
+    self.assertEqual(dp.preap_follow_seconds(None), 3.0)
+    for anything in (-5, 0, 1):
+      self.assertEqual(dp.preap_follow_seconds(anything), 2.0)
+
+  def test_setting_saved_by_an_older_version_is_not_read(self):
+    self.assertNotEqual(dp.PARAM_FOLLOW_DISTANCE, "NAPFollowDistance")  # 1-13 = 0.7-4.0 s there
 
 
 class TestDefaultsExact(unittest.TestCase):
@@ -162,8 +165,3 @@ def test_autospeed_requires_brake_authority():
   assert dp.e2e_autospeed_allowed(True, True, brake_authority=False) is False
   assert dp.e2e_autospeed_allowed(True, True, brake_authority=True) is True
   assert dp.e2e_autospeed_allowed(True, False, brake_authority=True) is False
-
-def test_follow_floor_no_brake():
-  assert dp.clamp_follow_distance(1, brake_authority=False) == 3
-  assert dp.clamp_follow_distance(1, brake_authority=True) == 1
-  assert dp.follow_seconds(dp.clamp_follow_distance(1, brake_authority=False)) >= 1.1

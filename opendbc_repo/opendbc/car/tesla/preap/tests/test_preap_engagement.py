@@ -413,17 +413,52 @@ class TestClaudeAuditPythonGaps(unittest.TestCase):
                         real_brake_pressed=False, cancel_spoof_ms=1000)
     self.assertFalse(eng.cruiseEnabled)
 
-  def test_held_down_syncs_max_to_readback_down_only(self):
+  def _tap(self, eng, lever, prev, t, di_set, state="ENABLED", spoof=0, cap=None):
+    eng.process_buttons(cruise_buttons=lever, prev_cruise_buttons=prev, curr_time_ms=t,
+                        v_ego=15.0, speed_units="MPH", use_pedal=False,
+                        pedal_long_allowed=False, long_control_allowed=True,
+                        real_brake_pressed=False, di_cruise_state=state,
+                        di_cruise_set_units=di_set, acc_spoof_ms=spoof, max_cap_units=cap)
+    return eng.driver_max_units
+
+  def _following(self, driver_max, cluster):
     eng = self._eng()
-    eng.cruiseEnabled = True
-    eng.enableLongControl = True
-    eng.driver_max_units = 65.0
-    eng.process_buttons(cruise_buttons=32, prev_cruise_buttons=0, curr_time_ms=1000,
-                        v_ego=15.0, speed_units="MPH", use_pedal=False,
-                        pedal_long_allowed=False, long_control_allowed=True,
-                        real_brake_pressed=False, di_cruise_set_units=65)
-    eng.process_buttons(cruise_buttons=0, prev_cruise_buttons=32, curr_time_ms=1500,
-                        v_ego=15.0, speed_units="MPH", use_pedal=False,
-                        pedal_long_allowed=False, long_control_allowed=True,
-                        real_brake_pressed=False, di_cruise_set_units=55)
-    self.assertEqual(eng.driver_max_units, 55.0)
+    eng.cruiseEnabled = eng.enableLongControl = True
+    eng.driver_max_units = driver_max
+    self._tap(eng, 0, 0, 900, cluster)
+    return eng
+
+  def test_held_down_lowers_max_as_much_as_the_car_did(self):
+    eng = self._following(65.0, 65)
+    self._tap(eng, 32, 0, 1000, 65)
+    self.assertEqual(self._tap(eng, 0, 32, 1500, 55), 55.0)
+    self.assertEqual(self._tap(eng, 0, 0, 1600, 70), 64.0)  # up on its own: only the press counts
+    self.assertEqual(self._tap(eng, 0, 0, 5000, 40), 64.0)  # over 3 s later: not the driver
+
+  def test_one_tap_down_behind_a_slow_car_lowers_max_by_one(self):
+    # highway video, 2026-12-23: MAX fell from 75 to 68, the tapped-down set speed
+    eng = self._following(75.0, 68)
+    self.assertEqual(self._tap(eng, 32, 0, 1000, 68), 74.0)
+    self.assertEqual(self._tap(eng, 0, 32, 1200, 67), 74.0)
+    self.assertEqual(self._tap(eng, 0, 0, 2000, 67), 74.0)
+
+  def test_push_past_the_first_detent_counts_what_the_car_did(self):
+    # 1 + 5 presses, but the car went from 38 to 43
+    eng = self._following(38.0, 38)
+    self._tap(eng, 16, 0, 1000, 38)
+    self.assertEqual(self._tap(eng, 4, 16, 1050, 38), 44.0)
+    self.assertEqual(self._tap(eng, 4, 4, 1200, 43), 43.0)
+    self.assertEqual(self._tap(eng, 0, 4, 1300, 43), 43.0)
+
+  def test_down_starts_from_the_top_speed_setting(self):
+    self.assertEqual(self._tap(self._following(85.0, 75), 32, 0, 1000, 75, cap=75), 74.0)
+
+  def test_press_right_after_our_own_step_still_counts(self):
+    eng = self._following(60.0, 55)
+    self.assertEqual(self._tap(eng, 16, 0, 1100, 55, spoof=1000), 60.0)  # may be our echo
+    self.assertEqual(self._tap(eng, 16, 16, 1350, 56, spoof=1000), 61.0)  # still held: the driver
+    self.assertEqual(self._tap(eng, 16, 16, 1450, 56, spoof=1000), 61.0)
+    eng = self._following(60.0, 55)
+    self._tap(eng, 16, 0, 1100, 55, spoof=1000)
+    self.assertEqual(self._tap(eng, 0, 16, 1200, 55, spoof=1000), 60.0)
+    self.assertEqual(self._tap(eng, 0, 0, 1400, 55, spoof=1000), 60.0)

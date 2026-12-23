@@ -44,7 +44,7 @@ class NAPParamKeys:
   # Longitudinal Control
   ADAPTIVE_ACCEL = "NAPAdaptiveAccel"
   PEDAL_ENABLED = "NAPPedalEnabled"
-  FOLLOW_DISTANCE = "NAPFollowDistance"
+  FOLLOW_DISTANCE = "NAPFollowGap"  # 1-7 = 2.0-4.0 s, also the stalk dial's seven positions
   FOLLOW_LEAD_ENABLED = "NAPFollowLeadEnabled"  # stalk-emulated ACC, no pedal
   FOLLOW_MAX_SPEED = "NAPFollowMaxSpeed"  # mph, 25-75
   # Pedal Hardware
@@ -73,7 +73,7 @@ class NAPParamKeys:
 DEFAULTS = {
   NAPParamKeys.ADAPTIVE_ACCEL: True,
   NAPParamKeys.PEDAL_ENABLED: False,
-  NAPParamKeys.FOLLOW_DISTANCE: 13,  # 4.0 s
+  NAPParamKeys.FOLLOW_DISTANCE: 5,  # 3.0 s
   NAPParamKeys.FOLLOW_LEAD_ENABLED: True,
   NAPParamKeys.FOLLOW_MAX_SPEED: FOLLOW_MAX_SPEED_DEFAULT,
   NAPParamKeys.PEDAL_PROFILE: 4,

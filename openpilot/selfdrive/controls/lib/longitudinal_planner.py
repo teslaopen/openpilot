@@ -4,6 +4,7 @@ import math
 import numpy as np
 
 import openpilot.cereal.messaging as messaging
+from openpilot.cereal import log
 from opendbc.car.interfaces import ACCEL_MIN, ACCEL_MAX
 from openpilot.common.constants import CV
 from openpilot.common.filter_simple import FirstOrderFilter
@@ -13,17 +14,20 @@ from openpilot.selfdrive.controls.lib.accel_boost import AccelBoost
 from openpilot.selfdrive.controls.lib.curve_speed import CurveSpeed
 from openpilot.selfdrive.controls.lib.longcontrol import LongCtrlState
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc, LongitudinalPlanSource
-from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import get_safe_obstacle_distance, get_T_FOLLOW
+from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import get_safe_obstacle_distance
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDXS as T_IDXS_MPC
 from openpilot.selfdrive.controls.lib.driving_prefs import (accel_clip_bound, clamp_accel_profile, clamp_decel_profile,
                                                              clamp_follow_distance, comfort_decel_cap, e2e_autospeed_allowed,
-                                                             jerk_cost_factor, DECEL_SMOOTH, DEFAULT_ACCEL_PROFILE,
-                                                             DEFAULT_DECEL_PROFILE)
+                                                             jerk_cost_factor, preap_follow_seconds, DECEL_SMOOTH, DEFAULT_ACCEL_PROFILE,
+                                                             DEFAULT_DECEL_PROFILE, PARAM_FOLLOW_DISTANCE)
+from openpilot.selfdrive.controls.lib.float_gap import FloatGap
 from openpilot.selfdrive.controls.lib.model_stop import ModelStop
 from openpilot.common.params import Params
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, should_stop
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
 from openpilot.common.swaglog import cloudlog
+
+LaneChangeState = log.LaneChangeState
 
 J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
 J_CRUISE_BP = [0., 10.0, 25., 40.]
@@ -81,7 +85,8 @@ class LongitudinalPlanner:
     # Following by stepping stock cruise: the model may only slow it for a stop.
     self._stalk_following = self._is_preap and CP.openpilotLongitudinalControl and not self._params.get_bool("NAPPedalEnabled")
     self.model_stop = ModelStop(dt)
-    self.nap_follow_dist = clamp_follow_distance(self._params.get("NAPFollowDistance", return_default=True), brake_authority=self._brake_authority) if self._is_preap else None
+    self.float_gap = FloatGap(dt)
+    self.nap_follow_dist = clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True)) if self._is_preap else None
     self.nap_adaptive_accel = self._params.get_bool("NAPAdaptiveAccel") if self._is_preap else False
     self.driving_accel_profile = clamp_accel_profile(self._params.get("DrivingAccelProfile", return_default=True)) if self._is_preap else DEFAULT_ACCEL_PROFILE
     self.driving_decel_profile = clamp_decel_profile(self._params.get("DrivingDecelProfile", return_default=True)) if self._is_preap else DEFAULT_DECEL_PROFILE
@@ -96,7 +101,7 @@ class LongitudinalPlanner:
     self._frame += 1
     if self._is_preap and self._frame % 20 == 0:  # ~1 s cadence, live-editable
       # AlphaLongitudinalEnabled snapshotted at init (audit S1-3): no mid-drive switch-on
-      self.nap_follow_dist = clamp_follow_distance(self._params.get("NAPFollowDistance", return_default=True), brake_authority=self._brake_authority)
+      self.nap_follow_dist = clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True))
       self.nap_adaptive_accel = self._params.get_bool("NAPAdaptiveAccel")
       self.driving_accel_profile = clamp_accel_profile(self._params.get("DrivingAccelProfile", return_default=True))
       self.driving_decel_profile = clamp_decel_profile(self._params.get("DrivingDecelProfile", return_default=True))
@@ -128,6 +133,7 @@ class LongitudinalPlanner:
       self.accel_boost.reset()
       self.curve_speed.reset()
       self.model_stop.reset()
+      self.float_gap.reset()
 
     # Prevent divergence, smooth in current v_ego
     self.v_desired_filter.x = max(0.0, self.v_desired_filter.update(v_ego))
@@ -137,12 +143,18 @@ class LongitudinalPlanner:
 
     self.mpc.set_weights(prev_accel_constraint, personality=personality,
                          jerk_cost_factor=jerk_cost_factor(self.driving_accel_profile, self.driving_decel_profile))
+    # Pre-AP only: 2 s at least, 3 s by default. Other cars keep their own distances.
+    t_follow = None
+    if self._is_preap:
+      t_follow = preap_follow_seconds(self.nap_follow_dist)
+      if self._stalk_following:
+        t_follow = self.float_gap.update(t_follow, v_ego, (sm['radarState'].leadOne, sm['radarState'].leadTwo))
     if self.CP.openpilotLongitudinalControl:
       self.mpc.set_cur_state(self.v_desired_filter.x, self.output_a_target)
-      self.mpc.update(sm['modelV2'], sm['radarState'], personality=personality, nap_follow_dist=self.nap_follow_dist)
+      self.mpc.update(sm['modelV2'], sm['radarState'], personality=personality, t_follow=t_follow)
     else:
       self.mpc.set_cur_state(v_ego, sm['carState'].aEgo)
-      self.mpc.update(None, sm['radarState'], personality=personality, nap_follow_dist=self.nap_follow_dist)
+      self.mpc.update(None, sm['radarState'], personality=personality, t_follow=t_follow)
 
     self.v_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, self.mpc.v_solution)
     self.a_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, self.mpc.a_solution)
@@ -196,7 +208,7 @@ class LongitudinalPlanner:
   def _is_decel_emergency(self, sm, v_ego):
     if self.fcw or sm['controlsState'].forceDecel or (self._stalk_following and self.model_stop.active):
       return True
-    t_follow = get_T_FOLLOW(sm['selfdriveState'].personality, self.nap_follow_dist)
+    t_follow = preap_follow_seconds(self.nap_follow_dist)
     safe_dist = get_safe_obstacle_distance(v_ego, t_follow)
     for lead in (sm['radarState'].leadOne, sm['radarState'].leadTwo):
       if lead.present and lead.dRel <= 1.5 * max(safe_dist, 1.0):
@@ -209,6 +221,13 @@ class LongitudinalPlanner:
     # ACCEL_MAX; Gentle caps at 65% of it, Standard/Brisk leave the
     # positive output unchanged here (Brisk still differs via jerk cost).
     if output_a_target > 0:
+      # The camera loses a far lead for a moment now and then: speeding up at
+      # once meant slowing down again when it came back. Changing lanes is the
+      # exception: there the lead is really gone.
+      lane_change = sm['modelV2'].meta.laneChangeState != LaneChangeState.off
+      lead = sm['radarState'].leadOne.present or sm['radarState'].leadTwo.present
+      if self._stalk_following and self.float_gap.just_lost and not lane_change and not lead:
+        output_a_target = 0.0
       output_a_target = min(output_a_target, accel_clip_bound(ACCEL_MAX, self.driving_accel_profile, ACCEL_MAX))
 
     # Comfort decel cap (Smooth only, never in an emergency or for a planned
@@ -224,7 +243,7 @@ class LongitudinalPlanner:
     if self.nap_adaptive_accel and sm['radarState'].leadOne.present and output_a_target > 0:
       follow_limit = _get_preap_follow_limit(v_ego)
       if follow_limit is not None:
-        t_follow = get_T_FOLLOW(personality, self.nap_follow_dist)
+        t_follow = preap_follow_seconds(self.nap_follow_dist)
         safe_dist = get_safe_obstacle_distance(v_ego, t_follow)
         ratio = sm['radarState'].leadOne.dRel / max(safe_dist, 1.0)
         cap_strength = float(np.clip(1.0 - (ratio - 1.2) / 0.3, 0.0, 1.0))

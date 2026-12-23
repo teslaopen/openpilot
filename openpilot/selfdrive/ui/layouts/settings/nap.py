@@ -30,7 +30,7 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (
   ACCEL_PROFILE_LABELS, DECEL_PROFILE_LABELS, PARAM_ACCEL_PROFILE,
   PARAM_DECEL_PROFILE, PARAM_FOLLOW_DISTANCE, PARAM_LANE_OFFSET_CM,
   clamp_accel_profile, clamp_decel_profile, clamp_follow_distance,
-  clamp_lane_offset_cm, follow_seconds, lane_offset_label,
+  clamp_lane_offset_cm, preap_follow_seconds, lane_offset_label,
   DEFAULT_ACCEL_PROFILE, DEFAULT_DECEL_PROFILE, DEFAULT_FOLLOW_DISTANCE,
   DEFAULT_LANE_OFFSET_CM, FOLLOW_DISTANCE_MAX, FOLLOW_DISTANCE_MIN,
   LANE_OFFSET_MAX_CM, LANE_OFFSET_MIN_CM, LANE_OFFSET_STEP_CM,
@@ -226,13 +226,14 @@ class NAPLayout(Widget):
     self._gap_stepper = StepperAction(
       value=clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True)),
       min_value=FOLLOW_DISTANCE_MIN, max_value=FOLLOW_DISTANCE_MAX, step=1,
-      label_fn=lambda v: f"{follow_seconds(v):.1f} s",
+      label_fn=lambda v: f"{preap_follow_seconds(v):.1f} s",
       callback=lambda v: self._params.put(PARAM_FOLLOW_DISTANCE, v),
       center_width=240,
     )
     self._all_items.append(stepper_item(
       "Following gap",
-      "Time gap kept to the car in front while following. Bigger is calmer and leaves more room. "
+      "Time gap to the car in front while following, 2 seconds at least. It may drift up to a second either way, "
+      "so the speed changes in small steps. "
       "Following only has regen, so you still brake to stop, and it ends below about 18 mph.",
       self._gap_stepper,
     ))

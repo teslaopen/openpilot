@@ -14,6 +14,15 @@ GearShifter = structs.CarState.GearShifter
 # right after engaging was ignored and steering stayed on).
 SPOOF_ECHO_WINDOW_MS = 300
 
+# After a driver up or down move, the maximum follows what the cluster's set speed
+# really does for this long. Counting presses alone went wrong: a push to the
+# second detent passes the first and counted as 6. Our own steps pause as long.
+DRIVER_MOVE_SYNC_MS = 3000
+# When openpilot switches cruise off, or firm steering ends control, the next
+# pull keeps the driver's earlier maximum this long. Must match the panda
+# (PREAP_KEEP_MAX_US).
+KEEP_MAX_MS = 90000
+
 
 class PreAPEngagement:
   """Pre-AP engagement FSM: double-pull detection, target speed, brake override, CC spoof flags."""
@@ -49,11 +58,29 @@ class PreAPEngagement:
     self.last_driver_stalk_ms = -10000
     self.prev_steering_disengage = False
     self.pending_driver_cancel = False
-    self.driver_down_sync_until_ms = -1
+    self.driver_move_until_ms = -1
+    self.move_base = 0.0        # maximum before the driver's move
+    self.move_from = None       # cluster set speed before it
+    self.move_count = 0.0       # units pressed since, up positive
+    self.pending_driver_step = None
+    self.prev_set_units = None  # cluster set speed one frame ago, None while cruise is off
+    self.kept_max_units = None
+    self.kept_max_until_ms = -1
 
-  def handle_steering_disengage(self, steering_disengage):
+  def keep_driver_max(self, curr_time_ms):
+    """The next pull resumes the driver's maximum instead of today's lower speed.
+
+    Without this, changing lanes with a firm hand on the wheel, or our own
+    cancel in a hard slowdown, left the car at whatever speed it had slowed to.
+    """
+    if self.driver_max_units is not None:
+      self.kept_max_units = self.driver_max_units
+      self.kept_max_until_ms = curr_time_ms + KEEP_MAX_MS
+
+  def handle_steering_disengage(self, steering_disengage, curr_time_ms=0):
     """Reset engagement on steering disengage rising edge."""
     if steering_disengage and not self.prev_steering_disengage:
+      self.keep_driver_max(curr_time_ms)
       was_long_active = self.enableLongControl
       self.cruiseEnabled = False
       self.enableLongControl = False
@@ -72,7 +99,7 @@ class PreAPEngagement:
                       v_ego, speed_units, use_pedal, pedal_long_allowed,
                       long_control_allowed, real_brake_pressed, di_cruise_state="OFF",
                       acc_spoof_ms=0, cancel_spoof_ms=0, di_cruise_set_units=None,
-                      gear_shifter=GearShifter.drive):
+                      gear_shifter=GearShifter.drive, max_cap_units=None):
     button_events = []
     # Speed control works in Drive only. In the other gears a pull gives steering.
     long_control_allowed = long_control_allowed and gear_shifter == GearShifter.drive
@@ -92,14 +119,23 @@ class PreAPEngagement:
       elif not cancel_spoof_ms or curr_time_ms - cancel_spoof_ms >= SPOOF_ECHO_WINDOW_MS:
         self.pending_driver_cancel = False
         be = self._make_button_event(CruiseButtons.CANCEL, CruiseButtons.IDLE, curr_time_ms,
-                                     v_ego, speed_units, use_pedal, 0, 0, di_cruise_set_units)
+                                     v_ego, speed_units, use_pedal, 0, 0, di_cruise_set_units, max_cap_units, di_cruise_state)
         return [be]
 
-    # Held driver down stalk: follow readback DOWN only for 3 s (audit 1c).
-    if (self.driver_max_units is not None and di_cruise_set_units and
-        curr_time_ms <= self.driver_down_sync_until_ms and
-        float(di_cruise_set_units) < self.driver_max_units):
-      self.driver_max_units = float(di_cruise_set_units)
+    # A press that began right after our own step looks like its echo. Still
+    # held after the echo window, it is the driver.
+    if self.pending_driver_step is not None:
+      if cruise_buttons != self.pending_driver_step:
+        self.pending_driver_step = None
+      elif curr_time_ms - acc_spoof_ms >= SPOOF_ECHO_WINDOW_MS:
+        self.pending_driver_step = None
+        prev_cruise_buttons = CruiseButtons.IDLE
+
+    # The maximum moves by as much as the set speed did, not to the set speed:
+    # behind a slower car that is far below the maximum, and one tap down made
+    # 75 into 67.
+    if self.driver_max_units is not None and curr_time_ms < self.driver_move_until_ms:
+      self._follow_driver_move(di_cruise_set_units if di_cruise_state == "ENABLED" else None)
 
     # MAIN button: rising edge only. The panda ignores a pull while the gear is unknown.
     if (cruise_buttons == CruiseButtons.MAIN and prev_cruise_buttons != CruiseButtons.MAIN and
@@ -122,7 +158,8 @@ class PreAPEngagement:
         else:
           self.pedal_speed_kph = 0.0
           if not use_pedal and long_control_allowed:
-            self._capture_driver_max(v_ego, speed_units, di_cruise_state, di_cruise_set_units)
+            self._capture_driver_max(v_ego, speed_units, curr_time_ms,
+                                     di_cruise_set_units if di_cruise_state == "ENABLED" else None)
           if not use_pedal and long_control_allowed and di_cruise_state == "STANDBY":
             self.preap_cc_engage_needed = True
             self.preap_last_cc_spoof_ms = curr_time_ms
@@ -130,7 +167,7 @@ class PreAPEngagement:
     if cruise_buttons != prev_cruise_buttons:
       be = self._make_button_event(cruise_buttons, prev_cruise_buttons, curr_time_ms,
                                    v_ego, speed_units, use_pedal, acc_spoof_ms, cancel_spoof_ms,
-                                 di_cruise_set_units)
+                                   di_cruise_set_units, max_cap_units, di_cruise_state)
       button_events.append(be)
 
     # Double-pull window expired
@@ -149,6 +186,7 @@ class PreAPEngagement:
         self.pedal_speed_kph = 0.0
         self.longCtrlEvent = "pccDisabled"
     self.preap_brake_pressed_prev = real_brake_pressed
+    self.prev_set_units = float(di_cruise_set_units) if di_cruise_state == "ENABLED" and di_cruise_set_units else None
 
     return button_events
 
@@ -175,6 +213,7 @@ class PreAPEngagement:
     self.pending_enable = False
     self.pedal_speed_kph = 0.0
     self.driver_max_units = None
+    self.kept_max_units = None
     self.stalk_pull_time_ms = 0
     self.prev_stalk_pull_time_ms = -1000
     self.longCtrlEvent = "pccDisabled"
@@ -182,14 +221,26 @@ class PreAPEngagement:
     if di_cruise_state == "ENABLED":  # the car should have dropped it already
       self.preap_cc_cancel_needed = True
 
-  def _capture_driver_max(self, v_ego, speed_units, di_cruise_state, di_cruise_set_units):
-    # Cruise already ENABLED: the set speed on the cluster is the driver's
+  def _capture_driver_max(self, v_ego, speed_units, curr_time_ms, cruise_set_units=None):
+    # Cruise that was already on: the set speed on the cluster is the driver's
     # maximum. Otherwise the engage spoof sets cruise at current speed.
-    if di_cruise_state == "ENABLED" and di_cruise_set_units:
-      self.driver_max_units = float(di_cruise_set_units)
+    if cruise_set_units:
+      max_units = float(cruise_set_units)
     else:
       to_units = CV.MS_TO_MPH if speed_units == "MPH" else CV.MS_TO_KPH
-      self.driver_max_units = float(round(v_ego * to_units))
+      max_units = float(round(v_ego * to_units))
+    if self.kept_max_units is not None and curr_time_ms <= self.kept_max_until_ms:
+      max_units = max(max_units, self.kept_max_units)
+    self.driver_max_units = max_units
+    self.driver_move_until_ms = -1
+
+  def _follow_driver_move(self, set_units):
+    delta = self.move_count
+    if self.move_from is not None and set_units:
+      moved = float(set_units) - self.move_from
+      if moved * delta > 0:
+        delta = min(moved, delta) if delta > 0 else moved  # up: never more than was pressed
+    self.driver_max_units = min(250.0, max(0.0, self.move_base + delta))
 
   def _handle_double_pull(self, curr_time_ms, v_ego, speed_units,
                           use_pedal, pedal_long_allowed, long_control_allowed,
@@ -211,7 +262,10 @@ class PreAPEngagement:
       else:
         self.pedal_speed_kph = 0.0
         if not use_pedal and long_control_allowed:
-          self._capture_driver_max(v_ego, speed_units, di_cruise_state, di_cruise_set_units)
+          # Never the cluster's set speed here: the first pull switched cruise
+          # off, and the car answers the second one by resuming its OLD set
+          # speed (video 2026-12-23: 31 at 47 mph, so the car slowed right down).
+          self._capture_driver_max(v_ego, speed_units, curr_time_ms)
         # Always fire engage_needed on a no-pedal double-pull. The first pull
         # already fired an immediate cancel; even if di_cruise_state still
         # reads ENABLED at this frame (CAN lag — DI hasn't observed the cancel
@@ -244,7 +298,7 @@ class PreAPEngagement:
 
   def _make_button_event(self, cruise_buttons, prev_cruise_buttons, curr_time_ms,
                          v_ego, speed_units, use_pedal, acc_spoof_ms=0, cancel_spoof_ms=0,
-                         di_cruise_set_units=None):
+                         di_cruise_set_units=None, max_cap_units=None, di_cruise_state="ENABLED"):
     be = structs.CarState.ButtonEvent()
     be.pressed = cruise_buttons != CruiseButtons.IDLE
     state = cruise_buttons if be.pressed else prev_cruise_buttons
@@ -271,6 +325,7 @@ class PreAPEngagement:
         self.pending_enable = False
         self.pedal_speed_kph = 0.0
         self.driver_max_units = None
+        self.kept_max_units = None
         self.stalk_pull_time_ms = 0
         self.prev_stalk_pull_time_ms = -1000
         self.pending_cancel_at_ms = 0
@@ -286,6 +341,8 @@ class PreAPEngagement:
       # changing the maximum speed.
       if acc_spoof_ms and (curr_time_ms - acc_spoof_ms) < SPOOF_ECHO_WINDOW_MS:
         be.type = ButtonType.unknown
+        if be.pressed:
+          self.pending_driver_step = state
         return be
       if be.pressed:
         self.last_driver_stalk_ms = curr_time_ms
@@ -293,14 +350,19 @@ class PreAPEngagement:
         # driver maximum by the same step the DI applies natively.
         if not use_pedal and self.cruiseEnabled and self.enableLongControl:
           step = 5.0 if state in (CruiseButtons.RES_ACCEL_2ND, CruiseButtons.DECEL_2ND) else 1.0
-          if CruiseButtons.is_decel(state):
-            step = -step
           base = self.driver_max_units
           if base is None:
             base = float(di_cruise_set_units) if di_cruise_set_units else 0.0
-          self.driver_max_units = min(250.0, max(0.0, base + step))
-          if CruiseButtons.is_decel(state):
-            self.driver_down_sync_until_ms = curr_time_ms + 3000
+          self.kept_max_units = None
+          set_units = float(di_cruise_set_units) if di_cruise_state == "ENABLED" and di_cruise_set_units else None
+          if curr_time_ms >= self.driver_move_until_ms:
+            # down from what counts now, or taps above the top speed setting do nothing
+            self.move_base = min(base, max_cap_units) if max_cap_units and CruiseButtons.is_decel(state) else base
+            self.move_from = self.prev_set_units
+            self.move_count = 0.0
+          self.move_count += -step if CruiseButtons.is_decel(state) else step
+          self.driver_move_until_ms = curr_time_ms + DRIVER_MOVE_SYNC_MS
+          self._follow_driver_move(set_units)
       if CruiseButtons.is_accel(state):
         be.type = ButtonType.accelCruise
       else:

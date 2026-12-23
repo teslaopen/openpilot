@@ -530,14 +530,117 @@ class TestTeslaPreapUpwardBound(common.SafetyTestBase):
     self.assertFalse(self._spoof(16))   # max followed readback down to 55
     self.assertTrue(self._spoof(32))    # down still allowed
 
+  def _speed(self, mph):
+    raw = round(mph * 1.609344 * 100)
+    dat = bytearray(8)
+    dat[5], dat[6] = raw >> 8, raw & 0xFF
+    for _ in range(6):
+      self._rx(msg(0x155, 0, dat))
+
+  def _up_allowed_at(self, cruise_set, t):
+    """Would a host step from cruise_set to cruise_set + 1 pass?"""
+    self.safety.set_timer(t)
+    self._di_state(cruise_set)
+    return self._spoof(16)
+
   def test_readback_never_raises_latch_after_driver_down(self):
     self._engage_at(65)
     self.safety.set_timer(1_300_000)
     self._rx(stalk_msg(32, 3))
     self._rx(stalk_msg(0, 4))
     self._di_state(70)  # implausible jump up: must not raise the latch
-    self.safety.set_timer(1_600_000)
-    self.assertFalse(self._spoof(16))
+    self.assertFalse(self._up_allowed_at(64, 4_600_000))
+    self.assertTrue(self._up_allowed_at(63, 6_000_000))
+
+  def test_one_tap_down_behind_a_slow_car_lowers_max_by_one(self):
+    self._engage_at(75)
+    self._di_state(68)
+    self.safety.set_timer(1_300_000)
+    self._rx(stalk_msg(32, 3))
+    self._rx(stalk_msg(0, 4))
+    self._di_state(67)
+    self.assertTrue(self._up_allowed_at(73, 4_600_000))
+    self.assertFalse(self._up_allowed_at(74, 6_000_000))
+
+  def test_driver_up_counts_what_the_car_did_but_never_more_than_pressed(self):
+    for readback, driver_max in ((43, 43), (60, 44)):  # 1 + 5 pressed at 38
+      self._reset_safety_hooks()
+      self.safety.init_tests()
+      self._engage_at(38)
+      self.safety.set_timer(1_300_000)
+      self._rx(stalk_msg(16, 3))
+      self._rx(stalk_msg(4, 4))
+      self._di_state(readback)
+      self._rx(stalk_msg(0, 5))
+      self.assertTrue(self._up_allowed_at(driver_max - 1, 4_600_000))
+      self.assertFalse(self._up_allowed_at(driver_max, 6_000_000))
+
+  def test_driver_press_right_after_a_host_step_counts_once_held(self):
+    self._engage_at(65)
+    self._di_state(64)
+    self.safety.set_timer(1_300_000)
+    self.assertTrue(self._spoof(16))    # 64 -> 65
+    self._di_state(65)
+    counter = 3
+    for t in range(1_350_000, 1_800_000, 50_000):
+      self.safety.set_timer(t)
+      self._rx(stalk_msg(16, counter % 16))
+      counter += 1
+    self._rx(stalk_msg(0, counter % 16))
+    self.assertTrue(self._up_allowed_at(65, 5_000_000))
+    self.assertFalse(self._up_allowed_at(66, 6_500_000))
+
+  def test_pull_that_resumes_an_old_speed_latches_the_present_speed(self):
+    # the car answers the driver's pull by resuming 31 while driving 47
+    self._speed(47)
+    self._engage_at(31)
+    self.assertTrue(self._up_allowed_at(46, 1_500_000))
+    self.assertFalse(self._up_allowed_at(47, 3_000_000))
+
+  def test_next_pull_keeps_max_after_own_cancel_or_firm_steering_only(self):
+    for how, driver_max in (("own cancel", 70), ("steering", 70), ("driver cancel", 55), ("nothing", 55), ("gear", 55), ("too late", 55)):
+      self._reset_safety_hooks()
+      self.safety.init_tests()
+      self._speed(70)
+      self._engage_at(70)
+      t = 5_000_000
+      self.safety.set_timer(t)
+      if how in ("own cancel", "too late"):
+        self.assertTrue(self._spoof(1))
+      elif how == "steering":
+        self._rx(epas_msg(0, hands=3))
+        self._rx(epas_msg(1))
+      elif how == "driver cancel":
+        self.assertTrue(self._spoof(1))
+        self.safety.set_timer(t + 500_000)
+        self._rx(stalk_msg(1, 3))
+      elif how == "gear":
+        self.assertTrue(self._spoof(1))
+        self._rx(gear_msg(NEUTRAL))
+      t += 95_000_000 if how == "too late" else 1_000_000
+      self.safety.set_timer(t)
+      self._rx(gear_msg(DRIVE))
+      self._speed(55)
+      self._di_state(55, state=1)
+      self._rx(stalk_msg(0, 8))
+      self._rx(stalk_msg(2, 9))
+      self.assertTrue(self.safety.get_controls_allowed(), how)
+      self._rx(stalk_msg(0, 10))
+      self.assertTrue(self._up_allowed_at(driver_max - 1, t + 2_000_000), how)
+      self.assertFalse(self._up_allowed_at(driver_max, t + 4_000_000), how)
+
+  def test_cancel_that_follows_the_first_pull_keeps_nothing(self):
+    self._speed(70)
+    self._engage_at(70)
+    self.safety.set_timer(1_200_000)
+    self.assertTrue(self._spoof(1))
+    self._speed(55)
+    self._di_state(55, state=1)
+    self._rx(stalk_msg(0, 8))
+    self.safety.set_timer(1_300_000)
+    self._rx(gear_msg(DRIVE))
+    self._rx(stalk_msg(2, 9))
+    self.assertFalse(self._up_allowed_at(55, 3_000_000))
 
 
 class TestTeslaPreapGtw(common.SafetyTestBase):

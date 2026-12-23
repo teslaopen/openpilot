@@ -73,11 +73,7 @@ def get_jerk_factor(personality=log.LongitudinalPersonality.standard):
     raise NotImplementedError("Longitudinal personality not supported")
 
 
-def get_T_FOLLOW(personality=log.LongitudinalPersonality.standard, nap_follow_dist=None):
-  # Pre-AP follow distance steps 1-13 -> 0.7..4.0 s (default 5 = 1.5 s).
-  # Must match FOLLOW_SECONDS in driving_prefs.py.
-  if nap_follow_dist is not None and 1 <= nap_follow_dist <= 13:
-    return (0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 1.9, 2.2, 2.5, 2.8, 3.1, 3.5, 4.0)[int(nap_follow_dist) - 1]
+def get_T_FOLLOW(personality=log.LongitudinalPersonality.standard):
   if personality in (log.LongitudinalPersonality.relaxed, log.LongitudinalPersonality.standard):
     return 1.45
   elif personality==log.LongitudinalPersonality.aggressive:
@@ -337,8 +333,9 @@ class LongitudinalMpc:
 
     return radar_xv
 
-  def update(self, modelV2, radarstate, personality=log.LongitudinalPersonality.standard, nap_follow_dist=None):
-    t_follow = get_T_FOLLOW(personality, nap_follow_dist)
+  def update(self, modelV2, radarstate, personality=log.LongitudinalPersonality.standard, t_follow=None):
+    if t_follow is None:
+      t_follow = get_T_FOLLOW(personality)
 
     lead_xv_0 = self.process_lead(modelV2.leadsV3[0] if modelV2 is not None else None, radarstate.leadOne)
     lead_xv_1 = self.process_lead(modelV2.leadsV3[1] if modelV2 is not None else None, radarstate.leadTwo)

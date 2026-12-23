@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pure, dependency-free logic for the "Driving feel" preferences.
 
-Defaults: follow distance 13 (= 4.0 s), accel profile Standard, decel
+Defaults: follow distance 5 (= 3.0 s, pre-AP cars only), accel profile Standard, decel
 profile Standard, lane offset 0 cm.
 
 Everything here is a pure function of the raw param values so it can be
@@ -24,22 +24,24 @@ from __future__ import annotations
 import math
 
 # Param keys (registered PERSISTENT in common/params_keys.h)
-PARAM_FOLLOW_DISTANCE = "NAPFollowDistance"
+PARAM_FOLLOW_DISTANCE = "NAPFollowGap"
 PARAM_ACCEL_PROFILE = "DrivingAccelProfile"
 PARAM_DECEL_PROFILE = "DrivingDecelProfile"
 PARAM_LANE_OFFSET_CM = "DrivingLaneOffsetCm"
 
 # Defaults = previous behaviour, except following distance (tester request 2026-12-22)
-DEFAULT_FOLLOW_DISTANCE = 13  # 4.0 s
+DEFAULT_FOLLOW_DISTANCE = 5   # 3.0 s
 DEFAULT_ACCEL_PROFILE = 1   # Standard
 DEFAULT_DECEL_PROFILE = 1   # Standard
 DEFAULT_LANE_OFFSET_CM = 0
 
+# Pre-AP cars have no brakes openpilot can use, so 2 s is the shortest gap and
+# 3 s the default (2026-12-23). The older NAPFollowDistance setting (0.7 to 4 s)
+# is no longer read, so everyone starts at the default. Pre-AP only: cars with
+# Autopilot hardware keep the distances of get_T_FOLLOW (long_mpc.py).
 FOLLOW_DISTANCE_MIN = 1
-FOLLOW_DISTANCE_MAX = 13
-# Steps 1-7 unchanged (0.7..1.9 s); 8-13 extend well past 1.9 s to 4.0 s
-# (Evan 2026-12-21: any follow distance, more than 1.9 seconds).
-FOLLOW_SECONDS = (0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 1.9, 2.2, 2.5, 2.8, 3.1, 3.5, 4.0)
+FOLLOW_DISTANCE_MAX = 7
+PREAP_FOLLOW_SECONDS = (2.0, 2.2, 2.5, 2.8, 3.0, 3.5, 4.0)  # steps 1..7
 
 ACCEL_GENTLE, ACCEL_STANDARD, ACCEL_BRISK = 0, 1, 2
 DECEL_SMOOTH, DECEL_STANDARD, DECEL_FIRM = 0, 1, 2
@@ -83,13 +85,8 @@ def _clamp_int(value, lo, hi, default):
   return int(max(lo, min(hi, round(v))))
 
 
-# No-brake (stalk-tap/regen) actuator floor: step 3 = 1.1 s. Steps 1-2
-# (0.7/0.9 s) are too close when slowing is cruise taps + regen only.
-FOLLOW_DISTANCE_MIN_NO_BRAKE = 3
-
-def clamp_follow_distance(value, brake_authority: bool = True) -> int:
-  lo = FOLLOW_DISTANCE_MIN if brake_authority else FOLLOW_DISTANCE_MIN_NO_BRAKE
-  return _clamp_int(value, lo, FOLLOW_DISTANCE_MAX, DEFAULT_FOLLOW_DISTANCE)
+def clamp_follow_distance(value) -> int:
+  return _clamp_int(value, FOLLOW_DISTANCE_MIN, FOLLOW_DISTANCE_MAX, DEFAULT_FOLLOW_DISTANCE)
 
 
 def clamp_accel_profile(value) -> int:
@@ -106,10 +103,9 @@ def clamp_lane_offset_cm(value) -> int:
   return int(round(v / LANE_OFFSET_STEP_CM) * LANE_OFFSET_STEP_CM)
 
 
-def follow_seconds(follow_distance) -> float:
-  """Seconds of gap for a follow-distance step (1..13 -> 0.7..4.0 s,
-  default 5 -> 1.5 s). Must match get_T_FOLLOW in long_mpc.py."""
-  return FOLLOW_SECONDS[clamp_follow_distance(follow_distance) - 1]
+def preap_follow_seconds(follow_distance) -> float:
+  """Seconds of gap for a follow-distance step on a pre-AP car."""
+  return PREAP_FOLLOW_SECONDS[clamp_follow_distance(follow_distance) - FOLLOW_DISTANCE_MIN]
 
 
 def accel_cap_factor(accel_profile) -> float:

@@ -1103,7 +1103,7 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
   EventName.preapRegenOnly: {
     ET.WARNING: Alert(
       "Cruise Is Off, Regen Only",
-      "Brake to stop, or pull the stalk twice to resume",
+      "Brake to stop. Cruise comes back by itself",
       AlertStatus.userPrompt, AlertSize.mid,
       Priority.MID, VisualAlert.brakePressed, AudibleAlert.disengage, .2),
   },

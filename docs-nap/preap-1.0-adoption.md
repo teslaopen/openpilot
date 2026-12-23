@@ -37,7 +37,7 @@ back, do not install this. The live install remains `teslaopen/preap`.
   driver to confirm this is a pre-AP car and only then writes it; without
   that opt-in a pre-AP fingerprint is dashcam-only (no steering/stalk TX).
   Autospeed on pre-AP additionally requires a fitted pedal/iBooster
-  (brake authority), no-brake follow gap floor is 1.1 s, and lane offset
+  (brake authority), no-brake follow gap floor is 2.0 s, and lane offset
   hard-zeros on steering override.
 - Kept from teslaopen: guided setup, driving-feel settings, mici (comma 4)
   parity, stalk-tap following, no-pedal = no pedal calibration required,

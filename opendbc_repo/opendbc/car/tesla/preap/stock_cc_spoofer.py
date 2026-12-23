@@ -27,6 +27,19 @@ CANCEL_DELAY_FRAMES = 10  # 100 ms at 100 Hz
 # STANDBY (e.g. below min cruise speed) and never accept the engage.
 CC_ENGAGE_TIMEOUT_FRAMES = 50  # 500 ms at 100 Hz
 
+# The driver's own pull makes the car resume its OLD set speed: 31 mph while
+# driving 47 (video, 2026-12-23). Then switch cruise off and set it again with
+# the lever up, which takes the present speed. Once per engage: if the car still
+# picks another speed, stalk_acc.py steps it there.
+WRONG_SPEED_UNITS = {"MPH": 3.0, "KPH": 5.0}
+WRONG_SPEED_SLOTS = 2
+# The panda takes only one of our cancels per second as our own echo; a second
+# one would count as the driver's cancel and end steering.
+CANCEL_SPACING_FRAMES = 110
+# A cancel needs this long to show in DI_state: "on" before that is old news.
+CANCEL_LAND_FRAMES = 30
+CRUISE_ON = ("ENABLED", "OVERRIDE")
+
 
 class StockCCSpoofer:
   """Stalk-spoof state machine. One TX slot per `frame % 10 == 0`."""
@@ -34,11 +47,25 @@ class StockCCSpoofer:
   def __init__(self):
     self.cc_engage_phase = _PHASE_IDLE
     self.cc_engage_start_frame = 0
+    self.speed_corrected = False
+    self.wrong_speed_slots = 0
+    self.cancel_tx_frame = -1_000_000
     self.cancel_pending = False
     self.cancel_frame = -1_000_000
     self.prev_di_cc_engaged = False
     self.pending_step_button = None  # latched stalk-ACC step awaiting TX slot
     self.pcc_event = None
+
+  @property
+  def engaging(self):
+    return self.cc_engage_phase == _PHASE_ENGAGING
+
+  @staticmethod
+  def _wrong_speed(CS):
+    set_units, v_units = getattr(CS, "di_cruise_set_units", None), getattr(CS, "preap_v_units", None)
+    if not set_units or v_units is None:
+      return False
+    return abs(set_units - v_units) > WRONG_SPEED_UNITS.get(getattr(CS, "speed_units", "MPH"), 3.0)
 
   def update(self, CS, frame, tesla_can, can_bus_party):
     can_sends = []
@@ -55,6 +82,8 @@ class StockCCSpoofer:
     if getattr(CS, "preap_cc_engage_needed", False) and self.cc_engage_phase == _PHASE_IDLE:
       self.cc_engage_phase = _PHASE_ENGAGING
       self.cc_engage_start_frame = frame
+      self.speed_corrected = False
+      self.wrong_speed_slots = 0
       carlog.debug("StockCC: ENGAGING (di=%s)", getattr(CS, "di_cruise_state", "OFF"))
       CS.preap_cc_engage_needed = False
 
@@ -71,6 +100,12 @@ class StockCCSpoofer:
       self.pending_step_button = None
       self.cc_engage_phase = _PHASE_IDLE
 
+    # Brake, cancel or firm steering while switching cruise on: leave it off
+    if getattr(CS, "real_brake_pressed", False) or not getattr(CS, "enableLongControl", True):
+      self.cc_engage_phase = _PHASE_IDLE
+    if self.engaging:
+      self.pending_step_button = None
+
     # --- TX one frame per slot (frame % 10 == 0, i.e. every 100 ms) ---
     cancel_ready = (frame - self.cancel_frame) >= CANCEL_DELAY_FRAMES
     if self.cancel_pending and cancel_ready and frame % 10 == 0:
@@ -80,6 +115,7 @@ class StockCCSpoofer:
         # Actual TX time: engagement/panda echo suppression keys off this,
         # never off the driver's engage pull.
         CS.preap_cancel_last_spoof_ms = int(time.time() * 1000)
+        self.cancel_tx_frame = frame
         self.cancel_pending = False
     elif self.pending_step_button is not None and frame % 10 == 0:
       # Stalk-ACC one-unit speed step (stalk_acc.py decides, panda bounds).
@@ -97,17 +133,32 @@ class StockCCSpoofer:
     elif self.cc_engage_phase == _PHASE_ENGAGING and frame % 10 == 0:
       di_state = getattr(CS, "di_cruise_state", "OFF")
       timed_out = (frame - self.cc_engage_start_frame) >= CC_ENGAGE_TIMEOUT_FRAMES
-      if timed_out:
+      if di_state in CRUISE_ON and frame - self.cancel_tx_frame < CANCEL_LAND_FRAMES:
+        pass  # our cancel is still on its way
+      elif di_state in CRUISE_ON and self._wrong_speed(CS) and not self.speed_corrected:
+        self.wrong_speed_slots += 1
+        if self.wrong_speed_slots >= WRONG_SPEED_SLOTS and frame - self.cancel_tx_frame >= CANCEL_SPACING_FRAMES:
+          sent = self._send(CS, tesla_can, can_bus_party, CruiseButtons.CANCEL)
+          if sent is not None:
+            can_sends.append(sent)
+            CS.preap_cancel_last_spoof_ms = int(time.time() * 1000)
+            self.cancel_tx_frame = frame
+            carlog.warning("StockCC: cruise resumed at %s while driving %.0f, setting it again",
+                           CS.di_cruise_set_units, CS.preap_v_units)
+          self.speed_corrected = True
+          self.cc_engage_start_frame = frame
+      elif di_state in CRUISE_ON:
+        carlog.debug("StockCC: ENABLED — exiting ENGAGING")
+        self.cc_engage_phase = _PHASE_IDLE
+      elif timed_out:
         carlog.warning("StockCC: engage timeout after %d frames",
                        frame - self.cc_engage_start_frame)
-        self.cc_engage_phase = _PHASE_IDLE
-      elif di_state == "ENABLED":
-        carlog.debug("StockCC: ENABLED — exiting ENGAGING")
         self.cc_engage_phase = _PHASE_IDLE
       else:
         sent = self._send(CS, tesla_can, can_bus_party, CruiseButtons.SET_ACCEL)
         if sent is not None:
           can_sends.append(sent)
+          CS.preap_acc_last_spoof_ms = int(time.time() * 1000)  # its echo is not the driver
 
     # --- Edge events for teslaCCEngaged / teslaCCDisengaged ---
     di_cc_engaged = getattr(CS, "di_cruise_state", "OFF") == "ENABLED"

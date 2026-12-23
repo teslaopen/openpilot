@@ -365,8 +365,13 @@ typedef struct {
   uint32_t tesla_preap_last_cancel_arm_us;  // last host CANCEL that opened the echo window
   uint32_t tesla_preap_last_up_step_us;     // last allowed host +1 step
   int tesla_preap_last_up_step_set;         // DI_cruiseSet readback at that step
-  uint32_t tesla_preap_last_driver_down_us; // last real driver down move (RX)
-  bool tesla_preap_driver_down_seen;
+  uint32_t tesla_preap_last_driver_move_us; // last real driver up/down move (RX)
+  bool tesla_preap_driver_moved;
+  int tesla_preap_move_base;                // driver maximum before that move
+  int tesla_preap_move_from;                // DI_cruiseSet before it, 0 = unknown
+  int tesla_preap_move_count;               // units pressed since, up positive
+  bool tesla_preap_keep_max;                // the next pull keeps the latched maximum
+  uint32_t tesla_preap_keep_max_us;
   uint32_t tesla_preap_gtw_tx_count;
   uint32_t tesla_preap_gtw_last_addr;
 

@@ -7,7 +7,10 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * Recognition is explicit opt-in: guided setup asks the driver to confirm a pre-AP car before writing NAPForcePreAP; without it the car is dashcam-only
 * Autospeed is bounded on no-brake paths: stalk following and stock cruise cannot brake, stop, or hold. Full model speed control (curves, red lights) only actuates with "openpilot Speed Control (gas + brake)" enabled (off by default, alpha) and a fitted pedal/iBooster
 * Stalk following slows for red lights and stop signs the model sees, with regen only: it can miss them, and the driver finishes every stop
-* Stalk following cancels cruise for full regen when it has to slow hard. Steering stays on; pull the stalk twice to resume
+* Stalk following cancels cruise for full regen when it has to slow hard. Steering stays on, and cruise comes back by itself once no more slowing is needed
+* Stalk following: 3 second gap by default, 2 at least, floating a second either way with 1 mph steps. The setting starts over at 3 seconds. Pre-AP cars only
+* A double pull takes the present speed as the maximum, not the car's old set speed. After a lane change by hand it keeps the earlier maximum
+* The screens show the car's own cruise speed next to MAX when following has set it lower
 * Stalk following holds a steady speed on the highway instead of surging; it speeds up more gently
 * Top speed setting for stalk following: 25 to 75 mph, 75 by default
 * Open doors, trunk and hood no longer keep openpilot off or turn it off. A door or the hood shows a small warning while it reads open

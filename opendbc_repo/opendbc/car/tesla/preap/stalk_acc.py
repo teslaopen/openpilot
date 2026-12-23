@@ -22,7 +22,8 @@ Safety shape:
   when the planner keeps asking for more than the car delivers, stock cruise
   is cancelled once. That gives the same regen as lifting off the accelerator,
   which is limited, fades at low speed and is weak on a cold or full battery.
-  Nothing here switches cruise back on: only the driver does.
+  Once the planner no longer asks for slowing, cruise is switched back on (see
+  RESUME_*), unless the driver braked or used the stalk in the meantime.
 """
 import math
 
@@ -50,7 +51,14 @@ A_EGO_FILTER_S = 0.5
 # further ahead, which slows early. Only one direction pulls hard, so the car
 # still settles.
 ACCEL_PROJECTION_FIRM_S = 3.5
-FIRM_DECEL = -0.2
+FIRM_DECEL = -0.35
+FIRM_START = -0.15
+# A smaller request that lasts is a real slowdown too, not a shaky camera.
+FIRM_LAST_S = 1.5
+FIRM_LAST = (-0.17, -0.3)
+# Only while the car slows by less than asked for: once it does, aiming ahead
+# overshoots (72 to 61 mph behind a 67 mph truck in the video). m/s^2 more than asked
+FIRM_DELIVERED = (0.25, 0.05)
 # The set speed never runs further than this ahead of the car.
 MAX_LEAD_UP = {"MPH": 4.0, "KPH": 6.5}
 # Deadband in display units before a step is worth sending. Wider while little
@@ -67,6 +75,15 @@ DOWN_FAST_INTERVAL_FRAMES = 30  # 0.3 s
 # Up steps gain about 1 mph per second: speeding up can wait, and a lead the
 # camera loses for a moment must not make the car surge.
 UP_INTERVAL_FRAMES = {"MPH": 100, "KPH": 60}
+# Steady following: change the set speed by one, watch what it does, then decide
+# again. The wait is 5 s while little is asked and shrinks to the intervals above
+# as more is asked for a while (CALM_FILTER_S), so a shaky camera does not become
+# a run of taps but a real slowdown still gets one.
+CALM_FILTER_S = 1.0
+CALM_WAIT_S = 5.0
+CALM_DOWN = (0.12, 0.45)       # m/s^2: full wait, no wait
+CALM_UP = (0.15, 0.5)
+UNDO_MARGIN = 0.5  # mph or km/h: a step back towards the car's own speed need not wait
 # If this many steps produce no DI_cruiseSet movement, pause this long.
 UNANSWERED_STEP_LIMIT = 4
 UNANSWERED_PAUSE_FRAMES = 500  # 5 s
@@ -86,7 +103,7 @@ BRAKE_NOW_DELIVERED_FRAMES = 30  # 0.3 s
 # the request by this much, so nothing happens while steps are doing the job.
 REGEN_DROP_SHORTFALL = 0.3
 # Either a hard request, for 6 planner frames so that a one-frame spike never
-# does it. Cruise stays off until the driver acts, so this must stay rare: in
+# does it. In
 # simulation a car cutting in 30 m ahead at the same speed asks for up to -1.4.
 REGEN_DROP_ACCEL = -1.5
 REGEN_DROP_FRAMES = 30         # 0.3 s
@@ -116,6 +133,18 @@ CANCEL_MAX_TRIES = 5
 # Regen fades below about this speed: once cruise is cancelled, warn right
 # away instead of waiting for the slowdown to go missing.
 REGEN_FADE_SPEED = {"MPH": 20.0, "KPH": 32.0}
+# Afterwards cruise is switched back on by itself, at the car's speed, and then
+# steps up to the driver's maximum. It used to stay off until a double pull, so
+# after a lane change away from a slow car the car just kept slowing.
+RESUME_ACCEL = 0.05          # the planner wants no more slowing than this
+RESUME_FRAMES = 100          # for 1 s
+RESUME_RETRY_FRAMES = 300
+RESUME_MAX_TRIES = 3
+RESUME_GIVE_UP_FRAMES = 6000 # 60 s after the cancel it is the driver's again
+# Set speed this far below the car's own speed: go back up quickly. That only
+# ends slowing nobody wants any more, it does not speed the car up.
+CATCH_UP_BELOW = {"MPH": 1.5, "KPH": 2.5}
+UP_CATCH_UP_FRAMES = 30        # 0.3 s
 # Driver stalk input wins: no stepping for this long after a real press.
 DRIVER_STALK_PAUSE_FRAMES = 300  # 3 s
 
@@ -135,6 +164,8 @@ class StalkACC:
     self.brake_gap_frames = 0
     self.brake_ok_frames = 0
     self.a_ego_filtered = None  # what the car is really doing, m/s^2
+    self.accel_calm = 0.0       # the request without its short spikes
+    self.accel_last = 0.0       # the request as it has lasted
     # Hard slowdown (see REGEN_DROP_*)
     self.regen_drop = False      # we cancelled cruise and the driver has not taken over yet
     self.cancel_request = False  # one frame: send a stalk cancel
@@ -145,6 +176,10 @@ class StalkACC:
     self.accel_slow = 0.0        # the request, 0.5 s late
     self.cancel_frame = -10**9
     self.cancel_tries = 0
+    self.resume_request = False  # one frame: switch cruise back on
+    self.resume_frames = 0
+    self.resume_tries = 0
+    self.resume_frame = -10**9
 
   def note_driver_stalk(self, frame):
     self.driver_pause_until_frame = frame + DRIVER_STALK_PAUSE_FRAMES
@@ -160,6 +195,8 @@ class StalkACC:
     self.limit_frames = 0
     self.brake_gap_frames = 0
     self.cancel_tries = 0
+    self.resume_frames = 0
+    self.resume_tries = 0
 
   def _request_cancel(self, frame, cancel_allowed):
     if cancel_allowed and self.cancel_tries < CANCEL_MAX_TRIES and frame - self.cancel_frame >= CANCEL_RETRY_FRAMES:
@@ -199,9 +236,28 @@ class StalkACC:
     if self.a_ego_filtered is not None:
       offset += (accel - self.a_ego_filtered) * ACCEL_ERROR_S
     if accel < 0:
-      firm = min(1.0, accel / FIRM_DECEL)
+      firm = self._firm(accel)
+      if self.a_ego_filtered is not None:
+        over = accel - self.a_ego_filtered
+        firm *= min(1.0, max(0.0, (FIRM_DELIVERED[0] - over) / (FIRM_DELIVERED[0] - FIRM_DELIVERED[1])))
       offset = min(offset, offset * (1 - firm) + accel * ACCEL_PROJECTION_FIRM_S * firm)
     return v_ego_units + min(offset * to_units, MAX_LEAD_UP.get(speed_units, MAX_LEAD_UP["MPH"]))
+
+  def _firm(self, accel):
+    now = (accel - FIRM_START) / (FIRM_DECEL - FIRM_START)
+    lasting = (self.accel_last - FIRM_LAST[0]) / (FIRM_LAST[1] - FIRM_LAST[0]) if accel < 0 else 0.0
+    return min(1.0, max(0.0, now, lasting))
+
+  def _wait_frames(self, accel, direction, shortest, ahead):
+    """Frames to watch the last step before the next one. ahead: set speed minus car speed."""
+    if ahead * direction < -UNDO_MARGIN:
+      return shortest
+    strength = -min(self.accel_calm, 0.0) if direction < 0 else max(self.accel_calm, 0.0)
+    lo, hi = CALM_DOWN if direction < 0 else CALM_UP
+    calm = min(1.0, max(0.0, (hi - strength) / (hi - lo)))
+    if direction < 0:
+      calm = min(calm, 1.0 - self._firm(accel))
+    return shortest + calm * (CALM_WAIT_S / DT - shortest)
 
   def _update_brake_now(self, accel, stuck):
     if accel < BRAKE_NOW_ACCEL and stuck:
@@ -220,16 +276,27 @@ class StalkACC:
     if accel < BRAKE_NOW_CLEAR_ACCEL and v_ego_units <= REGEN_FADE_SPEED.get(speed_units, REGEN_FADE_SPEED["MPH"]):
       self.brake_now = True
 
+  def _update_resume(self, frame, accel, v_ego_units, max_speed_units, speed_units):
+    wanted = (accel >= RESUME_ACCEL and not self.brake_now and max_speed_units is not None and
+              v_ego_units > REGEN_FADE_SPEED.get(speed_units, REGEN_FADE_SPEED["MPH"]))
+    self.resume_frames = self.resume_frames + 1 if wanted else 0
+    if (self.resume_frames >= RESUME_FRAMES and self.resume_tries < RESUME_MAX_TRIES and
+        frame - self.resume_frame >= RESUME_RETRY_FRAMES):
+      self.resume_request = True
+      self.resume_frame = frame
+      self.resume_tries += 1
+      self.accel_calm = self.accel_last = accel
+
   def reset(self):
     self.__init__()
 
   def update(self, *, frame, active, accel, v_ego_units, set_speed_units,
              max_speed_units, speed_units, di_cruise_state,
-             gas_pressed, brake_pressed, a_ego=None, cancel_allowed=True):
+             gas_pressed, brake_pressed, a_ego=None, cancel_allowed=True, hold_steps=False):
     """Return a CruiseButtons value to spoof this frame, or None.
 
-    Also sets cancel_request (send one stalk cancel this frame), regen_drop
-    and brake_now.
+    Also sets cancel_request (send one stalk cancel this frame),
+    resume_request (switch cruise back on), regen_drop and brake_now.
 
     Speeds are in display units (mph or kph per speed_units).
     active: planner longitudinal is live (longActive + engaged).
@@ -237,8 +304,19 @@ class StalkACC:
     set_speed_units: DI_cruiseSet readback, or None if unknown.
     max_speed_units: driver-set maximum (vCruise), never exceeded.
     cancel_allowed: False shortly after any other spoofed cancel.
+    hold_steps: cruise is being switched on, no steps yet.
     """
     self.cancel_request = False
+    self.resume_request = False
+    if self.regen_drop and self.drop_seen and frame - self.cancel_frame > RESUME_GIVE_UP_FRAMES:
+      self._clear_drop()
+    # The accelerator only pauses this: letting go of it brings cruise back.
+    if active and gas_pressed and not brake_pressed and self.regen_drop and di_cruise_state != "ENABLED":
+      self.drop_seen = True
+      self.brake_now = False
+      self.brake_gap_frames = 0
+      self.resume_frames = 0
+      return None
     if not active or gas_pressed or brake_pressed or (di_cruise_state != "ENABLED" and not self.regen_drop):
       self.expected_set = None
       self.unanswered_steps = 0
@@ -249,7 +327,7 @@ class StalkACC:
       if di_cruise_state != "ENABLED":
         self.drop_seen = True
       elif self.drop_seen:
-        # Cruise is back on and we never switch it on: the driver did.
+        # Cruise is back on: we resumed it, or the driver did.
         self._clear_drop()
       if self.regen_drop:
         # No steps from here on: a step that lands on a cancelled cruise can
@@ -257,6 +335,8 @@ class StalkACC:
         if not self.drop_seen:
           self._request_cancel(frame, cancel_allowed)
         self._after_drop(accel, a_ego, v_ego_units, speed_units)
+        if self.drop_seen and math.isfinite(accel) and math.isfinite(v_ego_units):
+          self._update_resume(frame, accel, v_ego_units, max_speed_units, speed_units)
         return None
     if set_speed_units is None or max_speed_units is None:
       # Following blind with hard decel demand: tell the driver to brake.
@@ -278,6 +358,8 @@ class StalkACC:
     stuck = set_speed_units <= min_set + 0.01 or readback_dead
     self._update_gap(accel, a_ego)
     self._update_a_ego(a_ego)
+    self.accel_last += (accel - self.accel_last) * DT / (FIRM_LAST_S + DT)
+    self.accel_calm += (accel - self.accel_calm) * DT / (CALM_FILTER_S + DT)
     self._update_brake_now(accel, stuck)
 
     # Hard slowdown: cancel cruise for full regen.
@@ -293,7 +375,7 @@ class StalkACC:
       if self.regen_drop:
         return None
 
-    if frame < self.pause_until_frame or frame < self.driver_pause_until_frame:
+    if hold_steps or frame < self.pause_until_frame or frame < self.driver_pause_until_frame:
       return None
     # Where the planner wants the car, projected, capped at driver max and
     # floored at the stock-cruise minimum.
@@ -309,10 +391,14 @@ class StalkACC:
     elif desired >= set_speed_units + deadband and set_speed_units < max_speed_units:
       direction = 1
       interval = UP_INTERVAL_FRAMES.get(speed_units, UP_INTERVAL_FRAMES["MPH"])
+      if v_ego_units - set_speed_units > CATCH_UP_BELOW.get(speed_units, CATCH_UP_BELOW["MPH"]):
+        interval = UP_CATCH_UP_FRAMES
     else:
       return None
 
-    if frame - self.last_step_frame < interval:
+    over_max = direction < 0 and set_speed_units > max_speed_units  # the driver just lowered it
+    wait = interval if over_max else self._wait_frames(accel, direction, interval, set_speed_units - v_ego_units)
+    if frame - self.last_step_frame < wait:
       return None
 
     # A step up must never take the set speed past the driver maximum.

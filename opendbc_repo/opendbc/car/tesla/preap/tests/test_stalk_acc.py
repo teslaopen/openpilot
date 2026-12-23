@@ -250,14 +250,72 @@ def test_driver_takes_over_from_a_hard_slowdown():
       acc = StalkACC()
       hard(acc, 60)
       assert hard(acc, 200, cruise=cruise, start=1060, **{foot: True}) == ([], [])
-      assert not acc.brake_now and not acc.regen_drop
+      assert not acc.brake_now
+      # with cruise off the accelerator only pauses the return of cruise
+      assert acc.regen_drop == (foot == "gas_pressed" and cruise == "STANDBY")
+
+
+def after_drop(accel, *, v_ego=55.0, frames=400, acc=None, start=1200, **kw):
+  """Frames at which cruise is asked to come back after our own cancel."""
+  if acc is None:
+    acc = StalkACC()
+    hard(acc, 60)
+    hard(acc, 100, cruise="STANDBY", start=1060, a_ego=-1.5)
+  frame_kw = dict(active=True, max_speed_units=70.0, speed_units="MPH", di_cruise_state="STANDBY",
+                  gas_pressed=False, brake_pressed=False, a_ego=-1.0) | kw
+  frames_on = []
+  for i in range(start, start + frames):
+    acc.update(frame=i, accel=accel, v_ego_units=v_ego, set_speed_units=50.0, **frame_kw)
+    if acc.resume_request:
+      frames_on.append(i - start)
+  return frames_on, acc
+
+
+def test_cruise_comes_back_once_no_slowing_is_wanted():
+  frames_on, _ = after_drop(0.4)
+  assert len(frames_on) >= 1 and 95 <= frames_on[0] <= 105  # after 1 s
+  assert after_drop(-0.1)[0] == []                 # still slowing
+  assert after_drop(0.4, v_ego=19.0)[0] == []      # too slow for cruise
+  assert after_drop(0.4, max_speed_units=None)[0] == []
+  assert after_drop(0.4, gas_pressed=True)[0] == []
+  assert len(after_drop(0.4, frames=3000)[0]) == 3  # a cruise that ignores it is not asked forever
+
+
+def test_cruise_does_not_come_back_after_brake_stalk_or_a_long_time():
+  _, acc = after_drop(-1.0, frames=10, brake_pressed=True)
+  assert after_drop(0.4, acc=acc, start=1300)[0] == []
+  _, acc = after_drop(-1.0, frames=10)
+  acc.note_driver_stalk(1210)
+  assert after_drop(0.4, acc=acc, start=1300)[0] == []
+  _, acc = after_drop(-1.0, frames=6200)
+  assert after_drop(0.4, acc=acc, start=7500)[0] == []
+  _, acc = after_drop(0.4, frames=300, gas_pressed=True)  # but it does after the accelerator
+  assert after_drop(0.4, acc=acc, start=1600)[0]
+
+
+def test_steady_following_moves_one_step_and_watches_for_five_seconds():
+  steps, _ = run(StalkACC(), 3000, accel=-0.14, v_ego=65.0, set_speed=66.0, a_ego=0.1)
+  gaps = [b - a for (a, _), (b, _) in zip(steps, steps[1:], strict=False)]
+  assert steps and all(gap >= 400 for gap in gaps)
+  # a real slowdown is not kept waiting, also a gentle one that lasts
+  assert len(run(StalkACC(), 300, accel=-0.8, v_ego=65.0, set_speed=65.0, a_ego=0.0)[0]) >= 4
+  assert len(run(StalkACC(), 800, accel=-0.32, v_ego=65.0, set_speed=65.0, a_ego=0.0)[0]) >= 2
+
+
+def test_set_speed_far_below_the_car_comes_back_up_quickly():
+  steps, set_speed = run(StalkACC(), 400, accel=0.3, v_ego=65.0, set_speed=56.0, a_ego=-0.5)
+  assert set_speed >= 63.0 and all(b == RES_ACCEL for _, b in steps)
+
+
+def test_no_steps_while_cruise_is_being_switched_on():
+  assert run(StalkACC(), 300, accel=-1.0, v_ego=65.0, set_speed=65.0, hold_steps=True)[0] == []
 
 
 def test_driver_switching_cruise_back_on_is_respected():
   acc = StalkACC()
   hard(acc, 60)
   hard(acc, 100, cruise="STANDBY", start=1060, a_ego=-1.5)
-  cancels, steps = hard(acc, 100, accel=0.5, start=1160, set_speed=50.0, v_ego=50.0)
+  cancels, steps = hard(acc, 300, accel=0.5, start=1160, set_speed=50.0, v_ego=50.0)
   assert cancels == [] and steps and not acc.regen_drop
 
 

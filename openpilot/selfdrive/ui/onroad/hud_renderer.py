@@ -1,6 +1,7 @@
 import raylib_nb as rl
 from dataclasses import dataclass
 from openpilot.common.constants import CV
+from openpilot.selfdrive.ui.lib.car_set_speed import car_set_speed
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.multilang import tr
@@ -56,6 +57,7 @@ class HudRenderer(Widget):
     self.is_cruise_set: bool = False
     self.is_cruise_available: bool = True
     self.set_speed: float = SET_SPEED_NA
+    self.car_set_speed: int | None = None
     self.speed: float = 0.0
     self.v_ego_cluster_seen: bool = False
 
@@ -80,6 +82,8 @@ class HudRenderer(Widget):
 
     if self.is_cruise_set and not ui_state.is_metric:
       self.set_speed *= KM_TO_MILE
+
+    self.car_set_speed = car_set_speed(ui_state.CP, car_state, ui_state.is_metric)
 
     v_ego_cluster = car_state.vEgoCluster
     self.v_ego_cluster_seen = self.v_ego_cluster_seen or v_ego_cluster != 0.0
@@ -125,12 +129,13 @@ class HudRenderer(Widget):
       elif ui_state.status == UIStatus.OVERRIDE:
         max_color = COLORS.OVERRIDE
 
+    lift = 0 if self.car_set_speed is None else 16  # room for the car's set speed below
     max_text = tr("MAX")
     max_text_width = measure_text_cached(self._font_semi_bold, max_text, FONT_SIZES.max_speed).x
     rl.draw_text_ex(
       self._font_semi_bold,
       max_text,
-      rl.Vector2(x + (set_speed_width - max_text_width) / 2, y + 27),
+      rl.Vector2(x + (set_speed_width - max_text_width) / 2, y + 27 - lift),
       FONT_SIZES.max_speed,
       0,
       max_color,
@@ -141,11 +146,17 @@ class HudRenderer(Widget):
     rl.draw_text_ex(
       self._font_bold,
       set_speed_text,
-      rl.Vector2(x + (set_speed_width - speed_text_width) / 2, y + 77),
+      rl.Vector2(x + (set_speed_width - speed_text_width) / 2, y + 77 - lift * 1.5),
       FONT_SIZES.set_speed,
       0,
       set_speed_color,
     )
+
+    if self.car_set_speed is not None:
+      car_text = f"{tr('car set')} {self.car_set_speed}"
+      car_text_width = measure_text_cached(self._font_semi_bold, car_text, FONT_SIZES.max_speed * 0.8).x
+      rl.draw_text_ex(self._font_semi_bold, car_text, rl.Vector2(x + (set_speed_width - car_text_width) / 2, y + 153),
+                      FONT_SIZES.max_speed * 0.8, 0, COLORS.GREY)
 
   def _draw_current_speed(self, rect: rl.Rectangle) -> None:
     """Draw the current vehicle speed and unit."""
