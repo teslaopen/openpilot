@@ -1097,13 +1097,15 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
   },
 
   # Following cancelled stock cruise to get full regen. preapBrakeNow has
-  # priority over this and gets loud when regen is not enough.
+  # priority over this and gets loud when regen is not enough. Its sound must
+  # differ from that alert's first beep: soundd does not replay an unchanged
+  # sound, so the beep would be silent.
   EventName.preapRegenOnly: {
     ET.WARNING: Alert(
       "Cruise Is Off, Regen Only",
       "Brake to stop, or pull the stalk twice to resume",
       AlertStatus.userPrompt, AlertSize.mid,
-      Priority.MID, VisualAlert.brakePressed, AudibleAlert.prompt, .2),
+      Priority.MID, VisualAlert.brakePressed, AudibleAlert.disengage, .2),
   },
 
   EventName.teslaCCNotArmed: {
