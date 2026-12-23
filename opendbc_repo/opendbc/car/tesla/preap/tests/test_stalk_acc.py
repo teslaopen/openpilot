@@ -270,3 +270,49 @@ def test_ignored_cancel_is_repeated_slowly():
   assert not [s for s in steps if s > cancels[0]]
   assert acc.brake_now
   assert hard(StalkACC(), 200, cancel_allowed=False)[0] == []  # another cancel just went out
+
+
+def _settled_set(accel, *, a_ego, v_ego=60.0, set_speed=60.0, units="MPH", max_speed=200.0):
+  """Where the set speed ends up when the car keeps this speed and acceleration."""
+  acc = StalkACC()
+  for i in range(3000):
+    btn = acc.update(frame=i, active=True, accel=accel, v_ego_units=v_ego, set_speed_units=set_speed,
+                     max_speed_units=max_speed, speed_units=units, di_cruise_state="ENABLED",
+                     gas_pressed=False, brake_pressed=False, a_ego=a_ego)
+    if btn is not None:
+      set_speed += -1 if btn == DECEL_SET else 1
+  return set_speed
+
+
+def test_speeding_up_asks_cruise_for_what_was_planned():
+  # stock cruise gives about 0.3 m/s^2 per mph: 0.6 needs 2 mph, not 5
+  assert _settled_set(0.6, a_ego=0.6) - 60 == 2
+  # it pulls harder than asked: back off. Softer: aim further, but not far.
+  assert _settled_set(0.6, a_ego=0.9) - 60 < 2
+  assert 2 < _settled_set(0.6, a_ego=0.2) - 60 <= 4
+  assert _settled_set(2.0, a_ego=0.0) - 60 <= 4
+
+
+def test_slowdowns_aim_at_least_three_seconds_ahead():
+  for accel in (-0.3, -0.5, -0.8, -1.2):
+    assert _settled_set(accel, a_ego=accel) - 60 <= round(accel * 3 * 2.23694) + 1
+
+
+def test_small_requests_do_not_move_the_set_speed():
+  for accel in (-0.08, -0.05, 0.05, 0.09):
+    assert _settled_set(accel, a_ego=0.0) == 60
+
+
+def test_reaches_the_drivers_own_speed():
+  assert _settled_set(0.09, a_ego=0.0, v_ego=69.5, set_speed=69.0, max_speed=70.0) == 70
+
+
+def test_up_steps_gain_one_mph_per_second():
+  for units, rate in (("MPH", 1.0), ("KPH", 1.0 / 0.6)):
+    acc, set_speed = StalkACC(), 60.0
+    for i in range(1000):
+      btn = acc.update(frame=i, active=True, accel=0.8, v_ego_units=set_speed, set_speed_units=set_speed,
+                       max_speed_units=200.0, speed_units=units, di_cruise_state="ENABLED",
+                       gas_pressed=False, brake_pressed=False, a_ego=0.5)
+      set_speed += btn == RES_ACCEL
+    assert abs((set_speed - 60) / 10 - rate) <= 0.11

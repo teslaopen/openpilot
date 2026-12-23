@@ -28,6 +28,7 @@ import math
 
 # STW_ACTN_RQ SpdCtrlLvr_Stat values (values.py CruiseButtons); duplicated
 # here so this pure module stays importable without the full car stack.
+DT = 0.01        # 100 Hz
 DECEL_SET = 32   # DN_1ST, one unit down
 RES_ACCEL = 16   # UP_1ST, one unit up
 
@@ -35,18 +36,37 @@ RES_ACCEL = 16   # UP_1ST, one unit up
 # speed under it just drops cruise. Units are the car's display units.
 MIN_SET_SPEED = {"MPH": 18.0, "KPH": 29.0}
 # Seconds of planner accel projected into a desired set-speed offset.
-ACCEL_PROJECTION_S = 3.0
-# Stock cruise pulls up to a higher set speed gently (logged: about 0.1 m/s^2
-# per mph of difference), so aim further ahead when speeding back up.
-ACCEL_PROJECTION_UP_S = 4.0
-# Deadband in display units before a step is worth sending.
+# Measured from the cluster in a highway video: with the set speed 2 to 3 mph
+# away stock cruise already changes speed at 0.65 m/s^2, about 0.3 m/s^2 per
+# mph. The offset must ask for what the planner wants and no more: at 3 to 4 s
+# the car did more than twice that, and with the camera seeing the lead's speed
+# about a second late it surged 57-65 mph every 14 s behind a steady truck.
+ACCEL_PROJECTION_S = 1.5
+# Then correct for what the car really does, so a cruise that pulls harder or
+# softer than measured still ends up near the request.
+ACCEL_ERROR_S = 1.5
+A_EGO_FILTER_S = 0.5
+# Slowing down is never softened: from 0 to FIRM_DECEL this blends into aiming
+# further ahead, which slows early. Only one direction pulls hard, so the car
+# still settles.
+ACCEL_PROJECTION_FIRM_S = 3.5
+FIRM_DECEL = -0.2
+# The set speed never runs further than this ahead of the car.
+MAX_LEAD_UP = {"MPH": 4.0, "KPH": 6.5}
+# Deadband in display units before a step is worth sending. Wider while little
+# is asked, so camera noise does not move the set speed back and forth, but not
+# for the last step up: the driver's own speed must be reached.
 STEP_DEADBAND = 0.8
+STEP_DEADBAND_CALM = 1.2
+CALM_ACCEL = 0.1
 # Minimum frames (100 Hz) between steps.
 DOWN_INTERVAL_FRAMES = 50      # 0.5 s per 1-unit down step
 # Hard planner decel. TX goes out in 100 ms slots, so 25 frames came out as
 # 200 or 300 ms and the panda refused the ones under its 200 ms limit.
 DOWN_FAST_INTERVAL_FRAMES = 30  # 0.3 s
-UP_INTERVAL_FRAMES = 50        # 0.5 s per 1-unit up step
+# Up steps gain about 1 mph per second: speeding up can wait, and a lead the
+# camera loses for a moment must not make the car surge.
+UP_INTERVAL_FRAMES = {"MPH": 100, "KPH": 60}
 # If this many steps produce no DI_cruiseSet movement, pause this long.
 UNANSWERED_STEP_LIMIT = 4
 UNANSWERED_PAUSE_FRAMES = 500  # 5 s
@@ -100,6 +120,7 @@ class StalkACC:
     self.brake_now = False
     self.brake_gap_frames = 0
     self.brake_ok_frames = 0
+    self.a_ego_filtered = None  # what the car is really doing, m/s^2
     # Hard slowdown (see REGEN_DROP_*)
     self.regen_drop = False      # we cancelled cruise and the driver has not taken over yet
     self.cancel_request = False  # one frame: send a stalk cancel
@@ -138,6 +159,25 @@ class StalkACC:
     self.brake_gap_frames = self.brake_gap_frames + 1 if missing else 0
     delivered = known and (accel - a_ego) > BRAKE_NOW_DELIVERED_ACCEL
     self.brake_ok_frames = self.brake_ok_frames + 1 if delivered else 0
+
+  def _update_a_ego(self, a_ego):
+    if a_ego is None or not math.isfinite(a_ego):
+      self.a_ego_filtered = None
+    elif self.a_ego_filtered is None:
+      self.a_ego_filtered = a_ego
+    else:
+      self.a_ego_filtered += (a_ego - self.a_ego_filtered) * DT / (A_EGO_FILTER_S + DT)
+
+  def _desired_set(self, accel, v_ego_units, speed_units):
+    """The set speed that makes stock cruise do what the planner asks."""
+    to_units = 2.23694 if speed_units == "MPH" else 3.6
+    offset = accel * ACCEL_PROJECTION_S
+    if self.a_ego_filtered is not None:
+      offset += (accel - self.a_ego_filtered) * ACCEL_ERROR_S
+    if accel < 0:
+      firm = min(1.0, accel / FIRM_DECEL)
+      offset = min(offset, offset * (1 - firm) + accel * ACCEL_PROJECTION_FIRM_S * firm)
+    return v_ego_units + min(offset * to_units, MAX_LEAD_UP.get(speed_units, MAX_LEAD_UP["MPH"]))
 
   def _update_brake_now(self, accel, stuck):
     if accel < BRAKE_NOW_ACCEL and stuck:
@@ -213,6 +253,7 @@ class StalkACC:
     readback_dead = frame < self.pause_until_frame or self.unanswered_steps >= UNANSWERED_STEP_LIMIT
     stuck = set_speed_units <= min_set + 0.01 or readback_dead
     self._update_gap(accel, a_ego)
+    self._update_a_ego(a_ego)
     self._update_brake_now(accel, stuck)
 
     # Hard slowdown: cancel cruise for full regen.
@@ -228,17 +269,18 @@ class StalkACC:
       return None
     # Where the planner wants the car, projected, capped at driver max and
     # floored at the stock-cruise minimum.
-    projection = ACCEL_PROJECTION_UP_S if accel > 0 else ACCEL_PROJECTION_S
-    desired = v_ego_units + accel * projection * (2.23694 if speed_units == "MPH" else 3.6)
+    desired = self._desired_set(accel, v_ego_units, speed_units)
     desired = max(min_set, min(desired, max_speed_units))
+    last_step_up = accel > 0 and set_speed_units + 1.0 >= max_speed_units - 0.01
+    deadband = STEP_DEADBAND_CALM if abs(accel) < CALM_ACCEL and not last_step_up else STEP_DEADBAND
 
-    if desired <= set_speed_units - STEP_DEADBAND and set_speed_units > min_set:
+    if desired <= set_speed_units - deadband and set_speed_units > min_set:
       direction = -1
       # step fast as well while the car is not slowing as much as wanted
       interval = DOWN_FAST_INTERVAL_FRAMES if accel < -1.0 or self.brake_gap_frames > 0 else DOWN_INTERVAL_FRAMES
-    elif desired >= set_speed_units + STEP_DEADBAND and set_speed_units < max_speed_units:
+    elif desired >= set_speed_units + deadband and set_speed_units < max_speed_units:
       direction = 1
-      interval = UP_INTERVAL_FRAMES
+      interval = UP_INTERVAL_FRAMES.get(speed_units, UP_INTERVAL_FRAMES["MPH"])
     else:
       return None
 
