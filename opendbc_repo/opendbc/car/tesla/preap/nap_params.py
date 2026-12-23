@@ -66,6 +66,7 @@ class NAPParamKeys:
   BRAKE_FACTOR = "NAPBrakeFactor"
 
   # Advanced
+  IGNORE_DOORS = "NAPIgnoreDoors"  # side doors, for a broken handle sensor
   FORCE_PRE_AP = "NAPForcePreAP"
 
 
@@ -88,5 +89,6 @@ DEFAULTS = {
   NAPParamKeys.RADAR_OFFSET: 0.0,
   NAPParamKeys.IBOOSTER_ENABLED: False,
   NAPParamKeys.BRAKE_FACTOR: 1.0,
+  NAPParamKeys.IGNORE_DOORS: False,
   NAPParamKeys.FORCE_PRE_AP: False,
 }

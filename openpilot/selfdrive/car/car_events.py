@@ -93,6 +93,10 @@ class CarEvents:
 
     elif self.CP.brand == 'tesla':
       if self.CP.carFingerprint == "TESLA_MODEL_S_PREAP":
+        # Hood, and side doors the driver chose to ignore: warn, never disengage
+        for field in ('preapHoodOpen', 'preapDoorIgnored', 'preapHoodOpened', 'preapDoorOpened'):
+          if getattr(CS, field, False):
+            events.add(getattr(EventName, field))
         if self.CP.pcmCruise:
           if getattr(CS, 'teslaCCEngaged', False):
             events.add(EventName.teslaCCEngaged)

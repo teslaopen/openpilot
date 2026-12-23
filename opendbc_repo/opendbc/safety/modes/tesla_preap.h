@@ -53,6 +53,7 @@ void can_set_checksum(CANPacket_t *packet);
 #define PREAP_FLAG_RADAR_EMULATION        2U
 #define PREAP_FLAG_RADAR_BEHIND_NOSECONE  4U
 #define PREAP_FLAG_STALK_ACC              8U
+#define PREAP_FLAG_IGNORE_DOORS           16U  // driver opted out of the side doors (broken handle sensor)
 
 #define PREAP_SPOOF_ECHO_WINDOW_US 300000U  // echo of our own 0x45 spoof TX only
 #define PREAP_SPOOF_ECHO_REARM_US  1000000U // a host spoof may open the echo window at most once per second
@@ -408,16 +409,15 @@ static void tesla_preap_rx_hook(const CANPacket_t *msg) {
     }
   }
 
-  // GTW_carState (0x318): doors
+  // GTW_carState (0x318): side doors. The hood (byte 6) and the trunk
+  // (byte 5) do not block or exit controls.
   if (msg->addr == 0x318U) {
     const int d_fl = ((int)msg->data[1] >> 4) & 0x03;
     const int d_fr = ((int)msg->data[1] >> 6) & 0x03;
     const int d_rl = ((int)msg->data[2] >> 6) & 0x03;
     const int d_rr = ((int)msg->data[3] >> 5) & 0x03;
-    const int d_ft = ((int)msg->data[6] >> 2) & 0x03;
-    const int d_tr = ((int)msg->data[5] >> 6) & 0x03;
-    safety.tesla_preap_doors_open = (d_fl == 1) || (d_fr == 1) || (d_rl == 1) ||
-                                    (d_rr == 1) || (d_ft == 1) || (d_tr == 1);
+    const bool door_open = (d_fl == 1) || (d_fr == 1) || (d_rl == 1) || (d_rr == 1);
+    safety.tesla_preap_doors_open = door_open && !safety_setup.tesla_preap_ignore_doors;
     safety.tesla_preap_doors_seen = true;
     if (safety.tesla_preap_doors_open) {
       pcm_cruise_check(false);
@@ -655,6 +655,7 @@ static safety_config tesla_preap_init(uint16_t param) {
   safety_setup.tesla_preap_radar_emulation = GET_FLAG(param, PREAP_FLAG_RADAR_EMULATION);
   safety_setup.tesla_preap_radar_behind_nosecone = GET_FLAG(param, PREAP_FLAG_RADAR_BEHIND_NOSECONE);
   safety_setup.tesla_preap_stalk_acc = GET_FLAG(param, PREAP_FLAG_STALK_ACC);
+  safety_setup.tesla_preap_ignore_doors = GET_FLAG(param, PREAP_FLAG_IGNORE_DOORS);
   safety_setup.tesla_preap_radar_position = safety_setup.tesla_preap_radar_behind_nosecone ? 1 : 0;
   safety_setup.tesla_preap_radar_epas_type = 0;
 

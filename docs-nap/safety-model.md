@@ -29,7 +29,9 @@ All actual safety logic remains active:
 - `controls_allowed` gating on every TX
 - Disengage on hands-on override (level >= 3)
 - Disengage on EPAS error codes 6–9
-- Disengage on door open, gear out of Drive
+- Disengage on side door open, gear out of Drive
+  - The hood and trunk do not block or end engagement. The hood shows a small warning while it reads open
+  - `NAPIgnoreDoors` (off by default, safety param bit 16) ignores all four side doors, for a broken handle sensor. The same bit drives the car code and the panda, so they always agree. A missing bit means doors count
 - Disengage on stalk cancel (with 600 ms echo filter)
 - AEB events blocked from openpilot
 - EPB `epasControl` mode validation

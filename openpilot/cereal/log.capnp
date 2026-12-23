@@ -143,6 +143,10 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     pedalNotCalibrated @114;
     preapBrakeNow @116;  # @115 is laneOffsetUnavailable on this base
     preapRegenOnly @117;
+    preapHoodOpen @118;
+    preapDoorIgnored @119;
+    preapHoodOpened @120;
+    preapDoorOpened @121;
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;

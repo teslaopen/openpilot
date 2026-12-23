@@ -8,6 +8,7 @@ emulation rx_all gating (radar flag + ignition, fixed table only).
 """
 import unittest
 
+from opendbc.can import CANPacker
 from opendbc.car.structs import CarParams
 import opendbc.safety.tests.common as common
 from opendbc.safety.tests.libsafety import libsafety_py
@@ -16,6 +17,10 @@ FLAG_PREAP = 32
 FLAG_PEDAL = 1
 FLAG_RADAR = 2
 FLAG_STALK_ACC = 8
+FLAG_IGNORE_DOORS = 16
+
+SIDE_DOORS = ("DOOR_STATE_FL", "DOOR_STATE_FR", "DOOR_STATE_RL", "DOOR_STATE_RR")
+HOOD_AND_TRUNK = ("DOOR_STATE_FrontTrunk", "BOOT_STATE")
 
 
 def msg(addr, bus, dat):
@@ -45,6 +50,12 @@ def doors_msg(open_=False):
   if open_:
     dat[1] = 1 << 4  # DOOR_STATE_FL = OPEN
   return msg(0x318, 0, dat)
+
+
+def body_msg(**signals):
+  """GTW_carState built from the DBC, so the panda's bits are checked against it."""
+  addr, dat, bus = CANPacker("tesla_preap").make_can_msg("GTW_carState", 0, signals)
+  return msg(addr, bus, dat)
 
 
 def stalk_msg(lever, counter, wiper=0):
@@ -127,7 +138,46 @@ class TestTeslaPreapSafety(common.SafetyTestBase):
     self.assertFalse(self.safety.get_controls_allowed())
     self._engage(t=2_000_000)
     self._rx(doors_msg(True))
-    self.assertFalse(self.safety.get_controls_allowed())
+    self.assertEqual(self.safety.get_controls_allowed(), bool(self.SAFETY_PARAM & FLAG_IGNORE_DOORS))
+
+  def _open_then_pull(self, part):
+    self._reset_safety_hooks()
+    self.safety.init_tests()
+    self.safety.set_timer(1_000_000)
+    self._rx(gear_msg(4))
+    self._rx(body_msg(**{part: 1}))
+    self._rx(stalk_msg(0, 1))
+    self._rx(stalk_msg(2, 2))
+    return self.safety.get_controls_allowed()
+
+  def _pull_then_open(self, part):
+    self._reset_safety_hooks()
+    self.safety.init_tests()
+    self._engage()
+    self._rx(body_msg(**{part: 1}))
+    return self.safety.get_controls_allowed()
+
+  def test_hood_and_trunk_never_block(self):
+    for part in HOOD_AND_TRUNK:
+      with self.subTest(part=part):
+        self.assertTrue(self._open_then_pull(part))
+        self.assertTrue(self._pull_then_open(part))
+
+  def test_each_side_door(self):
+    ignored = bool(self.SAFETY_PARAM & FLAG_IGNORE_DOORS)
+    for part in SIDE_DOORS:
+      with self.subTest(part=part):
+        self.assertEqual(self._open_then_pull(part), ignored)
+        self.assertEqual(self._pull_then_open(part), ignored)
+
+  def test_open_door_changes_nothing_else(self):
+    # whatever reads open, leaving Drive and the driver's cancel still end it
+    for exit_msg in (gear_msg(1), stalk_msg(1, 9)):
+      self.assertTrue(self._pull_then_open("BOOT_STATE"))
+      if self.SAFETY_PARAM & FLAG_IGNORE_DOORS:
+        self.assertTrue(self._pull_then_open("DOOR_STATE_FL"))
+      self._rx(exit_msg)
+      self.assertFalse(self.safety.get_controls_allowed())
 
   def test_cancel_echo_counter_and_timing(self):
     self._engage(t=1_000_000)
@@ -263,6 +313,11 @@ class TestTeslaPreapSafety(common.SafetyTestBase):
     self.assertFalse(self._tx(spoof(32)))  # speed step needs stalk-ACC flag + cruise ENABLED
     self.assertFalse(self._tx(spoof(4)))
     self.assertFalse(self._tx(spoof(8)))
+
+
+class TestTeslaPreapIgnoreDoors(TestTeslaPreapSafety):
+  """Side doors ignored by the driver's choice: everything else still holds."""
+  SAFETY_PARAM = FLAG_PREAP | FLAG_IGNORE_DOORS
 
 
 class TestTeslaPreapPedal(common.SafetyTestBase):

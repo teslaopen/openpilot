@@ -7,6 +7,7 @@ from opendbc.car import Bus, structs
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.tesla.values import DBC, CANBUS, GEAR_MAP, STEER_THRESHOLD
 from opendbc.car.tesla.preap.nap_params import NAPParamKeys, follow_max_speed_units
+from opendbc.car.tesla.preap.interface import ignores_doors
 from opendbc.car.tesla.preap.nap_conf import nap_conf, PEDAL_DI_PRESSED
 
 try:
@@ -15,9 +16,14 @@ try:
 except ImportError:
   _nap_params = None
 
-# Pre-AP door signal names from GTW_carState
-_DOORS = ("DOOR_STATE_FL", "DOOR_STATE_FR", "DOOR_STATE_RL", "DOOR_STATE_RR", "DOOR_STATE_FrontTrunk", "BOOT_STATE")
+# Pre-AP door signal names from GTW_carState. The trunk (BOOT_STATE) is not used.
+_DOORS = ("DOOR_STATE_FL", "DOOR_STATE_FR", "DOOR_STATE_RL", "DOOR_STATE_RR")
+_HOOD = "DOOR_STATE_FrontTrunk"
 
+# "Opened" alerts: only while moving, and a loose sensor may not chime constantly
+OPENED_MIN_SPEED = 1.0  # m/s
+OPENED_ALERT_MS = 3000
+OPENED_REPEAT_MS = 10000
 
 # Stock cruise leaves DI_pedalPos nonzero for a moment after it drops out
 # (25% -> 0% within 1 s on the car), so keep ignoring it that long.
@@ -64,6 +70,37 @@ def following_without_cruise(cs, engaged, v_ego, curr_time_ms):
   since = getattr(cs, "preap_cruise_missing_since_ms", curr_time_ms)
   cs.preap_cruise_missing_since_ms = since
   return nap_conf.follow_lead_enabled and curr_time_ms - since > CRUISE_MISSING_ALERT_MS
+
+
+class OpenedWhileMoving:
+  """True for a few seconds after something that read closed reads open on the move."""
+  def __init__(self):
+    self.prev = None
+    self.alert_until_ms = 0
+    self.quiet_until_ms = 0
+
+  def update(self, is_open, v_ego, curr_time_ms):
+    if is_open and self.prev is False and v_ego > OPENED_MIN_SPEED and curr_time_ms >= self.quiet_until_ms:
+      self.alert_until_ms = curr_time_ms + OPENED_ALERT_MS
+      self.quiet_until_ms = curr_time_ms + OPENED_REPEAT_MS
+    self.prev = is_open
+    return curr_time_ms < self.alert_until_ms
+
+
+def update_doors(cs, ret, state, curr_time_ms):
+  """Side doors end engagement unless the driver chose to ignore them. Hood and trunk never do."""
+  is_open = {s: cs.can_defines["GTW_carState"][s].get(int(state[s]), "OPEN") == "OPEN" for s in (*_DOORS, _HOOD)}
+  if not hasattr(cs, "preap_opened"):
+    cs.preap_opened = {s: OpenedWhileMoving() for s in is_open}
+  opened = {s: cs.preap_opened[s].update(is_open[s], ret.vEgo, curr_time_ms) for s in is_open}
+
+  door_open = any(is_open[s] for s in _DOORS)
+  ignored = ignores_doors(cs.CP)
+  ret.doorOpen = door_open and not ignored
+  ret.preapDoorIgnored = door_open and ignored
+  ret.preapDoorOpened = ignored and any(opened[s] for s in _DOORS)
+  ret.preapHoodOpen = is_open[_HOOD]
+  ret.preapHoodOpened = opened[_HOOD]
 
 
 def update_preap(cs, can_parsers):
@@ -140,7 +177,7 @@ def update_preap(cs, can_parsers):
   ret.gearShifter = GEAR_MAP[cs.can_defines["DI_torque2"]["DI_gear"].get(int(cp_chassis.vl["DI_torque2"]["DI_gear"]), "DI_GEAR_INVALID")]
 
   # Doors
-  ret.doorOpen = any((cs.can_defines["GTW_carState"][door].get(int(cp_chassis.vl["GTW_carState"][door]), "OPEN") == "OPEN") for door in _DOORS)
+  update_doors(cs, ret, cp_chassis.vl["GTW_carState"], _current_time_millis())
 
   # Blinkers
   ret.leftBlinker = cp_chassis.vl["GTW_carState"]["BC_indicatorLStatus"] == 1

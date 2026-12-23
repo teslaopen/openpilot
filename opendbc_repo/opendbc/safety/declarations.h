@@ -421,6 +421,7 @@ typedef struct {
   bool tesla_preap_radar_emulation;
   bool tesla_preap_radar_behind_nosecone;
   bool tesla_preap_stalk_acc;
+  bool tesla_preap_ignore_doors;
   int tesla_preap_radar_position;
   int tesla_preap_radar_epas_type;
 

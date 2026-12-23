@@ -148,6 +148,10 @@ class NAPLayoutMici(NavScroller):
 
     self._max_speed_btn = FollowMaxSpeedButton()
 
+    # Side doors only; the trunk and hood never turn openpilot off
+    doors_btn = BigParamControl("ignore door sensors\n(broken handle)", NAPParamKeys.IGNORE_DOORS,
+                                toggle_callback=_reboot_on_toggle)
+
     lane_values = list(range(-60, 61, 10))
     lane_btn = BigMultiToggle("lane position", [lane_offset_label(v) for v in lane_values],
                               select_callback=lambda label: self._params.put(
@@ -168,6 +172,7 @@ class NAPLayoutMici(NavScroller):
       guided_btn,
       follow_btn,
       self._max_speed_btn,
+      doors_btn,
       lane_btn,
       gap_btn,
       accel_btn,

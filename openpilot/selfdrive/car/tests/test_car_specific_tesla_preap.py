@@ -109,15 +109,16 @@ def test_brake_now_turns_loud_one_second_into_missing_deceleration():
   assert best.alert_type == "preapBrakeNow/permanent"
 
 
-def _alerts(frames):
-  """Alert shown each frame for (brake_now, cruise_dropped, not_armed) CarState flags."""
+def _alerts(frames, fields=("preapBrakeNow", "preapCruiseDropped", "teslaCCNotArmed")):
+  """Alert shown each frame for these CarState flags."""
   from openpilot.selfdrive.selfdrived.alertmanager import AlertManager
   from openpilot.selfdrive.selfdrived.events import ET, Events
   ce, events, am, shown = CarSpecificEvents(_make_cp(pcm_cruise=False, op_long=True)), Events(), AlertManager(), []
   with patch(NAP_USE_PEDAL_PATH, new_callable=PropertyMock, return_value=False):
-    for i, (brake_now, dropped, not_armed) in enumerate(frames):
+    for i, values in enumerate(frames):
       cs = _make_cs()
-      cs.preapBrakeNow, cs.preapCruiseDropped, cs.teslaCCNotArmed = brake_now, dropped, not_armed
+      for field, value in zip(fields, values, strict=True):
+        setattr(cs, field, value)
       events.clear()
       events.add_from_msg(ce.update(cs, _make_cs(), car.CarControl.new_message()).to_msg())
       am.add_many(i, events.create_alerts([ET.PERMANENT, ET.WARNING]))
@@ -142,3 +143,42 @@ def test_cruise_dropped_alert_says_how_to_resume():
   assert shown.alert_type == "preapRegenOnly/warning"
   assert "Brake to stop" in shown.alert_text_2 and "twice" in shown.alert_text_2
   assert "twice" in _alerts([(False, False, True)] * 10)[-1].alert_text_2
+
+
+DOOR_FIELDS = ("preapHoodOpen", "preapDoorIgnored", "preapHoodOpened", "preapDoorOpened")
+
+
+def test_open_hood_and_ignored_door_only_warn():
+  from openpilot.selfdrive.selfdrived.events import ET, EVENTS
+  for field in DOOR_FIELDS:
+    assert set(EVENTS[getattr(EventName, field)]) == {ET.PERMANENT}  # nothing here disengages or blocks
+    cs = _make_cs()
+    setattr(cs, field, True)
+    names = CarSpecificEvents(_make_cp()).update(cs, _make_cs(), car.CarControl.new_message()).names
+    assert getattr(EventName, field) in names and EventName.doorOpen not in names
+
+
+def test_door_and_hood_alerts_never_delay_brake_now():
+  fields = ("preapBrakeNow", *DOOR_FIELDS)
+  # everything open before, during and after: the alarm looks the same as with nothing open
+  for start in (0, 20, 60):
+    alone = [a.alert_type for a in _alerts([(i >= 30, False, False, False, False) for i in range(200)], fields)]
+    opened = [a.alert_type for a in _alerts([(i >= 30, *[i >= start] * 4) for i in range(200)], fields)]
+    assert opened[30:] == alone[30:] and "preapBrakeNow/permanent" in opened
+
+
+def test_opened_alert_is_heard_then_the_small_one_stays():
+  sound = log.SelfdriveState.AudibleAlert
+  for steady, opened in (("preapHoodOpen", "preapHoodOpened"), ("preapDoorIgnored", "preapDoorOpened")):
+    shown = _alerts([(True, i < 100) for i in range(300)], (steady, opened))
+    assert shown[0].alert_type == f"{opened}/permanent" and shown[0].audible_alert != sound.none
+    assert shown[-1].alert_type == f"{steady}/permanent" and shown[-1].audible_alert == sound.none
+    assert shown[-1].alert_size == log.SelfdriveState.AlertSize.small
+
+
+def test_first_brake_now_beep_is_never_swallowed():
+  # soundd does not replay a sound that is already the current one
+  from openpilot.selfdrive.selfdrived.events import ET, EVENTS
+  beep = EVENTS[EventName.preapBrakeNow][ET.WARNING].audible_alert
+  for name, et in ((EventName.preapRegenOnly, ET.WARNING), (EventName.preapDoorOpened, ET.PERMANENT), (EventName.preapHoodOpened, ET.PERMANENT)):
+    assert EVENTS[name][et].audible_alert != beep

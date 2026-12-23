@@ -36,6 +36,7 @@ DEFAULT_CONFIG = {
   'follow_max_speed': FOLLOW_MAX_SPEED_DEFAULT,
   'radar_enabled': False,
   'radar_behind_nosecone': False,
+  'ignore_doors': False,
   'radar_offset': 0.0,
 }
 
@@ -195,6 +196,11 @@ class NAPConf:
   def follow_max_speed(self):
     """Top speed for following, mph."""
     return clamp_follow_max_speed(self._get_param_float(NAPParamKeys.FOLLOW_MAX_SPEED, 'follow_max_speed', FOLLOW_MAX_SPEED_DEFAULT))
+
+  @property
+  def ignore_doors(self):
+    """Side doors neither block nor end engagement. Read once, when the car starts."""
+    return self._get_param_bool(NAPParamKeys.IGNORE_DOORS, 'ignore_doors')
 
   @property
   def radar_enabled(self):

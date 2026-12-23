@@ -1108,6 +1108,32 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       Priority.MID, VisualAlert.brakePressed, AudibleAlert.disengage, .2),
   },
 
+  # None of these end engagement. Lowest priorities, so every warning that
+  # needs the driver to act is shown and heard instead of them.
+  EventName.preapHoodOpen: {
+    ET.PERMANENT: NormalPermanentAlert("Hood Open", priority=Priority.LOWEST),
+  },
+
+  EventName.preapDoorIgnored: {
+    ET.PERMANENT: NormalPermanentAlert("Door Reads Open", priority=Priority.LOWEST),
+  },
+
+  EventName.preapHoodOpened: {
+    ET.PERMANENT: Alert(
+      "Hood Just Opened",
+      "It can fly up and block your view",
+      AlertStatus.userPrompt, AlertSize.mid,
+      Priority.LOWER, VisualAlert.none, AudibleAlert.refuse, .2),
+  },
+
+  EventName.preapDoorOpened: {
+    ET.PERMANENT: Alert(
+      "Door Just Opened",
+      "Check the doors",
+      AlertStatus.userPrompt, AlertSize.mid,
+      Priority.LOWER, VisualAlert.none, AudibleAlert.refuse, .2),
+  },
+
   EventName.teslaCCNotArmed: {
     ET.PERMANENT: NormalPermanentAlert("Cruise Is Off, No Speed Control", "Pull the stalk twice to resume"),
   },

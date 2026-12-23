@@ -212,6 +212,10 @@ struct CarState {
   preapDriverMaxSpeed @67 :Float32;  # pre-AP stalk following: driver-set maximum (m/s, 0=unset); never ratchets with DI_cruiseSet steps
   preapBrakeNow @68 :Bool;  # pre-AP stalk following cannot slow enough; driver must brake
   preapCruiseDropped @69 :Bool;  # pre-AP stalk following cancelled stock cruise for full regen; only the driver switches it back on
+  preapHoodOpen @70 :Bool;  # pre-AP: hood reads open; does not block engagement
+  preapDoorIgnored @71 :Bool;  # pre-AP: a side door reads open and the driver chose to ignore the door sensors
+  preapHoodOpened @72 :Bool;  # pre-AP: hood went from closed to open while moving
+  preapDoorOpened @73 :Bool;  # pre-AP: an ignored side door went from closed to open while moving
 
   # cruise state
   cruiseState @10 :CruiseState;

@@ -96,7 +96,7 @@ in both layers, in therotherman/opendbc `preap-1.0`:
    opendbc `PREAP-1.0-PORT.md`): panda safety reads back tesla + param 32
    (+ feature bits); ignition follows GTW 0x348; EPAS 0x370 checksum is
    enforced — immediate exit on engage means stop and report, do not
-   disable the check; stalk pull in Park/door open must not engage, pull
+   disable the check; stalk pull in Park/side door open must not engage, pull
    in Drive with doors closed engages, push away cancels, hands-on
    disengages; steering mode transitions parked, wheels straight, small
    angles; pedal cars confirm passthrough and gas override; radar cars

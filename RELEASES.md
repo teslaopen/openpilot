@@ -9,6 +9,8 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * Stalk following slows for red lights and stop signs the model sees, with regen only: it can miss them, and the driver finishes every stop
 * Stalk following cancels cruise for full regen when it has to slow hard. Steering stays on; pull the stalk twice to resume
 * Top speed setting for stalk following: 25 to 75 mph, 75 by default
+* An open trunk or hood no longer keeps openpilot off. The hood shows a small warning while it reads open
+* "Ignore door sensors (broken handle)" setting, off by default: an open side door then only warns
 * Dec 21 fixes carried over: Driving feel UI crash fix, comma 4 Steering parity (Follow the car in front + driving feel)
 * Driving feel, guided EPAS setup (15 s preflight wait), extra-cameras check, and update-dialog scroll fix carried over; defaults unchanged
 

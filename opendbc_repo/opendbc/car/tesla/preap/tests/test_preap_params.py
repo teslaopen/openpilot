@@ -22,3 +22,15 @@ def test_car_params_build(monkeypatch, follow, pedal, param):
   if follow or pedal:
     assert any(CP.longitudinalTuning.kiV) == pedal
   CarInterface(CP)
+
+
+def test_door_sensors_count_by_default(monkeypatch):
+  # the safety param bit is what makes both layers ignore the side doors
+  from opendbc.car.tesla.preap.nap_params import DEFAULTS, NAPParamKeys
+  assert DEFAULTS[NAPParamKeys.IGNORE_DOORS] is False
+  for ignore, param in ((False, 40), (True, 56)):
+    monkeypatch.setattr(NAPConf, "follow_lead_enabled", property(lambda self: True))
+    monkeypatch.setattr(NAPConf, "use_pedal", property(lambda self: False))
+    monkeypatch.setattr(NAPConf, "ignore_doors", property(lambda self, x=ignore: x))
+    CP = CarInterface.get_params(CAR.TESLA_MODEL_S_PREAP, gen_empty_fingerprint(), [], False, False, False)
+    assert CP.safetyConfigs[0].safetyParam == param
