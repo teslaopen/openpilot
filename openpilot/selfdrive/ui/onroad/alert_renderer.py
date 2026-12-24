@@ -38,6 +38,18 @@ ALERT_COLORS = {
   AlertStatus.critical: rl.Color(0xC9, 0x22, 0x31, 0xF1),    # #C92231 with alpha 0xF1
 }
 
+# Regen won't be enough, the driver has to brake: a big red banner that the road shows through. Never the
+# whole screen, whatever size the alert has, so the driving view stays in sight.
+BANNER_EVENTS = ("preapBrakeSoon", "preapBrakeNow")
+BANNER_COLOR = rl.Color(0xC9, 0x22, 0x31, 0x99)
+BANNER_TEXT_SHADOW = rl.Color(0, 0, 0, 0x99)
+BANNER_HEIGHT = 440
+BANNER_FONT_BIG = 130
+
+
+def is_banner(alert_type: str) -> bool:
+  return alert_type.split('/', maxsplit=1)[0] in BANNER_EVENTS
+
 
 @dataclass
 class Alert:
@@ -123,6 +135,10 @@ class AlertRenderer(Widget):
     if not alert:
       return
 
+    if is_banner(alert.alert_type):
+      self._draw_banner(rect, alert)
+      return
+
     alert_rect = self._get_alert_rect(rect, alert.size)
     self._draw_background(alert_rect, alert)
 
@@ -133,6 +149,23 @@ class AlertRenderer(Widget):
       alert_rect.height - 2 * ALERT_PADDING
     )
     self._draw_text(text_rect, alert)
+
+  @staticmethod
+  def banner_rect(rect: rl.Rectangle) -> rl.Rectangle:
+    return rl.Rectangle(rect.x + ALERT_MARGIN, rect.y + rect.height - BANNER_HEIGHT + ALERT_MARGIN,
+                        rect.width - ALERT_MARGIN * 2, BANNER_HEIGHT - ALERT_MARGIN * 2)
+
+  def _draw_banner(self, rect: rl.Rectangle, alert: Alert) -> None:
+    banner = self.banner_rect(rect)
+    rl.draw_rectangle_rounded(banner, ALERT_BORDER_RADIUS / (banner.height / 2), 10, BANNER_COLOR)
+
+    lines = ((alert.text1, self.font_bold, BANNER_FONT_BIG), (alert.text2, self.font_regular, ALERT_FONT_SMALL))
+    y = banner.y + (banner.height - BANNER_FONT_BIG - ALERT_LINE_SPACING - ALERT_FONT_SMALL) / 2
+    for text, font, size in lines:
+      # the shadow keeps white text readable where a bright road or sky shows through
+      self._draw_centered(text, rl.Rectangle(banner.x + 4, y + 4, banner.width, size), font, size, center_y=False, color=BANNER_TEXT_SHADOW)
+      self._draw_centered(text, rl.Rectangle(banner.x, y, banner.width, size), font, size, center_y=False)
+      y += size + ALERT_LINE_SPACING
 
   def _get_alert_rect(self, rect: rl.Rectangle, size: int) -> rl.Rectangle:
     if size == AlertSize.full:

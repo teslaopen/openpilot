@@ -7,7 +7,7 @@ Subsequent phases add the rest.
 """
 from openpilot.common.params import Params
 import raylib_nb as rl
-from openpilot.system.ui.lib.application import gui_app, FontWeight
+from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
 from openpilot.system.ui.widgets.label import UnifiedLabel
 from openpilot.system.ui.widgets.slider import LargerSlider
 from openpilot.system.ui.widgets.scroller import NavScroller
@@ -27,6 +27,9 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   LANE_CHANGE_WARNING,
   LANE_CHANGE_WARNING_WHY,
   CURVE_STRENGTH_LABELS,
+  REGEN_ALARM_DESCRIPTION,
+  REGEN_ALARM_LABELS_MICI,
+  REGEN_ALARM_NO_SOUND_WARNING,
   STEERING_BRAKE_BEHAVIOR_LABELS,
   STEERING_STAYS_ON_WARNING,
   STEERING_STAYS_ON_WARNING_WHY,
@@ -42,8 +45,9 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
 from openpilot.selfdrive.ui.layouts.settings.nap_setup import GuidedSetup, SetupAdapter
 from openpilot.selfdrive.ui.mici.layouts.settings.initial_cruise_speed import SpeedPicker
 from openpilot.selfdrive.ui.ui_state import ui_state
-from opendbc.car.tesla.preap.nap_params import (LANE_CHANGE_DELAY_MAX, NAPParamKeys, clamp_brake_behavior, clamp_follow_max_speed, clamp_lane_change_delay,
-                                                clamp_steering_pause_speed, follow_max_speed_choices, follow_max_speed_label, follow_max_speed_units)
+from opendbc.car.tesla.preap.nap_params import (LANE_CHANGE_DELAY_MAX, REGEN_ALARM_NO_SOUND, NAPParamKeys, clamp_brake_behavior, clamp_follow_max_speed,
+                                                clamp_lane_change_delay, clamp_regen_alarm, clamp_steering_pause_speed, follow_max_speed_choices,
+                                                follow_max_speed_label, follow_max_speed_units)
 
 
 def _reboot_dialog() -> None:
@@ -204,6 +208,20 @@ class LaneChangeDelayButton(BigButton):
     self.set_value(lane_change_delay_label(self._saved()))
 
 
+class RegenAlarmButton(BigMultiParamToggle):
+  """What is heard when regen won't be enough."""
+  def __init__(self):
+    super().__init__("when regen\nisn't enough", NAPParamKeys.REGEN_ALARM, list(REGEN_ALARM_LABELS_MICI), description=REGEN_ALARM_DESCRIPTION)
+
+  def _load_value(self):
+    self.set_value(self._options[clamp_regen_alarm(self._params.get(self._param, return_default=True))])
+
+  def _handle_mouse_release(self, mouse_pos: MousePos):
+    super()._handle_mouse_release(mouse_pos)
+    if self._options.index(self.value) == REGEN_ALARM_NO_SOUND:
+      gui_app.push_widget(BigDialog("no sound", REGEN_ALARM_NO_SOUND_WARNING))
+
+
 class NAPLayoutMici(NavScroller):
   def __init__(self):
     super().__init__()
@@ -349,6 +367,7 @@ class NAPLayoutMici(NavScroller):
       guided_btn,
       follow_btn,
       self._max_speed_btn,
+      RegenAlarmButton(),
       self._lane_change_btn,
       self._lane_change_delay_btn,
       self._turn_btn,

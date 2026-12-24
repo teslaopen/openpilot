@@ -1127,18 +1127,21 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       Priority.LOW, VisualAlert.none, AudibleAlert.disengage, 0.8),
   },
 
+  # preapBrakeNow and preapBrakeSoon are drawn as a red see-through banner, never
+  # over the whole screen (BANNER_EVENTS in the UI). The sounds here are the
+  # default, "low, then loudest". regen_alarm.py has the other choices.
   EventName.preapBrakeNow: {
     ET.WARNING: Alert(
       "Brake Now",
-      "Following cannot slow enough - you brake",
-      AlertStatus.userPrompt, AlertSize.small,
+      "Car is not slowing enough",
+      AlertStatus.userPrompt, AlertSize.mid,
       Priority.HIGH, VisualAlert.brakePressed, AudibleAlert.prompt, 2.),
     # preapBrakeNow starts after 0.5 s of missing deceleration. Another 0.5 s
     # later, so at 1 s: loop the loudest sound at full volume (see soundd).
     ET.PERMANENT: Alert(
       "BRAKE NOW",
       "Car is not slowing enough",
-      AlertStatus.critical, AlertSize.full,
+      AlertStatus.critical, AlertSize.mid,
       Priority.HIGHEST, VisualAlert.fcw, AudibleAlert.warningSoft, .5, creation_delay=0.5),
   },
 
@@ -1147,7 +1150,7 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
   EventName.preapBrakeSoon: {
     ET.WARNING: Alert(
       "Get Ready To Brake",
-      "Regen alone won't be enough",
+      "Regen won't be enough",
       AlertStatus.normal, AlertSize.mid,
       Priority.MID, VisualAlert.none, AudibleAlert.preAlert, .2),
   },

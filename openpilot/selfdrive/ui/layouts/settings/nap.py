@@ -40,6 +40,8 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   TURN_DESCRIPTION,
   TURN_WARNING,
   TURN_WARNING_WHY,
+  REGEN_ALARM_DESCRIPTION,
+  REGEN_ALARM_LABELS,
   RESTORE_EPAS_INSTRUCTIONS,
   SETUP_NAME,
   acknowledgments_html,
@@ -49,7 +51,8 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
 )
 from opendbc.car.tesla.preap.nap_params import (
   NAPParamKeys, DEFAULTS, LANE_CHANGE_DELAY_MAX, clamp_lane_change_delay, FOLLOW_MAX_SPEED_MAX, FOLLOW_MAX_SPEED_MIN, FOLLOW_MAX_SPEED_STEP,
-  STEERING_PAUSE_SPEED_MAX, STEERING_PAUSE_SPEED_MIN, clamp_brake_behavior, clamp_follow_max_speed, clamp_steering_pause_speed,
+  STEERING_PAUSE_SPEED_MAX, STEERING_PAUSE_SPEED_MIN, clamp_brake_behavior, clamp_follow_max_speed, clamp_regen_alarm,
+  clamp_steering_pause_speed,
   follow_max_speed_label,
 )
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -172,6 +175,14 @@ class NAPLayout(Widget):
       "Your own set speed still applies when it is lower.",
       self._max_speed_stepper,
     ))
+
+    self._regen_alarm_item = multiple_button_item(
+      "When regen isn't enough", REGEN_ALARM_DESCRIPTION, list(REGEN_ALARM_LABELS),
+      clamp_regen_alarm(self._params.get(NAPParamKeys.REGEN_ALARM, return_default=True)),
+      button_width=205,
+      callback=self._on_regen_alarm,
+    )
+    self._all_items.append(self._regen_alarm_item)
 
     self._lane_change_item = toggle_item(
       "Lane changes on the signal alone", description=LANE_CHANGE_DESCRIPTION,
@@ -384,6 +395,8 @@ class NAPLayout(Widget):
       clamp_decel_profile(self._params.get(PARAM_DECEL_PROFILE, return_default=True)))
     self._brake_behavior_item.action_item.set_selected_button(
       clamp_brake_behavior(self._params.get(NAPParamKeys.STEERING_BRAKE_BEHAVIOR, return_default=True)))
+    self._regen_alarm_item.action_item.set_selected_button(
+      clamp_regen_alarm(self._params.get(NAPParamKeys.REGEN_ALARM, return_default=True)))
     self._pause_speed_stepper.set_value(
       clamp_steering_pause_speed(self._params.get(NAPParamKeys.STEERING_PAUSE_SPEED, return_default=True)))
     self._curve_strength_item.action_item.set_selected_button(
@@ -421,6 +434,11 @@ class NAPLayout(Widget):
 
   def _on_turn_toggle(self, state: bool):
     self._toggle_behind_warning(NAPParamKeys.TURN_STEERING, state, TURN_WARNING, TURN_WARNING_WHY)
+
+  def _on_regen_alarm(self, choice: int):
+    self._params.put(NAPParamKeys.REGEN_ALARM, choice, block=True)
+    # what the choice means, above all that no sound is easily missed
+    self._regen_alarm_item._set_description_visible(True)
 
   def _on_steering_stays_on_toggle(self, state: bool):
     self._toggle_behind_warning(NAPParamKeys.STEERING_STAYS_ON, state,

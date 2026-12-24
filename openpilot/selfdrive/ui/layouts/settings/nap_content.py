@@ -237,6 +237,18 @@ STEERING_BRAKE_BEHAVIOR_DESCRIPTION = " ".join((
   "Brake off: brake turns steering and speed control off, same as Steering stays on being off.",
 ))
 STEERING_BRAKE_BEHAVIOR_LABELS = ["Keep steering", "Pause low", "Brake off"]
+# In the order of the REGEN_ALARM_* values. The comma 4 has room for more words
+REGEN_ALARM_LABELS = ["Loudest", "Low first", "Low only", "No sound"]
+REGEN_ALARM_LABELS_MICI = ["loudest at once", "low, then loudest", "low sound only", "no sound"]
+REGEN_ALARM_NO_SOUND_WARNING = "You hear nothing. Look away and you miss it."  # two lines on a comma 4
+REGEN_ALARM_DESCRIPTION = " ".join((
+  "When regen can't stop the car in time, a red banner tells you to brake. The banner is the same with every choice, this picks what you hear.",
+  "Loudest: the loudest sound from the first warning.",
+  "Low first: a low beep, then the loudest sound if the car still isn't slowing enough.",
+  "Low only: low beeps, never the loud sound.",
+  "No sound: you hear nothing. If you are not looking at the screen, you miss the warning.",
+  "Other alerts keep their sounds.",
+))
 STEERING_PAUSE_SPEED_DESCRIPTION = "Only counts for Pause low. Brake held at or below this speed turns steering off too."
 
 

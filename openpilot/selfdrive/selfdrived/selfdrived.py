@@ -7,6 +7,7 @@ import openpilot.cereal.messaging as messaging
 
 from openpilot.cereal import log
 from opendbc.car.structs import car
+from opendbc.car.tesla.preap.nap_params import NAPParamKeys, clamp_regen_alarm
 from openpilot.cereal.visionipc import VisionStreamType
 from msgq.visionipc import VisionIpcClient
 
@@ -22,6 +23,7 @@ from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
 from openpilot.selfdrive.selfdrived.events import Events, ET
 from openpilot.selfdrive.controls.lib.driving_prefs import OneTimeAlert
 from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
+from openpilot.selfdrive.selfdrived.regen_alarm import REGEN_ALARM_TYPES, alert_sound
 from openpilot.selfdrive.selfdrived.state import StateMachine
 from openpilot.selfdrive.selfdrived.alertmanager import AlertManager, set_offroad_alert
 
@@ -105,6 +107,7 @@ class SelfdriveD:
     self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
     self.steering_stays_on = bool(self.params.get("NAPSteeringStaysOn", return_default=True))
     self.steering_brake_behavior = self.params.get("NAPSteeringBrakeBehavior", return_default=True) or 0
+    self.regen_alarm = clamp_regen_alarm(self.params.get(NAPParamKeys.REGEN_ALARM, return_default=True))
     self.steering_pause_speed = self.params.get("NAPSteeringPauseSpeed", return_default=True) or 15
     self.chestnut_loading = self.params.get_bool("ChestnutLoading")
     self.chestnut_active = self.params.get("ChestnutActive")
@@ -639,7 +642,7 @@ class SelfdriveD:
     ss.alertSize = self.AM.current_alert.alert_size
     ss.alertStatus = self.AM.current_alert.alert_status
     ss.alertType = self.AM.current_alert.alert_type
-    ss.alertSound = self.AM.current_alert.audible_alert
+    ss.alertSound = alert_sound(self.AM.current_alert, self.AM.best_alert(self.sm.frame, without=REGEN_ALARM_TYPES), self.regen_alarm)
     ss.alertHudVisual = self.AM.current_alert.visual_alert
 
     self.pm.send('selfdriveState', ss_msg)
@@ -673,6 +676,7 @@ class SelfdriveD:
       self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
       self.steering_stays_on = bool(self.params.get("NAPSteeringStaysOn", return_default=True))
       self.steering_brake_behavior = self.params.get("NAPSteeringBrakeBehavior", return_default=True) or 0
+      self.regen_alarm = clamp_regen_alarm(self.params.get(NAPParamKeys.REGEN_ALARM, return_default=True))
       self.steering_pause_speed = self.params.get("NAPSteeringPauseSpeed", return_default=True) or 15
       personality = self.params.get("LongitudinalPersonality", return_default=True)
       if personality != self._personality_param:

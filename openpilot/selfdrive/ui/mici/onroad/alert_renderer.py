@@ -6,7 +6,7 @@ import raylib_nb as rl
 import random
 import string
 from openpilot.cereal import log
-from openpilot.selfdrive.ui.onroad.alert_renderer import Alert, get_alert
+from openpilot.selfdrive.ui.onroad.alert_renderer import Alert, get_alert, is_banner
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.common.filter_simple import BounceFilter, FirstOrderFilter
 from openpilot.system.ui.lib.application import gui_app, FontWeight, TextAlignment
@@ -29,6 +29,11 @@ ALERT_COLORS = {
   AlertStatus.userPrompt: rl.Color(255, 115, 0, 255),
   AlertStatus.critical: rl.Color(255, 0, 21, 255),
 }
+
+# Regen won't be enough, the driver has to brake: big, but the road shows through and stays free below it
+BANNER_ALPHA = 0.6
+BANNER_HEIGHT = 0.55  # of the view
+BANNER_TITLE_MIN_FONT = 44  # one line, so all of the text is on the banner
 
 TURN_SIGNAL_BLINK_PERIOD = 1 / (80 / 60)  # Mazda heartbeat turn signal BPM
 
@@ -205,7 +210,16 @@ class AlertRenderer(Widget):
     rl.draw_texture_ex(alert_layout.icon.texture, rl.Vector2(pos_x, self._rect.y + alert_layout.icon.margin_y), 0.0, 1.0,
                        rl.Color(255, 255, 255, int(icon_alpha * self._alpha_filter.x)))
 
+  @staticmethod
+  def banner_rect(rect: rl.Rectangle) -> rl.Rectangle:
+    return rl.Rectangle(rect.x, rect.y, rect.width, round(rect.height * BANNER_HEIGHT))
+
   def _draw_background(self, alert: Alert) -> None:
+    if is_banner(alert.alert_type):
+      color = ALERT_COLORS[AlertStatus.critical]
+      rl.draw_rectangle_rec(self.banner_rect(self._rect), rl.Color(color.r, color.g, color.b, int(255 * BANNER_ALPHA * self._alpha_filter.x)))
+      return
+
     # draw top gradient for alert text at top
     color = ALERT_COLORS.get(alert.status, ALERT_COLORS[AlertStatus.normal])
     color = rl.Color(color.r, color.g, color.b, int(255 * 0.90 * self._alpha_filter.x))
@@ -253,7 +267,8 @@ class AlertRenderer(Widget):
     # keep one-line titles on one line next to the confidence ball
     if '\n' not in alert_text1 and ' ' in alert_text1:
       font = gui_app.font(FontWeight.DISPLAY)
-      while font_size > ALERT_TITLE_MIN_FONT and \
+      min_font = BANNER_TITLE_MIN_FONT if is_banner(alert.alert_type) else ALERT_TITLE_MIN_FONT
+      while font_size > min_font and \
             measure_text_cached(font, alert_text1, font_size, font_size * ALERT_TITLE_LETTER_SPACING).x > alert_layout.text_rect.width:
         font_size -= 2
 
@@ -296,7 +311,7 @@ class AlertRenderer(Widget):
         alert_layout.text_rect.width,
         alert_layout.text_rect.height - last_line_h
       )
-      color = rl.Color(255, 255, 255, int(255 * 0.65 * self._alpha_filter.x))
+      color = rl.Color(255, 255, 255, int(255 * (0.9 if is_banner(alert.alert_type) else 0.65) * self._alpha_filter.x))
 
       self._alert_text2_label.set_text(alert_text2)
       self._alert_text2_label.set_text_color(color)
