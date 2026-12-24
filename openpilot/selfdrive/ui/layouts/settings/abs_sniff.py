@@ -322,8 +322,7 @@ class DiscWipePage(Widget):
 class AbsEventPage(Widget):
   """One gated ABS/stability pressure-event test, comma 3X.
 
-  Used for hill hold, traction control, diagnostic bleed sniff, and
-  true ABS stop. Same rules as the staged test: each stage starts only
+  Used for hill hold, traction control, and true ABS stop. Same rules as the staged test: each stage starts only
   on an explicit tap, next stage unlocks only after the user confirms
   the previous completed safely, abort never unlocks. Listen-only;
   logic in ui/lib/abs_sniff.py (AbsEventTest), shared with comma 4.

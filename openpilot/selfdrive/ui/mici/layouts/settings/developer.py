@@ -116,11 +116,6 @@ class DeveloperLayoutMici(NavScroller):
                                          "Never sends CAN messages.")
     traction_btn.set_click_callback(lambda: gui_app.push_widget(AbsEventLayoutMici("traction")))
 
-    bleed_sniff_btn = BigButton("bleed sniff\npassive only", "records, never runs pump",
-                                description="Records while a service tool runs brake bleed routines per the Tesla service "
-                                        "manual. This screen only listens; it does not run the pump. Never sends CAN messages.")
-    bleed_sniff_btn.set_click_callback(lambda: gui_app.push_widget(AbsEventLayoutMici("diagnostic_bleed")))
-
     abs_stop_btn = BigButton("true abs stop\noptional", "10/15/20 mph, closed area",
                              description="Highest caution, optional: firm brake to stop on wet/loose closed area, "
                                          "10 then 15 then 20 mph, each locked until last confirmed safe. Listen-only; "
@@ -136,7 +131,6 @@ class DeveloperLayoutMici(NavScroller):
       disc_wipe_btn,
       hill_hold_btn,
       traction_btn,
-      bleed_sniff_btn,
       abs_stop_btn,
       speed_tests_btn,
       self._adb_toggle,

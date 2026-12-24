@@ -812,11 +812,12 @@ opens from Developer, stages gate as designed, frames record from
 the car, and the summary/file path show correctly.
 
 
-### Four pressure-event tests (added 2026-12-24)
+### Pressure-event tests (added 2026-12-24; bleed sniff removed same day)
 
 Evan: "have plenty of sloppy stuff to do traction control test on -
-will do that - build the test for all 4 events". Four separate gated
-sequences in Settings > Developer on comma 3X and settings >
+will do that - build the test for all 4 events". Originally four
+separate gated sequences; the diagnostic bleed sniff was removed
+later on 2026-12-24 (see item 3), leaving three. Sequences are in Settings > Developer on comma 3X and settings >
 developer on comma 4, all listen-only, same gating rules as the
 staged test (stage starts only on explicit tap, next unlocks only
 after "Completed safely", abort never unlocks and allows same-stage
@@ -851,21 +852,32 @@ logic: `AbsEventTest` + `EVENT_SEQUENCES` in
    stability/traction flags (0x135), pressure (0x145), and any
    torque-reduction-shaped frame; one-wheel braking signature on
    split surface. Abort/lift-off on yaw or sideways movement.
-3. **Diagnostic bleed sniff** (`abs_sniff_bleed_*.jsonl`, ceiling
-   0.5 mph): PASSIVE ONLY — the screen records, it does not run the
-   pump, unlock the gateway, or bleed anything. Stages: parked
-   baseline (~1 min, nothing connected); service tool connected /
-   gateway unlocked markers; front-left/rear-right bleed routine
-   markers; front-right/rear-left routine markers; pedal-firm
-   check (soft pedal = not safe, do not drive). Tesla service
-   manual procedure exactly, qualified person, vehicle supported
-   if wheels removed. Summary lists frame IDs seen in each later
-   stage that were not in the baseline stage — the diagnostic
-   actuation traffic candidates. Discriminates: what the gateway
-   actually sends the stability unit when a service tool actuates
-   the pump, session/routine timing, gating conditions, fixed
-   routine vs proportional behavior. Passive capture only; no
-   replay on a road car.
+3. **Diagnostic bleed sniff — REMOVED 2026-12-24, optional future
+   only, not required.** Evan: "Remove that, unless absolutely
+   necessary - I can get that, but I'd have to build a new harness."
+   Tesla Toolbox and the comma cannot be connected at the same time,
+   so recording a bleed routine would need a standalone listen-only
+   logger and a new harness. Assessment: not absolutely necessary.
+   The staged 1-5 mph test, disc-wipe passive log, hill hold,
+   traction, and true ABS stop already cover brake status, pressure,
+   and unit-built-pressure identification. Bleed-routine traffic is
+   unique only for the diagnostic actuation path, which research
+   found service-gated (gateway unlock, stationary service routine)
+   and not a usable driving brake command; the iBooster retrofit
+   remains the proven actuator path. Optional future method if ever
+   wanted: standalone listen-only logger tapped in parallel on the
+   chassis CAN bus while Toolbox runs the routine per the Tesla
+   service manual, high-impedance/no transmit/no acknowledgement,
+   NO added 120-ohm termination (bus already terminated), separate
+   power with common ground, short twisted-pair stub, verified
+   pinout; sync markers via phone video of the Toolbox screen or a
+   USB-powered comma running only the marker screen off-bus, plus a
+   deliberate sync event (e.g. three parked brake-pedal presses) at
+   start and end; analysis = frame IDs seen during routines but not
+   in a parked baseline (diagnostic actuation candidates), session/
+   routine timing, gating conditions. Passive capture only; no
+   replay on a road car; do not drive until bleed complete and pedal
+   verified firm.
 4. **True ABS stop test** (`abs_sniff_absstop_*.jsonl`, optional,
    highest caution): firm brake to stop on uniform wet/loose closed
    area at 10 mph (ceiling 12), then 15 (ceiling 17), then 20
@@ -881,7 +893,7 @@ logic: `AbsEventTest` + `EVENT_SEQUENCES` in
    modulation (it should not; anything changing only after slip
    is the unit reporting, not a command).
 
-Analysis criteria across all four: compare against the staged
+Analysis criteria across the remaining tests: compare against the staged
 1-5 mph baseline/control and the disc-wipe passive log; a
 candidate external request must be non-stability-unit-originated,
 precede pressure build, scale with the event, and repeat across
@@ -890,14 +902,16 @@ status. Proof standard unchanged from above: no transmission
 without sender attribution, counter/checksum decoding, and bench
 proof; iBooster gates unchanged.
 
-Tests: `test_abs_sniff.py` now 21 tests (7 new): sequence/stage
-shape and ceilings, gating/abort/not-safe for all four sequences,
-hill-hold full run with marker intervals and decoded flag timing,
-traction over-speed ceiling flagging, bleed frames-not-in-baseline
-reporting, ABS-stop flag event and intervals, close-while-
-recording aborts. Run with manual harness (host lacks
+Tests: `test_abs_sniff.py` 21 tests: sequence/stage
+shape and ceilings, gating/abort/not-safe for the three remaining
+sequences, hill-hold full run with marker intervals and decoded
+flag timing, traction over-speed ceiling flagging,
+frames-not-in-first-stage reporting, ABS-stop flag event and
+intervals, close-while-recording aborts. (Bleed-specific test
+removed with the bleed sequence; the shared
+frames-not-in-first-stage logic is now covered via traction.) Run with manual harness (host lacks
 pytest/message library), all passed; compile clean; stub-render
 walk of both pages through safety/ready/recording/confirm/done
-for all four sequences passed. Not device-tested: verify on comma
-4 and comma 3X that all four Developer entries open, marker grids
+for the sequences passed. Not device-tested: verify on comma
+4 and comma 3X that the Developer entries open, marker grids
 fit, stages gate, frames record, summaries and file paths show.

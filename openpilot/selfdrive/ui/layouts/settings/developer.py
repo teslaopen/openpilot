@@ -179,15 +179,6 @@ class DeveloperLayout(Widget):
       callback=lambda: gui_app.push_widget(AbsEventPage("traction")),
     )
 
-    self._bleed_sniff_btn = button_item(
-      lambda: tr("Diagnostic bleed sniff (passive only)"),
-      lambda: tr("OPEN"),
-      description=lambda: tr("Listen-only recording while a service tool runs the brake bleed routines per the Tesla "
-                             "service manual. This screen only records; it does not run the pump and cannot bleed brakes. "
-                             "Never sends CAN messages."),
-      callback=lambda: gui_app.push_widget(AbsEventPage("diagnostic_bleed")),
-    )
-
     self._abs_stop_btn = button_item(
       lambda: tr("True ABS stop test (optional)"),
       lambda: tr("OPEN"),
@@ -202,7 +193,6 @@ class DeveloperLayout(Widget):
       self._disc_wipe_btn,
       self._hill_hold_btn,
       self._traction_btn,
-      self._bleed_sniff_btn,
       self._abs_stop_btn,
       self._speed_tests_btn,
       self._adb_toggle,

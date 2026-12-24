@@ -290,7 +290,7 @@ def test_disc_wipe_abort_and_close_keep_partial_log(tmp_path):
 
 
 
-# ----- four ABS/stability pressure-event sequences -----
+# ----- ABS/stability pressure-event sequences -----
 from openpilot.selfdrive.ui.lib.abs_sniff import EVENT_ORDER, EVENT_SEQUENCES, AbsEventTest
 
 
@@ -302,13 +302,13 @@ def make_event(tmp_path, sequence_id):
 
 
 def test_event_sequences_defined_with_gating_shape():
-  assert EVENT_ORDER == ("hill_hold", "traction", "diagnostic_bleed", "abs_stop")
+  assert EVENT_ORDER == ("hill_hold", "traction", "abs_stop")
   assert [s.id for s in EVENT_SEQUENCES["hill_hold"].stages] == [
     "hill_uphill_drive", "hill_downhill_reverse", "hill_uphill_long_wait"]
   assert [s.target_mph for s in EVENT_SEQUENCES["abs_stop"].stages] == [10.0, 15.0, 20.0]
   assert all(s.ceiling_mph == 15.0 for s in EVENT_SEQUENCES["traction"].stages)
   prefixes = {seq.file_prefix for seq in EVENT_SEQUENCES.values()}
-  assert len(prefixes) == 4
+  assert len(prefixes) == 3
   for seq in EVENT_SEQUENCES.values():
     assert seq.safety_lines and seq.purpose
     for stage in seq.stages:
@@ -385,22 +385,22 @@ def test_event_over_speed_ceiling_flags(tmp_path):
   assert test.stage_index == 0
 
 
-def test_bleed_frames_not_in_baseline_reported(tmp_path):
-  test, clock, _ = make_event(tmp_path, "diagnostic_bleed")
+def test_frames_not_in_first_stage_reported(tmp_path):
+  test, clock, _ = make_event(tmp_path, "traction")
   test.accept_safety()
-  assert test.start_stage()  # baseline
+  assert test.start_stage()  # gentle: baseline stage
   test.record_frame(0, 0x155, b"\x00" * 8)
   test.record_frame(0, 0x135, b"\x00" * 5)
   assert test.end_stage() and test.confirm_safe()
-  assert test.start_stage()  # tool connected: new frame ID appears
-  test.marker("toolbox_connected")
+  assert test.start_stage()  # moderate: new frame ID appears
+  test.marker("throttle_on")
   test.record_frame(0, 0x155, b"\x00" * 8)
-  test.record_frame(2, 0x7E8, b"\x03\x7f\x00")  # example diagnostic-looking frame
+  test.record_frame(2, 0x7E8, b"\x03\x7f\x00")  # example unseen frame
   assert test.end_stage() and test.confirm_safe()
   summary = test.summary()
-  assert summary["frames_not_in_first_stage"]["bleed_tool_connected"] == ["0x7E8"]
+  assert summary["frames_not_in_first_stage"]["traction_moderate"] == ["0x7E8"]
   assert any("not seen in first stage" in line for line in test.summary_lines())
-  assert "abs_sniff_bleed_" in summary["session_path"]
+  assert "abs_sniff_traction_" in summary["session_path"]
 
 
 def test_abs_stop_flag_event_and_intervals(tmp_path):
