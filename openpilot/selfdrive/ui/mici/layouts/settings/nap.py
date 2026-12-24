@@ -26,6 +26,7 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   FLASH_EPAS_INSTRUCTIONS,
   LANE_CHANGE_WARNING,
   LANE_CHANGE_WARNING_WHY,
+  lane_change_delay_label,
   RESTORE_EPAS_INSTRUCTIONS,
   CALIBRATE_PEDAL_INSTRUCTIONS,
   SETUP_NAME,
@@ -33,7 +34,7 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
 from openpilot.selfdrive.ui.layouts.settings.nap_setup import GuidedSetup, SetupAdapter
 from openpilot.selfdrive.ui.mici.layouts.settings.initial_cruise_speed import SpeedPicker
 from openpilot.selfdrive.ui.ui_state import ui_state
-from opendbc.car.tesla.preap.nap_params import (NAPParamKeys, clamp_follow_max_speed, follow_max_speed_choices,
+from opendbc.car.tesla.preap.nap_params import (LANE_CHANGE_DELAY_MAX, NAPParamKeys, clamp_follow_max_speed, clamp_lane_change_delay, follow_max_speed_choices,
                                                 follow_max_speed_label, follow_max_speed_units)
 
 
@@ -115,11 +116,12 @@ class LaneChangeWarning(BigDialogBase):
 
 
 class LaneChangeControl(BigParamControl):
-  """Lane changes on the turn signal. Off is one tap. On only after the crash warning is accepted."""
+  """Lane changes on the turn signal alone. Off is one tap. On only after the crash warning is accepted."""
   def __init__(self):
-    super().__init__("lane change on\nturn signal", NAPParamKeys.SIGNAL_LANE_CHANGE,
-                     description="Off: the car never changes lanes.\n" +
-                                 "On: above 20 mph it changes lanes 1.5 seconds after you signal, even for an exit.\n" +
+    super().__init__("lane change on\nsignal alone", NAPParamKeys.SIGNAL_LANE_CHANGE,
+                     description="Off: signal, then push the wheel gently toward the lane.\n" +
+                                 "On: above 20 mph the car also changes lanes by itself after you signal, even for an exit.\n" +
+                                 "A push on the wheel starts it sooner.\n" +
                                  "Nothing checks your blind spot.")
 
   def _handle_mouse_release(self, mouse_pos):
@@ -131,6 +133,36 @@ class LaneChangeControl(BigParamControl):
   def _accept(self):
     self.params.put_bool(self.param, True, block=True)
     self.set_checked(True)
+
+
+class LaneChangeDelayPicker(SpeedPicker):
+  def show_event(self):
+    super().show_event()
+    self._unit_label.set_text("seconds after the signal")
+
+
+class LaneChangeDelayButton(BigButton):
+  """Wait between the turn signal and a lane change by itself, in tenths of a second."""
+  def __init__(self):
+    super().__init__("wait after signal", " ", description="How long the signal is on before the car changes lanes by itself.\n" +
+                                                           "Turn the signal off within that time to cancel. At 0 there is no time to.\n" +
+                                                           "Light taps flash about 2 seconds. For a longer wait, use the full lever.")
+    self._picker = LaneChangeDelayPicker(self.refresh, self._get_options, self._set_delay)
+    self.set_click_callback(lambda: gui_app.push_widget(self._picker))
+    self.refresh()
+
+  @staticmethod
+  def _saved() -> int:
+    return clamp_lane_change_delay(ui_state.params.get(NAPParamKeys.SIGNAL_LANE_CHANGE_DELAY, return_default=True))
+
+  def _get_options(self) -> tuple[list[float], int]:
+    return [tenths / 10 for tenths in range(LANE_CHANGE_DELAY_MAX + 1)], self._saved()
+
+  def _set_delay(self, seconds: float):
+    ui_state.params.put(NAPParamKeys.SIGNAL_LANE_CHANGE_DELAY, round(seconds * 10), block=True)
+
+  def refresh(self):
+    self.set_value(lane_change_delay_label(self._saved()))
 
 
 class NAPLayoutMici(NavScroller):
@@ -200,6 +232,7 @@ class NAPLayoutMici(NavScroller):
 
     self._max_speed_btn = FollowMaxSpeedButton()
     self._lane_change_btn = LaneChangeControl()
+    self._lane_change_delay_btn = LaneChangeDelayButton()
 
     lane_values = list(range(-60, 61, 10))
     lane_btn = BigMultiToggle("lane position", [lane_offset_label(v) for v in lane_values],
@@ -222,6 +255,7 @@ class NAPLayoutMici(NavScroller):
       follow_btn,
       self._max_speed_btn,
       self._lane_change_btn,
+      self._lane_change_delay_btn,
       lane_btn,
       gap_btn,
       accel_btn,

@@ -1,3 +1,4 @@
+import time
 import raylib_nb as rl
 from collections.abc import Callable
 
@@ -119,6 +120,41 @@ class StepperAction(ItemAction):
       self._value = new_value
       if self.callback:
         self.callback(new_value)
+
+
+class HoldStepperAction(StepperAction):
+  """For many small steps: keep an arrow pressed and it keeps stepping, faster after a while."""
+  HOLD_DELAY = 0.5   # s before it repeats
+  SLOW, FAST = 0.1, 0.04  # s per step
+  FAST_AFTER = 1.5   # s
+
+  def __init__(self, *args, **kwargs):
+    super().__init__(*args, **kwargs)
+    self._press_pos: MousePos | None = None
+    self._next_step = 0.0
+    self._pressed_at = 0.0
+    self._repeated = False
+
+  def _handle_mouse_press(self, mouse_pos: MousePos):
+    super()._handle_mouse_press(mouse_pos)
+    self._press_pos = mouse_pos
+    self._pressed_at = time.monotonic()
+    self._next_step = self._pressed_at + self.HOLD_DELAY
+    self._repeated = False
+
+  def _update_state(self):
+    super()._update_state()
+    if not self.is_pressed:
+      self._press_pos = None
+    elif self._press_pos is not None and time.monotonic() >= self._next_step:
+      now = time.monotonic()
+      self._next_step = now + (self.FAST if now - self._pressed_at > self.FAST_AFTER else self.SLOW)
+      self._repeated = True
+      super()._handle_mouse_release(self._press_pos)
+
+  def _handle_mouse_release(self, mouse_pos: MousePos):
+    if not self._repeated:  # the end of a long press is not another step
+      super()._handle_mouse_release(mouse_pos)
 
 
 def stepper_item(title: str, description: str, action: StepperAction) -> ListItem:

@@ -1,16 +1,17 @@
-"""Lane changes on the turn signal alone (pre-AP), and the stock wheel push everywhere else."""
+"""Lane changes: signal and a push on the wheel everywhere, and the signal alone as an extra on pre-AP."""
+import random
+
 from opendbc.can import CANPacker
 from opendbc.car import gen_empty_fingerprint
 from opendbc.car.car_helpers import interfaces
-from opendbc.car.honda.values import CAR as HONDA
 from opendbc.car.structs import car
-from opendbc.car.tesla.preap.nap_params import DEFAULTS, NAPParamKeys
+from opendbc.car.tesla.preap.nap_params import DEFAULTS, NAPParamKeys, clamp_lane_change_delay
 from opendbc.car.tesla.values import CAR as TESLA, CruiseButtons
 from openpilot.cereal import log
 from openpilot.common.params import Params
 from openpilot.common.realtime import DT_MDL
 from openpilot.common.test import OpenpilotTestCase
-from openpilot.selfdrive.controls.lib.desire_helper import DesireHelper, signal_only_lane_change
+from openpilot.selfdrive.controls.lib.desire_helper import DesireHelper, has_signal_start
 from openpilot.selfdrive.selfdrived.events import ET, EVENTS, EventName
 
 State, Direction, Desire = log.LaneChangeState, log.LaneChangeDirection, log.Desire
@@ -19,8 +20,9 @@ CHANGE_TIME = 4.0  # the pretend model needs this long for one change
 
 
 class Drive:
-  def __init__(self, signal_only=True, allowed=True):
-    self.dh = DesireHelper(signal_only=signal_only, allowed=allowed)
+  def __init__(self, on=True, delay=1.5, pre_ap=True):
+    self.dh = DesireHelper(signal_start=pre_ap)
+    self.dh.start_on_signal, self.dh.start_delay = on, delay
     self.t, self.starts, self.changing_since = 0.0, [], None
 
   def run(self, seconds, left=False, right=False, mph=60, active=True, torque=0.0, lane=True, **cs):
@@ -61,19 +63,30 @@ class TestSignalOnly(OpenpilotTestCase):
     d = Drive().run(1).run(3, left=True)
     assert abs(d.starts[0][0] - 1.5) <= 2 * DT_MDL, d.starts
 
-  def test_push_toward_the_lane_does_not_start_it_sooner(self):
-    d = Drive().run(1).run(3, left=True, torque=2)
-    assert abs(d.starts[0][0] - 1.5) <= 2 * DT_MDL, d.starts
+  def test_every_delay(self):
+    for tenths in range(51):
+      d = Drive(delay=tenths / 10).run(1).run(8, left=True)
+      assert len(d.starts) == 1 and 0 <= d.starts[0][0] - tenths / 10 <= 2 * DT_MDL + 1e-6, (tenths, d.starts)
+
+  def test_push_toward_the_lane_starts_it_sooner(self):
+    d = Drive(delay=5.0).run(1).run(0.5, left=True).run(0.1, left=True, torque=2)
+    assert len(d.starts) == 1
+    d.run(60, left=True)
+    assert len(d.starts) == 1  # and the pull is used up
+
+  def test_light_tap_with_a_longer_wait_does_nothing(self):
+    for signal in (lambda t: t < 2.1, flashing(until=2.1)):
+      assert not Drive(delay=3.0).run(1).run(10, left=signal).starts
 
   def test_one_pull_is_one_change(self):
     d = Drive().run(1).run(60, left=True)  # lever left on for a minute
-    assert len(d.starts) == 1 and d.state == State.off
+    assert len(d.starts) == 1 and d.state == State.preLaneChange and not d.dh.starts_by_itself
     d.run(1).run(60, left=True)            # off, then a new pull
     assert len(d.starts) == 2
 
   def test_no_second_try_when_the_model_does_not_go(self):
     d = Drive().run(1).run(60, left=True, lane=False)
-    assert len(d.starts) == 1 and d.state == State.off
+    assert len(d.starts) == 1
 
   def test_status_that_goes_dark_between_flashes(self):
     for on, period in ((0.35, 0.7), (0.5, 1.0), (0.25, 0.5)):
@@ -97,9 +110,10 @@ class TestSignalOnly(OpenpilotTestCase):
   def test_wheel_against_the_signal_cancels(self):
     for side, torque in (("left", -2), ("right", 2)):
       d = Drive().run(1).run(1, **{side: True}).run(0.3, torque=torque, **{side: True})
-      assert d.state == State.off
+      assert not d.dh.starts_by_itself
       d.run(30, **{side: True})  # still on: stays cancelled
       assert not d.starts
+      assert len(d.run(0.3, torque=-torque, **{side: True}).starts) == 1  # a push toward the lane still works
 
   def test_steering_off_stops_it_before_and_during(self):
     before = Drive().run(1).run(1, left=True).run(0.1, left=True, active=False)
@@ -152,36 +166,82 @@ class TestSignalOnly(OpenpilotTestCase):
     assert d.state == State.off
 
 
-class TestSwitch(OpenpilotTestCase):
-  """The switch in the settings, off until the crash warning is accepted."""
-  def test_off_means_no_lane_changes_at_all(self):
-    for side, torque in (("left", 2), ("right", -2)):
-      d = Drive(allowed=False).run(1).run(10, **{side: True}).run(10, torque=torque, **{side: True})
-      assert not d.starts and d.state == State.off
+class TestPush(OpenpilotTestCase):
+  """Signal, then a push on the wheel: the normal way, with the setting on or off."""
+  def test_signal_then_push(self):
+    for on in (False, True):
+      for side, torque in (("left", 2), ("right", -2)):
+        d = Drive(on=on, delay=5.0).run(1).run(1, **{side: True})
+        assert not d.starts and d.state == State.preLaneChange
+        d.run(0.3, torque=torque, **{side: True})
+        assert [s[1] for s in d.starts] == [side], (on, side)
 
-  def test_off_by_default(self):
-    assert not Params().get_bool(NAPParamKeys.SIGNAL_LANE_CHANGE)
+  def test_with_the_setting_off_the_signal_alone_does_nothing(self):
+    for signal in (True, flashing()):
+      d = Drive(on=False).run(1).run(60, left=signal)
+      assert not d.starts and d.state == State.preLaneChange and not d.dh.starts_by_itself
+
+  def test_push_without_a_signal_or_the_wrong_way(self):
+    for on in (False, True):
+      assert not Drive(on=on).run(1).run(5, torque=2).starts
+      assert not Drive(on=on, delay=5.0).run(1).run(5, left=True, torque=-2).starts
+
+  def test_push_after_the_signal_ended_does_nothing(self):
+    for wait in (0.05, 0.3, 1.0):
+      assert not Drive(on=False).run(1).run(1, left=True).run(wait).run(1, torque=2).starts, wait
+
+  def test_push_with_a_signal_that_goes_dark_between_flashes(self):
+    d = Drive(on=False).run(1).run(1, left=flashing())
+    assert len(d.run(1, left=flashing(), torque=2).starts) == 1
+
+  def test_signal_left_on_and_another_push(self):
+    for on in (False, True):
+      d = Drive(on=on, delay=5.0).run(1).run(1, left=True).run(0.3, left=True, torque=2).run(20, left=True)
+      assert len(d.starts) == 1
+      assert len(d.run(0.3, left=True, torque=2).starts) == 2
+
+  def test_same_as_other_cars_with_the_setting_off(self):
+    """A steady signal gives exactly the stock answers."""
+    rng = random.Random(1)
+    for _ in range(100):
+      pre_ap, stock = Drive(on=False), Drive(on=False, pre_ap=False)
+      for _ in range(15):
+        side = rng.choice(("left", "right", None, None))
+        step = {"seconds": rng.uniform(0.7, 4), "torque": rng.choice((0, 0, 2, -2)), "mph": rng.choice((60, 60, 60, 15)),
+                "active": rng.random() > 0.15, **({side: True} if side else {})}
+        for d in (pre_ap, stock):
+          d.run(0.7, mph=step["mph"], active=step["active"]).run(**step)
+        assert (pre_ap.starts, pre_ap.state) == (stock.starts, stock.state), step
+
+
+class TestSetting(OpenpilotTestCase):
+  def test_off_by_default_and_the_delay(self):
+    params = Params()
+    assert not params.get_bool(NAPParamKeys.SIGNAL_LANE_CHANGE)
+    assert params.get(NAPParamKeys.SIGNAL_LANE_CHANGE_DELAY, return_default=True) == 15 == DEFAULTS[NAPParamKeys.SIGNAL_LANE_CHANGE_DELAY]
     assert DEFAULTS[NAPParamKeys.SIGNAL_LANE_CHANGE] is False
+    for value, clamped in ((None, 15), ("x", 15), (float("nan"), 15), (-3, 0), (0, 0), (7, 7), (50, 50), (900, 50)):
+      assert clamp_lane_change_delay(value) == clamped, value
 
   def test_a_signal_from_before_it_was_accepted_does_not_count(self):
-    d = Drive(allowed=False).run(1).run(1, left=True)
-    d.dh.allowed = True
+    d = Drive(on=False).run(1).run(1, left=True)
+    d.dh.start_on_signal = True
     assert not d.run(30, left=True).starts
     assert len(d.run(1).run(30, left=True).starts) == 1
 
-  def test_switching_off_cancels_a_waiting_change_only(self):
+  def test_switching_off_cancels_a_waiting_start_only(self):
     waiting, moving = Drive().run(1).run(1, left=True), Drive().run(1).run(2, left=True)
     for d in (waiting, moving):
-      d.dh.allowed = False
+      d.dh.start_on_signal = False
       d.run(0.1, left=True)
-    assert waiting.state == State.off
+    assert not waiting.dh.starts_by_itself
     assert moving.state == State.laneChangeStarting
     assert not waiting.run(30, left=True).starts and len(moving.run(30, left=True).starts) == 1
 
 
 class TestStock(OpenpilotTestCase):
   def test_other_cars_still_need_the_wheel(self):
-    d = Drive(signal_only=False).run(1).run(30, left=True)
+    d = Drive(pre_ap=False).run(1).run(30, left=True)
     assert not d.starts and d.state == State.preLaneChange
     d.run(0.3, left=True, torque=2)
     assert len(d.starts) == 1
@@ -189,18 +249,18 @@ class TestStock(OpenpilotTestCase):
   def test_only_pre_ap(self):
     for fingerprint in interfaces:
       CP = car.CarParams.new_message(brand="tesla" if fingerprint in list(TESLA) else "other", carFingerprint=fingerprint)
-      assert signal_only_lane_change(CP) == (fingerprint == "TESLA_MODEL_S_PREAP"), fingerprint
+      assert has_signal_start(CP) == (fingerprint == "TESLA_MODEL_S_PREAP"), fingerprint
 
 
 class TestAlerts(OpenpilotTestCase):
-  def test_only_other_cars_are_told_to_steer(self):
+  def test_told_to_steer_only_when_it_waits_for_a_push(self):
     for event, side in ((EventName.preLaneChangeLeft, "Left"), (EventName.preLaneChangeRight, "Right")):
-      text = {}
-      for fp, brand in (("TESLA_MODEL_S_PREAP", "tesla"), (str(HONDA.HONDA_CIVIC), "honda")):
-        alert = EVENTS[event][ET.WARNING](car.CarParams.new_message(brand=brand, carFingerprint=fp), None, None, False, 1, None)
-        text[brand] = f"{alert.alert_text_1} {alert.alert_text_2}"
-      assert "Steer" in text["honda"] and side in text["honda"]
-      assert "Steer" not in text["tesla"] and side in text["tesla"] and "Blind Spot" in text["tesla"]
+      for by_itself in (False, True):
+        model = log.ModelDataV2.new_message()
+        model.meta.laneChangeStartsByItself = by_itself
+        alert = EVENTS[event][ET.WARNING](None, None, {"modelV2": model}, False, 1, None)
+        text = f"{alert.alert_text_1} {alert.alert_text_2}"
+        assert side in text and ("Steer" in text) != by_itself and ("Blind Spot" in text) == by_itself, text
 
 
 class TestPreAPCar(OpenpilotTestCase):
@@ -208,7 +268,8 @@ class TestPreAPCar(OpenpilotTestCase):
   def engage(self):
     CarInterface = interfaces["TESLA_MODEL_S_PREAP"]
     self.CI = CarInterface(CarInterface.get_params("TESLA_MODEL_S_PREAP", gen_empty_fingerprint(), [], False, False, False))
-    self.dh = DesireHelper(signal_only=signal_only_lane_change(self.CI.CP))
+    self.dh = DesireHelper(signal_start=has_signal_start(self.CI.CP))
+    self.dh.start_on_signal = True
     self.packer, self.t, self.changes = CANPacker("tesla_preap"), 0, 0
     self.run_car(0.5)
     self.run_car(0.2, stalk=CruiseButtons.MAIN)  # one pull: steering on

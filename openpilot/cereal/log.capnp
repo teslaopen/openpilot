@@ -1154,7 +1154,7 @@ struct ModelDataV2 {
     hardBrakePredicted @7 :Bool;
     laneChangeState @8 :LaneChangeState;
     laneChangeDirection @9 :LaneChangeDirection;
-
+    laneChangeStartsByItself @10 :Bool;  # preLaneChange: on the turn signal alone, without a push on the wheel
 
     deprecated :group {
       brakeDisengageProb @2 :Float32;

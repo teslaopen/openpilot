@@ -16,15 +16,17 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   BACKUP_EPAS_INSTRUCTIONS,
   CALIBRATE_PEDAL_INSTRUCTIONS,
   FLASH_EPAS_INSTRUCTIONS,
+  LANE_CHANGE_DELAY_DESCRIPTION,
   LANE_CHANGE_DESCRIPTION,
   LANE_CHANGE_WARNING,
   LANE_CHANGE_WARNING_WHY,
   RESTORE_EPAS_INSTRUCTIONS,
   SETUP_NAME,
   acknowledgments_html,
+  lane_change_delay_label,
 )
 from opendbc.car.tesla.preap.nap_params import (
-  NAPParamKeys, DEFAULTS, FOLLOW_MAX_SPEED_MAX, FOLLOW_MAX_SPEED_MIN, FOLLOW_MAX_SPEED_STEP,
+  NAPParamKeys, DEFAULTS, LANE_CHANGE_DELAY_MAX, clamp_lane_change_delay, FOLLOW_MAX_SPEED_MAX, FOLLOW_MAX_SPEED_MIN, FOLLOW_MAX_SPEED_STEP,
   clamp_follow_max_speed, follow_max_speed_label,
 )
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -39,7 +41,7 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (
   DEFAULT_LANE_OFFSET_CM, FOLLOW_DISTANCE_MAX, FOLLOW_DISTANCE_MIN,
   LANE_OFFSET_MAX_CM, LANE_OFFSET_MIN_CM, LANE_OFFSET_STEP_CM,
 )
-from openpilot.selfdrive.ui.widgets.driving_feel import StepperAction, stepper_item
+from openpilot.selfdrive.ui.widgets.driving_feel import HoldStepperAction, StepperAction, stepper_item
 
 
 class SectionHeader(Widget):
@@ -149,11 +151,19 @@ class NAPLayout(Widget):
     ))
 
     self._lane_change_item = toggle_item(
-      "Lane changes on the turn signal", description=LANE_CHANGE_DESCRIPTION,
+      "Lane changes on the signal alone", description=LANE_CHANGE_DESCRIPTION,
       initial_state=self._params.get_bool(NAPParamKeys.SIGNAL_LANE_CHANGE), callback=self._on_lane_change_toggle,
     )
     self._toggle_map[NAPParamKeys.SIGNAL_LANE_CHANGE] = self._lane_change_item
     self._all_items.append(self._lane_change_item)
+
+    self._lane_change_delay_stepper = HoldStepperAction(
+      value=self._saved_lane_change_delay(), min_value=0, max_value=LANE_CHANGE_DELAY_MAX, step=1,
+      label_fn=lane_change_delay_label,
+      callback=lambda v: self._params.put(NAPParamKeys.SIGNAL_LANE_CHANGE_DELAY, v),
+      center_width=240,
+    )
+    self._all_items.append(stepper_item("Wait after the signal", LANE_CHANGE_DELAY_DESCRIPTION, self._lane_change_delay_stepper))
 
     self._add_driving_feel_section()
 
@@ -278,6 +288,7 @@ class NAPLayout(Widget):
   def _refresh_driving_feel(self):
     """Sync Driving feel controls from params, clamped to valid values."""
     self._max_speed_stepper.set_value(clamp_follow_max_speed(self._params.get(NAPParamKeys.FOLLOW_MAX_SPEED, return_default=True)))
+    self._lane_change_delay_stepper.set_value(self._saved_lane_change_delay())
     self._lane_stepper.set_value(clamp_lane_offset_cm(self._params.get(PARAM_LANE_OFFSET_CM, return_default=True)))
     self._gap_stepper.set_value(clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True)))
     self._accel_item.action_item.set_selected_button(
@@ -306,6 +317,9 @@ class NAPLayout(Widget):
     )
     self._toggle_map[param_key] = item
     self._all_items.append(item)
+
+  def _saved_lane_change_delay(self) -> int:
+    return clamp_lane_change_delay(self._params.get(NAPParamKeys.SIGNAL_LANE_CHANGE_DELAY, return_default=True))
 
   def _on_lane_change_toggle(self, state: bool):
     """Off is one tap. On only after the crash warning is accepted."""

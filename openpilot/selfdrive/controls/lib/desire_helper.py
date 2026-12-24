@@ -9,15 +9,13 @@ LANE_CHANGE_SPEED_MIN = 20 * CV.MPH_TO_MS
 LANE_CHANGE_TIME_MAX = 10.
 LANE_CHANGE_START_TIME = 0.5
 
-# Signal-only lane changes (pre-AP Model S): no push on the wheel, the change
-# starts this long after the turn signal is pulled.
-SIGNAL_ONLY_DELAY = 1.5
 # The car's signal status may go dark between flashes. Dark for longer than this
 # means the signal is off. A change never starts while it reads dark.
 SIGNAL_FLASH_GAP = 0.6
 
 
-def signal_only_lane_change(CP) -> bool:
+def has_signal_start(CP) -> bool:
+  """Cars with the option to start a lane change on the turn signal, without a push on the wheel."""
   return CP.brand == "tesla" and CP.carFingerprint == "TESLA_MODEL_S_PREAP"
 
 
@@ -48,10 +46,21 @@ class SignalPull:
 
 
 class DesireHelper:
-  def __init__(self, signal_only=False, allowed=True):
-    self.signal_only = signal_only
-    self.allowed = allowed  # signal_only: the driver accepted the crash warning in the settings
+  """Signal, then a push on the wheel toward the lane, starts a lane change.
+
+  On a pre-AP Model S (`signal_start`) the driver can also switch on `start_on_signal`:
+  a pull of the turn signal then starts the change by itself after `start_delay` seconds.
+  A push on the wheel still starts it sooner. One pull starts one change: a signal that
+  was on before steering started, came on during a change or is still on after one only
+  waits for a push.
+  """
+  def __init__(self, signal_start=False):
+    self.signal_start = signal_start
+    self.start_on_signal = False
+    self.start_delay = 1.5
     self.signal = SignalPull()
+    self.starts_by_itself = False  # a pull is waiting for its delay
+    self.signal_timer = 0.0
     self.lane_change_state = LaneChangeState.off
     self.lane_change_direction = LaneChangeDirection.none
     self.lane_change_timer = 0.0
@@ -66,29 +75,38 @@ class DesireHelper:
 
   def update(self, carstate, lateral_active, lane_change_prob):
     v_ego = carstate.vEgo
-    one_blinker = carstate.leftBlinker != carstate.rightBlinker
+    one_blinker = signal_lit = carstate.leftBlinker != carstate.rightBlinker
+    direction = self.get_lane_change_direction(carstate)
+    new_pull = False
+    if self.signal_start:
+      self.signal.update(carstate.leftBlinker, carstate.rightBlinker)
+      one_blinker = self.signal.direction != LaneChangeDirection.none
+      signal_lit = self.signal.lit
+      direction = self.signal.direction
+      new_pull = self.signal.new
     below_lane_change_speed = v_ego < LANE_CHANGE_SPEED_MIN
 
     # only count steering presses that start after engaging
     self.steering_pressed = lateral_active and carstate.steeringPressed and (self.steering_pressed or not self.prev_steering_pressed)
     self.prev_steering_pressed = carstate.steeringPressed
 
-    if self.signal_only:
-      self._update_signal_only(carstate, lateral_active, below_lane_change_speed, lane_change_prob)
-    elif not lateral_active or self.lane_change_timer > LANE_CHANGE_TIME_MAX:
+    can_start = one_blinker and lateral_active and not below_lane_change_speed and self.lane_change_state != LaneChangeState.laneChangeStarting
+    self._update_signal_start(carstate, new_pull, direction, can_start)
+
+    if not lateral_active or self.lane_change_timer > LANE_CHANGE_TIME_MAX:
       self.lane_change_state = LaneChangeState.off
       self.lane_change_direction = LaneChangeDirection.none
       self.lane_change_timer = 0.0
     else:
-      if self.lane_change_state == LaneChangeState.off and one_blinker and not self.prev_one_blinker and not below_lane_change_speed:
+      if self.lane_change_state == LaneChangeState.off and one_blinker and (new_pull or not self.prev_one_blinker) and not below_lane_change_speed:
         self.lane_change_state = LaneChangeState.preLaneChange
         self.lane_change_timer = 0.0
         # Initialize lane change direction to prevent UI alert flicker
-        self.lane_change_direction = self.get_lane_change_direction(carstate)
+        self.lane_change_direction = direction
 
       elif self.lane_change_state == LaneChangeState.preLaneChange:
         # Update lane change direction
-        self.lane_change_direction = self.get_lane_change_direction(carstate)
+        self.lane_change_direction = direction
 
         torque_applied = self.steering_pressed and \
                          ((carstate.steeringTorque > 0 and self.lane_change_direction == LaneChangeDirection.left) or
@@ -101,8 +119,9 @@ class DesireHelper:
           self.lane_change_state = LaneChangeState.off
           self.lane_change_direction = LaneChangeDirection.none
           self.lane_change_timer = 0.0
-        elif torque_applied and not blindspot_detected:
+        elif (torque_applied or self._delay_over()) and signal_lit and not blindspot_detected:
           self.lane_change_state = LaneChangeState.laneChangeStarting
+          self.starts_by_itself = False
           self.lane_change_timer = 0.0
 
       elif self.lane_change_state == LaneChangeState.laneChangeStarting:
@@ -112,7 +131,7 @@ class DesireHelper:
           self.lane_change_timer = 0.0
           if one_blinker:
             self.lane_change_state = LaneChangeState.preLaneChange
-            self.lane_change_direction = self.get_lane_change_direction(carstate)
+            self.lane_change_direction = direction
           else:
             self.lane_change_state = LaneChangeState.off
             self.lane_change_direction = LaneChangeDirection.none
@@ -126,42 +145,15 @@ class DesireHelper:
       elif self.lane_change_direction == LaneChangeDirection.right:
         self.desire = log.Desire.laneChangeRight
 
-  def _update_signal_only(self, carstate, lateral_active, below_lane_change_speed, lane_change_prob):
-    """One pull of the turn signal gives one lane change, without a push on the wheel.
+  def _update_signal_start(self, carstate, new_pull, direction, can_start):
+    self.signal_timer += DT_MDL
+    steering_against = self.steering_pressed and ((carstate.steeringTorque < 0 and direction == LaneChangeDirection.left) or
+                                                  (carstate.steeringTorque > 0 and direction == LaneChangeDirection.right))
+    if not can_start or not self.start_on_signal or steering_against:
+      self.starts_by_itself = False
+    elif new_pull:
+      self.starts_by_itself = True
+      self.signal_timer = 0.0
 
-    Only a pull made while openpilot is steering above the minimum speed counts.
-    A signal that was already on when steering started, or that is still on after a
-    change, does nothing until it is pulled again. Without `allowed` there are no
-    lane changes at all. One that has started finishes: the model already has it.
-    """
-    self.signal.update(carstate.leftBlinker, carstate.rightBlinker)
-    self.lane_change_timer += DT_MDL
-
-    if not lateral_active:
-      self._set_state(LaneChangeState.off)
-
-    elif self.lane_change_state == LaneChangeState.laneChangeStarting:
-      done = lane_change_prob < 0.02 and self.lane_change_timer >= LANE_CHANGE_START_TIME
-      if done or self.lane_change_timer > LANE_CHANGE_TIME_MAX:
-        self._set_state(LaneChangeState.off)
-
-    elif below_lane_change_speed or not self.allowed:
-      self._set_state(LaneChangeState.off)
-
-    elif self.signal.new:
-      self._set_state(LaneChangeState.preLaneChange, self.signal.direction)
-
-    elif self.lane_change_state == LaneChangeState.preLaneChange:
-      left = self.lane_change_direction == LaneChangeDirection.left
-      blindspot_detected = carstate.leftBlindspot if left else carstate.rightBlindspot
-      steering_against = self.steering_pressed and (carstate.steeringTorque < 0 if left else carstate.steeringTorque > 0)
-
-      if self.signal.direction == LaneChangeDirection.none or steering_against:
-        self._set_state(LaneChangeState.off)
-      elif self.lane_change_timer > SIGNAL_ONLY_DELAY - DT_MDL / 2 and self.signal.lit and not blindspot_detected:
-        self._set_state(LaneChangeState.laneChangeStarting, self.lane_change_direction)
-
-  def _set_state(self, state, direction=LaneChangeDirection.none):
-    self.lane_change_state = state
-    self.lane_change_direction = direction
-    self.lane_change_timer = 0.0
+  def _delay_over(self):
+    return self.starts_by_itself and self.signal_timer > self.start_delay - DT_MDL / 2

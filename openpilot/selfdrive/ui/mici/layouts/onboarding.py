@@ -291,7 +291,7 @@ class TrainingGuideLaneChange(NavScroller):
                     gui_app.texture("icons_mici/onroad/turn_signal_left.png", 69, 64, flip_x=True)),
       GreyBigButton("", "openpilot can perform assisted lane changes."),
       GreyBigButton("", "Above 20 mph (32 km/h), signal and nudge the wheel to initiate."),
-      GreyBigButton("", "On a pre-Autopilot Model S, it is off until you turn it on in settings. The signal alone then starts it."),
+      GreyBigButton("", "On a pre-Autopilot Model S, a setting can also start it on the signal alone, without a nudge."),
       GreyBigButton("", "Check the lane is clear. Once started, openpilot won't stop for other cars.",
                     gui_app.texture("icons_mici/onroad/blind_spot_left.png", 64, 64)),
       continue_button,

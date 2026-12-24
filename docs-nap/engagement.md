@@ -70,24 +70,24 @@ What still ends steering: pushing the stalk away, firm steering (level 3), drive
 
 Exact on/off: double-pull = steering + following; single pull = steering only; stalk up/down = top speed; stalk cancel or firm steering = off. Brake alone may leave steering on.
 
-Capability limits (not bugs): pre-AP has no emergency braking (no DAS/AEB) — the driver brakes. The turn signal starts a lane change (next section) but never a turn; steer turns yourself. Lateral control needs lane lines on both sides; with one line and a curb/median on the other side it can drift toward the curb — take over there.
+Capability limits (not bugs): pre-AP has no emergency braking (no DAS/AEB) — the driver brakes. The turn signal can start a lane change (next section) but never a turn; steer turns yourself. Lateral control needs lane lines on both sides; with one line and a curb/median on the other side it can drift toward the curb — take over there.
 
 ## Lane changes on the turn signal
 
-With the switch on, steering on and above 20 mph, a pull of the turn signal starts a lane change after 1.5 s. No push on the wheel is needed (`signal_only_lane_change` in `desire_helper.py`, pre-AP only; other cars keep the push).
+**Signal, then a push on the wheel toward the lane** starts a lane change above 20 mph, like on every openpilot car. It works whether or not the setting below is on.
 
-Off by default. The switch is in the NAP settings on both screens (`NAPSignalLaneChange`) and goes on only after the driver accepts "You will crash if you do not ensure a clear lane." While it is off the car makes no lane changes at all, not even with a push on the wheel. The driving model process reads it once a second, so it works without a restart; off cancels a change that is still waiting, not one that has started.
+**On the signal alone** is an extra, off by default. The switch is in the Steering settings on both screens (`NAPSignalLaneChange`) and goes on only after the driver accepts "You will crash if you do not ensure a clear lane." A pull of the turn signal then starts the change by itself after a wait of 0.0 to 5.0 s in tenths (`NAPSignalLaneChangeDelay`, 1.5 s by default). A push on the wheel during the wait starts it at once. The driving model process reads both settings once a second, so they work without a restart (`desire_helper.py`, pre-AP only).
 
-**Nothing checks the blind spot.** Pre-AP carstate has no blind spot signal, so the driver has to look before every signal. A signal for an exit or a turn above 20 mph starts a lane change too: switch steering off first, or signal below 20 mph.
+**Nothing checks the blind spot.** Pre-AP carstate has no blind spot signal, so the driver has to look before every change. With the setting on, a signal for an exit or a turn above 20 mph starts a lane change too.
 
-- One pull gives one change. A lever left on after the change does nothing until it is off for 0.6 s and pulled again. Pulls made during a change are ignored.
-- A signal that was already on when steering started, or that came on below 20 mph, starts nothing.
-- **Before it starts** (1.5 s): signal off, a push on the wheel against the signal, or slowing below 20 mph cancels it. So does anything that ends steering.
-- **After it starts:** only ending steering stops it: push the cruise stalk away, or turn the wheel firmly (level 3). The driver then has the wheel. Signal off does not stop it, because the driving model gets the request once and finishes by itself, and a light tap ends its three flashes during the change anyway.
+- One pull starts one change by itself. A signal that was already on when steering started, that came on during a change, or that is still on after one, only waits for a push. A signal that came on below 20 mph does nothing until it is pulled again.
+- **During the wait**, signal off or slowing below 20 mph cancels it, and so does anything that ends steering. A push against the signal cancels the start by itself; a push toward the lane still works. At 0.0 s there is no time to cancel.
+- **After it starts:** only ending steering stops it: push the cruise stalk away, or turn the wheel firmly (level 3). The driver then has the wheel. Signal off does not stop it, because the driving model gets the request once and finishes by itself.
 - The brake does not stop it, before or after: steering stays on with the brake on this car.
-- Pulling the other way during the wait starts a new 1.5 s for that side.
+- Pulling the other way during the wait starts the wait again for that side.
+- The screen says "Moving Left Soon, Check Your Blind Spot" while a change is about to start by itself, and "Steer Left to Start Lane Change Once Safe" while it waits for a push (`modelV2.meta.laneChangeStartsByItself`).
 
-Not known from the car yet: whether `BC_indicatorLStatus` / `RStatus` stay at 1 between flashes. The code works either way (dark for up to 0.6 s still counts as on, but a change never starts while the status is dark). If three flashes last less than 1.5 s, a light tap starts nothing: use the full lever.
+Not known from the car yet: whether `BC_indicatorLStatus` / `RStatus` stay at 1 between flashes. The code works either way (dark for up to 0.6 s still counts as on, but a change never starts while the status is dark). A light tap gives three flashes, about 2 s: with a longer wait it starts nothing by itself.
 
 ## Stalk spoofing and echo filters
 

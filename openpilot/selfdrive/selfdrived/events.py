@@ -11,7 +11,6 @@ import openpilot.cereal.messaging as messaging
 from openpilot.common.constants import CV
 from openpilot.common.git import get_short_branch
 from openpilot.common.realtime import DT_CTRL
-from openpilot.selfdrive.controls.lib.desire_helper import signal_only_lane_change
 from openpilot.selfdrive.locationd.calibrationd import MIN_SPEED_FILTER
 from openpilot.common.hardware import HARDWARE
 
@@ -230,10 +229,10 @@ def get_display_speed(speed_ms: float, metric: bool) -> str:
 AlertCallbackType = Callable[[car.CarParams, car.CarState, messaging.SubMaster, bool, int, log.ControlsState], Alert]
 
 
-def pre_lane_change_alert(text_1: str, text_2: str, signal_only_text_1: str, signal_only_text_2: str) -> AlertCallbackType:
-  """Cars that change lanes on the turn signal alone must not be told to steer first."""
+def pre_lane_change_alert(text_1: str, text_2: str, by_itself_text_1: str, by_itself_text_2: str) -> AlertCallbackType:
+  """A change that starts by itself must not read as if it waits for a push on the wheel."""
   def func(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
-    text = (signal_only_text_1, signal_only_text_2) if signal_only_lane_change(CP) else (text_1, text_2)
+    text = (by_itself_text_1, by_itself_text_2) if sm['modelV2'].meta.laneChangeStartsByItself else (text_1, text_2)
     return Alert(*text, AlertStatus.normal, AlertSize.mid if text[1] else AlertSize.small,
                  Priority.LOW, VisualAlert.none, AudibleAlert.none, .1)
   return func

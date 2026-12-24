@@ -40,6 +40,21 @@ def follow_max_speed_label(mph, is_metric: bool) -> str:
   return f"{follow_max_speed_units(mph, units)} {'km/h' if is_metric else 'mph'}"
 
 
+# Wait between the turn signal and a lane change on the signal alone, in tenths of a second
+LANE_CHANGE_DELAY_MAX = 50
+LANE_CHANGE_DELAY_DEFAULT = 15
+
+
+def clamp_lane_change_delay(value) -> int:
+  try:
+    value = float(value)
+  except (TypeError, ValueError):
+    return LANE_CHANGE_DELAY_DEFAULT
+  if not math.isfinite(value):
+    return LANE_CHANGE_DELAY_DEFAULT
+  return int(max(0, min(LANE_CHANGE_DELAY_MAX, round(value))))
+
+
 class NAPParamKeys:
   # Longitudinal Control
   ADAPTIVE_ACCEL = "NAPAdaptiveAccel"
@@ -47,7 +62,8 @@ class NAPParamKeys:
   FOLLOW_DISTANCE = "NAPFollowGap"  # 1-7 = 2.0-4.0 s, also the stalk dial's seven positions
   FOLLOW_LEAD_ENABLED = "NAPFollowLeadEnabled"  # stalk-emulated ACC, no pedal
   FOLLOW_MAX_SPEED = "NAPFollowMaxSpeed"  # mph, 25-75
-  SIGNAL_LANE_CHANGE = "NAPSignalLaneChange"  # lane changes on the turn signal, after a crash warning
+  SIGNAL_LANE_CHANGE = "NAPSignalLaneChange"  # lane changes on the turn signal alone, after a crash warning
+  SIGNAL_LANE_CHANGE_DELAY = "NAPSignalLaneChangeDelay"  # tenths of a second, 0-50
 
   # Pedal Hardware
   PEDAL_PROFILE = "NAPPedalProfile"
@@ -84,6 +100,7 @@ DEFAULTS = {
   NAPParamKeys.FOLLOW_LEAD_ENABLED: True,
   NAPParamKeys.FOLLOW_MAX_SPEED: FOLLOW_MAX_SPEED_DEFAULT,
   NAPParamKeys.SIGNAL_LANE_CHANGE: False,
+  NAPParamKeys.SIGNAL_LANE_CHANGE_DELAY: LANE_CHANGE_DELAY_DEFAULT,
   NAPParamKeys.PEDAL_PROFILE: 4,
   NAPParamKeys.PEDAL_CAN_BUS: 2,
   NAPParamKeys.PEDAL_CALIB_DONE: False,
