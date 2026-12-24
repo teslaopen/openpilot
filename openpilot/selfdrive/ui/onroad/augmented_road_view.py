@@ -12,6 +12,7 @@ from openpilot.selfdrive.ui.onroad.lane_position import LanePositionControl
 from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer
 from openpilot.selfdrive.ui.onroad.navigation import NavigationPanel
 from openpilot.selfdrive.ui.onroad.cameraview import CameraView
+from openpilot.selfdrive.ui.onroad.speed_limit import SpeedLimitButton
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.transformations.camera import DEVICE_CAMERAS, DeviceCameraConfig, view_frame_from_device_frame
 from openpilot.common.transformations.orientation import rot_from_euler
@@ -53,6 +54,7 @@ class AugmentedRoadView(CameraView):
     self._lane_position = self._child(LanePositionControl())
     self._dev_hud = self._child(DeveloperHud())
     self._navigation = NavigationPanel()
+    self._speed_limit = self._child(SpeedLimitButton())
 
   def _render(self, rect):
     # Only render when system is started to avoid invalid data access
@@ -92,6 +94,7 @@ class AugmentedRoadView(CameraView):
     self.alert_renderer.render(self._content_rect)
     self.driver_state_renderer.render(self._content_rect)
     self._lane_position.render(self._lane_position.place(self._content_rect))
+    self._speed_limit.render(self._speed_limit.place(self._content_rect))
 
     # Custom UI extension point - add custom overlays here
     # Use self._content_rect for positioning within camera bounds
@@ -103,8 +106,8 @@ class AugmentedRoadView(CameraView):
     self._draw_border(rect)
 
   def _handle_mouse_press(self, mouse_pos):
-    if self._lane_position.owns_touch(mouse_pos) or self.driver_state_renderer.owns_touch(mouse_pos):
-      return  # lane control / driver face icon own this tap; do not open the sidebar
+    if any(w.owns_touch(mouse_pos) for w in (self._lane_position, self._speed_limit, self.driver_state_renderer)):
+      return  # lane control / speed limit button / driver face icon own this tap; do not open the sidebar
     if self._click_callback is not None:
       self._click_callback()
 

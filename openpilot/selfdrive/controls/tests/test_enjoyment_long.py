@@ -3,7 +3,7 @@ import unittest
 
 from openpilot.selfdrive.controls.lib.enjoyment_long import (
   bound_experimental_accel, clamp_curve_strength, clamp_speed_limit_offset_mph,
-  conditional_experimental_active, curve_accel_cap, speed_limit_accel, speed_limit_cap_ms,
+  conditional_experimental_active, curve_accel_cap, speed_limit_cap_ms,
 )
 
 MPH = 0.44704
@@ -46,12 +46,8 @@ class TestEnjoymentLong(unittest.TestCase):
     assert speed_limit_cap_ms(55 * MPH, driver_max_ms=None, enabled=True) is None
     assert speed_limit_cap_ms(55 * MPH, driver_max_ms=0, enabled=True) is None
 
-  def test_speed_limit_accel_only_slows(self):
-    assert speed_limit_accel(20, 25) is None
-    assert speed_limit_accel(25, 25) is None
-    assert speed_limit_accel(30, None) is None
-    assert speed_limit_accel(26, 25) == -0.3
-    assert speed_limit_accel(40, 25) == -0.8
+  def test_speed_limit_with_a_negative_offset_is_not_a_stop(self):
+    assert speed_limit_cap_ms(5 * MPH, offset_mph=-10, driver_max_ms=60 * MPH, enabled=True) == 5 * MPH
 
   def test_conditional_experimental_triggers(self):
     assert not conditional_experimental_active(trigger_curve=True, curve_offset=-0.5)

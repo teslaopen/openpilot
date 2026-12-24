@@ -40,7 +40,18 @@ struct GlassState @0x81c2f05a394cf4af {
   }
 }
 
-struct CustomReserved1 @0xaedffd8f31e7b55d {
+# The speed limit of the road the car is on, from the map on the device (selfdrive/speedlimit)
+struct SpeedLimitMap @0xaedffd8f31e7b55d {
+  speedLimit @0 :Float32;  # m/s, 0 = not known
+  status @1 :Status;
+
+  enum Status {
+    noMap @0;      # none on the device for this place
+    noGps @1;
+    noRoad @2;     # on no road that is on the map, or on one of two
+    noLimit @3;    # the map doesn't have this road's limit
+    known @4;
+  }
 }
 
 struct CustomReserved2 @0xf35cc4560bbf6ec2 {

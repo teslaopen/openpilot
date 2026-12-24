@@ -5,6 +5,7 @@ import platform
 from opendbc.car.structs import car
 from openpilot.common.params import Params
 from openpilot.common.hardware import PC, COMMA_HARDWARE, HARDWARE
+from openpilot.selfdrive.speedlimit import maps_folder
 from openpilot.system.manager.process import PythonProcess, NativeProcess, DaemonProcess
 
 WEBCAM = os.getenv("USE_WEBCAM") is not None
@@ -66,6 +67,13 @@ def speed_tests(started: bool, params: Params, CP: car.CarParams) -> bool:
   # Tesla Open: saves each speed test as it ends. Follow the car in front, no pedal
   return started and CP.carFingerprint == "TESLA_MODEL_S_PREAP" and CP.openpilotLongitudinalControl
 
+def speed_limit(started: bool, params: Params, CP: car.CarParams) -> bool:
+  # Tesla Open: the limit from the map, for speed limit assist and its button. Nothing to do without a map unless the assist is on
+  return speed_tests(started, params, CP) and (params.get_bool("NAPSpeedLimitAssist") or os.path.isdir(maps_folder()))
+
+def speed_limit_map(started: bool, params: Params, CP: car.CarParams) -> bool:
+  return not started and (params.get_bool("NAPSpeedLimitAssist") or params.get_bool("SpeedLimitMapRequest"))
+
 def map_picture(started: bool, params: Params, CP: car.CarParams) -> bool:
   # the 3X's directions have no map
   return navigation(started, params, CP) and HARDWARE.get_device_type() != 'tizi'
@@ -102,6 +110,8 @@ procs = [
   PythonProcess("mapsd", "openpilot.selfdrive.navigation.mapsd", map_picture),
   PythonProcess("glassd", "openpilot.selfdrive.glass.glassd", glass, restart_if_crash=True),
   PythonProcess("speed_test_store", "openpilot.selfdrive.car.speed_test_store", speed_tests, restart_if_crash=True),
+  PythonProcess("speedlimitd", "openpilot.selfdrive.speedlimit.speedlimitd", speed_limit, restart_if_crash=True),
+  PythonProcess("speed_limit_map", "openpilot.selfdrive.speedlimit.map_download", speed_limit_map, restart_if_crash=True),
   PythonProcess("dmonitoringmodeld", "openpilot.selfdrive.modeld.dmonitoringmodeld", driverview, enabled=(WEBCAM or not PC)),
 
   PythonProcess("sensord", "openpilot.system.sensord.sensord", only_onroad, enabled=not PC),

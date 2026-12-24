@@ -9,9 +9,9 @@ import openpilot.cereal.messaging as messaging
 
 
 def make_submaster() -> messaging.SubMaster:
-  # navd only runs with Navigation on. Without it navInstruction never arrives, and that must not make
+  # speedlimitd only runs with speed limit assist on or a map on the device. Without it speedLimitMap never arrives, and that must not make
   # the plan invalid: selfdrived would refuse to engage. Speed limit assist checks its age and validity itself.
-  optional = ['navInstruction']
+  optional = ['speedLimitMap']
   return messaging.SubMaster(['carControl', 'carState', 'controlsState', 'radarState', 'modelV2', 'selfdriveState', 'vehicleParameters'] + optional,
                              poll='modelV2', ignore_alive=optional, ignore_avg_freq=optional, ignore_valid=optional)
 

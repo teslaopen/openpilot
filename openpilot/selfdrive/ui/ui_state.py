@@ -71,6 +71,7 @@ class UIState:
         "gpsLocationExternal",
         "gpsLocation",
         "navInstruction",
+        "speedLimitMap",
         "carOutput",
         "carControl",
         "vehicleParameters",
@@ -99,6 +100,8 @@ class UIState:
     self.developer_hud: bool = self.params.get_bool("NAPDeveloperHud")
     self.rainbow_path: bool = self.params.get_bool("NAPRainbowPath")
     self.theme: int = self.params.get("NAPTheme", return_default=True) or 0
+    self.speed_limit_assist: bool = self.params.get_bool("NAPSpeedLimitAssist")
+    self.speed_limit_offset: int = self.params.get("NAPSpeedLimitOffset", return_default=True) or 0
     self.nav_destination_set: bool = self.params.get("NavDestination") is not None
     self.chestnut_present: bool = False
     self.chestnut_compiled: bool = chestnut_compiled()
@@ -296,6 +299,8 @@ class UIState:
     self.developer_hud = self.params.get_bool("NAPDeveloperHud")
     self.rainbow_path = self.params.get_bool("NAPRainbowPath")
     self.theme = self.params.get("NAPTheme", return_default=True) or 0
+    self.speed_limit_assist = self.params.get_bool("NAPSpeedLimitAssist")
+    self.speed_limit_offset = self.params.get("NAPSpeedLimitOffset", return_default=True) or 0
     self.nav_destination_set = self.params.get("NavDestination") is not None
     self.chestnut_active = self.params.get("ChestnutActive")
     self.chestnut_loading = self.params.get_bool("ChestnutLoading")

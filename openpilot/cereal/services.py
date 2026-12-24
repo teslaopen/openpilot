@@ -74,6 +74,7 @@ _services: dict[str, tuple] = {
   "drivingModelData": (True, 20., 10),
   "modelV2": (True, 20., None, QueueSize.BIG),
   "glassState": (True, 5., 5),
+  "speedLimitMap": (True, 2., 2),
   "managerState": (True, 2., 1),
   "qNarrowRoadEncodeIdx": (False, 20.),
   "userBookmark": (True, 0., 1),

@@ -24,7 +24,7 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (accel_clip_bound, cl
 from openpilot.selfdrive.controls.lib.enjoyment_long import (bound_experimental_accel, clamp_curve_strength,
                                                               clamp_speed_limit_offset_mph,
                                                               conditional_experimental_active, curve_accel_cap,
-                                                              speed_limit_accel, speed_limit_cap_ms)
+                                                              speed_limit_cap_ms)
 from openpilot.selfdrive.controls.lib.float_gap import FloatGap
 from openpilot.selfdrive.controls.lib.model_stop import ModelStop
 from openpilot.selfdrive.controls.lib.stop_targets import stop_targets
@@ -38,6 +38,7 @@ LaneChangeState = log.LaneChangeState
 J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
 J_CRUISE_BP = [0., 10.0, 25., 40.]
 A_CRUISE_MIN = -0.5
+LIMIT_AHEAD_S = 1.5  # a tap still pulls this long: aiming where the car will be, not where it is, keeps it from going 2 mph past the limit
 A_FORCE_DECEL_MIN = -1.2  # unresponsive driver, soft disable
 CONTROL_N_T_IDX = ModelConstants.T_IDXS[:CONTROL_N]
 
@@ -201,7 +202,8 @@ class LongitudinalPlanner:
     output_a_target_e2e = sm['modelV2'].action.desiredAcceleration + curve_offset
     output_should_stop_e2e = sm['modelV2'].action.shouldStop
 
-    self.a_cruise = get_cruise_accel(v_cruise, self.v_desired_filter.x, self.a_cruise, self.output_a_target, self.dt, a_cruise_min)
+    v_target = self._speed_limit_cruise(sm, v_cruise)
+    self.a_cruise = get_cruise_accel(v_target, self.v_desired_filter.x, self.a_cruise, self.output_a_target, self.dt, a_cruise_min)
     cruise_should_stop = should_stop(v_ego, self.a_cruise)
 
     output_a_target_e2e = self.accel_boost.update(sm, output_a_target_e2e, curve_offset)
@@ -242,17 +244,6 @@ class LongitudinalPlanner:
                                 enabled=self.curve_speed_enabled or (cond_exp and self.cond_exp_curve))
     if curve_cap is not None:
       candidates.append((curve_cap, LongitudinalPlanSource.cruise, False))
-    if self.speed_limit_enabled and driver_max is not None:
-      try:
-        nav = sm['navInstruction']
-        age_s = time.monotonic() - sm.recv_time['navInstruction']
-        cap_ms = speed_limit_cap_ms(nav.speedLimit, self.speed_limit_offset, driver_max,
-                                    valid=bool(sm.valid['navInstruction']), age_s=age_s, enabled=True)
-      except Exception:
-        cap_ms = None  # no navigation speed-limit source: no effect
-      limit_accel = speed_limit_accel(v_ego, cap_ms)
-      if limit_accel is not None:
-        candidates.append((limit_accel, LongitudinalPlanSource.cruise, False))
 
     output_a_target, self.mpc.source, _ = min(candidates, key=lambda c: c[0])
     self.output_should_stop = any(should_stop for _, _, should_stop in candidates)
@@ -263,6 +254,21 @@ class LongitudinalPlanner:
     self.output_a_target = np.clip(output_a_target, ACCEL_MIN, ACCEL_MAX)
 
     self.v_desired_filter.x = self.v_desired_filter.x + self.dt * (self.output_a_target + a_prev) / 2.0
+
+  def _speed_limit_cruise(self, sm, v_cruise):
+    """The speed cruise aims for: the driver's, or the road's limit plus the offset where that is lower.
+
+    One target for both, so that slowing down for a limit and going back to the driver's speed can't work against each
+    other. The most that cruise asks for is A_CRUISE_MIN: with a harder request, a car whose cruise answers softly got
+    the brake alarm, and cruise switched off for full regen, for a mere speed limit."""
+    if not self.speed_limit_enabled or v_cruise <= 0:
+      return v_cruise
+    age_s = time.monotonic() - sm.recv_time['speedLimitMap']
+    cap = speed_limit_cap_ms(sm['speedLimitMap'].speedLimit, self.speed_limit_offset, v_cruise,
+                             valid=bool(sm.valid['speedLimitMap']), age_s=age_s, enabled=True)
+    if cap is None or cap >= v_cruise:
+      return v_cruise
+    return min(v_cruise, cap - LIMIT_AHEAD_S * sm['carState'].aEgo)
 
   def _is_decel_emergency(self, sm, v_ego):
     if self.fcw or sm['controlsState'].forceDecel or (self._stalk_following and self.model_stop.active):

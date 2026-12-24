@@ -1,5 +1,6 @@
 import os
 import subprocess
+import time
 import raylib_nb as rl
 from openpilot.common.params import Params
 from openpilot.common.basedir import BASEDIR
@@ -30,6 +31,7 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   CURVE_STRENGTH_DESCRIPTION,
   CURVE_STRENGTH_LABELS,
   SPEED_LIMIT_DESCRIPTION,
+  SPEED_LIMIT_MAP_DESCRIPTION,
   SPEED_LIMIT_OFFSET_DESCRIPTION,
   STEERING_BRAKE_BEHAVIOR_DESCRIPTION,
   STEERING_BRAKE_BEHAVIOR_LABELS,
@@ -55,6 +57,8 @@ from opendbc.car.tesla.preap.nap_params import (
   clamp_steering_pause_speed,
   follow_max_speed_label,
 )
+from openpilot.selfdrive.speedlimit import PARAM_STATUS
+from openpilot.selfdrive.ui.lib.speed_limit import can_request_map, map_status_text, request_map
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.layouts.settings.nap_setup import GuidedSetup, SetupAdapter
 from openpilot.selfdrive.ui.layouts.settings.extra_cameras import ExtraCamerasCheck
@@ -133,6 +137,8 @@ class NAPLayout(Widget):
     super().__init__()
     self._params = Params()
     self._setup = SetupAdapter()
+    self._map_status: dict | None = None
+    self._map_status_read = 0.0
     self._build_items()
     self._scroller = Scroller(self._all_items, line_separator=True, spacing=0)
 
@@ -253,6 +259,10 @@ class NAPLayout(Widget):
     )
     self._all_items.append(stepper_item("Speed limit offset", SPEED_LIMIT_OFFSET_DESCRIPTION,
                                         self._speed_limit_offset_stepper))
+    self._speed_limit_map_item = button_item("Speed limit map", "Get now", SPEED_LIMIT_MAP_DESCRIPTION, callback=lambda: request_map(self._params),
+                                             enabled=lambda: can_request_map(self._speed_limit_map_status(), ui_state.started))
+    self._speed_limit_map_item.action_item.set_value(lambda: map_status_text(self._speed_limit_map_status(), ui_state.speed_limit_assist, ui_state.started))
+    self._all_items.append(self._speed_limit_map_item)
     self._add_toggle(NAPParamKeys.CONDITIONAL_EXPERIMENTAL, "Conditional experimental",
                      CONDITIONAL_EXPERIMENTAL_DESCRIPTION)
     self._add_toggle(NAPParamKeys.COND_EXP_CURVE, "Experimental on curves", COND_EXP_CURVE_DESCRIPTION)
@@ -382,6 +392,11 @@ class NAPLayout(Widget):
       callback=lambda i: self._params.put(PARAM_DECEL_PROFILE, i),
     )
     self._all_items.append(self._decel_item)
+
+  def _speed_limit_map_status(self) -> dict | None:
+    if time.monotonic() - self._map_status_read > 0.5:
+      self._map_status, self._map_status_read = self._params.get(PARAM_STATUS), time.monotonic()
+    return self._map_status
 
   def _refresh_driving_feel(self):
     """Sync Driving feel controls from params, clamped to valid values."""

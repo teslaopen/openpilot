@@ -1153,3 +1153,33 @@ random updates (stalk following, pedal box, neither, and a Honda). What
 still differs on purpose: the "Steering Stays On" message after braking,
 and the face icon that shows from the start and under alerts and takes
 taps in its corner. Not device-tested.
+
+### Speed limit assist gets a source and a button (2026-12-24)
+
+Evan asked for it to really work on `preapone`, with a button like the MAX box on
+the comma 3X. How it works for the driver: `docs-nap/speed-limits.md`.
+
+- New message `speedLimitMap` (was `customReserved1`, 2 Hz) from `speedlimitd`.
+  It runs while driving with the assist on or a map on the device. Like
+  `navInstruction` before it, it is optional in `plannerd`, and `selfdrived`
+  ignores `speedlimitd` in its process check: without it there is no limit.
+- `speed_limit_map` runs parked, only with the assist on or after a tap. It gets
+  one state's OpenStreetMap extract from Geofabrik and packs the roads. All
+  Python in this repository, no program from others. Not on Overpass: its public
+  servers are overloaded and ask apps not to depend on them.
+- The planner now aims cruise at min(MAX, limit + offset) instead of adding a
+  slowdown next to a cruise that aims for MAX. `speed_limit_accel` is gone.
+  Named change to tests: `test_enjoyment_long.py` lost its test for that
+  function, and `test_plannerd_checks.py` feeds `speedLimitMap` instead of
+  `navInstruction` and expects -0.5 instead of less than -0.5. Reason: in
+  simulation the old -0.8 sounded the brake alarm on a car whose cruise answers
+  softly, and once switched cruise off, for a mere speed limit. Nobody could
+  have met it: nothing sent a limit.
+- With the assist off the planner's output is identical to 55211f7b6 over 45,000
+  random updates (stalk following, pedal box, a Honda), also with limits
+  arriving. What still differs with it off: the LIMIT box shows on the 3X
+  (asked for by Evan), and `speedlimitd` runs once a map is on the device.
+- NOT device-tested: the download against the real server, how long unpacking
+  takes on a comma, GPS on the road, and the car.
+- AP port notes: everything but the box's and the process's car check is
+  car-agnostic.

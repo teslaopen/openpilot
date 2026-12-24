@@ -5,6 +5,8 @@ vocabulary used on the comma 4. Phase 1 stub: three controls (pedal
 interceptor toggle, radar enabled toggle, flash EPAS button).
 Subsequent phases add the rest.
 """
+import time
+
 from openpilot.common.params import Params
 import raylib_nb as rl
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
@@ -44,6 +46,8 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
 )
 from openpilot.selfdrive.ui.layouts.settings.nap_setup import GuidedSetup, SetupAdapter
 from openpilot.selfdrive.ui.mici.layouts.settings.initial_cruise_speed import SpeedPicker
+from openpilot.selfdrive.speedlimit import PARAM_STATUS
+from openpilot.selfdrive.ui.lib.speed_limit import can_request_map, map_status_text, request_map
 from openpilot.selfdrive.ui.ui_state import ui_state
 from opendbc.car.tesla.preap.nap_params import (LANE_CHANGE_DELAY_MAX, REGEN_ALARM_NO_SOUND, NAPParamKeys, clamp_brake_behavior, clamp_follow_max_speed,
                                                 clamp_lane_change_delay, clamp_regen_alarm, clamp_steering_pause_speed, follow_max_speed_choices,
@@ -184,6 +188,24 @@ class LaneChangeDelayPicker(SpeedPicker):
     self._unit_label.set_text("seconds after the signal")
 
 
+class SpeedLimitMapButton(BigButton):
+  """Which state's speed limit map is on the comma. A tap gets it now, also over a phone's hotspot."""
+  def __init__(self, params: Params):
+    super().__init__("speed limit map", " ", description="Speed limits for the state you last\ndrove in, 20 MB to 1.2 GB. Comes by\nitself while parked on Wi-Fi. " +
+                                                          "Tap to\nuse a phone's hotspot.\nMap data: OpenStreetMap contributors")
+    self._params = params
+    self._status: dict | None = None
+    self._read_at = 0.0
+    self.set_click_callback(lambda: request_map(self._params))
+    self.set_enabled(lambda: can_request_map(self._status, ui_state.started))
+
+  def _update_state(self):
+    super()._update_state()
+    if time.monotonic() - self._read_at > 0.5:
+      self._status, self._read_at = self._params.get(PARAM_STATUS), time.monotonic()
+      self.set_value(map_status_text(self._status, ui_state.speed_limit_assist, ui_state.started, small=True))
+
+
 class LaneChangeDelayButton(BigButton):
   """Wait between the turn signal and a lane change by itself, in tenths of a second."""
   def __init__(self):
@@ -312,9 +334,9 @@ class NAPLayoutMici(NavScroller):
     curve_strength_btn = BigMultiParamToggle("curve strength", NAPParamKeys.CURVE_SPEED_STRENGTH,
                                              list(CURVE_STRENGTH_LABELS))
     speed_limit_btn = BigParamControl("speed limit assist", NAPParamKeys.SPEED_LIMIT_ASSIST,
-                                      description="Off by default. Slows toward the\nnavigation speed limit plus offset.\n" +
-                                                  "Never above your set maximum, only\nslows, never speeds up. No route or\n" +
-                                                  "no limit data means no effect.\nRegen only - cannot use the brakes.")
+                                      description="Off by default. Follows the road's\nspeed limit plus offset, from a map on\nthe comma. Never above your set\n" +
+                                                  "maximum. Where the limit isn't known,\nback up to that maximum. Limits can be\n" +
+                                                  "wrong. Regen only - cannot brake.")
     offset_values = [-10, -5, 0, 5, 10, 15]
     offset_labels = [speed_limit_offset_label(v, ui_state.is_metric) for v in offset_values]
     offset_btn = BigMultiToggle("speed limit offset", offset_labels,
@@ -378,6 +400,7 @@ class NAPLayoutMici(NavScroller):
       curve_strength_btn,
       speed_limit_btn,
       offset_btn,
+      SpeedLimitMapButton(self._params),
       cond_exp_btn,
       cond_curve_btn,
       cond_lead_btn,

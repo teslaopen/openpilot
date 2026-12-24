@@ -101,7 +101,7 @@ def hud_lines(*, enabled, lat_active, long_active, v_ego_ms, lead_present,
     cap = speed_limit_ms + speed_limit_offset_mph * 0.44704
     if driver_max_ms and driver_max_ms > 0:
       cap = min(cap, driver_max_ms)
-    lines.append(f"Speed limit {speed(speed_limit_ms)} {speed_limit_offset_mph:+d}, cap {speed(cap)} (navigation)")
+    lines.append(f"Speed limit {speed(speed_limit_ms)} {speed_limit_offset_mph:+d}, cap {speed(cap)} (map)")
 
   blocker = blocker_plain(event_names, alert_text)
   if blocker:
@@ -112,6 +112,7 @@ def hud_lines(*, enabled, lat_active, long_active, v_ego_ms, lead_present,
 def collect_hud_lines(sm, params, is_metric=False):
   """Gather live values from ui_state's SubMaster. Renderer-side helper."""
   from openpilot.selfdrive.controls.lib.driving_prefs import PARAM_FOLLOW_DISTANCE, preap_follow_seconds
+  from openpilot.selfdrive.ui.lib.speed_limit import road_limit
 
   ss = sm["selfdriveState"]
   cc = sm["carControl"]
@@ -131,7 +132,7 @@ def collect_hud_lines(sm, params, is_metric=False):
   speed_limit_ms, speed_limit_offset, driver_max_ms = 0.0, 0, 0.0
   try:
     if params.get_bool("NAPSpeedLimitAssist"):
-      speed_limit_ms = float(sm["navInstruction"].speedLimit)
+      speed_limit_ms, _ = road_limit(sm)
       speed_limit_offset = int(params.get("NAPSpeedLimitOffset", return_default=True) or 0)
       driver_max_ms = float(cs.vCruise) / 3.6 if cs.vCruise and cs.vCruise < 250 else 0.0
   except Exception:

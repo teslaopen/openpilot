@@ -268,13 +268,20 @@ CURVE_SPEED_DESCRIPTION = " ".join((
 CURVE_STRENGTH_LABELS = ["Gentle", "Standard", "Firm"]
 CURVE_STRENGTH_DESCRIPTION = "How firmly Curve speed asks to slow for a sharp curve. Only counts while Curve speed is on."
 SPEED_LIMIT_DESCRIPTION = " ".join((
-  "Off by default. On: if navigation provides a speed limit for this road, speed control slows toward that limit plus your offset.",
-  "Never above your set maximum, and it can only slow the car, never speed it up.",
-  "No navigation route, no speed-limit data, or stale data means no effect at all.",
-  "On this car slowing is cruise taps and regen only - it cannot use the brakes.",
-  "Turn on the Developer heads-up display to see the limit and cap it is using.",
+  "Off by default. On: cruise follows the speed limit of the road, plus your offset, down and back up. Never above your set maximum.",
+  "The limits come from a free map kept on the comma, so it needs no route and no internet while driving.",
+  "The map can be wrong or out of date, and it doesn't know school zones, road works or signs that change.",
+  "Where the limit isn't known, cruise goes back up to your set maximum, as with this off.",
+  "On this car slowing is cruise taps and regen only - it cannot use the brakes. It starts to slow at the sign, not before it.",
+  "On the comma 3X the LIMIT box on the driving screen switches this too.",
 ))
-SPEED_LIMIT_OFFSET_DESCRIPTION = "Added to the navigation speed limit. The cap is still never above your set maximum."
+SPEED_LIMIT_OFFSET_DESCRIPTION = "Added to the road's speed limit. Never above your set maximum."
+SPEED_LIMIT_MAP_DESCRIPTION = " ".join((
+  "The speed limits for the state you last drove in: 20 MB to 1.2 GB to download, while parked with the comma on.",
+  "It starts by itself on normal Wi-Fi once Speed limit assist is on. Over a phone's hotspot it waits for your tap, because it uses your phone's data.",
+  "A newer map is fetched every two months, over Wi-Fi only.",
+  "Map data: OpenStreetMap contributors (openstreetmap.org/copyright), extract by Geofabrik.",
+))
 CONDITIONAL_EXPERIMENTAL_DESCRIPTION = " ".join((
   "Off by default. On: normal calm speed control, except the experimental model speed behaviour switches on only for the triggers you choose below, then back to calm.",
   "Never above your set maximum.",

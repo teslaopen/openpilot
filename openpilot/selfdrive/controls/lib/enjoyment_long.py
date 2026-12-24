@@ -18,6 +18,7 @@ MPH_TO_MS = 0.44704
 CURVE_STRENGTH_SCALES = (0.5, 1.0, 1.5)  # gentle, standard, firm
 CURVE_CAP_FLOOR = -1.0  # m/s^2, strongest curve slowdown request
 SPEED_LIMIT_MAX_AGE_S = 10.0
+SPEED_LIMIT_MIN_CAP_MS = 5 * MPH_TO_MS  # a low limit with a negative offset is not a request to stop
 SPEED_LIMIT_MAX_MS = 70.0  # ~157 mph; above this the data is bogus
 
 
@@ -50,7 +51,7 @@ def curve_accel_cap(curve_offset, strength=1, enabled=False):
 
 def speed_limit_cap_ms(limit_ms, offset_mph=0, driver_max_ms=None,
                        valid=True, age_s=0.0, enabled=False):
-  """Speed cap (m/s) from a navigation speed limit, or None.
+  """The speed to aim for (m/s) with the road's speed limit, or None.
 
   Capped by the driver's set maximum, always. Absent/stale/bogus
   limit, or no driver maximum to cap against, means no effect.
@@ -66,19 +67,7 @@ def speed_limit_cap_ms(limit_ms, offset_mph=0, driver_max_ms=None,
   if not (0 < float(driver_max_ms) <= SPEED_LIMIT_MAX_MS + 15 * MPH_TO_MS):
     return None
   cap = float(limit_ms) + clamp_speed_limit_offset_mph(offset_mph) * MPH_TO_MS
-  return max(0.0, min(float(driver_max_ms), cap))
-
-
-def speed_limit_accel(v_ego_ms, cap_ms):
-  """Gentle slowdown request when over the cap; None otherwise.
-
-  Never positive: speed-limit assist cannot accelerate the car, it
-  can only ask to slow toward the cap. Normal cruise/following
-  handles speeding up, bounded by the driver's set maximum.
-  """
-  if cap_ms is None or v_ego_ms is None or v_ego_ms <= cap_ms:
-    return None
-  return max(-0.8, min(0.0, (float(cap_ms) - float(v_ego_ms)) * 0.3))
+  return min(float(driver_max_ms), max(SPEED_LIMIT_MIN_CAP_MS, cap))
 
 
 def conditional_experimental_active(enabled=False, trigger_curve=False, trigger_lead=False,

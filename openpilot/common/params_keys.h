@@ -172,8 +172,11 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPDeveloperHud", {PERSISTENT, BOOL}},  // developer heads-up display overlay: lead, gap, state, blocker in plain words
     {"NAPCurveSpeed", {PERSISTENT, BOOL}},  // slow for curves (vision): off by default
     {"NAPCurveSpeedStrength", {PERSISTENT, INT, "1"}},  // 0 gentle, 1 standard, 2 firm
-    {"NAPSpeedLimitAssist", {PERSISTENT, BOOL}},  // navigation speed limit + offset, never above driver maximum: off by default
+    {"NAPSpeedLimitAssist", {PERSISTENT, BOOL}},  // follow the map's speed limit + offset, never above driver maximum: off by default
     {"NAPSpeedLimitOffset", {PERSISTENT, INT, "0"}},  // mph, -10..15
+    {"SpeedLimitMapPosition", {PERSISTENT | DONT_LOG, JSON}},  // which state's map to get (selfdrive/speedlimit)
+    {"SpeedLimitMapRequest", {PERSISTENT, BOOL}},  // tapped: get the map now, also over a phone's hotspot
+    {"SpeedLimitMapStatus", {CLEAR_ON_MANAGER_START, JSON}},
     {"NAPConditionalExperimental", {PERSISTENT, BOOL}},  // experimental speed behaviour only for chosen triggers: off by default
     {"NAPCondExpCurve", {PERSISTENT, BOOL, "1"}},  // trigger: curve ahead (only counts while conditional experimental is on)
     {"NAPCondExpLead", {PERSISTENT, BOOL, "1"}},  // trigger: car in front

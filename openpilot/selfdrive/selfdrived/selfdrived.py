@@ -430,8 +430,8 @@ class SelfdriveD:
     if self.big_model_active and big_failed:
       self.events.add(EventName.bigModelFailed)
 
-    # Tesla Open: glassd only serves the wipers and beams, speed_test_store only saves. They must never end steering
-    not_running = {p.name for p in self.sm['managerState'].processes if not p.running and p.shouldBeRunning and p.name not in ('glassd', 'speed_test_store')}
+    # Tesla Open: glassd only serves the wipers and beams, speed_test_store only saves, without speedlimitd there is no limit. They must never end steering
+    not_running = {p.name for p in self.sm['managerState'].processes if not p.running and p.shouldBeRunning and p.name not in ('glassd', 'speed_test_store', 'speedlimitd')}
     if self.sm.recv_frame['managerState'] and len(not_running):
       if not_running != self.not_running_prev:
         cloudlog.event("process_not_running", not_running=not_running, error=True)

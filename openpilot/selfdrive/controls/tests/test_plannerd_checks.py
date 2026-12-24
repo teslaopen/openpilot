@@ -1,4 +1,4 @@
-"""The plan stays valid without Navigation, with the real SubMaster. An invalid plan keeps the car from engaging."""
+"""The plan stays valid without a speed limit map, with the real SubMaster. An invalid plan keeps the car from engaging."""
 import time
 from unittest import mock
 
@@ -12,10 +12,10 @@ from openpilot.selfdrive.controls.plannerd import make_submaster
 from opendbc.car import gen_empty_fingerprint
 from opendbc.car.tesla.interface import CarInterface
 
-NAV = 'navInstruction'
+LIMIT = 'speedLimitMap'
 
 
-def run(sm, seconds=12.0, missing=(NAV,), each=None, invalid=(), until=0.0):
+def run(sm, seconds=12.0, missing=(LIMIT,), each=None, invalid=(), until=0.0):
   """One update for each modelV2, as plannerd polls it, on a made-up clock that ends now."""
   steps = round(seconds / 0.05)
   start = time.monotonic() + until - seconds
@@ -28,8 +28,10 @@ def run(sm, seconds=12.0, missing=(NAV,), each=None, invalid=(), until=0.0):
       msg = messaging.new_message(s, valid=s not in invalid)
       if s == 'carState':
         msg.carState.vEgo, msg.carState.vCruise = 20.0, 80.0
-      elif s == NAV:
-        msg.navInstruction.speedLimit = 13.4
+      elif s == 'controlsState':
+        msg.controlsState.longControlState = 'pid'
+      elif s == LIMIT:
+        msg.speedLimitMap.speedLimit = 13.4
       elif s == 'modelV2':
         msg.modelV2 = model()
       msgs.append(msg.as_reader())
@@ -56,19 +58,19 @@ def model():
   return m
 
 
-def test_plan_is_valid_without_navigation():
+def test_plan_is_valid_without_a_speed_limit_map():
   sm = run(make_submaster())
-  assert not sm.seen[NAV] and sm.all_checks()
-  # also when navigation was on and went away, or says that its data is not valid
-  assert run(make_submaster(), missing=(), invalid=(NAV,)).all_checks()
+  assert not sm.seen[LIMIT] and sm.all_checks()
+  # also when speedlimitd ran and went away, or says that its data is not valid
+  assert run(make_submaster(), missing=(), invalid=(LIMIT,)).all_checks()
   sm = make_submaster()
-  assert run(sm, missing=(), seconds=30, until=-31).alive[NAV]
-  assert run(sm, seconds=30).all_checks() and not sm.alive[NAV]
+  assert run(sm, missing=(), seconds=30, until=-31).alive[LIMIT]
+  assert run(sm, seconds=30).all_checks() and not sm.alive[LIMIT]
 
 
-@pytest.mark.parametrize("service", [s for s in make_submaster().services if s != NAV])
+@pytest.mark.parametrize("service", [s for s in make_submaster().services if s != LIMIT])
 def test_every_other_message_is_still_needed(service):
-  assert not run(make_submaster(), missing=(NAV, service)).all_checks()
+  assert not run(make_submaster(), missing=(LIMIT, service)).all_checks()
   assert not run(make_submaster(), invalid=(service,)).all_checks()
 
 
@@ -102,7 +104,7 @@ def test_planner_runs_and_publishes_a_valid_plan_with_every_new_option_off():
   assert len(sent) > 200 and sent[-1].valid
 
 
-def test_speed_limit_assist_checks_navigation_itself():
+def test_speed_limit_assist_checks_the_map_itself():
   params = Params()
   params.put_bool("NAPSpeedLimitAssist", True, block=True)
 
@@ -114,5 +116,6 @@ def test_speed_limit_assist_checks_navigation_itself():
       accels.append(p.output_a_target)
     run(make_submaster(), each=each, **kw)
     return min(accels[-20:])
-  fresh, never, invalid = slowest(missing=()), slowest(), slowest(missing=(), invalid=(NAV,))
-  assert fresh < -0.5 and never > -0.1 and invalid > -0.1
+  fresh, never, invalid = slowest(missing=()), slowest(), slowest(missing=(), invalid=(LIMIT,))
+  # -0.5 is the most: at the -0.8 of before, a car whose cruise answers softly sounded the brake alarm for a mere limit
+  assert fresh == -0.5 and never > -0.1 and invalid > -0.1
