@@ -1,14 +1,23 @@
+import time
+
 import numpy as np
 import raylib_nb as rl
 from openpilot.cereal import log
 from dataclasses import dataclass
+from openpilot.selfdrive.monitoring.toggle import (
+  FIRST_TIME_TEXT, FIRST_TIME_TITLE, ICON_BLOCKED_CRITICAL_ALERT, ICON_NEEDS_ACKNOWLEDGEMENT,
+  ICON_TURNED_OFF, ICON_TURNED_ON, LARGE_LABEL_HEIGHT, LARGE_LABEL_WIDTH,
+  TOAST_ON, toggle_from_icon,
+)
 from openpilot.selfdrive.ui import UI_BORDER_SIZE
 from openpilot.selfdrive.ui.ui_state import ui_state
-from openpilot.system.ui.lib.application import gui_app, FontWeight
+from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
+from openpilot.system.ui.widgets.confirm_dialog import ConfirmDialog
 
 AlertSize = log.SelfdriveState.AlertSize
+AlertStatus = log.SelfdriveState.AlertStatus
 
 # Default 3D coordinates for face keypoints as a NumPy array
 DEFAULT_FACE_KPTS_3D = np.array([
@@ -48,8 +57,14 @@ class ArcData:
 
 
 class DriverStateRenderer(Widget):
-  def __init__(self):
+  def __init__(self, tap_to_toggle: bool = False):
     super().__init__()
+    # Only the driving screen toggles; cabin-camera and setup views
+    # show the same icon/label but a tap there must not change it.
+    self._tap_to_toggle = tap_to_toggle
+    self._toast_lines: tuple[str, ...] = ()
+    self._toast_until = 0.0
+    self._consumed_touch = False
     # Initial state with NumPy arrays
     self.face_kpts_draw = DEFAULT_FACE_KPTS_3D.copy()
     self.is_active = False
@@ -79,8 +94,13 @@ class DriverStateRenderer(Widget):
     self.engaged_color = rl.Color(26, 242, 66, 255)
     self.disengaged_color = rl.Color(139, 139, 139, 255)
 
-    self.set_visible(lambda: (ui_state.sm["selfdriveState"].alertSize == AlertSize.none and
-                              ui_state.received_since_started("driverStateV2")))
+    # Driving screen: always show the icon, alerts included, so turning
+    # monitoring back ON is one tap even during an alert. It sits in
+    # the bottom corner, drawn after alerts, clear of alert text.
+    # Other views keep the old hide-under-alert behaviour.
+    self.set_visible(lambda: self._tap_to_toggle or
+                     (ui_state.sm["selfdriveState"].alertSize == AlertSize.none and
+                      ui_state.received_since_started("driverStateV2")))
 
   def _render(self, rect):
     # Set opacity based on active state
@@ -101,24 +121,101 @@ class DriverStateRenderer(Widget):
     self.arc_color = self.engaged_color if ui_state.engaged else self.disengaged_color
     self.arc_color.a = int(0.4 * 255 * (1.0 - self.dm_fade_state))  # Fade out when inactive
 
-    # Driver monitoring off for testing: plain persistent reminder.
+    # Driver monitoring off: red slash plus a "Monitor off" label pill
+    # ABOVE the icon. It used to be drawn below the icon and clipped
+    # off the bottom edge of the screen. Dark red plate + white bold
+    # text stays readable over road video in daylight.
     if not ui_state.driver_monitoring_enabled:
       r = BTN_SIZE // 2 - 18
       rl.draw_line_ex(rl.Vector2(self.position_x - r, self.position_y + r),
                       rl.Vector2(self.position_x + r, self.position_y - r),
                       14, rl.Color(255, 60, 60, 255))
       font = gui_app.font(FontWeight.BOLD)
-      label = "monitor off"
-      text_w = measure_text_cached(font, label, 44).x
+      label = "Monitor off"
+      pill_x = gui_app.width - LARGE_LABEL_WIDTH - 12 if self.is_rhd else 12
+      pill_y = self.position_y - BTN_SIZE // 2 - 16 - LARGE_LABEL_HEIGHT
+      pill = rl.Rectangle(pill_x, pill_y, LARGE_LABEL_WIDTH, LARGE_LABEL_HEIGHT)
+      rl.draw_rectangle_rounded(pill, 0.5, 10, rl.Color(120, 10, 10, 235))
+      rl.draw_rectangle_rounded_lines_ex(pill, 0.5, 10, 3, rl.Color(255, 90, 90, 255))
+      font_size = 48
+      text_size = measure_text_cached(font, label, font_size)
+      while text_size.x > LARGE_LABEL_WIDTH - 32 and font_size > 32:
+        font_size -= 2
+        text_size = measure_text_cached(font, label, font_size)
       rl.draw_text_ex(font, label,
-                      rl.Vector2(self.position_x - text_w / 2, self.position_y + BTN_SIZE // 2 + 8),
-                      44, 0, rl.Color(255, 60, 60, 255))
+                      rl.Vector2(pill_x + (LARGE_LABEL_WIDTH - text_size.x) / 2,
+                                  pill_y + (LARGE_LABEL_HEIGHT - text_size.y) / 2),
+                      font_size, 0, rl.Color(255, 255, 255, 255))
+
+    self._draw_toast()
 
     # Draw arcs
     if self.h_arc_data:
       rl.draw_spline_linear(self.h_arc_lines, len(self.h_arc_lines), self.h_arc_data.thickness, self.arc_color)
     if self.v_arc_data:
       rl.draw_spline_linear(self.v_arc_lines, len(self.v_arc_lines), self.v_arc_data.thickness, self.arc_color)
+
+  @property
+  def _hit_rect(self) -> rl.Rectangle:
+    # Icon + label pill above it (when off) form the tap target.
+    # Content rect is inset by UI_BORDER_SIZE from the screen edge.
+    off = not ui_state.driver_monitoring_enabled
+    width = LARGE_LABEL_WIDTH + 12 if off else BTN_SIZE + 2 * UI_BORDER_SIZE
+    height = BTN_SIZE + 2 * UI_BORDER_SIZE + (16 + LARGE_LABEL_HEIGHT + 16 if off else 0)
+    x = gui_app.width - width if self.is_rhd else 0
+    return rl.Rectangle(x, gui_app.height - height, width, height)
+
+  def owns_touch(self, mouse_pos: MousePos) -> bool:
+    return (self._tap_to_toggle and self.is_visible and
+            rl.check_collision_point_rec(rl.Vector2(mouse_pos.x, mouse_pos.y), self._hit_rect))
+
+  def consumed_touch(self) -> bool:
+    consumed, self._consumed_touch = self._consumed_touch, False
+    return consumed
+
+  def _handle_mouse_release(self, mouse_pos: MousePos):
+    if not self.owns_touch(mouse_pos):
+      return
+    self._consumed_touch = True
+    ss = ui_state.sm["selfdriveState"]
+    critical = ss.alertStatus == AlertStatus.critical or ss.alertSize == AlertSize.full
+    outcome = toggle_from_icon(ui_state.params, critical_alert=critical)
+    if outcome == ICON_TURNED_ON:
+      ui_state.driver_monitoring_enabled = True
+      self._show_toast((TOAST_ON,))
+    elif outcome == ICON_TURNED_OFF:
+      ui_state.driver_monitoring_enabled = False
+      self._show_toast(("Driver monitoring OFF", "Tap the face icon to turn it on"))
+    elif outcome == ICON_BLOCKED_CRITICAL_ALERT:
+      self._show_toast(("Alert first", "Driver monitoring stays on"))
+    elif outcome == ICON_NEEDS_ACKNOWLEDGEMENT:
+      # Never turn off silently before the safety warning is accepted
+      # in Settings while parked. Short notice, stays on, no menu to
+      # read through while driving beyond this one card.
+      content = f"<h1>{FIRST_TIME_TITLE}</h1><br>" + "".join(
+        f"<p>{paragraph}</p><br>" for paragraph in FIRST_TIME_TEXT.split("\n\n"))
+      gui_app.push_widget(ConfirmDialog(content, "Keep it on", cancel_text="", rich=True))
+
+  def _show_toast(self, lines: tuple[str, ...]):
+    self._toast_lines = lines
+    self._toast_until = time.monotonic() + 2.5
+
+  def _draw_toast(self):
+    if not self._toast_lines or time.monotonic() > self._toast_until:
+      return
+    if ui_state.sm["selfdriveState"].alertSize != AlertSize.none:
+      return  # alerts win; icon + label already show the new state
+    font = gui_app.font(FontWeight.BOLD)
+    width = max(measure_text_cached(font, line, 40).x for line in self._toast_lines) + 56
+    height = 52 * len(self._toast_lines) + 24
+    # Above the label pill / icon, same corner, inside the screen.
+    x = gui_app.width - width - 12 if self.is_rhd else 12
+    y = self.position_y - BTN_SIZE // 2 - 16 - LARGE_LABEL_HEIGHT - 16 - height
+    pill = rl.Rectangle(x, max(12, y), width, height)
+    rl.draw_rectangle_rounded(pill, 0.35, 10, rl.Color(0, 0, 0, 225))
+    for i, line in enumerate(self._toast_lines):
+      rl.draw_text_ex(font, line, rl.Vector2(x + 28, pill.y + 14 + i * 52),
+                      40, 0, rl.Color(255, 255, 255, 255))
 
   def _update_state(self):
     """Update the driver monitoring state based on model data"""

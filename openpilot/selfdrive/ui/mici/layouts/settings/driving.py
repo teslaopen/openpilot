@@ -1,11 +1,13 @@
 from openpilot.cereal import log
 
 from openpilot.system.ui.widgets.scroller import NavScroller
-from openpilot.selfdrive.ui.mici.widgets.button import BigParamControl, BigMultiParamToggle
+from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigParamControl, BigMultiParamToggle
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, SettingDescriptionDialog
 from openpilot.selfdrive.monitoring.toggle import (
   PARAM_DRIVER_MONITORING_ENABLED, WARNING_LINES, WARNING_TITLE,
-  driver_monitoring_enabled,
+  acknowledge_and_turn_off, driver_monitoring_enabled,
+  driver_monitoring_off_acknowledged, reset_acknowledgement,
+  set_driver_monitoring,
 )
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.ui.layouts.settings.common import restart_needed_callback
@@ -16,23 +18,35 @@ PERSONALITY_TO_INT = log.LongitudinalPersonality.schema.enumerants
 
 
 class DriverMonitoringControl(BigParamControl):
-  """Driver monitoring switch. On is normal. Turning it off takes two
-  deliberate steps: read the warning cards, then slide to confirm.
-  Turning it back on is one tap, no warning."""
+  """Driver monitoring switch. On is normal. First time off takes two
+  deliberate steps: read the warning cards, then slide to confirm;
+  that acknowledgement is stored. After that, one tap here or on the
+  face icon on the driving screen toggles it. Turning it back on is
+  always one tap, no warning."""
 
   def __init__(self):
     super().__init__("driver monitoring\n(testing off switch)", PARAM_DRIVER_MONITORING_ENABLED,
-                     description="On is normal. Off is testing only\nand asks for confirmation first.")
+                     description="On is normal. Off is testing only.\n" +
+                                 "First time off asks for the safety\nwarning here, while parked.\n" +
+                                 "After that, tap the face icon on the\ndriving screen to toggle in one tap.\n" +
+                                 "Turning on is always one tap.")
     self._warning_seen = False
     self.set_checked(driver_monitoring_enabled(self.params))
 
   def _handle_mouse_release(self, mouse_pos):
     if not self._checked:
-      # Turning back on: easy, no warning.
+      # Turning back on: easy, no warning ever.
       self._warning_seen = False
-      super()._handle_mouse_release(mouse_pos)
+      self.set_checked(True)
+      set_driver_monitoring(self.params, True, source="settings")
       return
-    # Turning off: do not flip the switch or write the setting yet.
+    if driver_monitoring_off_acknowledged(self.params):
+      # Warning already accepted once: one tap, same as the icon.
+      self._warning_seen = False
+      self.set_checked(False)
+      set_driver_monitoring(self.params, False, source="settings")
+      return
+    # First time off: do not flip the switch or write the setting yet.
     if not self._warning_seen:
       self._warning_seen = True
       gui_app.push_widget(SettingDescriptionDialog(WARNING_TITLE, "\n".join(WARNING_LINES)))
@@ -41,7 +55,7 @@ class DriverMonitoringControl(BigParamControl):
     def confirm():
       self._warning_seen = False
       self.set_checked(False)
-      self.params.put_bool(PARAM_DRIVER_MONITORING_ENABLED, False, block=True)
+      acknowledge_and_turn_off(self.params, source="settings")
 
     icon = gui_app.texture("icons_mici/buttons/button_circle_red.png", 180, 180)
     gui_app.push_widget(BigConfirmationDialog("slide to turn\ndriver monitor off", icon, confirm, red=True))
@@ -67,6 +81,13 @@ class DrivingLayoutMici(NavScroller):
                                  description="Warn when you drift across a detected lane line.\n" +
                                              "Only above 31 mph (50 km/h), with no turn signal.")
     dm_toggle = DriverMonitoringControl()
+    self._dm_reset_btn = BigButton("ask again before\nturning monitor off", "",
+                                   description="Forget the safety-warning acknowledgement.\n" +
+                                               "Next time off, here or by tapping the\nface icon, the warning must be\n" +
+                                               "accepted here first, while parked.\nTurning on stays one tap.")
+    self._dm_reset_btn.set_click_callback(self._on_reset_dm_acknowledgement)
+    self._dm_reset_btn.set_value(
+      "tap to ask again" if driver_monitoring_off_acknowledged(ui_state.params) else "will ask next time")
     always_on_dm_toggle = BigParamControl("always-on driver monitor", "AlwaysOnDM", description="Monitor the driver even when openpilot is not engaged.")
     enable_openpilot = BigParamControl("enable openpilot", "OpenpilotEnabledToggle", toggle_callback=restart_needed_callback,
                                        description="Enable to use openpilot driver assistance.\n" +
@@ -76,6 +97,7 @@ class DrivingLayoutMici(NavScroller):
       self._personality_toggle,
       self._initial_cruise_speed,
       dm_toggle,
+      self._dm_reset_btn,
       always_on_dm_toggle,
       ldw_toggle,
       enable_openpilot,
@@ -123,3 +145,9 @@ class DrivingLayoutMici(NavScroller):
       item.set_checked(ui_state.params.get_bool(key))
       if isinstance(item, DriverMonitoringControl):
         item.refresh()
+    self._dm_reset_btn.set_value(
+      "tap to ask again" if driver_monitoring_off_acknowledged(ui_state.params) else "will ask next time")
+
+  def _on_reset_dm_acknowledgement(self):
+    reset_acknowledgement(ui_state.params, source="settings")
+    self._update_toggles()

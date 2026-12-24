@@ -181,7 +181,7 @@ class AugmentedRoadView(CameraView):
     self._hud_renderer = HudRenderer()
     self._long_indicator = LongIndicator()
     self._alert_renderer = AlertRenderer()
-    self._driver_state_renderer = DriverStateRenderer(background=False)
+    self._driver_state_renderer = DriverStateRenderer(background=False, tap_to_toggle=True)
     self._dev_hud = DeveloperHud()
     self._status = StatusFade(0.1)
     self._confidence_ball = ConfidenceBall()
@@ -217,7 +217,10 @@ class AugmentedRoadView(CameraView):
       self._offroad_sublabel.set_text("to use openpilot")
 
   def _handle_mouse_release(self, mouse_pos: MousePos):
-    # Don't trigger click callback if bookmark was triggered
+    # Don't trigger click callback if bookmark was triggered, or if
+    # the tap toggled driver monitoring on the face icon / its label.
+    if self._driver_state_renderer.consumed_touch():
+      return
     if not self._bookmark_icon.interacting():
       super()._handle_mouse_release(mouse_pos)
 
@@ -317,16 +320,23 @@ class AugmentedRoadView(CameraView):
       left_rect = rl.Rectangle(self._content_rect.x, self._content_rect.y, LEFT_COLUMN_WIDTH, self._content_rect.height)
 
     # Grey out DMoji when disengaged unless AlwaysOnDM is enabled. In the side panel nothing overlaps it, otherwise it hides under the set speed
-    self._driver_state_renderer.set_should_draw(not show_navigation or not self._hud_renderer.drawing_top_icons())
+    # Face icon always present on the driving screen: it is the
+    # driver-monitoring tap target, label above it when off.
+    self._driver_state_renderer.set_should_draw(True)
     self._driver_state_renderer.set_dimmed(1.0 if not ui_state.started else 0.0 if ui_state.always_on_dm else self._status.weight(UIStatus.DISENGAGED))
-    self._driver_state_renderer.set_show_under_alerts(not show_navigation)
+    self._driver_state_renderer.set_show_under_alerts(True)
+    self._driver_state_renderer.set_navigation_mode(show_navigation)
     # the 52px cone is centered 36px from the top left
     dm_size = self._driver_state_renderer.rect.width
     self._driver_state_renderer.set_position(left_rect.x + (left_rect.width - dm_size) / 2, left_rect.y + 36 - dm_size / 2)
     self._driver_state_renderer.render()
     self._long_indicator.set_should_draw(not show_navigation or not self._hud_renderer.drawing_top_icons())
     self._long_indicator.set_has_lead(ui_state.started and self._model_renderer.has_lead)
-    self._long_indicator.render(left_rect)
+    # When monitoring is off the face icon shifts down for its label;
+    # nudge the distance icons down too so they do not overlap it.
+    long_rect = rl.Rectangle(left_rect.x, left_rect.y + (0 if ui_state.driver_monitoring_enabled else 14),
+                             left_rect.width, left_rect.height)
+    self._long_indicator.render(long_rect)
     self._hud_renderer.render_steering_wheel(left_rect)
 
   def close(self):

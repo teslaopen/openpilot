@@ -1,8 +1,16 @@
-import raylib_nb as rl
 import math
+import time
+
+import raylib_nb as rl
 from openpilot.cereal import log
 from openpilot.common.filter_simple import FirstOrderFilter
-from openpilot.system.ui.lib.application import gui_app
+from openpilot.selfdrive.monitoring.toggle import (
+  FIRST_TIME_LINES, FIRST_TIME_TITLE, ICON_BLOCKED_CRITICAL_ALERT, ICON_NEEDS_ACKNOWLEDGEMENT,
+  ICON_TURNED_OFF, ICON_TURNED_ON, SMALL_ICON_SHIFT_WHEN_OFF, SMALL_LABEL_HEIGHT,
+  SMALL_NAV_COLUMN_WIDTH, SMALL_PANEL_WIDTH, toggle_from_icon,
+)
+from openpilot.system.ui.lib.application import FontWeight, MousePos, gui_app
+from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 from openpilot.selfdrive.ui.mici.onroad import glow_highlight_texture
 from openpilot.selfdrive.ui.mici.onroad.status import lerp_color
@@ -10,6 +18,7 @@ from openpilot.selfdrive.ui.ui_state import ui_state
 
 
 AlertSize = log.SelfdriveState.AlertSize
+AlertStatus = log.SelfdriveState.AlertStatus
 
 DEBUG = False
 
@@ -23,9 +32,16 @@ class DriverStateRenderer(Widget):
   BASE_SIZE = 60
   AWARENESS_UNFULL_PERCENT = 95  # ~0.5s
 
-  def __init__(self, inset: bool = False, background: bool = True):
+  def __init__(self, inset: bool = False, background: bool = True, tap_to_toggle: bool = False):
     super().__init__()
     self._background = background
+    # Only the driving screen toggles; cabin/setup views show the icon
+    # but a tap there must not change driver monitoring.
+    self._tap_to_toggle = tap_to_toggle
+    self._navigation_mode = False
+    self._toast_lines: tuple[str, ...] = ()
+    self._toast_until = 0.0
+    self._consumed_touch = False
     self.set_rect(rl.Rectangle(0, 0, self.BASE_SIZE, self.BASE_SIZE))
     self._inset = inset
 
@@ -81,8 +97,18 @@ class DriverStateRenderer(Widget):
   def set_show_under_alerts(self, show_under_alerts: bool):
     self._show_under_alerts = show_under_alerts
 
+  def set_navigation_mode(self, show_navigation: bool):
+    self._navigation_mode = show_navigation
+
   @property
   def should_draw(self):
+    if self._tap_to_toggle:
+      # Driving screen: icon always present, alerts included, so
+      # turning monitoring back ON is one tap even during an alert.
+      # It lives in the left panel, clear of alert text in the
+      # camera area.
+      return self._should_draw and (not ui_state.driver_monitoring_enabled or self._dimmed > 0 or
+                                    ui_state.received_since_started("driverStateV2"))
     # dimmed doesn't need driver data, so it also shows offroad
     return (self._should_draw and (self._show_under_alerts or ui_state.sm["selfdriveState"].alertSize == AlertSize.none) and
             (self._dimmed > 0 or ui_state.received_since_started("driverStateV2")))
@@ -104,32 +130,44 @@ class DriverStateRenderer(Widget):
     if DEBUG:
       rl.draw_rectangle_lines_ex(self._rect, 1, rl.RED)
 
+    # When monitoring is off on the driving screen, the icon shifts
+    # down so the "monitor / off" label pill fits ABOVE it, fully
+    # inside the 536x240 screen. (On the large screen the label used
+    # to sit below the icon and clip off the bottom edge.)
+    monitor_off = not ui_state.driver_monitoring_enabled
+    dy = SMALL_ICON_SHIFT_WHEN_OFF if (monitor_off and self._tap_to_toggle) else 0
+    icon_rect = rl.Rectangle(self._rect.x, self._rect.y + dy, self._rect.width, self._rect.height)
+
     if self._background:
       rl.draw_texture_ex(self._dm_background,
-                         rl.Vector2(self._rect.x, self._rect.y), 0.0, 1.0,
+                         rl.Vector2(icon_rect.x, icon_rect.y), 0.0, 1.0,
                          rl.Color(255, 255, 255, int(255 * self._fade_filter.x)))
 
     warning = self._warning_filter.update(self._warning)
-    person_pos = rl.Vector2(self._rect.x + (self._rect.width - self._dm_person.width) / 2,
-                            self._rect.y + (self._rect.height - self._dm_person.height) / 2)
+    person_pos = rl.Vector2(icon_rect.x + (icon_rect.width - self._dm_person.width) / 2,
+                            icon_rect.y + (icon_rect.height - self._dm_person.height) / 2)
     person_color = lerp_color(PERSON_WHITE, PERSON_ORANGE, warning)
     person_alpha = 255 * 0.9 * self._fade_filter.x
     rl.draw_texture_ex(self._dm_person, person_pos, 0.0, 1.0, rl.Color(person_color.r, person_color.g, person_color.b, int(person_alpha)))
     rl.draw_texture_ex(self._dm_person_highlight, person_pos, 0.0, 1.0, rl.Color(255, 255, 255, int(person_alpha * warning)))
 
-    # Driver monitoring off for testing: red slash, no cone.
-    if not ui_state.driver_monitoring_enabled:
-      pad = self._rect.width * 0.18
-      rl.draw_line_ex(rl.Vector2(self._rect.x + pad, self._rect.y + self._rect.height - pad),
-                      rl.Vector2(self._rect.x + self._rect.width - pad, self._rect.y + pad),
-                      max(3.0, self._rect.width * 0.07), rl.Color(255, 60, 60, 255))
+    # Driver monitoring off: red slash, no cone, label above icon.
+    if monitor_off:
+      pad = icon_rect.width * 0.18
+      rl.draw_line_ex(rl.Vector2(icon_rect.x + pad, icon_rect.y + icon_rect.height - pad),
+                      rl.Vector2(icon_rect.x + icon_rect.width - pad, icon_rect.y + pad),
+                      max(3.0, icon_rect.width * 0.07), rl.Color(255, 60, 60, 255))
+      if self._tap_to_toggle:
+        self._draw_monitor_off_label(icon_rect)
+
+    self._draw_toast()
 
     green_amount = self._color_fade_filter.update(0.0 if self._awareness_unfull or self._warning else 1.0)
     if ui_state.driver_monitoring_enabled and self.effective_active and self._dimmed < 1:
       source_rect = rl.Rectangle(0, 0, self._dm_cone.width, self._dm_cone.height)
       dest_rect = rl.Rectangle(
-        self._rect.x + self._rect.width / 2,
-        self._rect.y + self._rect.height / 2,
+        icon_rect.x + icon_rect.width / 2,
+        icon_rect.y + icon_rect.height / 2,
         self._dm_cone.width,
         self._dm_cone.height,
       )
@@ -138,6 +176,83 @@ class DriverStateRenderer(Widget):
       cone_color.a = int(255 * self._fade_filter.x * (1 - self._dimmed))
       rl.draw_texture_pro(self._dm_cone, source_rect, dest_rect, rl.Vector2(dest_rect.width / 2, dest_rect.height / 2),
                           self._rotation_filter.x - 90, cone_color)
+
+  def _draw_monitor_off_label(self, icon_rect: rl.Rectangle):
+    # Dark red plate, white bold two-line text, above the icon and
+    # inside the left panel: readable at a glance over road video.
+    font = gui_app.font(FontWeight.BOLD)
+    pill_width = 70
+    pill_x = max(1, icon_rect.x + icon_rect.width / 2 - pill_width / 2)
+    pill = rl.Rectangle(pill_x, 2, pill_width, SMALL_LABEL_HEIGHT)
+    rl.draw_rectangle_rounded(pill, 0.45, 10, rl.Color(120, 10, 10, 240))
+    rl.draw_rectangle_rounded_lines_ex(pill, 0.45, 10, 2, rl.Color(255, 90, 90, 255))
+    font_size = 18
+    while measure_text_cached(font, "monitor", font_size).x > pill_width - 6 and font_size > 13:
+      font_size -= 1
+    for i, line in enumerate(("monitor", "off")):
+      text_size = measure_text_cached(font, line, font_size)
+      rl.draw_text_ex(font, line,
+                      rl.Vector2(pill_x + (pill_width - text_size.x) / 2, 3 + i * 20),
+                      font_size, 0, rl.Color(255, 255, 255, 255))
+
+  @property
+  def _hit_rect(self) -> rl.Rectangle:
+    # Label pill + icon form one target at the top of the left panel
+    # (or navigation left column), clear of MAX/lane controls in the
+    # camera area and of alert text.
+    width = SMALL_NAV_COLUMN_WIDTH if self._navigation_mode else SMALL_PANEL_WIDTH
+    height = self.BASE_SIZE + 12 + (SMALL_ICON_SHIFT_WHEN_OFF if not ui_state.driver_monitoring_enabled else 0)
+    return rl.Rectangle(0, 0, width, height)
+
+  def owns_touch(self, mouse_pos: MousePos) -> bool:
+    return (self._tap_to_toggle and
+            rl.check_collision_point_rec(rl.Vector2(mouse_pos.x, mouse_pos.y), self._hit_rect))
+
+  def consumed_touch(self) -> bool:
+    consumed, self._consumed_touch = self._consumed_touch, False
+    return consumed
+
+  def _handle_mouse_release(self, mouse_pos: MousePos):
+    if not self.owns_touch(mouse_pos):
+      return
+    self._consumed_touch = True
+    ss = ui_state.sm["selfdriveState"]
+    critical = ss.alertStatus == AlertStatus.critical or ss.alertSize == AlertSize.full
+    outcome = toggle_from_icon(ui_state.params, critical_alert=critical)
+    if outcome == ICON_TURNED_ON:
+      ui_state.driver_monitoring_enabled = True
+      self._show_toast(("Driver monitoring ON",))
+    elif outcome == ICON_TURNED_OFF:
+      ui_state.driver_monitoring_enabled = False
+      self._show_toast(("Driver monitoring OFF", "Tap face icon to turn on"))
+    elif outcome == ICON_BLOCKED_CRITICAL_ALERT:
+      self._show_toast(("Alert first", "Driver monitoring stays on"))
+    elif outcome == ICON_NEEDS_ACKNOWLEDGEMENT:
+      # Short first-time notice pointing at Settings while parked;
+      # monitoring stays on, never off silently.
+      from openpilot.selfdrive.ui.mici.widgets.dialog import SettingDescriptionDialog
+      gui_app.push_widget(SettingDescriptionDialog(FIRST_TIME_TITLE, "\n".join(FIRST_TIME_LINES)))
+
+  def _show_toast(self, lines: tuple[str, ...]):
+    self._toast_lines = lines
+    self._toast_until = time.monotonic() + 2.5
+
+  def _draw_toast(self):
+    if not self._toast_lines or time.monotonic() > self._toast_until:
+      return
+    if ui_state.sm["selfdriveState"].alertSize != AlertSize.none:
+      return  # alerts win; icon + label already show the new state
+    font = gui_app.font(FontWeight.BOLD)
+    x = (SMALL_NAV_COLUMN_WIDTH if self._navigation_mode else SMALL_PANEL_WIDTH) + 8
+    width = min(360, gui_app.width - x - 8)
+    height = 30 * len(self._toast_lines) + 12
+    # Bottom of the camera area, clear of the MAX box top-left.
+    y = gui_app.height - height - 8
+    pill = rl.Rectangle(x, y, width, height)
+    rl.draw_rectangle_rounded(pill, 0.35, 10, rl.Color(0, 0, 0, 230))
+    for i, line in enumerate(self._toast_lines):
+      rl.draw_text_ex(font, line, rl.Vector2(x + 16, y + 6 + i * 30), 22, 0,
+                      rl.Color(255, 255, 255, 255))
 
   def get_driver_data(self):
     sm = ui_state.sm

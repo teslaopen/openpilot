@@ -989,3 +989,56 @@ identification number and personal data excluded):
   cruise cancel path, not copied blindly. Lane-change timer logic
   is shared; blind-spot gating can become real on the Autopilot
   car where DAS_status sets it.
+
+### Batch 1 add-on: driver-monitoring face-icon tap-to-toggle + label fix
+
+Evan directed: after the initial safety acknowledgement, tapping the
+driver face icon on the driving screen toggles driver monitoring in
+one tap, so turning it back on when sleepy/distracted needs no menu
+reading. Also fix the "monitor off" label, which was drawn below
+the icon and clipped by the bottom edge (photo evidence).
+
+- Default remains ON. First time OFF still takes the safety warning
+  in Settings while parked (both screens); accepting stores
+  `DriverMonitoringOffAcknowledged` (persistent). After that, icon
+  tap toggles both ways instantly, single tap as directed (no
+  press-and-hold: it defeats "just click" and keeps eyes/hands on
+  screen longer; protection is corner placement, large target,
+  slash+label+toast feedback, instant one-tap undo on same icon).
+- Turning ON is always one tap, no dialog ever, including during
+  critical/full alerts and after acknowledgement reset. Turning OFF
+  by icon before acknowledgement never happens silently: short
+  first-time notice pointing at Settings while parked, stays on.
+  OFF tap during a critical/full alert is refused; icon target sits
+  in a corner clear of alert text, MAX box and lane-position
+  control, and the tap is consumed so it does not open the
+  sidebar/home. Toasts hide under alerts.
+- Feedback: red slash retained; "Monitor off" label pill ABOVE the
+  icon on both screens, dark red plate, white bold text, font
+  shrinks to fit the pill. Large 2160x1080: label x12 y748 w340
+  h64, icon centre (156,924) r96, touch target 352x348 bottom
+  corner (mirrored for right-hand drive). Small 536x240: label
+  pill x1 y2 w70 h42 ("monitor / off"), icon shifts down 38 px to
+  y44-104, touch target 72x110 top of left panel (92 wide in
+  navigation column). Nothing below the icon to clip; geometry
+  unit-tested at real dimensions, mocks rendered at both sizes.
+  Brief toast on toggle ("Driver monitoring OFF / Tap the face
+  icon to turn it on", 2.5 s, hides under alerts). No persistent
+  label while ON.
+- Settings both screens: "Ask again before turning driver
+  monitoring off" resets the acknowledgement (next OFF needs the
+  warning in Settings again; ON stays one tap). Settings and icon
+  write the same stored setting, refreshed live, no reboot; toggle
+  events logged with source icon vs settings. Cabin-camera/setup
+  views show icon/slash but do not toggle.
+- Tests: `openpilot/selfdrive/monitoring/test_toggle.py` 10 passed
+  (ack absent cannot off, ack toggles both ways, ON instant during
+  critical/no-ack, OFF refused critical, reset re-arms, persistence
+  across simulated restart, settings/icon sync, layout/clipping/
+  overlap at 2160x1080 and 536x240). Compile clean. NOT
+  device-tested.
+- AP port notes: state machine in
+  `openpilot/selfdrive/monitoring/toggle.py` is car-agnostic and
+  ports directly (driver monitoring exists on the Autopilot branch
+  with the same semantics); only the two icon renderers and
+  settings rows are screen-specific, no car-specific logic.

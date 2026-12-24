@@ -49,7 +49,7 @@ class AugmentedRoadView(CameraView):
     self.model_renderer = ModelRenderer()
     self._hud_renderer = HudRenderer()
     self.alert_renderer = AlertRenderer()
-    self.driver_state_renderer = DriverStateRenderer()
+    self.driver_state_renderer = DriverStateRenderer(tap_to_toggle=True)
     self._lane_position = self._child(LanePositionControl())
     self._dev_hud = self._child(DeveloperHud())
     self._navigation = NavigationPanel()
@@ -103,8 +103,8 @@ class AugmentedRoadView(CameraView):
     self._draw_border(rect)
 
   def _handle_mouse_press(self, mouse_pos):
-    if self._lane_position.owns_touch(mouse_pos):
-      return
+    if self._lane_position.owns_touch(mouse_pos) or self.driver_state_renderer.owns_touch(mouse_pos):
+      return  # lane control / driver face icon own this tap; do not open the sidebar
     if self._click_callback is not None:
       self._click_callback()
 

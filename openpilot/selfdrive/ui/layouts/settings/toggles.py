@@ -1,7 +1,7 @@
 from openpilot.cereal import log
 from openpilot.common.params import Params, UnknownKeyName
 from openpilot.system.ui.widgets import Widget
-from openpilot.system.ui.widgets.list_view import ListItem, multiple_button_item, toggle_item
+from openpilot.system.ui.widgets.list_view import ListItem, button_item, multiple_button_item, toggle_item
 from openpilot.system.ui.widgets.scroller_tici import Scroller
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -10,8 +10,10 @@ from openpilot.system.ui.widgets import DialogResult
 from openpilot.system.ui.widgets.confirm_dialog import ConfirmDialog
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.monitoring.toggle import (
-  PARAM_DRIVER_MONITORING_ENABLED, SETTING_DESCRIPTION, SETTING_DESCRIPTION_OFF,
-  driver_monitoring_enabled,
+  PARAM_DRIVER_MONITORING_ENABLED, RESET_ACK_DESCRIPTION, RESET_ACK_TITLE,
+  SETTING_DESCRIPTION, SETTING_DESCRIPTION_OFF, acknowledge_and_turn_off,
+  driver_monitoring_enabled, driver_monitoring_off_acknowledged,
+  reset_acknowledgement, set_driver_monitoring,
   WARNING_TEXT, WARNING_TITLE,
 )
 
@@ -150,7 +152,18 @@ class TogglesLayout(Widget):
         self._toggles["LongitudinalPersonality"] = self._long_personality_setting
         self._toggles["InitialCruiseSpeedKph"] = self._initial_cruise_speed
 
-    self._scroller = Scroller(list(self._toggles.values()), line_separator=True, spacing=0)
+    # Re-arm the safety warning: after this, turning monitoring off
+    # (here or by tapping the face icon) needs the warning accepted
+    # here again first. Turning it on stays one tap either way.
+    self._dm_reset_item = button_item(
+      lambda: tr(RESET_ACK_TITLE),
+      lambda: tr("RESET") if driver_monitoring_off_acknowledged(self._params) else tr("WILL ASK"),
+      description=lambda: tr(RESET_ACK_DESCRIPTION),
+      callback=self._on_reset_dm_acknowledgement,
+    )
+    items = list(self._toggles.values())
+    items.insert(items.index(self._toggles[PARAM_DRIVER_MONITORING_ENABLED]) + 1, self._dm_reset_item)
+    self._scroller = Scroller(items, line_separator=True, spacing=0)
 
     ui_state.add_engaged_transition_callback(self._update_toggles)
 
@@ -191,15 +204,30 @@ class TogglesLayout(Widget):
   def _render(self, rect):
     self._scroller.render(rect)
 
+  def _on_reset_dm_acknowledgement(self):
+    reset_acknowledgement(self._params, source="settings")
+    self._update_toggles()
+
   def _toggle_callback(self, state: bool, param: str):
-    if param == PARAM_DRIVER_MONITORING_ENABLED and not state:
-      # Turning monitoring off needs the warning acknowledged first.
+    if param == PARAM_DRIVER_MONITORING_ENABLED:
+      if state:
+        # Turning back on: always one tap, no warning ever.
+        set_driver_monitoring(self._params, True, source="settings")
+        self._update_toggles()
+        return
+      if driver_monitoring_off_acknowledged(self._params):
+        # Warning already accepted once: one tap here too, same as
+        # tapping the face icon on the driving screen.
+        set_driver_monitoring(self._params, False, source="settings")
+        self._update_toggles()
+        return
+      # First time off needs the warning acknowledged first.
       # Put the switch back to on until the driver confirms.
       self._toggles[param].action_item.set_state(True)
 
       def confirm_callback(result: int):
         if result == DialogResult.CONFIRM:
-          self._params.put_bool(PARAM_DRIVER_MONITORING_ENABLED, False, block=True)
+          acknowledge_and_turn_off(self._params, source="settings")
         self._update_toggles()
 
       content = f"<h1>{WARNING_TITLE}</h1><br>" + "".join(
