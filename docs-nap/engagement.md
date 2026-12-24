@@ -121,6 +121,18 @@ Single stalk pull only engages lateral if `enableDoublePull` is off. In the defa
 
 This is a driver-training feature: prevents accidental full engage from a bump of the stalk.
 
+## Automatic wipers and dipped beams
+
+Two settings under "Wipers and lights", both off by default. The panda learns about them when the car is turned on. Neither needs openpilot engaged, only Drive. Nobody has confirmed on a car yet that it acts on either message.
+
+- `selfdrive/glass/glassd.py` watches the road camera and publishes `glassState`. It runs only while a setting is on, and its failure can't end steering
+- `rain.py` counts drops as they land on the glass. Four start wiping, two are enough while it rains. A wipe by the driver counts as rain for two minutes
+- `lights.py` finds white and red lamps near the horizon. `beams.py` asks for low beams for those, for a car the driving model sees, below 20 mph, in rain, in a lit place, and whenever it is not sure. High beams come back after 3 s without a reason, later when that keeps failing
+- `controlsd` passes both on in `CarControl`, and `opendbc/car/tesla/preap/body.py` sends them:
+  - A wipe is the driver's own stalk frame with the button on the end of the lever pressed (`WprWashSw_Psd` = 1). It waits for cruise frames, for a second after the driver used the cruise lever, and is dropped if it can't go out within a second. A cruise frame right after one uses the counter after it
+  - Low beams are asked for in `DAS_bodyControls`, twice a second, as Autopilot cars do. The beam lever latches, so it is not spoofed: the lamps would flicker. High beams can only be on because the driver's lever is at high
+- If `BODY_R1` still reports high beams 2 s after low ones were asked for, the driver gets "High Beams Still On"
+
 ## Steering disengage
 
 `handle_steering_disengage()` runs on every frame. Rising edge of `steeringDisengage` (hands-on level ≥ 3 or EPAS rejecting) fully tears down FSM state: `cruiseEnabled=False`, `enableLongControl=False`, `pedal_speed_kph=0`, pull timers cleared.

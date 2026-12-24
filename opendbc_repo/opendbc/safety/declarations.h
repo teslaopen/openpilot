@@ -373,6 +373,13 @@ typedef struct {
   int tesla_preap_move_count;               // units pressed since, up positive
   bool tesla_preap_keep_max;                // the next pull keeps the latched maximum
   uint32_t tesla_preap_keep_max_us;
+  uint8_t tesla_preap_stalk_frame[8];       // newest real 0x45 frame
+  uint32_t tesla_preap_stalk_frame_us;
+  bool tesla_preap_stalk_frame_seen;
+  uint32_t tesla_preap_last_wipe_us;        // last allowed single wipe request
+  bool tesla_preap_wiped;
+  uint32_t tesla_preap_last_beam_us;        // last allowed 0x3E9 frame
+  bool tesla_preap_beam_sent;
   uint32_t tesla_preap_gtw_tx_count;
   uint32_t tesla_preap_gtw_last_addr;
 
@@ -425,6 +432,8 @@ typedef struct {
   bool tesla_preap_radar_emulation;
   bool tesla_preap_radar_behind_nosecone;
   bool tesla_preap_stalk_acc;
+  bool tesla_preap_auto_wipe;
+  bool tesla_preap_auto_beam;
   int tesla_preap_radar_position;
   int tesla_preap_radar_epas_type;
 

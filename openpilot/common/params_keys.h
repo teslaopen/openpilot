@@ -159,6 +159,8 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPFollowMaxSpeed", {PERSISTENT, INT, "75"}},  // mph, 25-75: following never sets cruise above this
     {"NAPSignalLaneChange", {PERSISTENT, BOOL}},  // pre-AP lane changes without a push on the wheel: off until the crash warning is accepted
     {"NAPSignalLaneChangeDelay", {PERSISTENT, INT, "15"}},  // tenths of a second after the turn signal, 0-50
+    {"NAPAutoWipers", {PERSISTENT, BOOL}},  // pre-AP: single wipes when the camera sees rain
+    {"NAPAutoBeams", {PERSISTENT, BOOL}},  // pre-AP: low beams while other cars' lamps are in view
     {"NAPForcePreAP", {PERSISTENT, BOOL}},  // explicit opt-in only (audit S1-1): never default-on
     {"NAPiBoosterEnabled", {CLEAR_ON_MANAGER_START, BOOL}},
     {"NAPPedalCalibDone", {PERSISTENT, BOOL}},

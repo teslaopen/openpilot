@@ -35,6 +35,8 @@ DEFAULT_CONFIG = {
   'pedal_calib_factor': 1.0,
   'follow_lead_enabled': True,
   'follow_max_speed': FOLLOW_MAX_SPEED_DEFAULT,
+  'auto_wipers': False,
+  'auto_beams': False,
   'radar_enabled': False,
   'radar_behind_nosecone': False,
   'radar_offset': 0.0,
@@ -191,6 +193,14 @@ class NAPConf:
   @follow_lead_enabled.setter
   def follow_lead_enabled(self, value):
     self._put_param_bool(NAPParamKeys.FOLLOW_LEAD_ENABLED, 'follow_lead_enabled', value)
+
+  @property
+  def auto_wipers(self):
+    return self._get_param_bool(NAPParamKeys.AUTO_WIPERS, 'auto_wipers')
+
+  @property
+  def auto_beams(self):
+    return self._get_param_bool(NAPParamKeys.AUTO_BEAMS, 'auto_beams')
 
   @property
   def follow_max_speed(self):

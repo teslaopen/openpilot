@@ -194,3 +194,16 @@ LANE_CHANGE_DELAY_DESCRIPTION = " ".join((
 
 def lane_change_delay_label(tenths: int) -> str:
   return f"{tenths / 10:.1f} s"
+
+
+# Wipers and high beams from the road camera (pre-AP). Off until switched on.
+AUTO_WIPERS_DESCRIPTION = " ".join((
+  "In Drive, the comma wipes once when it sees enough water on the glass, the same as a tap on the wiper button.",
+  "It can be late in drizzle, in very heavy rain and at night: wipe once yourself and it keeps going.",
+  "The wiper switch always works. New: not yet proven on a car. Starts the next time you turn the car on.",
+))
+AUTO_BEAMS_DESCRIPTION = " ".join((
+  "At night, push the lever away for high beams as usual. The comma then asks the car for low beams while it sees headlights,",
+  "tail lights or a car in front, and below 20 mph. It never turns high beams on with the lever at low.",
+  "It can miss a car: stay ready to pull the lever. If the high beams stay on, a message says so. New: not yet proven on a car. Starts the next time you turn the car on.",
+))

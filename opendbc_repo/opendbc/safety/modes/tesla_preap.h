@@ -54,6 +54,13 @@ void can_set_checksum(CANPacket_t *packet);
 #define PREAP_FLAG_RADAR_BEHIND_NOSECONE  4U
 #define PREAP_FLAG_STALK_ACC              8U
 // 16U was the "ignore door sensors" opt-in; doors no longer matter here. Do not reuse.
+// 32U is TESLA_FLAG_PREAP
+#define PREAP_FLAG_AUTO_WIPE              64U
+#define PREAP_FLAG_AUTO_BEAM              128U
+
+#define PREAP_STALK_FRESH_US 300000U   // wiper and beam frames need a real stalk frame this recent
+#define PREAP_WIPE_GAP_US    1000000U  // between two single wipes
+#define PREAP_BEAM_GAP_US    80000U    // between two beam frames
 
 #define PREAP_SPOOF_ECHO_WINDOW_US 300000U  // echo of our own 0x45 spoof TX only
 #define PREAP_SPOOF_ECHO_REARM_US  1000000U // a host spoof may open the echo window at most once per second
@@ -547,6 +554,11 @@ static void tesla_preap_rx_hook(const CANPacket_t *msg) {
       // held after the echo window, it counts as the driver's.
       safety.tesla_preap_stalk_lever_prev = same_as_spoof ? 0 : lever;
     }
+    for (int i = 0; i < 8; i++) {
+      safety.tesla_preap_stalk_frame[i] = msg->data[i];
+    }
+    safety.tesla_preap_stalk_frame_us = microsecond_timer_get();
+    safety.tesla_preap_stalk_frame_seen = true;
     safety.tesla_preap_stalk_counter_prev = counter;
     safety.tesla_preap_stalk_counter_seen = true;
   }
@@ -555,6 +567,44 @@ static void tesla_preap_rx_hook(const CANPacket_t *msg) {
 // ============================================
 // TX hook
 // ============================================
+
+// One press of the wiper button: the newest real stalk frame again, with only
+// that button, the counter and the checksum changed. The cruise lever must be
+// idle in both, so this can't be a cruise, turn signal or horn request.
+static bool preap_wipe_frame_ok(const CANPacket_t *msg, uint32_t now_us) {
+  bool ok = safety_setup.tesla_preap_auto_wipe && (safety.tesla_preap_gear == PREAP_GEAR_DRIVE) &&
+            safety.tesla_preap_stalk_frame_seen &&
+            (safety_get_ts_elapsed(now_us, safety.tesla_preap_stalk_frame_us) < PREAP_STALK_FRESH_US) &&
+            (!safety.tesla_preap_wiped || (safety_get_ts_elapsed(now_us, safety.tesla_preap_last_wipe_us) >= PREAP_WIPE_GAP_US));
+  const uint8_t *real = safety.tesla_preap_stalk_frame;
+  ok = ok && ((real[0] & 0x3FU) == 0U) && ((real[2] & 0x30U) == 0U) && (msg->data[2] == (real[2] | 0x10U));  // WprWashSw_Psd = TIPWIPE
+  for (int i = 0; i < 6; i++) {
+    if ((i != 2) && (msg->data[i] != real[i])) {
+      ok = false;
+    }
+  }
+  const uint8_t next_counter = ((real[6] >> 4) + 1U) & 0x0FU;
+  return ok && ((msg->data[6] & 0x0FU) == (real[6] & 0x0FU)) && ((msg->data[6] >> 4) == next_counter);
+}
+
+// DAS_bodyControls: may only ask for low beams (1) or have no opinion (0), and
+// only while the driver holds the beam lever at high. Everything else in it is
+// fixed: headlights on, wipers "invalid", no turn signals, no hazards.
+static bool preap_beam_frame_ok(const CANPacket_t *msg, uint32_t now_us) {
+  bool ok = safety_setup.tesla_preap_auto_beam && (safety.tesla_preap_gear == PREAP_GEAR_DRIVE) &&
+            safety.tesla_preap_stalk_frame_seen &&
+            (safety_get_ts_elapsed(now_us, safety.tesla_preap_stalk_frame_us) < PREAP_STALK_FRESH_US) &&
+            (((safety.tesla_preap_stalk_frame[2] >> 2) & 0x03U) == 1U) &&  // HiBmLvr_Stat
+            (!safety.tesla_preap_beam_sent || (safety_get_ts_elapsed(now_us, safety.tesla_preap_last_beam_us) >= PREAP_BEAM_GAP_US));
+  const uint8_t decision = (msg->data[1] >> 2) & 0x03U;
+  ok = ok && (msg->data[0] == 0xF1U) && ((msg->data[1] & 0x83U) == 0U) && (decision <= 1U);
+  for (int i = 2; i < 6; i++) {
+    if (msg->data[i] != 0U) {
+      ok = false;
+    }
+  }
+  return ok && ((msg->data[6] & 0x0FU) == 0U) && (msg->data[7] == preap_byte_sum_checksum(msg));
+}
 
 static bool tesla_preap_tx_hook(const CANPacket_t *msg) {
   const AngleSteeringLimits PREAP_STEERING_LIMITS = {
@@ -616,6 +666,14 @@ static bool tesla_preap_tx_hook(const CANPacket_t *msg) {
                                ((lever == 16) && (safety.tesla_preap_di_cruise_state == 2));
     if (msg->bus != 0U) {
       violation = true;
+    } else if (lever == 0) {
+      const uint32_t now_us = microsecond_timer_get();
+      if (preap_wipe_frame_ok(msg, now_us)) {
+        safety.tesla_preap_last_wipe_us = now_us;
+        safety.tesla_preap_wiped = true;
+      } else {
+        violation = true;
+      }
     } else if (lever == 1) {
       // cancel: always allowed
     } else if ((lever == 16) && !is_speed_step) {
@@ -654,7 +712,7 @@ static bool tesla_preap_tx_hook(const CANPacket_t *msg) {
     } else {
       violation = true;
     }
-    if (!violation) {
+    if (!violation && (lever != 0)) {  // a wipe must not touch the cruise echo window
       // A host CANCEL is always allowed, but it may open the driver-cancel
       // echo window at most once per second: a host that repeats CANCEL
       // must not be able to mask a driver's held cancel indefinitely.
@@ -673,6 +731,14 @@ static bool tesla_preap_tx_hook(const CANPacket_t *msg) {
           }
         }
       }
+    }
+  } else if (msg->addr == 0x3E9U) {  // DAS_bodyControls, dipped beams
+    const uint32_t now_us = microsecond_timer_get();
+    if ((msg->bus == 0U) && preap_beam_frame_ok(msg, now_us)) {
+      safety.tesla_preap_last_beam_us = now_us;
+      safety.tesla_preap_beam_sent = true;
+    } else {
+      violation = true;
     }
   } else if (msg->addr == 0x551U) {  // comma pedal GAS_COMMAND
     // ENABLE bit = data[4] bit7, GAS_COMMAND = bytes 0-1 big-endian
@@ -727,6 +793,8 @@ static safety_config tesla_preap_init(uint16_t param) {
   safety_setup.tesla_preap_radar_emulation = GET_FLAG(param, PREAP_FLAG_RADAR_EMULATION);
   safety_setup.tesla_preap_radar_behind_nosecone = GET_FLAG(param, PREAP_FLAG_RADAR_BEHIND_NOSECONE);
   safety_setup.tesla_preap_stalk_acc = GET_FLAG(param, PREAP_FLAG_STALK_ACC);
+  safety_setup.tesla_preap_auto_wipe = GET_FLAG(param, PREAP_FLAG_AUTO_WIPE);
+  safety_setup.tesla_preap_auto_beam = GET_FLAG(param, PREAP_FLAG_AUTO_BEAM);
   safety_setup.tesla_preap_radar_position = safety_setup.tesla_preap_radar_behind_nosecone ? 1 : 0;
   safety_setup.tesla_preap_radar_epas_type = 0;
 
@@ -762,6 +830,15 @@ static safety_config tesla_preap_init(uint16_t param) {
   safety.tesla_preap_move_count = 0;
   safety.tesla_preap_keep_max = false;
   safety.tesla_preap_keep_max_us = 0U;
+  for (int i = 0; i < 8; i++) {
+    safety.tesla_preap_stalk_frame[i] = 0U;
+  }
+  safety.tesla_preap_stalk_frame_us = 0U;
+  safety.tesla_preap_stalk_frame_seen = false;
+  safety.tesla_preap_last_wipe_us = 0U;
+  safety.tesla_preap_wiped = false;
+  safety.tesla_preap_last_beam_us = 0U;
+  safety.tesla_preap_beam_sent = false;
   safety.tesla_preap_gtw_tx_count = 0U;
   safety.tesla_preap_gtw_last_addr = 0U;
 
@@ -771,6 +848,7 @@ static safety_config tesla_preap_init(uint16_t param) {
     {0x551, 0, 6, .check_relay = false, .disable_static_blocking = true},  // pedal (bus restricted in tx hook)
     {0x551, 2, 6, .check_relay = false, .disable_static_blocking = true},  // pedal (bus restricted in tx hook)
     {0x45,  0, 8, .check_relay = false, .disable_static_blocking = true},  // STW_ACTN_RQ stalk spoof
+    {0x3E9, 0, 8, .check_relay = false, .disable_static_blocking = true},  // DAS_bodyControls, dipped beams only
   };
 
   // 0x370 checksum+counter enforced; other messages ignore checksum/counter

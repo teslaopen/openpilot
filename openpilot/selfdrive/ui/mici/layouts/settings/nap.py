@@ -250,6 +250,18 @@ class NAPLayoutMici(NavScroller):
     accel_btn = BigMultiParamToggle("acceleration", PARAM_ACCEL_PROFILE, list(ACCEL_PROFILE_LABELS))
     decel_btn = BigMultiParamToggle("braking feel", PARAM_DECEL_PROFILE, list(DECEL_PROFILE_LABELS))
 
+    # Off until switched on. The panda learns about them when the car is turned on.
+    wipers_btn = BigParamControl("automatic\nwipers", NAPParamKeys.AUTO_WIPERS,
+                                 description="Wipes once when the camera sees enough water on the glass.\n" +
+                                             "Can be late in drizzle, very heavy rain and at night.\n" +
+                                             "Wipe once yourself and it keeps going.\n" +
+                                             "New: not yet proven on a car. Starts the next time you turn the car on.")
+    beams_btn = BigParamControl("dip high beams\nfor other cars", NAPParamKeys.AUTO_BEAMS,
+                                description="Push the lever away for high beams as usual.\n" +
+                                            "The comma asks for low ones while it sees another car.\n" +
+                                            "It can miss a car: stay ready to pull the lever.\n" +
+                                            "New: not yet proven on a car. Starts the next time you turn the car on.")
+
     self._scroller.add_widgets([
       guided_btn,
       follow_btn,
@@ -260,6 +272,8 @@ class NAPLayoutMici(NavScroller):
       gap_btn,
       accel_btn,
       decel_btn,
+      wipers_btn,
+      beams_btn,
       backup_epas_btn,
       flash_epas_btn,
       restore_epas_btn,

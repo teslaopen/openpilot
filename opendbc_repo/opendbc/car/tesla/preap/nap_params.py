@@ -65,6 +65,10 @@ class NAPParamKeys:
   SIGNAL_LANE_CHANGE = "NAPSignalLaneChange"  # lane changes on the turn signal alone, after a crash warning
   SIGNAL_LANE_CHANGE_DELAY = "NAPSignalLaneChangeDelay"  # tenths of a second, 0-50
 
+  # Wipers and high beams from the camera (body.py)
+  AUTO_WIPERS = "NAPAutoWipers"
+  AUTO_BEAMS = "NAPAutoBeams"
+
   # Pedal Hardware
   PEDAL_PROFILE = "NAPPedalProfile"
   PEDAL_CAN_BUS = "NAPPedalCanBus"
@@ -101,6 +105,8 @@ DEFAULTS = {
   NAPParamKeys.FOLLOW_MAX_SPEED: FOLLOW_MAX_SPEED_DEFAULT,
   NAPParamKeys.SIGNAL_LANE_CHANGE: False,
   NAPParamKeys.SIGNAL_LANE_CHANGE_DELAY: LANE_CHANGE_DELAY_DEFAULT,
+  NAPParamKeys.AUTO_WIPERS: False,
+  NAPParamKeys.AUTO_BEAMS: False,
   NAPParamKeys.PEDAL_PROFILE: 4,
   NAPParamKeys.PEDAL_CAN_BUS: 2,
   NAPParamKeys.PEDAL_CALIB_DONE: False,

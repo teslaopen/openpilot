@@ -53,11 +53,17 @@ static const CanMsg PREAP_TX_MSGS[] = {
   {0x214, 0, 3, ...},  // EPB_epasControl
   {0x551, 0, 6, ...},  // Pedal on bus 0
   {0x551, 2, 6, ...},  // Pedal on bus 2 (alternate wiring)
-  {0x45,  0, 8, ...},  // STW_ACTN_RQ (stalk spoof)
+  {0x45,  0, 8, ...},  // STW_ACTN_RQ (stalk spoof, single wipes)
+  {0x3E9, 0, 8, ...},  // DAS_bodyControls (dipped beams only)
 };
 ```
 
 `0x45` is the stalk-action request message. We spoof it to drive stock Tesla CC when no pedal is installed (see [engagement.md](engagement.md)). Panda bounds it independently: CANCEL always allowed; the SET_ACCEL engage spoof requires controls allowed; one-unit speed steps (stalk ACC) additionally require `PREAP_FLAG_STALK_ACC`, controls allowed, DI cruise ENABLED, and are rate-limited to one per 200 ms; 5-unit detents and MAIN spoofs are always blocked.
+
+Two opt-ins add frames that never touch cruise (see [engagement.md](engagement.md#automatic-wipers-and-dipped-beams)). Both need Drive and a real stalk frame less than 300 ms old:
+
+- `PREAP_FLAG_AUTO_WIPE` (64): `0x45` with the cruise lever idle, only as an exact copy of the newest real frame with the wiper button pressed and the next counter, at most once per second. It does not open the cruise echo window
+- `PREAP_FLAG_AUTO_BEAM` (128): `0x3E9` with `DAS_highLowBeamDecision` 0 (no opinion) or 1 (low), everything else fixed, only while the driver's beam lever is at high. A request for high beams, turn signals, hazards or wipers is blocked
 
 ## GTW radar emulation
 

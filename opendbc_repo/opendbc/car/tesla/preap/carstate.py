@@ -7,6 +7,7 @@ from opendbc.car import Bus, structs
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.tesla.values import DBC, CANBUS, GEAR_MAP, STEER_THRESHOLD
 from opendbc.car.tesla.preap.nap_params import NAPParamKeys, follow_max_speed_units
+from opendbc.car.tesla.preap.body import BodyState
 from opendbc.car.tesla.preap.gears import GearShifter
 from opendbc.car.tesla.preap.nap_conf import nap_conf, PEDAL_DI_PRESSED
 
@@ -268,6 +269,9 @@ def update_preap(cs, can_parsers):
   cs.enableLongControl = cs.engagement.enableLongControl
   cs.enableJustCC = cs.engagement.enableJustCC
   cs.preap_in_drive = ret.gearShifter == GearShifter.drive
+  if not hasattr(cs, "preap_body"):
+    cs.preap_body = BodyState()
+  cs.preap_body.update(cs, ret, cs.msg_stw_actn_req, cp_chassis.vl["BODY_R1"], cp_chassis.ts_nanos["BODY_R1"]["HiBm_On"], curr_time_ms)
   cs.pedal_speed_kph = cs.engagement.pedal_speed_kph
   cs.longCtrlEvent = cs.engagement.longCtrlEvent
   cs.preap_cc_cancel_needed = cs.engagement.preap_cc_cancel_needed
@@ -333,6 +337,7 @@ def get_preap_can_parsers(CP):
   chassis_messages = [
     ("ESP_B", 0), ("BrakeMessage", 0), ("DI_state", 0), ("DI_torque2", 0),
     ("GTW_carState", 0), ("STW_ANGLHP_STAT", 0), ("EPAS_sysStatus", 0), ("STW_ACTN_RQ", 0),
+    ("BODY_R1", math.nan),  # lamps, only for automatic beams: missing must not invalidate CAN
   ]
   pt_messages = [("DI_torque1", 0), ("ESP_B", 0)]
   party_messages = [("ESP_B", 0)]

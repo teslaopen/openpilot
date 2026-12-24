@@ -13,6 +13,8 @@ from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets.html_render import HtmlRenderer, ElementType
 from openpilot.selfdrive.ui.layouts.settings.nap_content import (
+  AUTO_BEAMS_DESCRIPTION,
+  AUTO_WIPERS_DESCRIPTION,
   BACKUP_EPAS_INSTRUCTIONS,
   CALIBRATE_PEDAL_INSTRUCTIONS,
   FLASH_EPAS_INSTRUCTIONS,
@@ -166,6 +168,10 @@ class NAPLayout(Widget):
     self._all_items.append(stepper_item("Wait after the signal", LANE_CHANGE_DELAY_DESCRIPTION, self._lane_change_delay_stepper))
 
     self._add_driving_feel_section()
+
+    self._all_items.append(section_header_item("Wipers and lights"))
+    self._add_toggle(NAPParamKeys.AUTO_WIPERS, "Automatic wipers", AUTO_WIPERS_DESCRIPTION)
+    self._add_toggle(NAPParamKeys.AUTO_BEAMS, "Dip high beams for other cars", AUTO_BEAMS_DESCRIPTION)
 
     # Manual tools remain available, with the same preliminary parked-car
     # gate as guided setup. flash_epas.py rechecks direct CAN before acting.

@@ -55,6 +55,13 @@ class StockCCSpoofer:
     self.prev_di_cc_engaged = False
     self.pending_step_button = None  # latched stalk-ACC step awaiting TX slot
     self.pcc_event = None
+    # How far ahead of the newest real stalk frame ours is counted (body.py)
+    self.counter_step = lambda counter: 1
+
+  @property
+  def busy(self):
+    """A cruise frame is about to go out."""
+    return self.engaging or self.cancel_pending or self.pending_step_button is not None
 
   @property
   def engaging(self):
@@ -176,5 +183,6 @@ class StockCCSpoofer:
     msg_stw = getattr(CS, "msg_stw_actn_req", None)
     if msg_stw is None:
       return None
-    counter = (int(msg_stw.get("MC_STW_ACTN_RQ", 0)) + 1) % 16
+    real = int(msg_stw.get("MC_STW_ACTN_RQ", 0))
+    counter = (real + self.counter_step(real)) % 16
     return tesla_can.create_action_request(button, can_bus_party, counter, msg_stw)

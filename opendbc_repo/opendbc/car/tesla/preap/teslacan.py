@@ -118,6 +118,25 @@ class TeslaCANPreAP:
     values["EPB_epasControlChecksum"] = self.checksum(0x214, data)
     return self.packers[CANBUS.party].make_can_msg("EPB_epasControl", CANBUS.party, values)
 
+  def create_wipe_request(self, bus, msg_stw):
+    """The driver's own stalk frame again, with the wiper button pressed for a single wipe."""
+    values = dict(msg_stw)
+    values.update({"WprWashSw_Psd": 1, "MC_STW_ACTN_RQ": (int(msg_stw["MC_STW_ACTN_RQ"]) + 1) % 16, "CRC_STW_ACTN_RQ": 0})
+    data = self.packers[CANBUS.party].make_can_msg("STW_ACTN_RQ", bus, values)[1]
+    values["CRC_STW_ACTN_RQ"] = _crc8_1d(data[:7])
+    return self.packers[CANBUS.party].make_can_msg("STW_ACTN_RQ", bus, values)
+
+  def create_beam_request(self, bus, counter, dip, reason):
+    """DAS_bodyControls with only a beam opinion: 1 low beams, 0 none. Never asks for high beams.
+
+    The rest is what the old pre-AP projects sent on these cars: headlights on, wipers invalid.
+    """
+    values = {"DAS_headlightRequest": 1, "DAS_wiperSpeed": 15, "DAS_highLowBeamDecision": int(dip),
+              "DAS_highLowBeamOffReason": reason, "DAS_bodyControlsCounter": counter}
+    data = self.packers[CANBUS.party].make_can_msg("DAS_bodyControls", bus, values)[1]
+    values["DAS_bodyControlsChecksum"] = self.checksum(0x3E9, data[:7])
+    return self.packers[CANBUS.party].make_can_msg("DAS_bodyControls", bus, values)
+
   def create_action_request(self, button_to_press, bus, counter, msg_stw=None):
     """Build STW_ACTN_RQ to simulate cruise stalk button press."""
     values = {"MC_STW_ACTN_RQ": counter, "CRC_STW_ACTN_RQ": 0, "SpdCtrlLvr_Stat": button_to_press}

@@ -12,6 +12,8 @@ from opendbc.car.tesla.preap.stock_cc_spoofer import StockCCSpoofer
 from opendbc.car.tesla.preap import stalk_acc as _stalk_acc
 from opendbc.car.tesla.preap.stalk_acc import StalkACC
 from opendbc.car.tesla.preap.speed_test import SpeedTest
+from opendbc.car.tesla.preap.body import BodyControls
+from opendbc.car.tesla.preap.interface import PREAP_FLAG_AUTO_BEAM, PREAP_FLAG_AUTO_WIPE
 from opendbc.car.tesla.preap.gears import steering_paused
 from opendbc.car.tesla.preap.nap_conf import nap_conf as _nap_conf
 from opendbc.car.common.conversions import Conversions as CV
@@ -46,6 +48,10 @@ class CarController(CarControllerBase):
                       CANBUS.autopilot_party: CANPacker(dbc_names[Bus.party])}
       self.preap_long = PreAPLongController()
       self.stock_cc = StockCCSpoofer()
+      self.body = BodyControls()
+      self.stock_cc.counter_step = self.body.cruise_counter_step
+      self._body_failed = False
+      self._auto_wipers = self._auto_beams = False
       self.stalk_acc = StalkACC(_nap_conf.cruise_tune)
       self.speed_test = SpeedTest(five_down=FIVE_DOWN_AVAILABLE)
       self._speed_test_request = None
@@ -98,6 +104,28 @@ class CarController(CarControllerBase):
 
     self.frame += 1
     return new_actuators, can_sends
+
+  def _update_body(self, CC, CS, cruise_sent):
+    """Automatic wipes and dipped beams (preap/body.py)."""
+    if self._body_failed:
+      return []
+    try:
+      if self.frame % 20 == 0:
+        param = self.CP.safetyConfigs[0].safetyParam  # what the panda allows since the car was turned on
+        self._auto_wipers = bool(param & PREAP_FLAG_AUTO_WIPE) and _nap_conf.auto_wipers
+        self._auto_beams = bool(param & PREAP_FLAG_AUTO_BEAM) and _nap_conf.auto_beams
+      busy = self.stock_cc.busy or CS.preap_cc_cancel_needed or CS.preap_cc_engage_needed
+      sends = self.body.update(CS, self.frame, self.tesla_can, CANBUS.party, self._auto_wipers, self._auto_beams,
+                               int(CC.preapWipeCount), str(CC.preapBeams), busy, cruise_sent)
+      CS.preap_our_wipes = self.body.our_wipes
+      CS.preap_beams_not_dipping = self.body.not_dipping
+      return sends
+    except Exception:
+      # Never let wipers or lamps take steering down with them
+      carlog.exception("automatic wipers and beams failed, off until the next start")
+      self._body_failed = True
+      CS.preap_beams_not_dipping = False
+      return []
 
   def _update_speed_test(self, CC, CS, units, to_units):
     """Open road speed test, armed from the settings page. Uses following's state of the last frame."""
@@ -206,8 +234,10 @@ class CarController(CarControllerBase):
     CS.preap_stop_ready = self.stalk_acc.stop_ready
     CS.preap_cruise_resumed = self.stalk_acc.resumed
 
-    # Stock-CC stalk spoofs (CANCEL / SET_ACCEL), the only 0x45 TX path
-    can_sends.extend(self.stock_cc.update(CS, self.frame, self.tesla_can, CANBUS.party))
+    # Stock-CC stalk spoofs (CANCEL / SET_ACCEL), the only cruise 0x45 TX path
+    cruise_sends = self.stock_cc.update(CS, self.frame, self.tesla_can, CANBUS.party)
+    can_sends.extend(cruise_sends)
+    can_sends.extend(self._update_body(CC, CS, len(cruise_sends) > 0))
     if self.stock_cc.pcc_event:
       CS.pccEvent = self.stock_cc.pcc_event
 

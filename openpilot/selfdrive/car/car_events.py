@@ -114,6 +114,8 @@ class CarEvents:
         for field in ('preapHoodOpen', 'preapDoorOpen', 'preapHoodOpened', 'preapDoorOpened'):
           if getattr(CS, field, False):
             events.add(getattr(EventName, field))
+        if CS.preapBody.beamsNotDipping:
+          events.add(EventName.preapBeamsNotDipping)
         # Steering stays engaged in every gear, but is paused in these two
         if CS.gearShifter == GearShifter.reverse:
           events.add(EventName.preapReverse)

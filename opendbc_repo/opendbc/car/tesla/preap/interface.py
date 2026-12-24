@@ -14,6 +14,8 @@ PREAP_FLAG_RADAR_EMULATION = 2
 PREAP_FLAG_RADAR_BEHIND_NOSECONE = 4
 PREAP_FLAG_STALK_ACC = 8
 # 16 was the "ignore door sensors" opt-in; do not reuse
+PREAP_FLAG_AUTO_WIPE = 64
+PREAP_FLAG_AUTO_BEAM = 128
 from opendbc.car.tesla.preap.constants import (
   ACCEL_PREAP_BP, ACCEL_PREAP_PROFILES,
   PEDAL_LONG_K_BP, PEDAL_LONG_KI_V,
@@ -66,6 +68,10 @@ def get_preap_params(ret, fingerprint):
     flags |= PREAP_FLAG_RADAR_BEHIND_NOSECONE
   if stalk_acc:
     flags |= PREAP_FLAG_STALK_ACC
+  if nap_conf.auto_wipers:
+    flags |= PREAP_FLAG_AUTO_WIPE
+  if nap_conf.auto_beams:
+    flags |= PREAP_FLAG_AUTO_BEAM
 
   ret.safetyConfigs = [
     get_safety_config(structs.CarParams.SafetyModel.tesla, int(flags)),

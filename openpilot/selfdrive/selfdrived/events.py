@@ -1181,6 +1181,14 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       Priority.LOWER, VisualAlert.none, AudibleAlert.refuse, .2),
   },
 
+  EventName.preapBeamsNotDipping: {
+    ET.PERMANENT: Alert(
+      "High Beams Still On",
+      "Your car didn't dip them, use the lever",
+      AlertStatus.userPrompt, AlertSize.mid,
+      Priority.LOWER, VisualAlert.none, AudibleAlert.prompt, .2),
+  },
+
   EventName.preapDoorOpened: {
     ET.PERMANENT: Alert(
       "Door Just Opened",

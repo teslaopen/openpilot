@@ -22,6 +22,7 @@ class SM(dict):
     super().__init__({n: getattr(messaging.new_message(n), n) for n in names if n != 'onroadEvents'})
     self['onroadEvents'] = []
     self.valid = dict.fromkeys(names, False)
+    self.seen, self.alive = dict.fromkeys(names, False), dict.fromkeys(names, False)
 
   def all_checks(self, *_):
     return False
@@ -52,3 +53,15 @@ def test_steering_paused_in_reverse_and_resumes_from_the_wheel():
     angles = [40.0] + [c.actuators.steeringAngleDeg for c in resumed]
     assert max(abs(b - a) for a, b in zip(angles, angles[1:], strict=False)) < 3.0
     assert angles[-1] < 30.0  # on its way to the other side, where the model wants to go
+
+
+def test_wipes_and_beams_are_passed_on():
+  controls = _controls()
+  controls.sm = SM(list(controls.sm.data))
+  assert str(_step(controls, "drive", 0.0, 0.0, 1)[0].preapBeams) == "none"
+  controls.sm['glassState'].wipeCount, controls.sm['glassState'].beams = 5, "clear"
+  controls.sm.seen['glassState'] = controls.sm.alive['glassState'] = True
+  CC = _step(controls, "drive", 0.0, 0.0, 1)[0]
+  assert CC.preapWipeCount == 5 and str(CC.preapBeams) == "clear"
+  controls.sm.alive['glassState'] = False  # the camera process died in the dark
+  assert str(_step(controls, "drive", 0.0, 0.0, 1)[0].preapBeams) == "dip"

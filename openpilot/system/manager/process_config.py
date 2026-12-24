@@ -58,6 +58,10 @@ def only_onroad(started: bool, params: Params, CP: car.CarParams) -> bool:
 def navigation(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started and params.get_bool("NavigationEnabled")
 
+def glass(started: bool, params: Params, CP: car.CarParams) -> bool:
+  # Tesla Open: rain and other cars' lamps in the road camera, only for the pre-AP options that use it
+  return started and CP.carFingerprint == "TESLA_MODEL_S_PREAP" and (params.get_bool("NAPAutoWipers") or params.get_bool("NAPAutoBeams"))
+
 def map_picture(started: bool, params: Params, CP: car.CarParams) -> bool:
   # the 3X's directions have no map
   return navigation(started, params, CP) and HARDWARE.get_device_type() != 'tizi'
@@ -92,6 +96,7 @@ procs = [
   PythonProcess("modeld", "openpilot.selfdrive.modeld.modeld", only_onroad),
   PythonProcess("navd", "openpilot.selfdrive.navigation.navd", navigation),
   PythonProcess("mapsd", "openpilot.selfdrive.navigation.mapsd", map_picture),
+  PythonProcess("glassd", "openpilot.selfdrive.glass.glassd", glass, restart_if_crash=True),
   PythonProcess("dmonitoringmodeld", "openpilot.selfdrive.modeld.dmonitoringmodeld", driverview, enabled=(WEBCAM or not PC)),
 
   PythonProcess("sensord", "openpilot.system.sensord.sensord", only_onroad, enabled=not PC),

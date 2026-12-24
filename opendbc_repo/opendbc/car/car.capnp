@@ -220,6 +220,7 @@ struct CarState {
   preapNoSpeed @78 :Bool;  # pre-AP: ESP_B says standing still while the drive unit and the dash say moving
   preapMotorTorque @76 :Float32;  # pre-AP: DI_torqueMotor, Nm at the motor, negative is regen
   preapCruiseReturn @75 :PreapCruiseReturn;  # pre-AP stalk following: cruise went off for a stop and comes back by itself
+  preapBody @79 :PreapBody;  # pre-AP: beam lever, wiper switch and lamps (preap/body.py)
   preapSpeedTest @74 :PreapSpeedTest;  # pre-AP stalk following: open road speed test (preap/speed_test.py)
 
   # cruise state
@@ -272,6 +273,17 @@ struct CarState {
     waiting @1;  # off for a stop
     ready @2;    # fast enough again: comes back when the accelerator is released
     back @3;     # just switched back on
+  }
+
+  struct PreapBody {
+    beamLever @0 :Bool;       # the driver has the lever at high beams
+    highBeams @1 :Bool;       # the car reports its high beams on
+    reported @2 :Bool;        # the car sends that report at all
+    wiperSwitch @3 :UInt8;    # WprSw6Posn
+    driverWipes @4 :UInt16;   # wiper button presses by the driver
+    ourWipes @5 :UInt16;      # single wipes requested
+    beamsNotDipping @6 :Bool; # low beams requested, high beams still on
+    inDrive @7 :Bool;
   }
 
   struct PreapSpeedTest {
@@ -422,6 +434,14 @@ struct CarControl {
   currentCurvature @17 :Float32;  # From vehicle model
 
   preapStopAhead @19 :Bool;  # pre-AP stalk following: the model plans a stop
+  preapWipeCount @20 :UInt8;  # pre-AP: goes up by one for each single wipe wanted
+  preapBeams @21 :PreapBeams;  # pre-AP: what the camera says about high beams
+
+  enum PreapBeams {
+    none @0;   # not dark, or not known: leave the lamps to the lever
+    dip @1;    # low beams
+    clear @2;  # the lever decides
+  }
 
   driverMonitoringEscalation @18 :Bool; # trigger the car's stock driver monitoring escalation
 

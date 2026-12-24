@@ -65,6 +65,7 @@ PROCS = {
   "openpilot.selfdrive.locationd.lagd": 11.0,
   "openpilot.selfdrive.ui.soundd": 3.0,
   "openpilot.selfdrive.monitoring.dmonitoringd": 4.0,
+  "openpilot.selfdrive.glass.glassd": 15.0,
   "openpilot.system.proclogd": 7.0,
   "openpilot.system.logmessaged": 1.0,
   "openpilot.system.tombstoned": 0,

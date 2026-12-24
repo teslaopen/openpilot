@@ -16,6 +16,7 @@ from opendbc.car.tesla.preap.gears import steering_paused
 from opendbc.car.vehicle_model import VehicleModel
 from openpilot.selfdrive.controls.lib.drive_helpers import clip_curvature
 from openpilot.selfdrive.controls.lib.driving_prefs import FailureLogLimiter, clamp_lane_offset_cm
+from openpilot.selfdrive.glass.beams import beams_for_car
 from openpilot.selfdrive.controls.lib.lateral_offset import LateralOffsetCorrector, inputs_from_model
 from openpilot.selfdrive.controls.lib.latcontrol import LatControl
 from openpilot.selfdrive.controls.lib.latcontrol_pid import LatControlPID
@@ -44,7 +45,7 @@ class Controls:
 
     self.sm = messaging.SubMaster(['lateralDelay', 'vehicleParameters', 'lateralTorqueParameters', 'modelV2', 'selfdriveState',
                                    'extrinsicsCalibration', 'deviceMotion', 'longitudinalPlan', 'lateralManeuverPlan', 'carState', 'carOutput',
-                                   'driverMonitoringState', 'onroadEvents', 'driverAssistance'], poll='selfdriveState')
+                                   'driverMonitoringState', 'onroadEvents', 'driverAssistance', 'glassState'], poll='selfdriveState')
     self.pm = messaging.PubMaster(['carControl', 'controlsState'])
 
     self.steer_limited_by_safety = False
@@ -154,6 +155,9 @@ class Controls:
       self.LoC.reset()
 
     CC.preapStopAhead = long_plan.preapStopAhead
+    glass = self.sm['glassState']
+    CC.preapWipeCount = glass.wipeCount
+    CC.preapBeams = beams_for_car(str(glass.beams), self.sm.seen['glassState'], self.sm.alive['glassState'])
 
     # accel PID loop
     pid_accel_limits = self.CI.get_pid_accel_limits(self.CP, CS.vEgo, CS.vCruise * CV.KPH_TO_MS)

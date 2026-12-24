@@ -10,7 +10,34 @@ $Cxx.namespace("cereal");
 # DO rename the structs
 # DON'T change the identifier (e.g. @0x81c2f05a394cf4af)
 
-struct CustomReserved0 @0x81c2f05a394cf4af {
+# Pre-AP: what the road camera says about rain and other cars' lamps (selfdrive/glass)
+struct GlassState @0x81c2f05a394cf4af {
+  wipeCount @0 :UInt8;     # goes up by one for each single wipe wanted
+  raining @1 :Bool;
+  water @2 :Float32;       # drops counted since the last wipe, fading
+  beams @3 :Beams;
+  reason @4 :Reason;
+  lamps @5 :UInt16;        # lamps in the last picture
+  nearestLamp @6 :Float32; # degrees below the horizon of the lowest one, 0 = none
+  exposure @7 :Float32;    # percent of the camera's longest exposure: how dark it is
+  processingTime @8 :Float32;
+
+  enum Beams {
+    none @0;
+    dip @1;
+    clear @2;
+  }
+
+  enum Reason {
+    none @0;
+    notDark @1;
+    lamps @2;
+    lead @3;
+    slow @4;
+    rain @5;
+    wait @6;      # nothing in view, but not for long enough yet
+    camera @7;    # no picture, or not calibrated
+  }
 }
 
 struct CustomReserved1 @0xaedffd8f31e7b55d {

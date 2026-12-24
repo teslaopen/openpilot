@@ -17,6 +17,8 @@ FLAG_PREAP = 32
 FLAG_PEDAL = 1
 FLAG_RADAR = 2
 FLAG_STALK_ACC = 8
+FLAG_WIPE = 64
+FLAG_BEAM = 128
 
 PARK, REVERSE, NEUTRAL, DRIVE = 1, 2, 3, 4
 
@@ -702,6 +704,118 @@ class TestTeslaPreapUpwardBound(common.SafetyTestBase):
     self._rx(gear_msg(DRIVE))
     self._rx(stalk_msg(2, 9))
     self.assertFalse(self._up_allowed_at(55, 3_000_000))
+
+
+class TestTeslaPreapBody(common.SafetyTestBase):
+  """Single wipes (0x45, lever idle) and dipped beams (0x3E9)."""
+  SAFETY_MODEL = CarParams.SafetyModel.tesla
+  SAFETY_PARAM = FLAG_PREAP | FLAG_STALK_ACC | FLAG_WIPE | FLAG_BEAM
+
+  REAL = [0x40, 0xFF, 0x04, 0, 0, 0, 0x52, 0]  # logged: beam lever 1, wiper switch 2, counter 5
+
+  def _live(self, t=1_000_000, gear=DRIVE, **change):
+    self.safety.set_timer(t)
+    self._rx(gear_msg(gear))
+    dat = list(self.REAL)
+    for i, v in change.items():
+      dat[int(i[1:])] = v
+    self._rx(msg(0x45, 0, dat))
+    return dat
+
+  @staticmethod
+  def _wipe(dat, **change):
+    dat = list(dat)
+    dat[2] |= 0x10
+    dat[6] = (dat[6] + 0x10) & 0xFF
+    for i, v in change.items():
+      dat[int(i[1:])] = v
+    return msg(0x45, 0, dat)
+
+  @staticmethod
+  def _beam(decision=1, reason=1, **change):
+    dat = [0xF1, decision << 2 | reason << 4, 0, 0, 0, 0, 0x30, 0]
+    for i, v in change.items():
+      dat[int(i[1:])] = v
+    if "b7" not in change:
+      dat[7] = (0xE9 + 0x03 + sum(dat[:7])) & 0xFF
+    return msg(0x3E9, 0, dat)
+
+  def test_wipe_is_exactly_the_live_frame_plus_the_button(self):
+    dat = self._live()
+    self.assertTrue(self._tx(self._wipe(dat)))
+    for byte in range(7):
+      for bit in range(8):
+        if (byte, bit) == (0, 0):
+          continue  # that is a cancel, always allowed
+        self._reset_safety_hooks()
+        self.safety.init_tests()
+        dat = self._live()
+        good = [*dat[:2], dat[2] | 0x10, *dat[3:6], dat[6] + 0x10]
+        self.assertFalse(self._tx(self._wipe(dat, **{f"b{byte}": good[byte] ^ (1 << bit)})), (byte, bit))
+
+  def test_wipe_needs_drive_a_fresh_frame_and_an_idle_lever(self):
+    for gear in (0, PARK, REVERSE, NEUTRAL):
+      self.assertFalse(self._tx(self._wipe(self._live(gear=gear))))
+    for lever in (1, 2, 4, 8, 16, 32):
+      dat = self._live(b0=0x40 | lever)
+      self.assertFalse(self._tx(self._wipe(dat, b0=0x40)))
+    self.assertFalse(self._tx(self._wipe(self._live(b2=0x14))))  # the driver's own press
+    dat = self._live()
+    self.safety.set_timer(1_350_000)
+    self.assertFalse(self._tx(self._wipe(dat)))
+
+  def test_wipe_spacing(self):
+    self.assertTrue(self._tx(self._wipe(self._live(2_000_000))))
+    self.assertFalse(self._tx(self._wipe(self._live(2_900_000))))
+    self.assertTrue(self._tx(self._wipe(self._live(3_000_000))))
+
+  def test_wipe_does_not_touch_the_cancel_echo(self):
+    # our cancel, a wipe, then the cancel's echo: still not the driver's
+    self.safety.set_timer(1_000_000)
+    self._rx(gear_msg(4))
+    self._rx(stalk_msg(0, 1))
+    self._rx(stalk_msg(2, 2))
+    self.assertTrue(self.safety.get_controls_allowed())
+    dat = self._live(1_100_000)
+    self.assertTrue(self._tx(msg(0x45, 0, [1] + [0] * 7)))
+    self.assertTrue(self._tx(self._wipe(dat)))
+    self._rx(stalk_msg(1, 9))
+    self.assertTrue(self.safety.get_controls_allowed())
+
+  def test_beams_can_only_be_dipped(self):
+    allowed = []
+    for decision in range(4):
+      self._live(1_000_000 + decision * 200_000)
+      if self._tx(self._beam(decision)):
+        allowed.append(decision)
+    self.assertEqual(allowed, [0, 1])
+
+  def test_beam_frame_carries_nothing_else(self):
+    t = 1_000_000
+    for change in ({"b0": 0xF0}, {"b0": 0x01}, {"b0": 0xF5}, {"b0": 0x51}, {"b1": 0x15}, {"b1": 0x16}, {"b1": 0x94}, {"b2": 1}, {"b3": 1},
+                   {"b4": 1}, {"b5": 1}, {"b6": 0x31}, {"b7": 0}):
+      t += 200_000
+      self._live(t)
+      self.assertFalse(self._tx(self._beam(**change)), change)
+    self._live(t + 200_000)
+    self.assertTrue(self._tx(self._beam()))
+    self._live(t + 250_000)
+    self.assertFalse(self._tx(self._beam()))  # too soon
+
+  def test_beams_need_the_drivers_lever_at_high(self):
+    for i, lever in enumerate((0x00, 0x08, 0x0C)):
+      self._live(1_000_000 + i * 200_000, b2=lever)
+      self.assertFalse(self._tx(self._beam()))
+    self._live(2_000_000, gear=PARK)
+    self.assertFalse(self._tx(self._beam()))
+
+  def test_blocked_without_the_flags(self):
+    for param in (FLAG_PREAP | FLAG_STALK_ACC, FLAG_PREAP | FLAG_WIPE, FLAG_PREAP | FLAG_BEAM):
+      self.safety.set_safety_hooks(self.SAFETY_MODEL, param)
+      self.safety.init_tests()
+      dat = self._live()
+      self.assertEqual(self._tx(self._wipe(dat)), bool(param & FLAG_WIPE))
+      self.assertEqual(self._tx(self._beam()), bool(param & FLAG_BEAM))
 
 
 class TestTeslaPreapGtw(common.SafetyTestBase):

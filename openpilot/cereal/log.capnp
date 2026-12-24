@@ -158,6 +158,7 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     preapCruiseBack @130;
     preapCruiseRefused @131;
     preapNoSpeed @132;
+    preapBeamsNotDipping @133;
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;
@@ -2683,7 +2684,7 @@ struct Event {
     # DO change the name of the field and struct
     # DON'T change the ID (e.g. @107)
     # DON'T change which struct it points to
-    customReserved0 @107 :Custom.CustomReserved0;
+    glassState @107 :Custom.GlassState;
     customReserved1 @108 :Custom.CustomReserved1;
     customReserved2 @109 :Custom.CustomReserved2;
     customReserved3 @110 :Custom.CustomReserved3;
