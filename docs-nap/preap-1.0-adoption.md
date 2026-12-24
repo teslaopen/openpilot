@@ -33,7 +33,8 @@ back, do not install this. The live install remains `teslaopen/preap`.
   fixed table). Lower param bits: 1 = pedal, 2 = radar emulation,
   4 = radar behind nosecone, 8 = stalk ACC.
 - **Recognition fail-closed (audit S1):** `NAPForcePreAP` is persistent,
-  no default, and manager/settings never set it. Guided setup asks the
+  no default, and manager/settings never set it. Guided setup
+  ("Pre-autopilot software flash" in Settings > Steering) asks the
   driver to confirm this is a pre-AP car and only then writes it; without
   that opt-in a pre-AP fingerprint is dashcam-only (no steering/stalk TX).
   Autospeed on pre-AP additionally requires a fitted pedal/iBooster

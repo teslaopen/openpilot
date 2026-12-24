@@ -39,7 +39,7 @@ Interface flags for this mode: `openpilotLongitudinalControl=False`, `pcmCruise=
 
 ## Stalk-emulated adaptive cruise (no pedal, opt-in)
 
-`use_pedal=False` and `NAPFollowLeadEnabled=True` ("Follow the car in front" in guided setup / NAP settings, restart after changing):
+`use_pedal=False` and `NAPFollowLeadEnabled=True` ("Follow the car in front" in the "Pre-autopilot software flash" steps / NAP settings, restart after changing):
 
 1. Interface flags flip to `openpilotLongitudinalControl=True`, `pcmCruise=False`, and panda gets `PREAP_FLAG_STALK_ACC` (8). The planner runs on the vision lead (optional Bosch radar improves it) with the driver-set maximum as `vCruise`.
 2. Double-pull engages steering and spoofs stock cruise engage as above. Single pull stays steering-only. The maximum becomes the present speed. The car answers the driver's own pull by resuming its *old* set speed (video 2026-12-23: 31 mph while driving 47, and MAX went to 31 too), so when that is more than 3 mph off, `stock_cc_spoofer.py` cancels once more and sets cruise at the present speed. That second cancel waits 1.1 s after the first, because the panda accepts only one of our cancels per second as our own echo.

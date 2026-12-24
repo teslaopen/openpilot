@@ -7,6 +7,7 @@ from openpilot.cereal import log, messaging
 from opendbc.car.structs import car
 from openpilot.common.nap_setup_state import PEDAL_INSTALLED, PEDAL_NONE, SetupSnapshot, epas_ui_ready, next_setup_step
 from openpilot.common.params import Params
+from openpilot.selfdrive.ui.layouts.settings.nap_content import SETUP_NAME
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import FontWeight, TextAlignmentVertical, gui_app
 from openpilot.system.ui.lib.wrap_text import wrap_text
@@ -181,7 +182,7 @@ class GuidedSetup(Widget):
     rl.draw_rectangle_rec(rect, rl.Color(18, 18, 18, 255))
     width = rect.width - margin * 2
     gui_label(rl.Rectangle(rect.x + margin, rect.y + (45 if big else 12), width, 45 if big else 24),
-              f"Guided setup  {step.progress} of {step.total}", font_size=34 if big else 18,
+              f"{SETUP_NAME}  {step.progress} of {step.total}", font_size=34 if big else 18,
               color=rl.Color(160, 160, 160, 255), font_weight=FontWeight.MEDIUM)
     gui_label(rl.Rectangle(rect.x + margin, rect.y + (110 if big else 38), width, 100 if big else 42),
               step.title, font_size=title_size, color=rl.WHITE, font_weight=FontWeight.BOLD)

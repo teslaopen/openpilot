@@ -5,6 +5,10 @@ import from here so the safety-critical instruction strings (EPAS flash,
 calibration, restore) have a single source.
 """
 
+# The step-by-step pages that lead up to the EPAS flash, then the pedal, following
+# and first drive. Named for the flash, so nobody takes it for setting up the comma.
+SETUP_NAME = "Pre-autopilot software flash"
+
 # Preset values for float/int params exposed as multiple-button selectors.
 BRAKE_FACTOR_PRESETS = [0.5, 1.0, 1.5, 2.0]
 PEDAL_CAN_BUS_VALUES = [0, 2]

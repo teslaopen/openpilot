@@ -28,6 +28,7 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   LANE_CHANGE_WARNING_WHY,
   RESTORE_EPAS_INSTRUCTIONS,
   CALIBRATE_PEDAL_INSTRUCTIONS,
+  SETUP_NAME,
 )
 from openpilot.selfdrive.ui.layouts.settings.nap_setup import GuidedSetup, SetupAdapter
 from openpilot.selfdrive.ui.mici.layouts.settings.initial_cruise_speed import SpeedPicker
@@ -143,7 +144,7 @@ class NAPLayoutMici(NavScroller):
     # EPAS is gated on live Park/zero-speed state, not offroad: the ECU
     # only answers when the car is on. The script rechecks direct CAN.
 
-    guided_btn = BigButton("guided setup", "start here")
+    guided_btn = BigButton(SETUP_NAME.lower(), "then first drive")
     guided_btn.set_click_callback(lambda: gui_app.push_widget(GuidedSetup({
       "backup_epas": lambda: launch_script("Save a copy of the steering software", BACKUP_EPAS_INSTRUCTIONS, "scripts.nap.extract_epas"),
       "flash_epas": lambda: _confirm_then_flash("slide to\nupdate steering", "Update the steering software", FLASH_EPAS_INSTRUCTIONS, "scripts.nap.flash_epas"),

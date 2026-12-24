@@ -20,6 +20,7 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   LANE_CHANGE_WARNING,
   LANE_CHANGE_WARNING_WHY,
   RESTORE_EPAS_INSTRUCTIONS,
+  SETUP_NAME,
   acknowledgments_html,
 )
 from opendbc.car.tesla.preap.nap_params import (
@@ -114,8 +115,11 @@ class NAPLayout(Widget):
 
     self._all_items.append(section_header_item("Start here"))
     self._all_items.append(button_item(
-      "Guided setup", "Start",
-      description="One step at a time, in plain words, including EPAS (your electric power steering). Start here.",
+      SETUP_NAME, "Start",
+      description=" ".join((
+        "One step at a time: save a copy, then flash your electric power steering (EPAS) so openpilot can turn the wheel.",
+        "After that: the pedal, following, your first drive and the camera.",
+      )),
       callback=self._on_guided_setup,
     ))
 
