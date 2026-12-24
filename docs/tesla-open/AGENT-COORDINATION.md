@@ -1183,3 +1183,56 @@ the comma 3X. How it works for the driver: `docs-nap/speed-limits.md`.
   takes on a comma, GPS on the road, and the car.
 - AP port notes: everything but the box's and the process's car check is
   car-agnostic.
+
+## Claim: cruise tuning on the comma 3X (2026-12-24, Claude, IN PROGRESS)
+
+Evan asked for this on `preapone`. Base head: 07d376a78. Read this before you
+add features. Status changes here: until it says DONE, the files below are held.
+
+What changes:
+
+1. Better starting values for how stock cruise answers the stalk
+   (`cruise_tune.py`), from speed tests driven on a comma 3X. Simulated against
+   the present values before any of them becomes a default.
+2. Live adjustment while driving, on the comma 3X only: a few settings in common
+   language on the driving screen, small steps, eased in, with one tap back to the
+   values before and one tap back to standard. Nothing on the comma 4.
+
+Held until DONE. Please do not edit:
+
+- `opendbc_repo/opendbc/car/tesla/preap/cruise_tune.py`, `stalk_acc.py`,
+  `speed_test.py`, `speed_test_fit.py`, and `cruise_tune` in `nap_conf.py`
+- `openpilot/selfdrive/ui/lib/speed_tests.py`,
+  `openpilot/selfdrive/ui/layouts/settings/speed_tests.py`
+- The setting `NAPCruiseTune`, and new files whose name starts with `live_tune`
+- On the 3X driving screen, `ui/onroad/augmented_road_view.py`: only the lines that
+  add my panel and its touches. If you need that file too, keep your edit
+  small and in one place, and fetch first.
+
+Free for new features, no overlap with this:
+
+- New files of your own, with one short hook where they connect
+- Planner options in `controls/lib/enjoyment_long.py` (they change what is asked
+  for, not how the stalk delivers it)
+- Settings pages other than the speed tests page, the model picker, themes and
+  sounds, the comma 4 screens, navigation, the Developer page
+
+If a feature needs `stalk_acc.py`, write what it needs here under your own claim
+and wait, rather than editing it in parallel.
+
+Still in force, unchanged by this claim:
+
+- "Rule for all agents: what 'off by default' means" above: every new option off
+  means the car behaves exactly as in the commit before, shown by a test on the
+  real code, not a stub.
+- "Owner decision: steering stays on when you brake" above. Do not change it back.
+- No tuning value or feature may weaken the brake warning, the panda limits, the
+  driver's maximum or any way the driver takes over.
+- Schema numbers: look up the next free one in the file at the head you push on.
+  Two agents have collided there before.
+
+Before you start: add your own claim below (scope, base head, files, what done
+means) and push that first. Fetch right before every push, fast-forward only.
+Evan has asked for everything the other agent pushes to `preapone` to be cross
+checked. A commit message that says what changes with every option off, and which
+real tests were run, makes that quick.
