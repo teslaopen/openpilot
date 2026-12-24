@@ -162,6 +162,25 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPAutoWipers", {PERSISTENT, BOOL}},  // pre-AP: single wipes when the camera sees rain
     {"NAPAutoBeams", {PERSISTENT, BOOL}},  // pre-AP: low beams while other cars' lamps are in view
     {"NAPTurnSteering", {PERSISTENT, BOOL}},  // pre-AP turns steered by the car, experimental: off until its warning is accepted
+    // Driving-enjoyment mods (2026-12-24): every one off by default, stock behaviour until enabled
+    {"NAPSteeringStaysOn", {PERSISTENT, BOOL}},  // brake drops speed control only, steering stays: off until its warning is accepted
+    {"NAPSteeringBrakeBehavior", {PERSISTENT, INT, "0"}},  // with steering-stays-on: 0 keep steering, 1 pause below speed, 2 brake turns steering off
+    {"NAPSteeringPauseSpeed", {PERSISTENT, INT, "15"}},  // mph, 5-35: pause-below speed for brake behavior 1
+    {"NAPDeveloperHud", {PERSISTENT, BOOL}},  // developer heads-up display overlay: lead, gap, state, blocker in plain words
+    {"NAPCurveSpeed", {PERSISTENT, BOOL}},  // slow for curves (vision): off by default
+    {"NAPCurveSpeedStrength", {PERSISTENT, INT, "1"}},  // 0 gentle, 1 standard, 2 firm
+    {"NAPSpeedLimitAssist", {PERSISTENT, BOOL}},  // navigation speed limit + offset, never above driver maximum: off by default
+    {"NAPSpeedLimitOffset", {PERSISTENT, INT, "0"}},  // mph, -10..15
+    {"NAPConditionalExperimental", {PERSISTENT, BOOL}},  // experimental speed behaviour only for chosen triggers: off by default
+    {"NAPCondExpCurve", {PERSISTENT, BOOL, "1"}},  // trigger: curve ahead (only counts while conditional experimental is on)
+    {"NAPCondExpLead", {PERSISTENT, BOOL, "1"}},  // trigger: car in front
+    {"NAPCondExpStop", {PERSISTENT, BOOL}},  // trigger: stop sign/light ahead; never promises a stop without brake authority
+    {"NAPDrivingModel", {PERSISTENT, STRING, "stock"}},  // driving model picker selection; stock always available
+    {"NAPGreenLightAlert", {PERSISTENT, BOOL}},  // fun alert: light turned green
+    {"NAPLeadDepartedAlert", {PERSISTENT, BOOL}},  // fun alert: car in front moved off
+    {"NAPRainbowPath", {PERSISTENT, BOOL}},  // fun: rainbow driving path
+    {"NAPTheme", {PERSISTENT, INT, "0"}},  // 0 stock, 1 frog, 2 tesla, 3 holiday
+    {"NAPClosedCourseJoystick", {PERSISTENT, BOOL}},  // closed-course joystick, parked-arm only: off by default, see coordination doc spec
     {"NAPForcePreAP", {PERSISTENT, BOOL}},  // explicit opt-in only (audit S1-1): never default-on
     {"NAPiBoosterEnabled", {CLEAR_ON_MANAGER_START, BOOL}},
     {"NAPPedalCalibDone", {PERSISTENT, BOOL}},

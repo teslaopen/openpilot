@@ -89,6 +89,8 @@ class DeveloperLayoutMici(NavScroller):
     self._navigation_toggle = BigParamControl("navigation (alpha)", "NavigationEnabled",
                                               description="Turn-by-turn directions to a place you send from your phone. Without comma prime, " +
                                                           "OpenStreetMap's public servers find the route and see where the car is and where it's going.")
+    self._dev_hud_toggle = BigParamControl("developer heads-up\ndisplay (HUD)", "NAPDeveloperHud",
+                                           description="Off by default. Lead car, gap, steering/speed state and blocker in plain words. Hides under full-screen alerts.")
     self._debug_mode_toggle = BigParamControl("ui debug mode", "ShowDebugInfo",
                                               toggle_callback=lambda checked: (gui_app.set_show_touches(checked), gui_app.set_show_fps(checked)),
                                               description="Show touch locations and the UI frame rate.")
@@ -147,6 +149,7 @@ class DeveloperLayoutMici(NavScroller):
       self._lat_maneuver_toggle,
       self._alpha_long_toggle,
       self._debug_mode_toggle,
+      self._dev_hud_toggle,
       self._navigation_toggle,
     ])
 
@@ -159,6 +162,7 @@ class DeveloperLayoutMici(NavScroller):
       ("LateralManeuverMode", self._lat_maneuver_toggle),
       ("AlphaLongitudinalEnabled", self._alpha_long_toggle),
       ("ShowDebugInfo", self._debug_mode_toggle),
+      ("NAPDeveloperHud", self._dev_hud_toggle),
       ("NavigationEnabled", self._navigation_toggle),
     )
     onroad_blocked_toggles = (self._adb_toggle, self._joystick_toggle)

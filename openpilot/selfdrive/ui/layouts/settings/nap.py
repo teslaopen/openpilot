@@ -22,6 +22,12 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   LANE_CHANGE_DESCRIPTION,
   LANE_CHANGE_WARNING,
   LANE_CHANGE_WARNING_WHY,
+  STEERING_BRAKE_BEHAVIOR_DESCRIPTION,
+  STEERING_BRAKE_BEHAVIOR_LABELS,
+  STEERING_PAUSE_SPEED_DESCRIPTION,
+  STEERING_STAYS_ON_DESCRIPTION,
+  STEERING_STAYS_ON_WARNING,
+  STEERING_STAYS_ON_WARNING_WHY,
   TURN_DESCRIPTION,
   TURN_WARNING,
   TURN_WARNING_WHY,
@@ -29,10 +35,12 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   SETUP_NAME,
   acknowledgments_html,
   lane_change_delay_label,
+  steering_pause_speed_label,
 )
 from opendbc.car.tesla.preap.nap_params import (
   NAPParamKeys, DEFAULTS, LANE_CHANGE_DELAY_MAX, clamp_lane_change_delay, FOLLOW_MAX_SPEED_MAX, FOLLOW_MAX_SPEED_MIN, FOLLOW_MAX_SPEED_STEP,
-  clamp_follow_max_speed, follow_max_speed_label,
+  STEERING_PAUSE_SPEED_MAX, STEERING_PAUSE_SPEED_MIN, clamp_brake_behavior, clamp_follow_max_speed, clamp_steering_pause_speed,
+  follow_max_speed_label,
 )
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.layouts.settings.nap_setup import GuidedSetup, SetupAdapter
@@ -177,6 +185,33 @@ class NAPLayout(Widget):
     self._toggle_map[NAPParamKeys.TURN_STEERING] = self._turn_item
     self._all_items.append(self._turn_item)
 
+    self._steering_stays_on_item = toggle_item(
+      "Steering stays on", description=STEERING_STAYS_ON_DESCRIPTION,
+      initial_state=self._params.get_bool(NAPParamKeys.STEERING_STAYS_ON),
+      callback=self._on_steering_stays_on_toggle,
+    )
+    self._toggle_map[NAPParamKeys.STEERING_STAYS_ON] = self._steering_stays_on_item
+    self._all_items.append(self._steering_stays_on_item)
+
+    self._brake_behavior_item = multiple_button_item(
+      "When you brake",
+      STEERING_BRAKE_BEHAVIOR_DESCRIPTION,
+      list(STEERING_BRAKE_BEHAVIOR_LABELS),
+      clamp_brake_behavior(self._params.get(NAPParamKeys.STEERING_BRAKE_BEHAVIOR, return_default=True)),
+      button_width=250,
+      callback=lambda i: self._params.put(NAPParamKeys.STEERING_BRAKE_BEHAVIOR, i),
+    )
+    self._all_items.append(self._brake_behavior_item)
+
+    self._pause_speed_stepper = StepperAction(
+      value=clamp_steering_pause_speed(self._params.get(NAPParamKeys.STEERING_PAUSE_SPEED, return_default=True)),
+      min_value=STEERING_PAUSE_SPEED_MIN, max_value=STEERING_PAUSE_SPEED_MAX, step=5,
+      label_fn=lambda v: steering_pause_speed_label(v, ui_state.is_metric),
+      callback=lambda v: self._params.put(NAPParamKeys.STEERING_PAUSE_SPEED, v),
+      center_width=240,
+    )
+    self._all_items.append(stepper_item("Pause below", STEERING_PAUSE_SPEED_DESCRIPTION, self._pause_speed_stepper))
+
     self._add_driving_feel_section()
 
     self._all_items.append(section_header_item("Wipers and lights"))
@@ -311,6 +346,10 @@ class NAPLayout(Widget):
       clamp_accel_profile(self._params.get(PARAM_ACCEL_PROFILE, return_default=True)))
     self._decel_item.action_item.set_selected_button(
       clamp_decel_profile(self._params.get(PARAM_DECEL_PROFILE, return_default=True)))
+    self._brake_behavior_item.action_item.set_selected_button(
+      clamp_brake_behavior(self._params.get(NAPParamKeys.STEERING_BRAKE_BEHAVIOR, return_default=True)))
+    self._pause_speed_stepper.set_value(
+      clamp_steering_pause_speed(self._params.get(NAPParamKeys.STEERING_PAUSE_SPEED, return_default=True)))
 
   def _add_toggle(self, param_key: str, title: str, description: str,
                    enabled: bool | None = None, needs_reboot: bool = False):
@@ -342,6 +381,10 @@ class NAPLayout(Widget):
 
   def _on_turn_toggle(self, state: bool):
     self._toggle_behind_warning(NAPParamKeys.TURN_STEERING, state, TURN_WARNING, TURN_WARNING_WHY)
+
+  def _on_steering_stays_on_toggle(self, state: bool):
+    self._toggle_behind_warning(NAPParamKeys.STEERING_STAYS_ON, state,
+                                STEERING_STAYS_ON_WARNING, STEERING_STAYS_ON_WARNING_WHY)
 
   def _toggle_behind_warning(self, param: str, state: bool, warning: str, why: str):
     """Off is one tap. On only after the warning is accepted."""

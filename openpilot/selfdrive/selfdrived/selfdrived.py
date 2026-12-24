@@ -11,6 +11,7 @@ from openpilot.cereal.visionipc import VisionStreamType
 from msgq.visionipc import VisionIpcClient
 
 
+from openpilot.common.constants import CV
 from openpilot.common.params import Params
 from openpilot.common.realtime import config_realtime_process, Priority, Ratekeeper, DT_CTRL
 from openpilot.common.swaglog import cloudlog
@@ -102,6 +103,9 @@ class SelfdriveD:
     self.is_metric = self.params.get_bool("IsMetric")
     self.is_ldw_enabled = self.params.get_bool("IsLdwEnabled")
     self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
+    self.steering_stays_on = self.params.get_bool("NAPSteeringStaysOn")
+    self.steering_brake_behavior = self.params.get("NAPSteeringBrakeBehavior", return_default=True) or 0
+    self.steering_pause_speed = self.params.get("NAPSteeringPauseSpeed", return_default=True) or 15
     self.chestnut_loading = self.params.get_bool("ChestnutLoading")
     self.chestnut_active = self.params.get("ChestnutActive")
     openpilot_enabled = self.params.get_bool("OpenpilotEnabledToggle")
@@ -294,6 +298,19 @@ class SelfdriveD:
         and self.CP.openpilotLongitudinalControl
         and not self.CP.pcmCruise
       )
+      # "Steering stays on" (opt-in): brake kept steering, say so plainly.
+      # carState.brakePressed is suppressed on pre-AP; preapDriverBrake is
+      # the real pedal. Behaviour 2 (brake off) and pause-at-low-speed end
+      # steering instead, so no stays-on message then.
+      if (self.steering_stays_on and self.enabled
+          and self.CP.brand == "tesla" and self.CP.carFingerprint == "TESLA_MODEL_S_PREAP"
+          and getattr(CS, 'preapDriverBrake', False)
+          and not getattr(self.CS_prev, 'preapDriverBrake', False)
+          and self.steering_brake_behavior != 2
+          and not (self.steering_brake_behavior == 1
+                   and CS.vEgo <= self.steering_pause_speed * CV.MPH_TO_MS)):
+        self.events.add(EventName.preapSteeringStaysOn)
+
       if gas_disable:
         self.events.add(EventName.pedalPressed)
       elif brake_or_regen_disable:
@@ -654,6 +671,9 @@ class SelfdriveD:
       self.is_metric = self.params.get_bool("IsMetric")
       self.is_ldw_enabled = self.params.get_bool("IsLdwEnabled")
       self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
+      self.steering_stays_on = self.params.get_bool("NAPSteeringStaysOn")
+      self.steering_brake_behavior = self.params.get("NAPSteeringBrakeBehavior", return_default=True) or 0
+      self.steering_pause_speed = self.params.get("NAPSteeringPauseSpeed", return_default=True) or 15
       personality = self.params.get("LongitudinalPersonality", return_default=True)
       if personality != self._personality_param:
         self.personality = self._personality_param = personality

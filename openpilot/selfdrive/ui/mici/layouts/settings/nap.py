@@ -26,9 +26,13 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   FLASH_EPAS_INSTRUCTIONS,
   LANE_CHANGE_WARNING,
   LANE_CHANGE_WARNING_WHY,
+  STEERING_BRAKE_BEHAVIOR_LABELS,
+  STEERING_STAYS_ON_WARNING,
+  STEERING_STAYS_ON_WARNING_WHY,
   TURN_WARNING,
   TURN_WARNING_WHY,
   lane_change_delay_label,
+  steering_pause_speed_label,
   RESTORE_EPAS_INSTRUCTIONS,
   CALIBRATE_PEDAL_INSTRUCTIONS,
   SETUP_NAME,
@@ -36,8 +40,8 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
 from openpilot.selfdrive.ui.layouts.settings.nap_setup import GuidedSetup, SetupAdapter
 from openpilot.selfdrive.ui.mici.layouts.settings.initial_cruise_speed import SpeedPicker
 from openpilot.selfdrive.ui.ui_state import ui_state
-from opendbc.car.tesla.preap.nap_params import (LANE_CHANGE_DELAY_MAX, NAPParamKeys, clamp_follow_max_speed, clamp_lane_change_delay, follow_max_speed_choices,
-                                                follow_max_speed_label, follow_max_speed_units)
+from opendbc.car.tesla.preap.nap_params import (LANE_CHANGE_DELAY_MAX, NAPParamKeys, clamp_brake_behavior, clamp_follow_max_speed, clamp_lane_change_delay,
+                                                clamp_steering_pause_speed, follow_max_speed_choices, follow_max_speed_label, follow_max_speed_units)
 
 
 def _reboot_dialog() -> None:
@@ -156,6 +160,18 @@ class TurnControl(WarnedParamControl):
                                  "Push the wheel or press the brake and you are steering at once.")
 
 
+class SteeringStaysOnControl(WarnedParamControl):
+  """Brake drops speed control only; steering stays. Off by default."""
+  WARNING = (STEERING_STAYS_ON_WARNING, STEERING_STAYS_ON_WARNING_WHY)
+
+  def __init__(self):
+    super().__init__("steering\nstays on", NAPParamKeys.STEERING_STAYS_ON,
+                     description="Off: the brake turns steering and speed control off.\n" +
+                                 "On: the brake drops speed control only, steering stays.\n" +
+                                 "Choose keep / pause low / brake off below.\n" +
+                                 "Push the stalk away or steer firmly to turn steering off.")
+
+
 class LaneChangeDelayPicker(SpeedPicker):
   def show_event(self):
     super().show_event()
@@ -255,6 +271,17 @@ class NAPLayoutMici(NavScroller):
     self._lane_change_btn = LaneChangeControl()
     self._lane_change_delay_btn = LaneChangeDelayButton()
     self._turn_btn = TurnControl()
+    self._steering_stays_on_btn = SteeringStaysOnControl()
+    brake_behavior_btn = BigMultiParamToggle("when you brake", NAPParamKeys.STEERING_BRAKE_BEHAVIOR,
+                                             list(STEERING_BRAKE_BEHAVIOR_LABELS))
+    pause_values = [5, 10, 15, 20, 25, 30, 35]
+    pause_labels = [steering_pause_speed_label(v, ui_state.is_metric) for v in pause_values]
+    pause_btn = BigMultiToggle("pause below", pause_labels,
+                               select_callback=lambda label: self._params.put(
+                                 NAPParamKeys.STEERING_PAUSE_SPEED, pause_values[pause_labels.index(label)]))
+    pause_btn.set_value(steering_pause_speed_label(
+      clamp_steering_pause_speed(self._params.get(NAPParamKeys.STEERING_PAUSE_SPEED, return_default=True)),
+      ui_state.is_metric))
 
     lane_values = list(range(-60, 61, 10))
     lane_btn = BigMultiToggle("lane position", [lane_offset_label(v) for v in lane_values],
@@ -291,6 +318,9 @@ class NAPLayoutMici(NavScroller):
       self._lane_change_btn,
       self._lane_change_delay_btn,
       self._turn_btn,
+      self._steering_stays_on_btn,
+      brake_behavior_btn,
+      pause_btn,
       lane_btn,
       gap_btn,
       accel_btn,

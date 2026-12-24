@@ -55,6 +55,35 @@ def clamp_lane_change_delay(value) -> int:
   return int(max(0, min(LANE_CHANGE_DELAY_MAX, round(value))))
 
 
+# "Steering stays on": what the brake does to steering while it is on.
+# 0 keep steering (speed control drops), 1 pause: brake at/below the pause
+# speed turns steering off too, 2 brake always turns steering off.
+BRAKE_KEEP_STEERING = 0
+BRAKE_PAUSE_BELOW_SPEED = 1
+BRAKE_STEERING_OFF = 2
+STEERING_PAUSE_SPEED_MIN = 5
+STEERING_PAUSE_SPEED_MAX = 35
+STEERING_PAUSE_SPEED_DEFAULT = 15
+
+
+def clamp_brake_behavior(value) -> int:
+  try:
+    value = int(float(value))
+  except (TypeError, ValueError):
+    return BRAKE_KEEP_STEERING
+  return value if value in (BRAKE_KEEP_STEERING, BRAKE_PAUSE_BELOW_SPEED, BRAKE_STEERING_OFF) else BRAKE_KEEP_STEERING
+
+
+def clamp_steering_pause_speed(value) -> int:
+  try:
+    value = float(value)
+  except (TypeError, ValueError):
+    return STEERING_PAUSE_SPEED_DEFAULT
+  if not math.isfinite(value):
+    return STEERING_PAUSE_SPEED_DEFAULT
+  return int(max(STEERING_PAUSE_SPEED_MIN, min(STEERING_PAUSE_SPEED_MAX, round(value))))
+
+
 class NAPParamKeys:
   # Longitudinal Control
   ADAPTIVE_ACCEL = "NAPAdaptiveAccel"
@@ -65,6 +94,26 @@ class NAPParamKeys:
   SIGNAL_LANE_CHANGE = "NAPSignalLaneChange"  # lane changes on the turn signal alone, after a crash warning
   SIGNAL_LANE_CHANGE_DELAY = "NAPSignalLaneChangeDelay"  # tenths of a second, 0-50
   TURN_STEERING = "NAPTurnSteering"  # the car steers turns, experimental, after its own warning
+
+  # Driving-enjoyment mods: all off by default (params_keys.h)
+  STEERING_STAYS_ON = "NAPSteeringStaysOn"
+  STEERING_BRAKE_BEHAVIOR = "NAPSteeringBrakeBehavior"
+  STEERING_PAUSE_SPEED = "NAPSteeringPauseSpeed"  # mph
+  DEVELOPER_HUD = "NAPDeveloperHud"
+  CURVE_SPEED = "NAPCurveSpeed"
+  CURVE_SPEED_STRENGTH = "NAPCurveSpeedStrength"
+  SPEED_LIMIT_ASSIST = "NAPSpeedLimitAssist"
+  SPEED_LIMIT_OFFSET = "NAPSpeedLimitOffset"  # mph
+  CONDITIONAL_EXPERIMENTAL = "NAPConditionalExperimental"
+  COND_EXP_CURVE = "NAPCondExpCurve"
+  COND_EXP_LEAD = "NAPCondExpLead"
+  COND_EXP_STOP = "NAPCondExpStop"
+  DRIVING_MODEL = "NAPDrivingModel"
+  GREEN_LIGHT_ALERT = "NAPGreenLightAlert"
+  LEAD_DEPARTED_ALERT = "NAPLeadDepartedAlert"
+  RAINBOW_PATH = "NAPRainbowPath"
+  THEME = "NAPTheme"
+  CLOSED_COURSE_JOYSTICK = "NAPClosedCourseJoystick"
 
   # Wipers and high beams from the camera (body.py)
   AUTO_WIPERS = "NAPAutoWipers"
@@ -107,6 +156,24 @@ DEFAULTS = {
   NAPParamKeys.SIGNAL_LANE_CHANGE: False,
   NAPParamKeys.SIGNAL_LANE_CHANGE_DELAY: LANE_CHANGE_DELAY_DEFAULT,
   NAPParamKeys.TURN_STEERING: False,
+  NAPParamKeys.STEERING_STAYS_ON: False,
+  NAPParamKeys.STEERING_BRAKE_BEHAVIOR: BRAKE_KEEP_STEERING,
+  NAPParamKeys.STEERING_PAUSE_SPEED: STEERING_PAUSE_SPEED_DEFAULT,
+  NAPParamKeys.DEVELOPER_HUD: False,
+  NAPParamKeys.CURVE_SPEED: False,
+  NAPParamKeys.CURVE_SPEED_STRENGTH: 1,
+  NAPParamKeys.SPEED_LIMIT_ASSIST: False,
+  NAPParamKeys.SPEED_LIMIT_OFFSET: 0,
+  NAPParamKeys.CONDITIONAL_EXPERIMENTAL: False,
+  NAPParamKeys.COND_EXP_CURVE: True,
+  NAPParamKeys.COND_EXP_LEAD: True,
+  NAPParamKeys.COND_EXP_STOP: False,
+  NAPParamKeys.DRIVING_MODEL: "stock",
+  NAPParamKeys.GREEN_LIGHT_ALERT: False,
+  NAPParamKeys.LEAD_DEPARTED_ALERT: False,
+  NAPParamKeys.RAINBOW_PATH: False,
+  NAPParamKeys.THEME: 0,
+  NAPParamKeys.CLOSED_COURSE_JOYSTICK: False,
   NAPParamKeys.AUTO_WIPERS: False,
   NAPParamKeys.AUTO_BEAMS: False,
   NAPParamKeys.PEDAL_PROFILE: 4,

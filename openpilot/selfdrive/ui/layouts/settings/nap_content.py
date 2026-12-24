@@ -217,3 +217,28 @@ AUTO_BEAMS_DESCRIPTION = " ".join((
   "tail lights or a car in front, and below 20 mph. It never turns high beams on with the lever at low.",
   "It can miss a car: stay ready to pull the lever. If the high beams stay on, a message says so. New: not yet proven on a car. Starts the next time you turn the car on.",
 ))
+
+
+# "Steering stays on" (always-on lateral). Off by default: the brake turns
+# steering and speed control off, like stock openpilot. On, after its
+# warning: the brake drops speed control and steering stays, subject to
+# the brake behaviour choice below it.
+STEERING_STAYS_ON_WARNING = "The brake will not turn steering off."
+STEERING_STAYS_ON_WARNING_WHY = "Speed control drops, steering stays. Push the stalk away or steer firmly to turn it off."
+STEERING_STAYS_ON_DESCRIPTION = " ".join((
+  "Off: pressing the brake turns steering and speed control off.",
+  "On: pressing the brake drops speed control only and steering stays on, so you can slow for a turn without losing lane centering.",
+  "The brake behaviour below chooses keep steering, pause steering below a speed, or brake turns steering off anyway.",
+  "Push the stalk away or steer firmly to turn steering off at any time. You are always responsible for braking.",
+))
+STEERING_BRAKE_BEHAVIOR_DESCRIPTION = " ".join((
+  "Only counts while Steering stays on is on. Keep steering: brake drops speed control, steering stays at any speed.",
+  "Pause low: brake above the pause speed keeps steering; brake held at or below the pause speed turns steering off too.",
+  "Brake off: brake turns steering and speed control off, same as Steering stays on being off.",
+))
+STEERING_BRAKE_BEHAVIOR_LABELS = ["Keep steering", "Pause low", "Brake off"]
+STEERING_PAUSE_SPEED_DESCRIPTION = "Only counts for Pause low. Brake held at or below this speed turns steering off too."
+
+
+def steering_pause_speed_label(mph: int, is_metric: bool) -> str:
+  return f"{round(mph * 1.609344)} km/h" if is_metric else f"{mph} mph"

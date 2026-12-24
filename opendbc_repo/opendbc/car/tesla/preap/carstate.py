@@ -256,7 +256,10 @@ def update_preap(cs, can_parsers):
     acc_spoof_ms=getattr(cs, "preap_acc_last_spoof_ms", 0),
     cancel_spoof_ms=getattr(cs, "preap_cancel_last_spoof_ms", 0),
     di_cruise_set_units=cs.di_cruise_set_units,
-    gear_shifter=ret.gearShifter, max_cap_units=max_cap_units)
+    gear_shifter=ret.gearShifter, max_cap_units=max_cap_units,
+    steering_stays_on=nap_conf.steering_stays_on,
+    brake_behavior=nap_conf.steering_brake_behavior,
+    steering_pause_speed_ms=nap_conf.steering_pause_speed * CV.MPH_TO_MS)
   cs.engagement.handle_gear(ret.gearShifter, cs.di_cruise_state)
   # Suppress brakePressed so generic brake-disengage path doesn't kill lateral
   ret.brakePressed = False

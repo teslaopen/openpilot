@@ -952,3 +952,40 @@ Per-batch AP port line appended here as batches land.
 Toolbox findings from the 2026-12-24 session (vehicle
 identification number and personal data excluded):
 `docs/tesla-open/toolbox-2013-model-s-findings.md`.
+
+### Batch 1 landed (steering stays on, lane change verified, developer HUD)
+
+- "Steering stays on" OFF by default: brake now reliably turns
+  steering and speed control off (previously steering could stay on
+  after brake with no label). Opt-in behind a warning on both
+  screens; brake behaviour keep / pause below a chosen speed
+  (5-35 mph, default 15) / brake off. When brake keeps steering, a
+  plain "Steering Stays On" message shows. Engagement state machine
+  is the authority because the panda hardcodes brake_pressed=false
+  on this car; no panda change.
+- "Lane change without nudge" already existed (signal + configurable
+  delay, default off, warning both screens) and was verified, not
+  duplicated. Blind-spot signals are never set on the pre-Autopilot
+  car, so the screens keep saying nothing checks the blind spot;
+  the driver must ensure a clear lane.
+- "Developer heads-up display (HUD)" OFF by default in Developer
+  settings both screens: steering/speed state, lead distance/speed
+  and source, actual vs set gap with approximate desired distance,
+  blocker in plain words (for example cruise off = no speed
+  control). Hides under full-screen alerts, drawn before alerts,
+  large-screen box clear of the driver-monitoring icon.
+- Parameters for Batches 2-4 are declared in this commit, inert
+  until their features land; every feature default off / stock.
+- Tests: engagement suite 33 passed via stub harness (host lacks
+  capnp/pytest), including default-off brake full cancel pedal and
+  no-pedal, keep, brake-off, pause above/at/below, held-crossing,
+  release disarms, re-engage. Developer HUD pure-logic tests 5
+  passed. Python compile clean on changed files. NOT
+  device-tested.
+- AP port notes: HUD text builder and settings wording are
+  car-agnostic; brake-cancel semantics are pre-Autopilot-specific
+  (engagement state machine + suppressed brakePressed) and must be
+  reworked behind the Autopilot car's iBooster/factory adaptive
+  cruise cancel path, not copied blindly. Lane-change timer logic
+  is shared; blind-spot gating can become real on the Autopilot
+  car where DAS_status sets it.

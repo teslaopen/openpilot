@@ -1157,6 +1157,17 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
   # None of these end engagement. Lowest priorities, so every warning that
   # needs the driver to act is shown and heard instead of them.
   # Cruise went off for a stop (light, sign, stopped cars) and comes back by itself
+  # Brake dropped speed control and steering stayed on (opt-in
+  # "Steering stays on"). Shown so the state is unmistakable; it does
+  # not end engagement and never outranks a warning.
+  EventName.preapSteeringStaysOn: {
+    ET.WARNING: Alert(
+      "Steering Stays On",
+      "Speed control off - stalk away or steer firmly to turn steering off",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlert.none, 2.),
+  },
+
   EventName.preapCruiseWaiting: {
     ET.WARNING: Alert(
       "Cruise Comes Back After The Stop",

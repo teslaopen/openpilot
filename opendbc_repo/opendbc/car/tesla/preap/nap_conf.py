@@ -6,7 +6,8 @@ import tempfile
 
 from opendbc.car.carlog import carlog
 from opendbc.car.tesla.preap.cruise_tune import CruiseTune
-from opendbc.car.tesla.preap.nap_params import NAPParamKeys, FOLLOW_MAX_SPEED_DEFAULT, clamp_follow_max_speed
+from opendbc.car.tesla.preap.nap_params import (NAPParamKeys, FOLLOW_MAX_SPEED_DEFAULT, clamp_follow_max_speed,
+                                               clamp_brake_behavior, clamp_steering_pause_speed)
 
 try:
   from openpilot.common.params import Params
@@ -37,6 +38,9 @@ DEFAULT_CONFIG = {
   'follow_max_speed': FOLLOW_MAX_SPEED_DEFAULT,
   'auto_wipers': False,
   'auto_beams': False,
+  'steering_stays_on': False,
+  'steering_brake_behavior': 0,
+  'steering_pause_speed': 15,
   'radar_enabled': False,
   'radar_behind_nosecone': False,
   'radar_offset': 0.0,
@@ -201,6 +205,24 @@ class NAPConf:
   @property
   def auto_beams(self):
     return self._get_param_bool(NAPParamKeys.AUTO_BEAMS, 'auto_beams')
+
+  @property
+  def steering_stays_on(self):
+    """Off by default: brake turns steering and speed control off.
+    On (after its warning): brake drops speed control, steering stays,
+    subject to steering_brake_behavior."""
+    return self._get_param_bool(NAPParamKeys.STEERING_STAYS_ON, 'steering_stays_on')
+
+  @property
+  def steering_brake_behavior(self):
+    return clamp_brake_behavior(self._get_param_float(
+      NAPParamKeys.STEERING_BRAKE_BEHAVIOR, 'steering_brake_behavior', 0))
+
+  @property
+  def steering_pause_speed(self):
+    """mph; brake held at/below this ends steering in pause behaviour."""
+    return clamp_steering_pause_speed(self._get_param_float(
+      NAPParamKeys.STEERING_PAUSE_SPEED, 'steering_pause_speed', 15))
 
   @property
   def follow_max_speed(self):

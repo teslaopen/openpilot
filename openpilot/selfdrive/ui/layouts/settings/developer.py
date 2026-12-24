@@ -122,6 +122,12 @@ class DeveloperLayout(Widget):
       initial_state=self._params.get_bool("ShowDebugInfo"),
       callback=self._on_enable_ui_debug,
     )
+    self._dev_hud_toggle = toggle_item(
+      lambda: tr("Developer heads-up display (HUD)"),
+      description=lambda: tr("Off by default. Shows steering/speed state, lead car distance and speed, set and actual following gap, and why speed control is blocked, in plain words. Hides under full-screen alerts."),
+      initial_state=self._params.get_bool("NAPDeveloperHud"),
+      callback=lambda state: self._params.put_bool("NAPDeveloperHud", state, block=True),
+    )
     self._navigation_toggle = toggle_item(
       lambda: tr("Navigation (alpha)"),
       description=lambda: tr(DESCRIPTIONS["navigation"]),
@@ -214,6 +220,7 @@ class DeveloperLayout(Widget):
       self._alpha_long_toggle,
       self._navigation_toggle,
       self._ui_debug_toggle,
+      self._dev_hud_toggle,
       self._history_btn,
     ], line_separator=True, spacing=0)
 
@@ -264,6 +271,7 @@ class DeveloperLayout(Widget):
       ("AlphaLongitudinalEnabled", self._alpha_long_toggle),
       ("NavigationEnabled", self._navigation_toggle),
       ("ShowDebugInfo", self._ui_debug_toggle),
+      ("NAPDeveloperHud", self._dev_hud_toggle),
     ):
       item.action_item.set_state(self._params.get_bool(key))
 

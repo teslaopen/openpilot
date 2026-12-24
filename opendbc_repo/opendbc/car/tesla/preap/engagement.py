@@ -3,6 +3,7 @@ from opendbc.car.carlog import carlog
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.tesla.preap.gears import gear_is_known
 from opendbc.car.tesla.values import CruiseButtons
+from opendbc.car.tesla.preap.nap_params import BRAKE_KEEP_STEERING, BRAKE_PAUSE_BELOW_SPEED, BRAKE_STEERING_OFF, clamp_brake_behavior
 
 ButtonType = structs.CarState.ButtonEvent.Type
 GearShifter = structs.CarState.GearShifter
@@ -54,6 +55,9 @@ class PreAPEngagement:
     self.pending_cancel_at_ms = 0
 
     self.preap_brake_pressed_prev = False
+    # "Steering stays on" pause behaviour: brake kept steering above the
+    # pause speed; if the brake is still held at/below it, steering ends too.
+    self.brake_pause_armed = False
     self.last_stalk_non_cancel_ms = -10000
     self.last_driver_stalk_ms = -10000
     self.prev_steering_disengage = False
@@ -99,7 +103,9 @@ class PreAPEngagement:
                       v_ego, speed_units, use_pedal, pedal_long_allowed,
                       long_control_allowed, real_brake_pressed, di_cruise_state="OFF",
                       acc_spoof_ms=0, cancel_spoof_ms=0, di_cruise_set_units=None,
-                      gear_shifter=GearShifter.drive, max_cap_units=None):
+                      gear_shifter=GearShifter.drive, max_cap_units=None,
+                      steering_stays_on=False, brake_behavior=BRAKE_KEEP_STEERING,
+                      steering_pause_speed_ms=15 * CV.MPH_TO_MS):
     button_events = []
     # Speed control works in Drive only. In the other gears a pull gives steering.
     long_control_allowed = long_control_allowed and gear_shifter == GearShifter.drive
@@ -175,20 +181,58 @@ class PreAPEngagement:
       if curr_time_ms - self.stalk_pull_time_ms > self.double_pull_window_ms:
         self.pending_enable = False
 
-    # Brake drops longitudinal while keeping lateral (pedal mode only)
+    # Brake behaviour ("Steering stays on", off by default):
+    # - toggle OFF (stock): brake turns steering and speed control off.
+    # - toggle ON + keep: brake drops speed control only, steering stays.
+    # - toggle ON + pause: like keep above the pause speed; brake held
+    #   at/below the pause speed turns steering off too.
+    # - toggle ON + off: brake turns steering and speed control off.
+    # The panda hardcodes brake_pressed=false for this car, so this state
+    # machine is where the driver's brake press is honoured.
     brake_rising_edge = real_brake_pressed and not self.preap_brake_pressed_prev
-    if use_pedal:
-      if brake_rising_edge and self.cruiseEnabled and self.enableLongControl:
-        carlog.debug("BRAKE rising edge — dropping longitudinal")
-        self.enableLongControl = False
-        self.enableJustCC = True
-        self.pending_enable = False
-        self.pedal_speed_kph = 0.0
-        self.longCtrlEvent = "pccDisabled"
+    if not real_brake_pressed:
+      self.brake_pause_armed = False
+    if self.cruiseEnabled and brake_rising_edge:
+      behavior = clamp_brake_behavior(brake_behavior) if steering_stays_on else BRAKE_STEERING_OFF
+      if behavior == BRAKE_STEERING_OFF or (behavior == BRAKE_PAUSE_BELOW_SPEED and v_ego <= steering_pause_speed_ms):
+        carlog.debug("BRAKE rising edge — steering and speed control off")
+        self._disengage_all(curr_time_ms, di_cruise_state)
+      else:
+        carlog.debug("BRAKE rising edge — dropping speed control, steering stays on")
+        self._drop_longitudinal()
+        self.brake_pause_armed = behavior == BRAKE_PAUSE_BELOW_SPEED
+    elif (self.cruiseEnabled and real_brake_pressed and self.brake_pause_armed
+          and v_ego <= steering_pause_speed_ms):
+      carlog.debug("BRAKE held at/below pause speed — steering off")
+      self._disengage_all(curr_time_ms, di_cruise_state)
     self.preap_brake_pressed_prev = real_brake_pressed
     self.prev_set_units = float(di_cruise_set_units) if di_cruise_state == "ENABLED" and di_cruise_set_units else None
 
     return button_events
+
+  def _drop_longitudinal(self):
+    if self.enableLongControl:
+      self.longCtrlEvent = "pccDisabled"
+    self.enableLongControl = False
+    self.enableJustCC = True
+    self.pending_enable = False
+    self.pedal_speed_kph = 0.0
+
+  def _disengage_all(self, curr_time_ms, di_cruise_state="OFF"):
+    """Brake turned everything off. Keep the driver's maximum for a
+    later pull, like a firm-steering disengage does."""
+    self.keep_driver_max(curr_time_ms)
+    if self.enableLongControl:
+      self.longCtrlEvent = "pccDisabled"
+    self.cruiseEnabled = False
+    self.enableLongControl = False
+    self.enableJustCC = False
+    self.pending_enable = False
+    self.pedal_speed_kph = 0.0
+    self.driver_max_units = None
+    self.brake_pause_armed = False
+    if di_cruise_state == "ENABLED":  # stock cruise should drop on brake; make sure
+      self.preap_cc_cancel_needed = True
 
   def check_can_engage(self, seatbelt_unlatched):
     """Check engagement prerequisites. Resets state if blocked. Doors and gears never block."""
