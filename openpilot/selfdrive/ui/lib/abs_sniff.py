@@ -457,9 +457,13 @@ def decode_disc_wipe_frame(address: int, data: bytes) -> dict | None:
   if address == 0x135 and len(data) >= 1:
     # ESP_brakeDiscWipingActive: Motorola bit 4 of byte 0 (mask 0x10);
     # ESP_absBrakeEvent bit 2 (0x04), ESP_brakeLamp bit 3 (0x08).
+    # ESP_hillStartAssistActive: bits 0-1 of byte 0 (2-bit value);
+    # ESP_espLampFlash: bit 7 (mask 0x80).
     return {"disc_wiping_active": bool(data[0] & 0x10),
             "abs_brake_event": bool(data[0] & 0x04),
-            "brake_lamp": bool(data[0] & 0x08)}
+            "brake_lamp": bool(data[0] & 0x08),
+            "hill_start_assist": data[0] & 0x03,
+            "esp_lamp_flash": bool(data[0] & 0x80)}
   if address == 0x145 and len(data) >= 6:
     # ESP_brakeMasterCylPress: bits 32-41 little-endian, 0.25 bar/step,
     # -42.5 bar offset (offset suspect: treat as relative, calibrate
@@ -735,6 +739,680 @@ class DiscWipePassiveRun:
                  "listen_only": True, "run": self.STAGE_ID,
                  "target_frames": {f"0x{a:03X}": name for a, name in TARGET_FRAMES.items()},
                  "expected_absent": {f"0x{a:03X}": name for a, name in EXPECTED_ABSENT.items()}})
+
+  def _write(self, record: dict):
+    if self._file is None:
+      return
+    record = {"t_mono": round(self._clock(), 6), **record}
+    self._file.write(json.dumps(record) + "\n")
+    self._lines_since_flush += 1
+    if self._lines_since_flush >= 500:
+      self._lines_since_flush = 0
+      self._file.flush()
+
+  def _close_file(self):
+    if self._file is not None:
+      try:
+        self._file.flush()
+        self._file.close()
+      except Exception:
+        pass
+      self._file = None
+
+
+# ----- four ABS/stability pressure-event tests (2026-12-24) -----
+# Evan: "have plenty of sloppy stuff to do traction control test on -
+# will do that - build the test for all 4 events". Each event is its own
+# gated sequence in the Developer tab: hill hold, traction control,
+# diagnostic bleed sniff, true ABS stop. Same rules as the staged test:
+# every stage starts only on an explicit user tap, the next stage stays
+# locked until the user confirms the previous stage completed safely,
+# abort never unlocks, "not safe" stops the sequence. Listen-only:
+# no transmit code anywhere; the diagnostic test only records while a
+# service tool does the work, and the ABS-stop test is driver braking.
+# Decoded values use the Unity database layout, unproven on the April
+# 2013 car; raw bytes are always logged as the truth.
+
+
+@dataclass(frozen=True)
+class EventStage:
+  id: str
+  title: str
+  instruction: str
+  short_title: str
+  short_instruction: str
+  markers: tuple  # ((marker_name, large_label, short_label), ...)
+  ceiling_mph: float | None = None  # speed above this flags over-speed
+  target_mph: float | None = None
+
+
+@dataclass(frozen=True)
+class EventSequence:
+  id: str
+  title: str
+  short_title: str
+  purpose: str
+  safety_lines: tuple
+  short_safety: str  # comma 4 safety screen, must fit 5 short lines
+  stages: tuple
+  file_prefix: str
+
+
+EVENT_SEQUENCES = {
+  "hill_hold": EventSequence(
+    id="hill_hold",
+    title="Hill hold event test",
+    short_title="hill hold test",
+    purpose=("Find out whether hill hold traps pressure you made with the pedal or builds its own, "
+             "and how long it holds after you release the pedal."),
+    safety_lines=(
+      "Private slope only, clear ahead and clear behind. Nobody in the car's path.",
+      "Seatbelts on. Passenger taps markers; driver only drives.",
+      "Driver foot stays ready to brake instantly the whole time.",
+      "Listen-only: this records messages. It never sends any.",
+      "Each stage starts only on your tap, after the last was confirmed safe.",
+      "Abort if the car rolls toward anything, warnings appear, or pedal feel is wrong.",
+    ),
+    stages=(
+      EventStage("hill_uphill_drive", "Uphill in Drive: release and observe",
+                 "Face uphill in Drive. Stop with the foot brake and hold still. Tap Start, then release "
+                 "the pedal and keep your foot hovering over it. Passenger taps 'Pedal released' as you "
+                 "release, then 'Car moved' or 'Hold ended' when it rolls or lets go. Foot back on brake, End stage.",
+                 "uphill, Drive",
+                 "uphill in Drive: stop, start, release pedal, foot hovering. mark released, then moved/ended.",
+                 (("pedal_released", "Pedal released", "released"),
+                  ("car_moved", "Car moved", "moved"),
+                  ("hold_ended", "Hold ended", "hold ended"),
+                  ("foot_back_on_brake", "Foot back on brake", "brake on")),
+                 ceiling_mph=5.0),
+      EventStage("hill_downhill_reverse", "Downhill in Reverse: release and observe",
+                 "Only if the slope and space make this safe: face downhill, select Reverse, stop with the "
+                 "foot brake. Tap Start, release the pedal, foot hovering. Passenger marks release, then "
+                 "movement or hold end. Foot back on brake, End stage. If this stage is not safe here, "
+                 "stop the test instead of forcing it — the uphill stages alone are a complete result.",
+                 "downhill, Reverse",
+                 "only if safe: downhill in Reverse, stop, start, release, mark moved/ended. skip by stopping test.",
+                 (("pedal_released", "Pedal released", "released"),
+                  ("car_moved", "Car moved", "moved"),
+                  ("hold_ended", "Hold ended", "hold ended"),
+                  ("foot_back_on_brake", "Foot back on brake", "brake on")),
+                 ceiling_mph=5.0),
+      EventStage("hill_uphill_long_wait", "Uphill again: wait through the timeout",
+                 "Face uphill in Drive again. Stop, tap Start, release the pedal, foot hovering, and wait "
+                 "well past the hold time from stage 1 — at least 10 seconds — marking when the car moves "
+                 "or the hold ends. This measures the full timeout and whether pressure decays or is renewed.",
+                 "uphill, long wait",
+                 "uphill again: release and wait 10+ seconds through timeout. mark moved/ended.",
+                 (("pedal_released", "Pedal released", "released"),
+                  ("car_moved", "Car moved", "moved"),
+                  ("hold_ended", "Hold ended", "hold ended"),
+                  ("foot_back_on_brake", "Foot back on brake", "brake on")),
+                 ceiling_mph=5.0),
+    ),
+    short_safety="private slope, clear ahead/behind, belts on, passenger taps, driver foot ready to brake instantly. listen-only, never sends. abort if it rolls toward anything or pedal feel is wrong.",
+    file_prefix="abs_sniff_hillhold",
+  ),
+  "traction": EventSequence(
+    id="traction",
+    title="Traction control event test (sloppy surface)",
+    short_title="traction test",
+    purpose=("The stability unit braking a spinning wheel is unit-built pressure with no brake pedal. "
+             "This logs what changes first: wheelspin, traction flag, pressure, torque reduction."),
+    safety_lines=(
+      "Closed private sloppy area only, long clear runoff, nobody outside near the car's path.",
+      "Steering straight, seatbelts on. Passenger taps markers; driver only drives.",
+      "Speed ceiling for every stage: 15 mph. Faster than that is flagged and means lift off.",
+      "Listen-only: this records messages. It never sends any.",
+      "Throttle stages get stronger only after the gentler stage was confirmed safe.",
+      "Abort and lift off smoothly if the car yaws, slides sideways, or heads anywhere unexpected.",
+    ),
+    stages=(
+      EventStage("traction_gentle", "Gentle throttle from stop",
+                 "Stopped on the sloppy surface, steering straight. Tap Start, passenger marks 'Throttle on', "
+                 "apply gentle throttle until the wheels spin or the car moves, mark 'Wheelspin' and "
+                 "'Traction light seen' if it shows, then lift off smoothly and mark 'Throttle off'. End stage.",
+                 "gentle throttle",
+                 "stopped on slop, straight. gentle throttle to wheelspin, then lift off smoothly. max 15 mph.",
+                 (("throttle_on", "Throttle on", "throttle on"),
+                  ("wheelspin_started", "Wheelspin started", "spin start"),
+                  ("traction_light_seen", "Traction light seen", "tc light"),
+                  ("wheelspin_stopped", "Wheelspin stopped", "spin stop"),
+                  ("throttle_off", "Throttle off", "throttle off"),
+                  ("car_moved_sideways", "Car moved sideways", "sideways")),
+                 ceiling_mph=15.0),
+      EventStage("traction_moderate", "Moderate throttle from stop",
+                 "Only because the gentle stage was safe: stopped, straight, tap Start, moderate throttle "
+                 "for a clearer wheelspin/traction event, same markers, lift off smoothly well before "
+                 "15 mph. If the car yaws or slides, lift off and Abort.",
+                 "moderate throttle",
+                 "moderate throttle to clear wheelspin, lift off well before 15 mph.",
+                 (("throttle_on", "Throttle on", "throttle on"),
+                  ("wheelspin_started", "Wheelspin started", "spin start"),
+                  ("traction_light_seen", "Traction light seen", "tc light"),
+                  ("wheelspin_stopped", "Wheelspin stopped", "spin stop"),
+                  ("throttle_off", "Throttle off", "throttle off"),
+                  ("car_moved_sideways", "Car moved sideways", "sideways")),
+                 ceiling_mph=15.0),
+      EventStage("traction_split_surface", "One wheel sloppy, one wheel firmer",
+                 "Only if you can arrange it safely: one rear wheel on sloppy surface, the other on firmer "
+                 "ground, steering straight, clear runoff. Gentle throttle only. This is the classic "
+                 "one-wheel-braking traction event. Same markers; lift off smoothly; Abort on any yaw.",
+                 "split surface",
+                 "one rear wheel slop, one firm, gentle throttle only. abort on yaw. max 15 mph.",
+                 (("throttle_on", "Throttle on", "throttle on"),
+                  ("wheelspin_started", "Wheelspin started", "spin start"),
+                  ("traction_light_seen", "Traction light seen", "tc light"),
+                  ("wheelspin_stopped", "Wheelspin stopped", "spin stop"),
+                  ("throttle_off", "Throttle off", "throttle off"),
+                  ("car_moved_sideways", "Car moved sideways", "sideways")),
+                 ceiling_mph=15.0),
+    ),
+    short_safety="closed sloppy area, clear runoff, nobody near path, steering straight, belts on, passenger taps. max 15 mph. listen-only, never sends. lift off + abort on yaw or sideways slide.",
+    file_prefix="abs_sniff_traction",
+  ),
+  "diagnostic_bleed": EventSequence(
+    id="diagnostic_bleed",
+    title="Diagnostic bleed sniff (passive only)",
+    short_title="bleed sniff",
+    purpose=("Record what the car says while a service tool runs the stability-unit pump for brake "
+             "bleeding — the one documented moment an external tool actuates it."),
+    safety_lines=(
+      "THIS TEST ONLY RECORDS. It does not run the pump and cannot bleed brakes.",
+      "Follow the Tesla service manual bleed procedure exactly, qualified person only.",
+      "Vehicle properly supported if any wheel is removed. Pressure bleeder and service tool per manual.",
+      "Gateway unlock and bleed routines are done by the service tool only — never by this screen.",
+      "Do not drive until bleeding is complete and a firm pedal is verified.",
+      "Each stage starts only on your tap, after the last was confirmed safe.",
+    ),
+    stages=(
+      EventStage("bleed_baseline", "Baseline: parked, awake, nothing connected",
+                 "Car parked and awake, service tool not yet connected. Tap Start and record about a minute "
+                 "of baseline. End stage. Frames that appear later but not here are the interesting ones.",
+                 "baseline parked",
+                 "parked awake, tool not connected. record about 1 minute baseline.",
+                 (("baseline_note", "Note moment", "note"),),
+                 ceiling_mph=0.5),
+      EventStage("bleed_tool_connected", "Service tool connected",
+                 "Connect the service tool per the manual. Tap Start before connecting if you can, mark "
+                 "'Toolbox connected', then mark 'Gateway unlocked' when the tool reports it. "
+                 "This screen only records those moments.",
+                 "tool connected",
+                 "start, connect tool, mark connected and gateway unlocked.",
+                 (("toolbox_connected", "Toolbox connected", "connected"),
+                  ("gateway_unlocked", "Gateway unlocked", "unlocked")),
+                 ceiling_mph=0.5),
+      EventStage("bleed_routine_fl_rr", "Bleed routine: front-left / rear-right",
+                 "Per the service manual only: start this stage, mark 'Routine started' as the tool starts "
+                 "the front-left/rear-right bleed routine, mark 'Routine stopped' when it finishes. "
+                 "Follow the manual for bleed screws and fluid; this screen just listens.",
+                 "routine FL/RR",
+                 "manual procedure: mark routine started/stopped, front-left/rear-right.",
+                 (("routine_started", "Routine started", "started"),
+                  ("pump_heard", "Pump heard", "pump heard"),
+                  ("routine_stopped", "Routine stopped", "stopped")),
+                 ceiling_mph=0.5),
+      EventStage("bleed_routine_fr_rl", "Bleed routine: front-right / rear-left",
+                 "Per the service manual only: start this stage, mark 'Routine started' as the tool starts "
+                 "the front-right/rear-left bleed routine, mark 'Routine stopped' when it finishes.",
+                 "routine FR/RL",
+                 "manual procedure: mark routine started/stopped, front-right/rear-left.",
+                 (("routine_started", "Routine started", "started"),
+                  ("pump_heard", "Pump heard", "pump heard"),
+                  ("routine_stopped", "Routine stopped", "stopped")),
+                 ceiling_mph=0.5),
+      EventStage("bleed_pedal_check", "Finish: pedal firm check",
+                 "Complete the manual's finishing steps. Start this stage, do the pedal firmness check, "
+                 "mark 'Pedal firm check done' only when the pedal is verified firm. Do not drive on a "
+                 "soft pedal — if it is not firm, that is 'Not safe', and the car stays parked.",
+                 "pedal firm check",
+                 "finish per manual. mark only when pedal verified firm. soft pedal = not safe, do not drive.",
+                 (("pedal_firm_check_done", "Pedal firm check done", "pedal firm"),),
+                 ceiling_mph=0.5),
+    ),
+    short_safety="this only records. it does not run the pump. follow tesla service manual exactly, qualified person, car supported if wheels off. do not drive until pedal verified firm.",
+    file_prefix="abs_sniff_bleed",
+  ),
+  "abs_stop": EventSequence(
+    id="abs_stop",
+    title="True ABS stop test (optional, highest caution)",
+    short_title="true ABS stop",
+    purpose=("The only test here intended to trigger real anti-lock modulation: firm braking on a "
+             "wet or loose surface. Optional — stopping after any stage is a complete result."),
+    safety_lines=(
+      "Closed private area only, long clear runoff, uniform wet/loose surface, no obstacles or people.",
+      "Seatbelts on everyone. Passenger belted taps markers, or start recording before moving.",
+      "Tires and brakes known good. Abort the plan if the surface is patchy or the car pulls.",
+      "Brake firmly and HOLD. Steer straight. Do not pump the pedal.",
+      "Speeds build 10, then 15, then 20 mph, each locked until the last was confirmed safe.",
+      "Listen-only: this records messages. It never sends any. Skipping this test entirely is fine.",
+    ),
+    stages=(
+      EventStage("abs_stop_10mph", "10 mph firm brake to stop",
+                 "Roll at about 10 mph on the wet/loose surface, steering straight. Passenger marks "
+                 "'Brake pressed hard' as you brake firmly and hold to a full stop. Mark 'ABS felt' if "
+                 "the pedal pulses or you hear it, then 'Stopped'.",
+                 "10 mph firm stop",
+                 "10 mph, brake firmly and hold, straight. mark hard brake, abs felt, stopped.",
+                 (("brake_pressed_hard", "Brake pressed hard", "hard brake"),
+                  ("abs_felt", "ABS felt (pulse/noise)", "abs felt"),
+                  ("stopped", "Stopped", "stopped")),
+                 ceiling_mph=12.0, target_mph=10.0),
+      EventStage("abs_stop_15mph", "15 mph firm brake to stop",
+                 "Only because 10 mph was safe and controlled: roll at about 15 mph, brake firmly and "
+                 "hold to a full stop, same markers. If the car pulls or the surface feels patchy, "
+                 "do not start this stage.",
+                 "15 mph firm stop",
+                 "15 mph firm stop, same markers. do not start if car pulled at 10.",
+                 (("brake_pressed_hard", "Brake pressed hard", "hard brake"),
+                  ("abs_felt", "ABS felt (pulse/noise)", "abs felt"),
+                  ("stopped", "Stopped", "stopped")),
+                 ceiling_mph=17.0, target_mph=15.0),
+      EventStage("abs_stop_20mph", "20 mph firm brake to stop",
+                 "Only because 15 mph was safe and controlled, with runoff to spare: roll at about 20 mph, "
+                 "brake firmly and hold to a full stop, same markers. This is the fastest stage; "
+                 "ending after 15 mph is a complete result.",
+                 "20 mph firm stop",
+                 "20 mph firm stop, same markers. ending after 15 is complete.",
+                 (("brake_pressed_hard", "Brake pressed hard", "hard brake"),
+                  ("abs_felt", "ABS felt (pulse/noise)", "abs felt"),
+                  ("stopped", "Stopped", "stopped")),
+                 ceiling_mph=22.0, target_mph=20.0),
+    ),
+    short_safety="optional, highest caution. closed area, long runoff, uniform wet/loose, belts on, tires/brakes good. brake firmly and hold, steer straight, do not pump. 10/15/20 gated.",
+    file_prefix="abs_sniff_absstop",
+  ),
+}
+
+EVENT_ORDER = ("hill_hold", "traction", "diagnostic_bleed", "abs_stop")
+
+
+class AbsEventTest:
+  """One gated event sequence (hill hold / traction / bleed / ABS stop).
+
+  Same state machine as AbsSniffTest: safety -> ready -> recording ->
+  confirm -> ready (next stage) ... -> done; abort -> ready (same
+  stage); not safe -> stopped. Records raw frames plus decoded
+  Unity-layout values (unproven on the 2013 car) for 0x208/0x135/0x145,
+  markers with elapsed times, speed samples, over-speed flags against
+  each stage ceiling. No transmit path exists in this class.
+  """
+
+  def __init__(self, sequence_id: str, speed_mph_fn=None, clock=time.monotonic, out_dir=None):
+    if sequence_id not in EVENT_SEQUENCES:
+      raise ValueError(f"unknown event sequence: {sequence_id}")
+    self.sequence = EVENT_SEQUENCES[sequence_id]
+    self._speed_fn = speed_mph_fn or (lambda: 0.0)
+    self._clock = clock
+    self._out_dir = out_dir or default_out_dir()
+    self._can_sock = None
+    self._file = None
+    self._lines_since_flush = 0
+    self._last_speed_write = 0.0
+    self.reset()
+
+  def reset(self):
+    self._close_file()
+    self.state = "safety"
+    self.stage_index = 0
+    self.results = [StageResult(s.id) for s in self.sequence.stages]
+    self.counts = {addr: 0 for addr in ALL_WATCHED}
+    self.stage_counts = [{addr: 0 for addr in ALL_WATCHED} for _ in self.sequence.stages]
+    self.stage_frame_ids = [set() for _ in self.sequence.stages]
+    self.total_frames = 0
+    self.session_path = None
+    self.session_started = None
+    self.stage_started = None
+    self.note = ""
+    self.markers = []  # (stage_id, elapsed_in_stage_s, name, speed_mph)
+    # decoded tracking (Unity layout, unproven on this car)
+    self.pressure_min = None
+    self.pressure_max = None
+    self.pressure_last = None
+    self._flag_state = {}
+    self.flag_events = []  # {flag, stage, start_s (session), duration_s}
+    self._flag_since = {}
+
+  @property
+  def stage(self) -> EventStage:
+    stages = self.sequence.stages
+    return stages[min(self.stage_index, len(stages) - 1)]
+
+  @property
+  def recording(self) -> bool:
+    return self.state == "recording"
+
+  def stage_status(self, index: int) -> str:
+    outcome = self.results[index].outcome
+    if outcome == "completed safely":
+      return "done"
+    if index == self.stage_index and self.state != "done":
+      return "current"
+    if outcome in ("aborted", "not safe"):
+      return outcome
+    return "locked" if index > self.stage_index else outcome
+
+  def speed_mph(self) -> float:
+    try:
+      return abs(float(self._speed_fn()))
+    except Exception:
+      return 0.0
+
+  def speed_state(self) -> str:
+    ceiling = self.stage.ceiling_mph
+    if ceiling is None:
+      return "in band"
+    return "too fast" if self.speed_mph() > ceiling else "in band"
+
+  def elapsed_s(self) -> float:
+    if self.stage_started is None:
+      return 0.0
+    if self.recording:
+      return self._clock() - self.stage_started
+    return self.results[self.stage_index].seconds if self.stage_index < len(self.sequence.stages) else 0.0
+
+  def session_elapsed_s(self) -> float:
+    return self._clock() - self.session_started if self.session_started else 0.0
+
+  # ----- user actions -----
+  def accept_safety(self) -> bool:
+    if self.state != "safety":
+      return False
+    self.state = "ready"
+    self.note = "Stage 1 is unlocked. Nothing records until you tap Start."
+    return True
+
+  def start_stage(self, index: int | None = None) -> bool:
+    if self.state != "ready":
+      return False
+    if index is not None and index != self.stage_index:
+      return False
+    if self.stage_index >= len(self.sequence.stages):
+      return False
+    self._open_session()
+    self.state = "recording"
+    self.stage_started = self._clock()
+    self._last_speed_write = 0.0
+    result = self.results[self.stage_index]
+    result.outcome = "recording"
+    result.frames = 0
+    result.over_speed_frames = 0
+    result.max_speed_mph = 0.0
+    self.stage_counts[self.stage_index] = {addr: 0 for addr in ALL_WATCHED}
+    self.stage_frame_ids[self.stage_index] = set()
+    self.note = f"Recording: {self.stage.title}"
+    self._write({"type": "stage_start", "sequence": self.sequence.id, "stage": self.stage.id,
+                 "title": self.stage.title, "target_mph": self.stage.target_mph,
+                 "ceiling_mph": self.stage.ceiling_mph})
+    return True
+
+  def end_stage(self) -> bool:
+    if not self.recording:
+      return False
+    self._finish_stage("ended")
+    self.state = "confirm"
+    self.note = "Stage ended. Was it completed safely?"
+    return True
+
+  def abort(self) -> bool:
+    if not self.recording:
+      return False
+    self._finish_stage("aborted")
+    self.results[self.stage_index].outcome = "aborted"
+    self.state = "ready"
+    self.note = "Aborted. Next stage stays locked. Retry this stage when ready."
+    return True
+
+  def confirm_safe(self) -> bool:
+    if self.state != "confirm":
+      return False
+    self.results[self.stage_index].outcome = "completed safely"
+    self._write({"type": "stage_confirmed_safe", "sequence": self.sequence.id, "stage": self.stage.id})
+    self.stage_index += 1
+    if self.stage_index >= len(self.sequence.stages):
+      self.state = "done"
+      self.note = "All stages completed safely."
+      self._write_summary()
+      self._close_file()
+    else:
+      self.state = "ready"
+      self.note = f"Unlocked: {self.stage.title}. It starts only when you tap Start."
+    return True
+
+  def confirm_not_safe(self) -> bool:
+    if self.state != "confirm":
+      return False
+    self.results[self.stage_index].outcome = "not safe"
+    self._write({"type": "stage_not_safe", "sequence": self.sequence.id, "stage": self.stage.id})
+    self.state = "stopped"
+    self.note = "Test stopped. Nothing further is unlocked."
+    self._write_summary()
+    self._close_file()
+    return True
+
+  def restart(self):
+    self._write({"type": "session_restarted", "sequence": self.sequence.id})
+    self.reset()
+
+  def close(self):
+    if self.recording:
+      self.abort()
+    self._write_summary()
+    self._close_file()
+
+  def marker(self, name: str) -> bool:
+    if not self.recording:
+      return False
+    entry = (self.stage.id, round(self.elapsed_s(), 2), name, round(self.speed_mph(), 3))
+    self.markers.append(entry)
+    self._write({"type": "marker", "sequence": self.sequence.id, "stage": entry[0],
+                 "marker": name, "elapsed_in_stage_s": entry[1],
+                 "session_elapsed_s": round(self.session_elapsed_s(), 2), "speed_mph": entry[3]})
+    return True
+
+  # ----- recording -----
+  def record_frame(self, bus: int, address: int, data: bytes):
+    if not self.recording:
+      return
+    speed = self.speed_mph()
+    ceiling = self.stage.ceiling_mph
+    over = ceiling is not None and speed > ceiling
+    result = self.results[self.stage_index]
+    result.frames += 1
+    result.max_speed_mph = max(result.max_speed_mph, speed)
+    if over:
+      result.over_speed_frames += 1
+    self.total_frames += 1
+    if address in self.counts:
+      self.counts[address] += 1
+      self.stage_counts[self.stage_index][address] += 1
+    self.stage_frame_ids[self.stage_index].add(address)
+    decoded = decode_disc_wipe_frame(address, data)
+    if decoded is not None:
+      self._track_decoded(address, decoded)
+    record = {"type": "frame", "sequence": self.sequence.id, "stage": self.stage.id,
+              "bus": bus, "id": f"0x{address:03X}", "len": len(data), "data": data.hex(),
+              "speed_mph": round(speed, 3), "over_speed": over,
+              "elapsed_in_stage_s": round(self.elapsed_s(), 3)}
+    if decoded is not None:
+      record["decoded_unity_layout_unproven"] = decoded
+    self._write(record)
+
+  def _track_decoded(self, address: int, decoded: dict):
+    now = self.session_elapsed_s()
+    if address == 0x145:
+      pressure = decoded["master_cyl_pressure_bar_relative"]
+      self.pressure_last = pressure
+      self.pressure_min = pressure if self.pressure_min is None else min(self.pressure_min, pressure)
+      self.pressure_max = pressure if self.pressure_max is None else max(self.pressure_max, pressure)
+    if address == 0x135:
+      for flag in ("abs_brake_event", "brake_lamp", "disc_wiping_active", "esp_lamp_flash"):
+        value = bool(decoded.get(flag))
+        if self._flag_state.get(flag) != value:
+          if value:
+            self._flag_since[flag] = (now, self.stage.id)
+          elif flag in self._flag_since:
+            start, stage_id = self._flag_since.pop(flag)
+            self.flag_events.append({"flag": flag, "stage": stage_id,
+                                     "start_session_s": round(start, 2),
+                                     "duration_s": round(now - start, 2)})
+          self._flag_state[flag] = value
+      hill = decoded.get("hill_start_assist")
+      if self._flag_state.get("hill_start_assist") != hill:
+        if hill:
+          self._flag_since["hill_start_assist"] = (now, self.stage.id)
+        elif "hill_start_assist" in self._flag_since:
+          start, stage_id = self._flag_since.pop("hill_start_assist")
+          self.flag_events.append({"flag": "hill_start_assist", "stage": stage_id,
+                                   "start_session_s": round(start, 2),
+                                   "duration_s": round(now - start, 2)})
+        self._flag_state["hill_start_assist"] = hill
+
+  def update(self):
+    if not self.recording:
+      return
+    self._drain_can()
+    now = self._clock()
+    if now - self._last_speed_write >= 0.1:
+      self._last_speed_write = now
+      self._write({"type": "speed", "sequence": self.sequence.id, "stage": self.stage.id,
+                   "speed_mph": round(self.speed_mph(), 3), "speed_state": self.speed_state(),
+                   "elapsed_in_stage_s": round(self.elapsed_s(), 2)})
+
+  def _drain_can(self):
+    # Receive-only. No publisher is created, ever.
+    try:
+      if self._can_sock is None:
+        from openpilot.cereal import messaging
+        self._can_sock = messaging.sub_sock("can", timeout=0)
+      from openpilot.cereal import messaging
+      for msg in messaging.drain_sock(self._can_sock):
+        if msg.which() == "can":
+          for frame in msg.can:
+            self.record_frame(frame.src, frame.address, bytes(frame.dat))
+    except Exception:
+      self._can_sock = None
+
+  # ----- derived measurements for the summary -----
+  def marker_intervals(self) -> list:
+    """Named marker-to-marker durations the event designs call for."""
+    wanted = {
+      "hill_hold": (("pedal_released", "car_moved"), ("pedal_released", "hold_ended"),
+                    ("pedal_released", "foot_back_on_brake")),
+      "traction": (("throttle_on", "wheelspin_started"), ("wheelspin_started", "wheelspin_stopped"),
+                   ("throttle_on", "throttle_off")),
+      "diagnostic_bleed": (("routine_started", "routine_stopped"),),
+      "abs_stop": (("brake_pressed_hard", "stopped"), ("brake_pressed_hard", "abs_felt")),
+    }.get(self.sequence.id, ())
+    intervals = []
+    by_stage = {}
+    for stage_id, elapsed, name, _speed in self.markers:
+      by_stage.setdefault(stage_id, {}).setdefault(name, elapsed)
+    for stage_id, marks in by_stage.items():
+      for start_name, end_name in wanted:
+        if start_name in marks and end_name in marks and marks[end_name] >= marks[start_name]:
+          intervals.append({"stage": stage_id, "from": start_name, "to": end_name,
+                            "seconds": round(marks[end_name] - marks[start_name], 2)})
+    return intervals
+
+  def frames_only_in_later_stages(self) -> dict:
+    """Frame IDs seen in a stage but not in stage 1 (baseline comparison,
+    built for the diagnostic bleed sniff; reported for every sequence)."""
+    if not self.stage_frame_ids:
+      return {}
+    baseline = self.stage_frame_ids[0]
+    out = {}
+    for stage, ids in zip(self.sequence.stages[1:], self.stage_frame_ids[1:]):
+      new_ids = sorted(ids - baseline)
+      if new_ids:
+        out[stage.id] = [f"0x{a:03X}" for a in new_ids]
+    return out
+
+  def summary(self) -> dict:
+    return {
+      "sequence": self.sequence.id,
+      "stages": [{"stage": r.stage_id, "outcome": r.outcome, "frames": r.frames,
+                  "over_speed_frames": r.over_speed_frames,
+                  "max_speed_mph": round(r.max_speed_mph, 2),
+                  "seconds": round(r.seconds, 1),
+                  "target_counts": {f"0x{a:03X}": self.stage_counts[i][a] for a in TARGET_FRAMES}}
+                 for i, r in enumerate(self.results)],
+      "total_frames": self.total_frames,
+      "target_counts": {f"0x{a:03X}": self.counts[a] for a in TARGET_FRAMES},
+      "present": [f"0x{a:03X}" for a in ALL_WATCHED if self.counts[a] > 0],
+      "absent": [f"0x{a:03X}" for a in ALL_WATCHED if self.counts[a] == 0],
+      "expected_absent_seen": [f"0x{a:03X}" for a in EXPECTED_ABSENT if self.counts[a] > 0],
+      "markers": [{"stage": s, "elapsed_in_stage_s": t, "marker": name, "speed_mph": speed}
+                  for s, t, name, speed in self.markers],
+      "marker_intervals": self.marker_intervals(),
+      "frames_not_in_first_stage": self.frames_only_in_later_stages(),
+      "decoded_unity_layout_unproven": {
+        "flag_events": self.flag_events,
+        "pressure_bar_relative_min": self.pressure_min,
+        "pressure_bar_relative_max": self.pressure_max,
+        "pressure_bar_relative_last": self.pressure_last,
+      },
+      "session_path": self.session_path,
+      "session_seconds": round(self.session_elapsed_s(), 1),
+    }
+
+  def summary_lines(self) -> list[str]:
+    s = self.summary()
+    lines = [f"{self.sequence.title}: {s['total_frames']} frames, session {s['session_seconds']:.0f} s"]
+    for r in s["stages"]:
+      lines.append(f"{r['stage']}: {r['outcome']}, {r['frames']} frames, max {r['max_speed_mph']} mph"
+                   + (f", {r['over_speed_frames']} over-speed" if r["over_speed_frames"] else ""))
+    for interval in s["marker_intervals"]:
+      lines.append(f"  {interval['stage']}: {interval['from']} -> {interval['to']} = {interval['seconds']} s")
+    for addr, name in ALL_WATCHED.items():
+      count = self.counts[addr]
+      tag = "EXPECTED ABSENT" if addr in EXPECTED_ABSENT else "target"
+      lines.append(f"0x{addr:03X} {name} [{tag}]: {'PRESENT x' + str(count) if count else 'absent'}")
+    if s["expected_absent_seen"]:
+      lines.append("Expected-absent frames seen: " + ", ".join(s["expected_absent_seen"]) +
+                   " — check car equipment/firmware before interpreting.")
+    for stage_id, ids in s["frames_not_in_first_stage"].items():
+      lines.append(f"Frames in {stage_id} not seen in first stage: {', '.join(ids[:24])}"
+                   + (" ..." if len(ids) > 24 else ""))
+    decoded = s["decoded_unity_layout_unproven"]
+    if decoded["flag_events"]:
+      lines.append("Decoded flag events (Unity layout, unproven on this car):")
+      for event in decoded["flag_events"]:
+        lines.append(f"  {event['flag']} in {event['stage']} for {event['duration_s']} s")
+    if decoded["pressure_bar_relative_max"] is not None:
+      lines.append(f"Pressure (relative bar, unproven layout): min {decoded['pressure_bar_relative_min']}, "
+                   f"max {decoded['pressure_bar_relative_max']}, last {decoded['pressure_bar_relative_last']}")
+    lines.append(f"Log file: {s['session_path']}")
+    lines.append("Send the log file for analysis. Raw bytes are the truth; decoded values are a hypothesis.")
+    return lines
+
+  # ----- file -----
+  def _open_session(self):
+    if self._file is not None:
+      return
+    os.makedirs(self._out_dir, exist_ok=True)
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    self.session_path = os.path.join(self._out_dir, f"{self.sequence.file_prefix}_{stamp}.jsonl")
+    self._file = open(self.session_path, "a", encoding="utf-8")
+    self.session_started = self._clock()
+    self._write({"type": "session_start", "wall_time": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                 "listen_only": True, "sequence": self.sequence.id, "title": self.sequence.title,
+                 "target_frames": {f"0x{a:03X}": name for a, name in TARGET_FRAMES.items()},
+                 "expected_absent": {f"0x{a:03X}": name for a, name in EXPECTED_ABSENT.items()},
+                 "stages": [s.id for s in self.sequence.stages]})
+
+  def _finish_stage(self, how: str):
+    result = self.results[self.stage_index]
+    result.seconds = self._clock() - self.stage_started if self.stage_started else 0.0
+    self._write({"type": "stage_end", "sequence": self.sequence.id, "stage": self.stage.id,
+                 "how": how, "seconds": round(result.seconds, 2), "frames": result.frames,
+                 "over_speed_frames": result.over_speed_frames,
+                 "max_speed_mph": round(result.max_speed_mph, 3)})
+    if self._file:
+      self._file.flush()
+
+  def _write_summary(self):
+    if self._file is not None:
+      self._write({"type": "summary", **self.summary()})
 
   def _write(self, record: dict):
     if self._file is None:

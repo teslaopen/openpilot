@@ -287,3 +287,153 @@ def test_disc_wipe_abort_and_close_keep_partial_log(tmp_path):
   assert run2.start()
   run2.close()  # leaving page aborts, keeps log
   assert run2.state == "aborted" and not run2.recording
+
+
+
+# ----- four ABS/stability pressure-event sequences -----
+from openpilot.selfdrive.ui.lib.abs_sniff import EVENT_ORDER, EVENT_SEQUENCES, AbsEventTest
+
+
+def make_event(tmp_path, sequence_id):
+  clock = FakeClock()
+  state = {"speed": 0.0}
+  test = AbsEventTest(sequence_id, speed_mph_fn=lambda: state["speed"], clock=clock, out_dir=str(tmp_path))
+  return test, clock, state
+
+
+def test_event_sequences_defined_with_gating_shape():
+  assert EVENT_ORDER == ("hill_hold", "traction", "diagnostic_bleed", "abs_stop")
+  assert [s.id for s in EVENT_SEQUENCES["hill_hold"].stages] == [
+    "hill_uphill_drive", "hill_downhill_reverse", "hill_uphill_long_wait"]
+  assert [s.target_mph for s in EVENT_SEQUENCES["abs_stop"].stages] == [10.0, 15.0, 20.0]
+  assert all(s.ceiling_mph == 15.0 for s in EVENT_SEQUENCES["traction"].stages)
+  prefixes = {seq.file_prefix for seq in EVENT_SEQUENCES.values()}
+  assert len(prefixes) == 4
+  for seq in EVENT_SEQUENCES.values():
+    assert seq.safety_lines and seq.purpose
+    for stage in seq.stages:
+      assert stage.markers and stage.short_title and stage.short_instruction
+      assert len(stage.markers) <= 6  # UI marker slots
+
+
+def test_event_gating_abort_and_not_safe(tmp_path):
+  for sequence_id in EVENT_ORDER:
+    test, _, _ = make_event(tmp_path, sequence_id)
+    assert not test.start_stage()  # safety not accepted
+    assert test.accept_safety()
+    assert not test.start_stage(1)  # locked stage cannot start
+    assert test.start_stage(0)
+    assert test.abort()
+    assert test.stage_index == 0 and test.stage_status(1) == "locked"  # abort never unlocks
+    assert test.start_stage(0)  # retry same stage
+    assert test.end_stage()
+    assert test.confirm_safe()
+    assert test.stage_index == 1  # exactly next unlocked
+    assert not test.start_stage(2)
+    assert test.start_stage(1)
+    assert test.end_stage()
+    assert test.confirm_not_safe()
+    assert test.state == "stopped"
+    assert not test.start_stage()
+
+
+def test_event_full_run_summary_and_log(tmp_path):
+  test, clock, state = make_event(tmp_path, "hill_hold")
+  test.accept_safety()
+  # Stage 1: pedal released, hill flag on then off, car moves at 1.2 s.
+  assert test.start_stage()
+  test.marker("pedal_released")
+  test.record_frame(0, 0x135, bytes([0x01, 0, 0, 0, 0]))  # hill_start_assist=1 (Unity layout)
+  clock.advance(1.2)
+  test.record_frame(0, 0x135, bytes([0x00, 0, 0, 0, 0]))
+  test.marker("car_moved")
+  test.record_frame(0, 0x145, bytes([0, 0x20, 0, 0, 200, 0, 0, 0]))
+  assert test.end_stage() and test.confirm_safe()
+  for _ in range(2):
+    assert test.start_stage()
+    clock.advance(2.0)
+    assert test.end_stage() and test.confirm_safe()
+  assert test.state == "done"
+  summary = test.summary()
+  assert summary["sequence"] == "hill_hold"
+  assert [s["outcome"] for s in summary["stages"]] == ["completed safely"] * 3
+  intervals = {(i["stage"], i["from"], i["to"]): i["seconds"] for i in summary["marker_intervals"]}
+  assert intervals[("hill_uphill_drive", "pedal_released", "car_moved")] == 1.2
+  flags = summary["decoded_unity_layout_unproven"]["flag_events"]
+  assert flags[0]["flag"] == "hill_start_assist" and flags[0]["duration_s"] == 1.2
+  assert "abs_sniff_hillhold_" in summary["session_path"]
+  lines = [json.loads(line) for line in open(summary["session_path"])]
+  assert lines[0]["listen_only"] is True and lines[0]["sequence"] == "hill_hold"
+  assert lines[-1]["type"] == "summary"
+  frames = [line for line in lines if line["type"] == "frame"]
+  assert all(f["data"] for f in frames)  # raw truth always logged
+
+
+def test_event_over_speed_ceiling_flags(tmp_path):
+  test, _, state = make_event(tmp_path, "traction")
+  test.accept_safety()
+  assert test.start_stage()
+  state["speed"] = 10.0
+  test.record_frame(0, 0x155, b"\x00" * 8)
+  assert test.speed_state() == "in band"
+  state["speed"] = 16.0  # above 15 mph traction ceiling
+  assert test.speed_state() == "too fast"
+  test.record_frame(0, 0x155, b"\x00" * 8)
+  assert test.results[0].over_speed_frames == 1
+  assert test.results[0].max_speed_mph == 16.0
+  assert test.abort()
+  assert test.stage_index == 0
+
+
+def test_bleed_frames_not_in_baseline_reported(tmp_path):
+  test, clock, _ = make_event(tmp_path, "diagnostic_bleed")
+  test.accept_safety()
+  assert test.start_stage()  # baseline
+  test.record_frame(0, 0x155, b"\x00" * 8)
+  test.record_frame(0, 0x135, b"\x00" * 5)
+  assert test.end_stage() and test.confirm_safe()
+  assert test.start_stage()  # tool connected: new frame ID appears
+  test.marker("toolbox_connected")
+  test.record_frame(0, 0x155, b"\x00" * 8)
+  test.record_frame(2, 0x7E8, b"\x03\x7f\x00")  # example diagnostic-looking frame
+  assert test.end_stage() and test.confirm_safe()
+  summary = test.summary()
+  assert summary["frames_not_in_first_stage"]["bleed_tool_connected"] == ["0x7E8"]
+  assert any("not seen in first stage" in line for line in test.summary_lines())
+  assert "abs_sniff_bleed_" in summary["session_path"]
+
+
+def test_abs_stop_flag_event_and_intervals(tmp_path):
+  test, clock, state = make_event(tmp_path, "abs_stop")
+  test.accept_safety()
+  assert test.start_stage()
+  state["speed"] = 10.0
+  test.marker("brake_pressed_hard")
+  clock.advance(0.4)
+  test.record_frame(0, 0x135, bytes([0x04, 0, 0, 0, 0]))  # abs_brake_event
+  test.marker("abs_felt")
+  clock.advance(1.6)
+  test.record_frame(0, 0x135, bytes([0x00, 0, 0, 0, 0]))
+  state["speed"] = 0.0
+  test.marker("stopped")
+  assert test.end_stage() and test.confirm_safe()
+  summary = test.summary()
+  intervals = {(i["from"], i["to"]): i["seconds"] for i in summary["marker_intervals"]}
+  assert intervals[("brake_pressed_hard", "stopped")] == 2.0
+  assert intervals[("brake_pressed_hard", "abs_felt")] == 0.4
+  flags = summary["decoded_unity_layout_unproven"]["flag_events"]
+  assert flags[0]["flag"] == "abs_brake_event" and flags[0]["duration_s"] == 1.6
+  assert test.stage_index == 1  # 15 mph unlocked only now
+  assert not test.start_stage(2)  # 20 mph still locked
+
+
+def test_event_close_while_recording_aborts(tmp_path):
+  test, _, _ = make_event(tmp_path, "traction")
+  test.accept_safety()
+  assert test.start_stage()
+  test.record_frame(0, 0x135, b"\x00" * 5)
+  test.close()
+  assert not test.recording and test.stage_index == 0
+  assert test.results[0].outcome == "aborted"
+  lines = [json.loads(line) for line in open(test.session_path)]
+  assert lines[-1]["type"] == "summary"

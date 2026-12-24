@@ -1,5 +1,5 @@
 from openpilot.common.params import Params
-from openpilot.selfdrive.ui.layouts.settings.abs_sniff import AbsSniffPage, DiscWipePage
+from openpilot.selfdrive.ui.layouts.settings.abs_sniff import AbsEventPage, AbsSniffPage, DiscWipePage
 from openpilot.selfdrive.ui.layouts.settings.speed_tests import SpeedTestsPage
 from openpilot.selfdrive.ui.widgets.ssh_key import ssh_key_item
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -161,9 +161,49 @@ class DeveloperLayout(Widget):
       callback=lambda: gui_app.push_widget(DiscWipePage()),
     )
 
+    self._hill_hold_btn = button_item(
+      lambda: tr("Hill hold event test"),
+      lambda: tr("OPEN"),
+      description=lambda: tr("Gated listen-only recording on a private slope: release the pedal uphill in Drive, "
+                             "downhill in Reverse, then a long wait through the timeout. Logs hold timing and brake "
+                             "pressure. Each stage unlocks only after you confirm the last completed safely. Never sends CAN messages."),
+      callback=lambda: gui_app.push_widget(AbsEventPage("hill_hold")),
+    )
+
+    self._traction_btn = button_item(
+      lambda: tr("Traction control event test (sloppy surface)"),
+      lambda: tr("OPEN"),
+      description=lambda: tr("Gated listen-only recording on a closed sloppy surface: gentle throttle, then moderate, "
+                             "then split-surface if safe, 15 mph ceiling. The stability unit braking a spinning wheel is "
+                             "unit-built pressure with no brake pedal. Never sends CAN messages."),
+      callback=lambda: gui_app.push_widget(AbsEventPage("traction")),
+    )
+
+    self._bleed_sniff_btn = button_item(
+      lambda: tr("Diagnostic bleed sniff (passive only)"),
+      lambda: tr("OPEN"),
+      description=lambda: tr("Listen-only recording while a service tool runs the brake bleed routines per the Tesla "
+                             "service manual. This screen only records; it does not run the pump and cannot bleed brakes. "
+                             "Never sends CAN messages."),
+      callback=lambda: gui_app.push_widget(AbsEventPage("diagnostic_bleed")),
+    )
+
+    self._abs_stop_btn = button_item(
+      lambda: tr("True ABS stop test (optional)"),
+      lambda: tr("OPEN"),
+      description=lambda: tr("Highest caution, optional: firm braking to a stop on wet/loose closed area at 10, then 15, "
+                             "then 20 mph, each locked until the last was confirmed safe. The only test intended to trigger "
+                             "real anti-lock modulation. Listen-only; never sends CAN messages."),
+      callback=lambda: gui_app.push_widget(AbsEventPage("abs_stop")),
+    )
+
     self._scroller = Scroller([
       self._abs_sniff_btn,
       self._disc_wipe_btn,
+      self._hill_hold_btn,
+      self._traction_btn,
+      self._bleed_sniff_btn,
+      self._abs_stop_btn,
       self._speed_tests_btn,
       self._adb_toggle,
       self._ssh_toggle,

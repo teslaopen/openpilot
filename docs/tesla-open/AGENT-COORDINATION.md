@@ -810,3 +810,94 @@ Syntax compile clean on all touched files; layout fit estimated at
 Not device-tested: verify on comma 4 and comma 3X that the page
 opens from Developer, stages gate as designed, frames record from
 the car, and the summary/file path show correctly.
+
+
+### Four pressure-event tests (added 2026-12-24)
+
+Evan: "have plenty of sloppy stuff to do traction control test on -
+will do that - build the test for all 4 events". Four separate gated
+sequences in Settings > Developer on comma 3X and settings >
+developer on comma 4, all listen-only, same gating rules as the
+staged test (stage starts only on explicit tap, next unlocks only
+after "Completed safely", abort never unlocks and allows same-stage
+retry, "Not safe" stops the sequence), same log directory
+`/data/media/0/abs_sniff/`, JSON-lines, raw frames always logged,
+decoded 0x208/0x135/0x145 values labeled Unity-layout-unproven
+(0x135 now also decodes hill-start-assist 2-bit value and
+stability-lamp-flash bit from the same Unity database). Shared
+logic: `AbsEventTest` + `EVENT_SEQUENCES` in
+`openpilot/selfdrive/ui/lib/abs_sniff.py`; pages `AbsEventPage`
+(2160x1080) and `AbsEventLayoutMici` (536x240).
+
+1. **Hill hold event test** (`abs_sniff_hillhold_*.jsonl`, ceiling
+   5 mph): uphill in Drive release-and-observe; downhill in Reverse
+   (only if safe there; stopping instead is a complete result);
+   uphill long wait through the timeout (10+ s). Markers: pedal
+   released, car moved, hold ended, foot back on brake. Summary
+   reports pedal-release -> moved/hold-ended intervals and decoded
+   hill-assist flag durations. Discriminates: trapped driver
+   pressure (pressure decays after release, hold ends on timeout)
+   vs unit-built/renewed pressure (pressure rises or is renewed
+   after release, pump/flag activity with pedal up).
+2. **Traction control event test** (`abs_sniff_traction_*.jsonl`,
+   ceiling 15 mph every stage, over-speed flagged): gentle throttle
+   from stop on sloppy surface; moderate throttle only after gentle
+   confirmed safe; split-surface one-rear-wheel-sloppy gentle only
+   if safely arrangeable. Steering straight, clear runoff, nobody
+   outside near path. Markers: throttle on/off, wheelspin
+   started/stopped, traction light seen, car moved sideways.
+   Discriminates: internal pressure build with no brake pedal —
+   what changes first among wheelspin (wheel pulses 0x155),
+   stability/traction flags (0x135), pressure (0x145), and any
+   torque-reduction-shaped frame; one-wheel braking signature on
+   split surface. Abort/lift-off on yaw or sideways movement.
+3. **Diagnostic bleed sniff** (`abs_sniff_bleed_*.jsonl`, ceiling
+   0.5 mph): PASSIVE ONLY — the screen records, it does not run the
+   pump, unlock the gateway, or bleed anything. Stages: parked
+   baseline (~1 min, nothing connected); service tool connected /
+   gateway unlocked markers; front-left/rear-right bleed routine
+   markers; front-right/rear-left routine markers; pedal-firm
+   check (soft pedal = not safe, do not drive). Tesla service
+   manual procedure exactly, qualified person, vehicle supported
+   if wheels removed. Summary lists frame IDs seen in each later
+   stage that were not in the baseline stage — the diagnostic
+   actuation traffic candidates. Discriminates: what the gateway
+   actually sends the stability unit when a service tool actuates
+   the pump, session/routine timing, gating conditions, fixed
+   routine vs proportional behavior. Passive capture only; no
+   replay on a road car.
+4. **True ABS stop test** (`abs_sniff_absstop_*.jsonl`, optional,
+   highest caution): firm brake to stop on uniform wet/loose closed
+   area at 10 mph (ceiling 12), then 15 (ceiling 17), then 20
+   (ceiling 22), each locked until prior confirmed safe; stopping
+   after any stage is a complete result. Seatbelts everyone, long
+   runoff, brake firmly and hold, steer straight, do not pump.
+   Markers: brake pressed hard, ABS felt (pedal pulse/noise),
+   stopped. Summary reports hard-brake -> stopped and hard-brake ->
+   ABS-felt intervals, decoded ABS-event flag durations, pressure
+   peak. Discriminates: real anti-lock modulation signature —
+   ABS-event flag timing vs wheel-speed collapse, pressure
+   sawtooth, and whether any non-stability-unit frame precedes
+   modulation (it should not; anything changing only after slip
+   is the unit reporting, not a command).
+
+Analysis criteria across all four: compare against the staged
+1-5 mph baseline/control and the disc-wipe passive log; a
+candidate external request must be non-stability-unit-originated,
+precede pressure build, scale with the event, and repeat across
+events. Flag/pressure changes after slip, yaw, or pedal input are
+status. Proof standard unchanged from above: no transmission
+without sender attribution, counter/checksum decoding, and bench
+proof; iBooster gates unchanged.
+
+Tests: `test_abs_sniff.py` now 21 tests (7 new): sequence/stage
+shape and ceilings, gating/abort/not-safe for all four sequences,
+hill-hold full run with marker intervals and decoded flag timing,
+traction over-speed ceiling flagging, bleed frames-not-in-baseline
+reporting, ABS-stop flag event and intervals, close-while-
+recording aborts. Run with manual harness (host lacks
+pytest/message library), all passed; compile clean; stub-render
+walk of both pages through safety/ready/recording/confirm/done
+for all four sequences passed. Not device-tested: verify on comma
+4 and comma 3X that all four Developer entries open, marker grids
+fit, stages gate, frames record, summaries and file paths show.

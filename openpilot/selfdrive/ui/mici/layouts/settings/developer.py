@@ -5,7 +5,7 @@ from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigToggle, Big
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigDialog, BigInputDialog, BigConfirmationCircleButton
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.ui.layouts.settings.common import restart_needed_callback
-from openpilot.selfdrive.ui.mici.layouts.settings.abs_sniff import AbsSniffLayoutMici, DiscWipeLayoutMici
+from openpilot.selfdrive.ui.mici.layouts.settings.abs_sniff import AbsEventLayoutMici, AbsSniffLayoutMici, DiscWipeLayoutMici
 from openpilot.selfdrive.ui.mici.layouts.settings.speed_tests import SpeedTestsLayoutMici
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.widgets.ssh_key import SshKeyFetcher
@@ -104,6 +104,29 @@ class DeveloperLayoutMici(NavScroller):
                                           "Never sends CAN messages; cannot start a wipe.")
     disc_wipe_btn.set_click_callback(lambda: gui_app.push_widget(DiscWipeLayoutMici()))
 
+    hill_hold_btn = BigButton("hill hold\ntest", "slope, listen-only",
+                              description="Private slope: release pedal uphill in Drive, downhill in Reverse, long wait "
+                                          "through timeout. Gated stages, each unlocks only after you confirm the last "
+                                          "completed safely. Never sends CAN messages.")
+    hill_hold_btn.set_click_callback(lambda: gui_app.push_widget(AbsEventLayoutMici("hill_hold")))
+
+    traction_btn = BigButton("traction test\nsloppy surface", "listen-only, max 15 mph",
+                             description="Closed sloppy area: gentle throttle, then moderate, then split-surface if safe. "
+                                         "Logs the stability unit braking a spinning wheel. Gated stages. "
+                                         "Never sends CAN messages.")
+    traction_btn.set_click_callback(lambda: gui_app.push_widget(AbsEventLayoutMici("traction")))
+
+    bleed_sniff_btn = BigButton("bleed sniff\npassive only", "records, never runs pump",
+                                description="Records while a service tool runs brake bleed routines per the Tesla service "
+                                        "manual. This screen only listens; it does not run the pump. Never sends CAN messages.")
+    bleed_sniff_btn.set_click_callback(lambda: gui_app.push_widget(AbsEventLayoutMici("diagnostic_bleed")))
+
+    abs_stop_btn = BigButton("true abs stop\noptional", "10/15/20 mph, closed area",
+                             description="Highest caution, optional: firm brake to stop on wet/loose closed area, "
+                                         "10 then 15 then 20 mph, each locked until last confirmed safe. Listen-only; "
+                                         "never sends CAN messages.")
+    abs_stop_btn.set_click_callback(lambda: gui_app.push_widget(AbsEventLayoutMici("abs_stop")))
+
     speed_tests_panel = SpeedTestsLayoutMici()
     speed_tests_btn = BigButton("speed tests\nand tuning", "")
     speed_tests_btn.set_click_callback(lambda: gui_app.push_widget(speed_tests_panel))
@@ -111,6 +134,10 @@ class DeveloperLayoutMici(NavScroller):
     self._scroller.add_widgets([
       abs_sniff_btn,
       disc_wipe_btn,
+      hill_hold_btn,
+      traction_btn,
+      bleed_sniff_btn,
+      abs_stop_btn,
       speed_tests_btn,
       self._adb_toggle,
       self._ssh_toggle,

@@ -284,3 +284,164 @@ class DiscWipeLayoutMici(NavWidget):
                      f"(decoded layout unproven)", MARGIN, y, 23, AMBER, width=width, max_lines=2)
       self._text(f"log: {summary['session_path']}", MARGIN, y, 21, MUTED, width=width, max_lines=2)
       self._primary_btn.render(rl.Rectangle(MARGIN, BUTTON_Y, width, BUTTON_H))
+
+
+
+class AbsEventLayoutMici(NavWidget):
+  """One gated ABS/stability pressure-event test, comma 4 (536x240).
+
+  Hill hold / traction / diagnostic bleed sniff / true ABS stop.
+  Same gated listen-only logic as comma 3X (AbsEventTest in
+  ui/lib/abs_sniff.py); short labels only. Swipe down to close
+  (closing while recording aborts and unlocks nothing).
+  """
+
+  def __init__(self, sequence_id: str):
+    super().__init__()
+    from openpilot.selfdrive.ui.lib.abs_sniff import AbsEventTest
+    self.set_rect(rl.Rectangle(0, 0, gui_app.width, gui_app.height))
+    self._test = AbsEventTest(sequence_id, speed_mph_fn=live_speed_mph)
+    self._restart_armed = False
+    self._bold = gui_app.font(FontWeight.BOLD)
+    self._roman = gui_app.font(FontWeight.ROMAN)
+    self._primary_btn = self._child(Button(lambda: self._primary_label(), self._on_primary,
+                                           font_size=24, font_weight=FontWeight.BOLD,
+                                           button_style=ButtonStyle.PRIMARY, border_radius=18))
+    self._not_safe_btn = self._child(Button("not safe — stop", lambda: self._test.confirm_not_safe(),
+                                            font_size=24, button_style=ButtonStyle.DANGER, border_radius=18))
+    self._abort_btn = self._child(Button("abort", lambda: self._test.abort(), font_size=26,
+                                         font_weight=FontWeight.BOLD, button_style=ButtonStyle.DANGER, border_radius=18))
+    self._marker_btns = []
+    for slot in range(6):
+      btn = self._child(Button(lambda slot=slot: self._marker_label(slot),
+                               (lambda slot: lambda: self._on_marker(slot))(slot),
+                               font_size=20, border_radius=14))
+      self._marker_btns.append(btn)
+
+  def hide_event(self):
+    self._test.close()
+    super().hide_event()
+
+  def _marker_label(self, slot: int) -> str:
+    markers = self._test.stage.markers
+    return markers[slot][2] if slot < len(markers) else ""
+
+  def _on_marker(self, slot: int):
+    markers = self._test.stage.markers
+    if slot < len(markers):
+      self._test.marker(markers[slot][0])
+
+  def _primary_label(self) -> str:
+    state = self._test.state
+    if state == "safety":
+      return "i understand — stage 1 setup"
+    if state == "ready":
+      return "start: " + self._test.stage.short_title
+    if state == "recording":
+      return "end stage"
+    if state == "confirm":
+      return "safe — unlock next"
+    return "tap again to restart" if self._restart_armed else "restart whole test"
+
+  def _on_primary(self):
+    test = self._test
+    if test.state == "safety":
+      test.accept_safety()
+    elif test.state == "ready":
+      test.start_stage()
+    elif test.state == "recording":
+      test.end_stage()
+    elif test.state == "confirm":
+      test.confirm_safe()
+    elif self._restart_armed:
+      self._restart_armed = False
+      test.restart()
+    else:
+      self._restart_armed = True
+
+  def _text(self, text, x, y, size, color=WHITE, font=None, width=None, max_lines=None):
+    font = font or self._roman
+    lines = wrap_text(font, text, size, int(width)) if width else [text]
+    if max_lines:
+      lines = lines[:max_lines]
+    for line in lines:
+      rl.draw_text_ex(font, line, rl.Vector2(x, y), size, 0, color)
+      y += measure_text_cached(font, line, size).y
+    return y
+
+  def _render(self, _):
+    self._test.update()
+    rl.draw_rectangle_rec(self._rect, rl.BLACK)
+    width = self._rect.width - 2 * MARGIN
+    state = self._test.state
+    if state == "safety":
+      self._render_safety(width)
+    elif state in ("done", "stopped"):
+      self._render_summary(width)
+    else:
+      self._render_stage(width)
+    self._render_buttons(width)
+
+  def _render_safety(self, width):
+    seq = self._test.sequence
+    y = self._text(f"{seq.short_title} — listen-only", MARGIN, 8, 30, WHITE, self._bold, width=width, max_lines=1)
+    self._text(seq.short_safety, MARGIN, y + 2, 21, MUTED, width=width, max_lines=5)
+
+  def _render_stage(self, width):
+    test = self._test
+    stage = test.stage
+    stages = test.sequence.stages
+    done = sum(1 for i in range(len(stages)) if test.stage_status(i) == "done")
+    title = f"{test.stage_index + 1}/{len(stages)} {stage.short_title} · {done} done"
+    y = self._text(title, MARGIN, 6, 25, WHITE, self._bold, width=width, max_lines=1)
+    # While recording the marker grid owns the lower half: one instruction
+    # line only, so speed/status never overlap the marker buttons.
+    y = self._text(stage.short_instruction, MARGIN, y, 21, MUTED, width=width,
+                   max_lines=1 if test.recording else 2)
+    speed = test.speed_mph()
+    too_fast = test.speed_state() == "too fast"
+    color = RED if too_fast else GREEN
+    ceiling = f"max {stage.ceiling_mph:.0f}" if stage.ceiling_mph is not None else ""
+    target = f"target {stage.target_mph:.0f} · " if stage.target_mph else ""
+    status = "TOO FAST — slow/lift or abort" if (test.recording and too_fast) else (
+      "RECORDING" if test.recording else "not recording")
+    result = test.results[test.stage_index]
+    self._text(f"{speed:.1f} mph", MARGIN, y + 2, 34 if test.recording else 40, color, self._bold)
+    self._text(f"{target}{ceiling} · {status}", MARGIN + 190, y + 6, 22, color, width=width - 190, max_lines=1)
+    self._text(f"{test.elapsed_s():.0f}s · {result.frames} fr · total {test.total_frames}",
+               MARGIN + 190, y + 32, 21, MUTED, width=width - 190, max_lines=1)
+
+  def _render_summary(self, width):
+    test = self._test
+    summary = test.summary()
+    title = f"{test.sequence.short_title} complete" if test.state == "done" else f"{test.sequence.short_title} stopped"
+    y = self._text(title, MARGIN, 8, 30, GREEN if test.state == "done" else RED, self._bold, width=width, max_lines=1)
+    y = self._text(f"{summary['total_frames']} frames in {summary['session_seconds']:.0f}s. "
+                   f"present: {', '.join(summary['present']) or 'none'}",
+                   MARGIN, y + 2, 22, WHITE, width=width, max_lines=2)
+    intervals = "; ".join(f"{i['from']}->{i['to']} {i['seconds']}s" for i in summary["marker_intervals"])
+    if intervals:
+      y = self._text(intervals, MARGIN, y, 21, AMBER, width=width, max_lines=2)
+    if summary["expected_absent_seen"]:
+      y = self._text("expected-absent seen: " + ", ".join(summary["expected_absent_seen"]),
+                     MARGIN, y, 21, AMBER, width=width, max_lines=1)
+    self._text(f"log: {summary['session_path']}", MARGIN, y, 20, MUTED, width=width, max_lines=2)
+
+  def _render_buttons(self, width):
+    state = self._test.state
+    if state == "recording":
+      markers = self._test.stage.markers
+      cols = 3 if len(markers) > 2 else max(1, len(markers))
+      w = (width - (cols - 1) * 8) / cols
+      for slot in range(len(markers)):
+        row, col = divmod(slot, cols)
+        self._marker_btns[slot].render(rl.Rectangle(MARGIN + col * (w + 8), 100 + row * 36, w, 32))
+      bw = (width - 12) / 2
+      self._primary_btn.render(rl.Rectangle(MARGIN, 176, bw, 52))
+      self._abort_btn.render(rl.Rectangle(MARGIN + bw + 12, 176, bw, 52))
+    elif state == "confirm":
+      w = (width - 12) / 2
+      self._primary_btn.render(rl.Rectangle(MARGIN, BUTTON_Y, w, BUTTON_H))
+      self._not_safe_btn.render(rl.Rectangle(MARGIN + w + 12, BUTTON_Y, w, BUTTON_H))
+    else:
+      self._primary_btn.render(rl.Rectangle(MARGIN, BUTTON_Y, width, BUTTON_H))
