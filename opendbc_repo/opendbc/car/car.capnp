@@ -211,6 +211,7 @@ struct CarState {
   teslaCCNotArmed @66 :Bool;   # pre-AP: lateral engaged but stock CC not in STANDBY/ENABLED  # car is transiently refusing engagement, used to prevent a fault if engaged
   preapDriverMaxSpeed @67 :Float32;  # pre-AP stalk following: driver-set maximum (m/s, 0=unset); never ratchets with DI_cruiseSet steps
   preapBrakeNow @68 :Bool;  # pre-AP stalk following cannot slow enough; driver must brake
+  preapBrakeSoon @81 :Bool;  # pre-AP stalk following: regen will not do the last part, but there is time
   preapCruiseDropped @69 :Bool;  # pre-AP stalk following cancelled stock cruise for full regen; comes back once no more slowing is wanted
   preapHoodOpen @70 :Bool;  # pre-AP: hood reads open; does not block engagement
   preapDoorOpen @71 :Bool;  # pre-AP: a side door reads open; does not block engagement
@@ -435,6 +436,7 @@ struct CarControl {
   currentCurvature @17 :Float32;  # From vehicle model
 
   preapStopAhead @19 :Bool;  # pre-AP stalk following: the model plans a stop
+  preapStopTargets @23 :List(Float32);  # pre-AP stalk following: what to slow for, four numbers each (LongitudinalPlan)
   preapWipeCount @20 :UInt8;  # pre-AP: goes up by one for each single wipe wanted
   preapTurnPaused @22 :Bool;  # pre-AP: the driver stepped in during a turn, steering waits
   preapBeams @21 :PreapBeams;  # pre-AP: what the camera says about high beams

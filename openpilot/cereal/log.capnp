@@ -163,6 +163,7 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     preapTurning @135;
     preapTurnPaused @136;
     preapSteeringStaysOn @137;  # brake dropped speed control, steering stayed
+    preapBrakeSoon @138;
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;
@@ -1288,6 +1289,9 @@ struct LongitudinalPlan @0xe00b5b3eba12876c {
   shouldStop @37: Bool;
   allowThrottle @38: Bool;
   allowBrake @39: Bool;
+  # pre-AP stalk following: cars ahead and the planned stop, as gap (m), speed (m/s),
+  # acceleration (m/s^2) and its time constant (1/s^2) each (stop_targets.py)
+  preapStopTargets @42 :List(Float32);
   preapStopAhead @41 :Bool;  # pre-AP stalk following: the model plans a stop (model_stop.py)
 
 

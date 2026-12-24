@@ -1142,6 +1142,16 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       Priority.HIGHEST, VisualAlert.fcw, AudibleAlert.warningSoft, .5, creation_delay=0.5),
   },
 
+  # The calm cue before preapBrakeNow: regen will not finish this, but there is
+  # time. Its sound differs from both neighbours', see preapRegenOnly.
+  EventName.preapBrakeSoon: {
+    ET.WARNING: Alert(
+      "Get Ready To Brake",
+      "Regen alone won't be enough",
+      AlertStatus.normal, AlertSize.mid,
+      Priority.MID, VisualAlert.none, AudibleAlert.preAlert, .2),
+  },
+
   # Following cancelled stock cruise to get full regen. preapBrakeNow has
   # priority over this and gets loud when regen is not enough. Its sound must
   # differ from that alert's first beep: soundd does not replay an unchanged

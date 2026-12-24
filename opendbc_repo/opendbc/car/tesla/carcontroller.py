@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 from opendbc.can import CANPacker
 from opendbc.car import Bus, ButtonType
@@ -31,6 +33,14 @@ def get_safety_CP():
   # A Model 3 at 40 m/s using the Model Y limits sees a <0.3% difference in max angle (from curvature factor)
   from opendbc.car.tesla.interface import CarInterface
   return CarInterface.get_non_essential_params("TESLA_MODEL_Y")
+
+
+def _unpack_stop_targets(flat):
+  """(gap, speed, acceleration, time constant) of each thing ahead."""
+  flat = [float(x) for x in flat]
+  if not all(math.isfinite(x) for x in flat):
+    return ()
+  return tuple(zip(*[iter(flat)] * 4, strict=False))
 
 
 class CarController(CarControllerBase):
@@ -217,6 +227,7 @@ class CarController(CarControllerBase):
         # Panda treats only one of our cancels per second as our own echo.
         cancel_allowed=int(_time.time() * 1000) - getattr(CS, "preap_cancel_last_spoof_ms", 0) >= CANCEL_SPACING_MS,
         stop_ahead=bool(CC.preapStopAhead),
+        stop_targets=_unpack_stop_targets(CC.preapStopTargets),
       )
       if self.stalk_acc.cancel_request:
         CS.preap_cc_cancel_needed = True
@@ -229,6 +240,7 @@ class CarController(CarControllerBase):
       self.stalk_acc.reset()
 
     CS.preap_brake_now = self.stalk_acc.brake_now
+    CS.preap_brake_soon = self.stalk_acc.brake_soon
     CS.preap_cruise_dropped = self.stalk_acc.regen_drop
     CS.preap_stop_wait = self.stalk_acc.stop_wait
     CS.preap_stop_ready = self.stalk_acc.stop_ready

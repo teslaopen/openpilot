@@ -143,7 +143,9 @@ class CarEvents:
             events.add(EventName.preapCruiseRefused if CS.preapCruiseRefused else EventName.teslaCCNotArmed)
           if getattr(CS, 'preapBrakeNow', False):
             events.add(EventName.preapBrakeNow)
-          if getattr(CS, 'preapCruiseDropped', False):
+          if CS.preapBrakeSoon:
+            events.add(EventName.preapBrakeSoon)
+          elif getattr(CS, 'preapCruiseDropped', False):
             events.add(EventName.preapRegenOnly)
           cruise_return = CRUISE_RETURN_EVENTS.get(str(CS.preapCruiseReturn))
           if cruise_return is not None:

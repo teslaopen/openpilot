@@ -162,6 +162,7 @@ class Controls:
       self.LoC.reset()
 
     CC.preapStopAhead = long_plan.preapStopAhead
+    CC.preapStopTargets = long_plan.preapStopTargets
     glass = self.sm['glassState']
     CC.preapWipeCount = glass.wipeCount
     CC.preapBeams = beams_for_car(str(glass.beams), self.sm.seen['glassState'], self.sm.alive['glassState'])

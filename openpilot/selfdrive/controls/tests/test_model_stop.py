@@ -69,9 +69,15 @@ class TestModelStop(OpenpilotTestCase):
       sm, pm = MagicMock(), MagicMock()
       sm.logMonoTime = {'modelV2': 0}
       sm.all_checks.return_value = True
-      sm.__getitem__.return_value = log.RadarState.new_message()
+      model, radar = log.ModelDataV2.new_message(), log.RadarState.new_message()
+      model.position.x, model.velocity.x = [0.0, 40.0, 60.0, 65.0], [V, 10.0, 0.2, 0.0]
+      radar.leadOne.present, radar.leadOne.dRel, radar.leadOne.vLead, radar.leadOne.aLeadK = True, 30.0, 12.0, 0.5
+      sm.__getitem__.side_effect = {'modelV2': model, 'radarState': radar}.get
       planner.publish(sm, pm)
-      return pm.send.call_args[0][1].longitudinalPlan.preapStopAhead
+      plan = pm.send.call_args[0][1].longitudinalPlan
+      targets = list(plan.preapStopTargets)  # the car ahead, and where the model plans to stand
+      assert targets == ([] if not planner._stalk_following else [30.0, 12.0, 0.0, 0.0] + [60.0, 0.0, 0.0, 0.0] * plan.preapStopAhead)
+      return plan.preapStopAhead
     planner = self._planner()
     self._run(planner, 1.0)
     assert not published(planner)

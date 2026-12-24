@@ -27,6 +27,7 @@ from openpilot.selfdrive.controls.lib.enjoyment_long import (bound_experimental_
                                                               speed_limit_accel, speed_limit_cap_ms)
 from openpilot.selfdrive.controls.lib.float_gap import FloatGap
 from openpilot.selfdrive.controls.lib.model_stop import ModelStop
+from openpilot.selfdrive.controls.lib.stop_targets import stop_targets
 from openpilot.common.params import Params
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, should_stop
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
@@ -329,5 +330,7 @@ class LongitudinalPlanner:
     longitudinalPlan.shouldStop = bool(self.output_should_stop)
     longitudinalPlan.allowBrake = True
     longitudinalPlan.preapStopAhead = bool(self._stalk_following and self.model_stop.active)
+    if self._stalk_following:
+      longitudinalPlan.preapStopTargets = stop_targets(sm['modelV2'], sm['radarState'], self.model_stop.active)
 
     pm.send('longitudinalPlan', plan_send)

@@ -157,6 +157,16 @@ def test_alarm_escalates_and_our_own_cruise_cancel_does_not_interrupt_it():
     assert set(types[:loud]) == {"preapBrakeNow/warning"} and set(types[loud:]) == {"preapBrakeNow/permanent"}
 
 
+def test_calm_cue_before_the_alarm():
+  sound = log.SelfdriveState.AudibleAlert
+  fields = ("preapCruiseDropped", "preapBrakeSoon", "preapBrakeNow")
+  shown = _alerts([(True, i >= 50, i >= 100) for i in range(300)], fields)
+  assert shown[49].alert_type == "preapRegenOnly/warning"
+  assert shown[60].alert_type == "preapBrakeSoon/warning" and shown[60].audible_alert == sound.preAlert
+  # the alarm keeps its own timing
+  assert shown[100].alert_type == "preapBrakeNow/warning" and shown[155].alert_type == "preapBrakeNow/permanent"
+
+
 def test_cruise_dropped_alert_says_it_comes_back():
   shown = _alerts([(False, True, False)] * 10)[-1]
   assert shown.alert_type == "preapRegenOnly/warning"
@@ -206,7 +216,8 @@ def test_first_brake_now_beep_is_never_swallowed():
   # soundd does not replay a sound that is already the current one
   from openpilot.selfdrive.selfdrived.events import ET, EVENTS
   beep = EVENTS[EventName.preapBrakeNow][ET.WARNING].audible_alert
-  for name, et in ((EventName.preapRegenOnly, ET.WARNING), (EventName.preapDoorOpened, ET.PERMANENT), (EventName.preapHoodOpened, ET.PERMANENT)):
+  assert EVENTS[EventName.preapBrakeSoon][ET.WARNING].audible_alert != EVENTS[EventName.preapRegenOnly][ET.WARNING].audible_alert
+  for name, et in ((EventName.preapRegenOnly, ET.WARNING), (EventName.preapBrakeSoon, ET.WARNING), (EventName.preapDoorOpened, ET.PERMANENT), (EventName.preapHoodOpened, ET.PERMANENT)):
     assert EVENTS[name][et].audible_alert != beep
 
 

@@ -1,4 +1,5 @@
 """Hard slowdown through the real car interface: CAN in, stalk frames out."""
+import math
 import time
 from unittest.mock import patch  # noqa: TID251
 
@@ -24,6 +25,7 @@ class Car:
     self.brake, self.body = False, {}  # body: GTW_carState signals
     self.gear = 4  # Drive
     self.gas, self.stop_ahead = False, False
+    self.targets = []
     self.refuses, self.esp_kph = False, None  # stock cruise never comes on; ESP_B speed if not the real one
 
   def step(self, accel=0.0, lever=IDLE, frames=1):
@@ -47,6 +49,7 @@ class Car:
         CS = self.CI.update([(int(self.t * 1e9), msgs)])
         CC = car.CarControl.new_message(enabled=True, latActive=True, longActive=bool(CS.cruiseState.enabled and not CS.gasPressed))
         CC.preapStopAhead = self.stop_ahead
+        CC.preapStopTargets = self.targets
         CC.actuators.accel = accel
         _, sends = self.CI.apply(CC.as_reader(), int(self.t * 1e9))
       for addr, dat, bus in sends:
@@ -91,6 +94,27 @@ def test_hard_slowdown_cancels_cruise_and_keeps_steering(monkeypatch):
   assert c.step(frames=5).teslaCCNotArmed     # now say how to resume
   c.double_pull()
   assert not c.CS.preapCruiseDropped
+
+
+def test_alarm_goes_by_the_distance_when_regen_slows_the_car(monkeypatch):
+  c = Car(monkeypatch, mph=30)
+  c.double_pull()
+  c.targets = [150.0, 0.0, 0.0, 0.0]
+  c.step(accel=-2.5, frames=70)
+  assert c.cruise == STANDBY
+  c.speed = 18
+  loud = []
+  while c.speed > 6 and c.targets[0] > 5:
+    c.speed -= 0.01 * 2.0  # about 0.9 m/s^2, less than the plan asks
+    c.targets[0] -= c.speed * 0.447 * 0.01
+    loud.append(c.step(accel=-1.6).preapBrakeNow)
+  assert not any(loud)
+  assert c.CS.preapCruiseDropped and c.CS.cruiseState.enabled
+  c.targets = [8.0, 0.0, 0.0, 0.0]  # too close for regen: now it shouts
+  c.speed = 15
+  assert c.step(accel=-1.6, frames=20).preapBrakeNow
+  c.targets = [math.nan, 0.0, 0.0, 0.0]  # nothing usable: as before, by the missing slowdown
+  assert c.step(accel=-1.6, frames=300).preapBrakeNow
 
 
 def test_no_step_after_the_cancel(monkeypatch):
