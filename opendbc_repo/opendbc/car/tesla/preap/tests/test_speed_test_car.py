@@ -24,7 +24,7 @@ class TestCar(Car):
         return True
     return until is None
 
-  def arm(self, what="start:2:1"):
+  def arm(self, what="run:2:1"):
     self.double_pull()
     self.drive(1)
     self.request = what
@@ -35,7 +35,7 @@ class TestCar(Car):
     self.step(lever=UP, frames=10)
     self.set_speed += 1
 
-  def begin(self, what="start:2:1"):
+  def begin(self, what="run:2:1"):
     self.arm(what)
     self.tap_up()
     assert self.drive(20, until="running"), self.CS.preapSpeedTest
@@ -45,7 +45,7 @@ class TestCar(Car):
 @pytest.mark.parametrize("test_id", [1, 2, 3, 4, 7])
 def test_runs_and_comes_back(monkeypatch, test_id, units):
   c = TestCar(monkeypatch, mph=60 if units == "MPH" else 100, units=units)
-  c.begin(f"start:{test_id}:1")
+  c.begin(f"run:{test_id}:1")
   start, top = c.set_speed, c.CS.preapDriverMaxSpeed
   c.sent.clear()
   lowest = [start]
@@ -63,16 +63,16 @@ def test_runs_and_comes_back(monkeypatch, test_id, units):
 
 def test_following_does_not_step_during_a_test(monkeypatch):
   c = TestCar(monkeypatch)
-  c.begin("start:4:1")
+  c.begin("run:4:1")
   c.sent.clear()
-  c.drive(9)
-  assert c.sent == [DOWN] * 5  # following wants the speed back up all along
+  c.drive(7)
+  assert c.sent == [DOWN] * 3  # following wants the speed back up all along
   c.drive(60, until="done")
 
 
 def test_brake_ends_it(monkeypatch):
   c = TestCar(monkeypatch)
-  c.begin("all:1:1")
+  c.begin("run:1,2,3:1")
   c.drive(1)
   c.brake, c.cruise = True, 1
   c.step()
@@ -81,12 +81,16 @@ def test_brake_ends_it(monkeypatch):
   c.brake = False
   c.sent.clear()
   c.drive(10)
-  assert str(c.CS.preapSpeedTest.state) == "off" and not c.sent
+  assert str(c.CS.preapSpeedTest.state) == "waiting" and c.CS.preapSpeedTest.test == 1 and not c.sent
+  c.double_pull()  # the next stretch: engage, tap up, no page needed
+  assert c.drive(5, until="ready")
+  c.tap_up()
+  assert c.drive(40, until="done") and c.CS.preapSpeedTest.test == 1
 
 
 def test_driver_stalk_ends_it_and_following_takes_over(monkeypatch):
   c = TestCar(monkeypatch)
-  c.begin("start:3:1")
+  c.begin("run:3:1")
   c.drive(2.55)
   c.step(lever=DOWN, frames=40)  # held longer than our own echo window
   c.set_speed -= 1
@@ -98,7 +102,7 @@ def test_driver_stalk_ends_it_and_following_takes_over(monkeypatch):
 
 def test_hard_slowdown_wins(monkeypatch):
   c = TestCar(monkeypatch)
-  c.begin("start:3:1")
+  c.begin("run:3:1")
   c.drive(1.5)
   c.sent.clear()
   c.drive(1.0, accel=-2.5)
@@ -115,7 +119,7 @@ def test_nothing_without_a_request(monkeypatch):
 
 def test_a_crash_in_the_test_leaves_the_car_driving(monkeypatch):
   c = TestCar(monkeypatch)
-  c.begin("start:3:1")
+  c.begin("run:3:1")
 
   def boom(*a, **k):
     raise RuntimeError("boom")
@@ -128,7 +132,7 @@ def test_a_crash_in_the_test_leaves_the_car_driving(monkeypatch):
 def test_a_car_ahead_and_a_blinking_plan_do_not_stop_it(monkeypatch):
   """Rain: the plan dips and a car shows up for a moment with every swipe of the wiper."""
   c = TestCar(monkeypatch)
-  c.arm("start:2:1")
+  c.arm("run:2:1")
   c.tap_up()
   seen = set()
   for i in range(4000):
@@ -143,5 +147,5 @@ def test_a_car_ahead_and_a_blinking_plan_do_not_stop_it(monkeypatch):
 @pytest.mark.parametrize("mph", [30, 78])
 def test_outside_the_old_speed_range(monkeypatch, mph):
   c = TestCar(monkeypatch, mph=mph)
-  c.begin("start:1:1")
+  c.begin("run:1:1")
   assert c.drive(60, until="done"), c.CS.preapSpeedTest

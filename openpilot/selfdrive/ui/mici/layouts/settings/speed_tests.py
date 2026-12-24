@@ -148,13 +148,15 @@ class SpeedTestsLayoutMici(NavScroller):
 
     self._live_btn = BigButton("exact speed", "--")
     self._live_btn.set_click_callback(lambda: gui_app.push_widget(self._live))
-    all_btn = BigButton("start all", "one by one")
-    all_btn.set_click_callback(lambda: self._start(0))
-    buttons = [self._live_btn, all_btn]
+    self._all_btn = BigButton("start missing", "")
+    self._all_btn.set_click_callback(lambda: self._start(0))
+    buttons = [self._live_btn, self._all_btn]
+    self._test_btns = []
     for test in self._tests.tests:
-      btn = BigButton(f"{test.id}: {test.name.lower()}", f"start, {test.seconds} s", description=f"{test.what}.")
+      btn = BigButton(f"{test.id}: {test.name.lower()}", "", description=f"{test.what}, {test.seconds} s.")
       btn.set_click_callback(lambda i=test.id: self._start(i))
       buttons.append(btn)
+      self._test_btns.append((test, btn))
     tune_btn = BigButton("results and tuning", "")
     tune_btn.set_click_callback(lambda: gui_app.push_widget(self._tune))
     self._scroller.add_widgets([*buttons, tune_btn])
@@ -168,9 +170,15 @@ class SpeedTestsLayoutMici(NavScroller):
       if test_id:
         self._tests.start(test_id)
       else:
-        self._tests.start_all()
+        self._tests.start_missing()
     gui_app.push_widget(self._live)
 
   def _update_state(self):
     super()._update_state()
-    self._live_btn.set_value(f"{self._tests.speed_text()} {self._tests.units}")
+    tests = self._tests
+    self._live_btn.set_value(f"{tests.speed_text()} {tests.units}")
+    left = len(tests.missing)
+    self._all_btn.set_text("start missing" if left else "start all again")
+    self._all_btn.set_value(f"{left} to do, one by one" if left else "all done")
+    for test, btn in self._test_btns:
+      btn.set_value(f"{tests.saved_text(test)}, {tests.road_text(test)}")

@@ -1,32 +1,33 @@
 #!/usr/bin/env python3
-"""Read the open road speed tests from the drive logs and work out how the car answers cruise steps.
+"""Read the open road speed tests and work out how the car answers cruise steps.
 
 Run it parked, from the speed test page or by hand:
-  cd /data/openpilot && python scripts/nap/speed_test_report.py
+  cd /data/openpilot && PYTHONPATH=/data/openpilot python scripts/nap/speed_test_report.py
 
-It only reads logs. With --save it stores the result for the page. It never
-changes how the car drives: the page asks before any value is used.
+It takes every test that speed_test_store.py saved, and looks through drive logs
+for tests from before that existed. Without --save it only reads. With --save it
+keeps those tests as well, and stores the result for the page. It never changes
+how the car drives: the page asks before any value is used.
 """
 import argparse
 import glob
+import json
 import os
 import re
 import sys
 import time
-from collections import deque
 
-import numpy as np
 import zstandard
 
 from openpilot.cereal import log
+from openpilot.selfdrive.car import speed_test_store as store
+from openpilot.selfdrive.car.speed_test_store import Collector
 from opendbc.car.tesla.preap import speed_test as st
 from opendbc.car.tesla.preap import speed_test_fit as fit
 
-STALK = 0x45
-DI_TORQUE1 = 0x108
-LEAD_IN = 3.0  # s of motor torque before a test starts, for how even it is on its own
-MAX_SEGMENTS = 180   # three hours
-MAX_RUNS = 21
+MAX_SEGMENTS = 600   # ten hours. Each one is only looked at once with --save
+PER_TEST = 4         # newest runs of each test that count for the values
+LOOKED_AT = "logs_read.json"
 
 
 def read(path):
@@ -40,7 +41,7 @@ def read(path):
 
 
 def segments(root):
-  """Newest three hours, oldest first, as (route, number, folder)."""
+  """Newest ten hours, oldest first, as (route, number, folder)."""
   found = []
   for folder in glob.glob(os.path.join(root, "*--*")):
     m = re.fullmatch(r"(.+)--(\d+)", os.path.basename(folder))
@@ -62,80 +63,60 @@ def has_test(folder):
   return any(m.which() == "carState" and str(m.carState.preapSpeedTest.state) == st.RUNNING for m in read(path))
 
 
-def cluster_units(speeds_ms):
-  """Set speeds are whole numbers on the cluster: whole mph or whole km/h?"""
-  def off(factor):
-    x = np.asarray(speeds_ms) * factor
-    return float(np.mean(np.abs(x - np.round(x))))
-  return 1.0 if off(2.236936) <= off(3.6) else st.MPH["KPH"]
+def looked_at(folder):
+  try:
+    with open(os.path.join(folder, LOOKED_AT)) as f:
+      return set(json.load(f))
+  except (OSError, ValueError, TypeError):
+    return set()
 
 
-def motor_torque(dat):
-  """DI_torqueMotor in Nm, None when the car sends no value (tesla_preap.dbc)."""
-  if len(dat) < 8:
-    return None
-  raw = dat[2] | (dat[3] & 0x1F) << 8
-  raw -= 0x2000 if raw & 0x1000 else 0
-  return None if raw == -0x1000 else raw * 0.25
-
-
-class Collector:
-  def __init__(self):
-    self.runs, self.rows, self.taps, self.test, self.when = [], [], [], 0, ""
-    self.torque, self.noisy = deque(), "none"
-
-  def close(self, reason):
-    if len(self.rows) > 200:
-      rows = np.array(self.rows)
-      unit = cluster_units(rows[:, 2])
-      t0 = rows[0, 0]
-      # everything in mph
-      self.runs.append(fit.Run(self.test, rows[:, 0] - t0, rows[:, 1] * 2.236936, np.round(rows[:, 2] * 2.236936 * unit) / unit,
-                               [(t - t0, b) for t, b in self.taps], reason, unit, self.when, *self._torque(t0), self.noisy))
-    self.rows, self.taps = [], []
-
-  def _torque(self, t0):
-    x = np.array([(t, nm) for t, nm in self.torque if t >= t0 - LEAD_IN]).reshape(-1, 2)
-    return (x[:, 0] - t0, x[:, 1]) if len(x) else (None, None)
-
-  def add(self, m):
-    which = m.which()
-    if which == "carState":
-      cs = m.carState
-      test = cs.preapSpeedTest
-      if str(test.state) == st.RUNNING:
-        self.test, self.noisy = test.test, str(test.noisy)
-        self.rows.append((m.logMonoTime * 1e-9, cs.vEgoRaw, cs.cruiseState.speed))
-      elif self.rows:
-        self.close(str(test.reason))
-    elif which == "can":  # the comma logs all of it, so tests driven on an older version have it too
-      now = m.logMonoTime * 1e-9
-      for c in m.can:
-        if c.address == DI_TORQUE1 and c.src == 0 and (nm := motor_torque(c.dat)) is not None:
-          self.torque.append((now, nm))
-      while self.torque and not self.rows and self.torque[0][0] < now - LEAD_IN - 1:
-        self.torque.popleft()
-    elif which == "sendcan" and self.rows:
-      for c in m.sendcan:
-        if c.address == STALK and c.dat and (c.dat[0] & 0x3F) in fit.STEP_BUTTONS:
-          self.taps.append((m.logMonoTime * 1e-9, c.dat[0] & 0x3F))
-
-
-def collect(root, say=print):
-  collector, last = Collector(), None
-  segs = segments(root)
+def collect(root, say=print, skip=frozenset(), looked=None):
+  """Runs from the drive logs. looked: a list that gets the minutes that need no second look."""
+  runs = []
+  collector, last = Collector(runs.append), None
+  segs = [x for x in segments(root) if os.path.basename(x[2]) not in skip]
   say(f"Looking through {len(segs)} minutes of driving")
   for route, number, folder in segs:
+    rlog = one(folder, "rlog")
+    if looked is not None and time.time() - os.path.getmtime(rlog) > 120:  # noqa: TID251 file times. Not the one still being written
+      looked.append(os.path.basename(folder))
     if not has_test(folder):
       continue
     if last is not None and last != (route, number - 1):
       collector.close("logEnds")
     last = (route, number)
-    collector.when = time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(one(folder, "rlog"))))
-    for m in sorted(read(one(folder, "rlog")), key=lambda m: m.logMonoTime):
+    collector.when = time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(rlog)))
+    for m in sorted(read(rlog), key=lambda m: m.logMonoTime):
       collector.add(m)
   collector.close("logEnds")
-  return collector.runs
+  return [r for r in runs if r.taps]
+
+
+def gather(root, folder, keep, say=print):
+  """All runs ever saved plus those only the logs have, oldest first."""
+  skip, looked = looked_at(folder), []
+  found = [r for r in collect(root, say, skip, looked) if not store.known(r, folder)]
+  if keep:
+    for run in found:
+      store.save(run, folder)
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, LOOKED_AT)
+    with open(path + ".tmp", "w") as f:
+      json.dump(sorted(skip | set(looked))[-5000:], f)
+    os.replace(path + ".tmp", path)
+    found = []
+  runs = [r for x in store.saved(folder) if (r := store.load(x["path"])) is not None] + found
+  return sorted(runs, key=lambda r: (r.when, r.mono))
+
+
+def how_far(run):
+  halves = run.halves
+  if halves >= st.BY_ID[run.test].halves:
+    return "done"
+  if run.test == st.BANG_BANG:
+    return f"{halves} of {st.BY_ID[run.test].halves} turns"
+  return "first half" if halves else "cut short"
 
 
 TORQUE_KEYS = ("torque_jump", "torque_rate", "torque_uneven", "torque_idle", "torque_high", "torque_low")
@@ -143,13 +124,15 @@ TORQUE_KEYS = ("torque_jump", "torque_rate", "torque_uneven", "torque_idle", "to
 
 def analyse(runs):
   """The dict the page shows."""
-  finished = [r for r in runs if r.reason == "none"][-MAX_RUNS:]
+  counted = [r for r in runs if r.usable() is not None]
+  finished = sorted((r for i in st.BY_ID for r in [x for x in counted if x.test == i][-PER_TEST:]), key=lambda r: (r.when, r.mono))
   result = fit.fit(finished)
   clean = [r for r in finished if r.noisy == "none"]
   if not result.ok and 0 < len(clean) < len(finished) and (alone := fit.fit(clean)).ok:
     result = alone  # the noisy runs only blurred it
   out = {"version": 1, "when": finished[-1].when if finished else (runs[-1].when if runs else ""),
-         "ok": result.ok, "why": result.why, "runs": len(finished), "noisy": len(finished) - len(clean), "ended": len([r for r in runs if r.reason != "none"]),
+         "ok": result.ok, "why": result.why, "runs": len(finished), "noisy": len(finished) - len(clean),
+         "saved": len(runs), "part": len([r for r in finished if how_far(r) != "done"]),
          "values": {}, "spread": {}, "error_mph": None, "timing": {}, "pid": {}, "tests": [],
          "accel_per_nm": result.accel_per_nm and round(result.accel_per_nm, 5), "used_torque": result.used_torque}
   if result.values:
@@ -159,13 +142,14 @@ def analyse(runs):
   if result.ok:
     out["timing"] = fit.step_timing(result.values)
   for run in finished:
+    far, run = how_far(run), run.usable()
     r = fit.response(run)
-    row = {"test": run.test, "when": run.when, "noisy": run.noisy}
+    row = {"test": run.test, "when": run.when, "noisy": run.noisy, "far": far, "slope": None if run.road is None else round(run.road[0] / -0.0981, 1)}
     for key in ("readback_s", "delay_s", "rise_s", "overshoot_mph", "peak_accel", "peak_jerk", "ripple", "speed_high", "speed_low", *TORQUE_KEYS):
       value = getattr(r, key)
       row[key] = None if value is None else round(value, 2)
     out["tests"].append(row)
-    if run.test == 7 and (b := fit.bang_bang(run)):
+    if run.test == st.BANG_BANG and (b := fit.bang_bang(run)):
       out["pid"] = {k: round(v, 2) for k, v in b.items()}
   return out
 
@@ -173,9 +157,11 @@ def analyse(runs):
 def text(out):
   lines = []
   if not out["tests"]:
-    return "No finished speed test in the last three hours of driving."
-  lines.append(f"Speed tests up to {out['when']}: {out['runs']} finished, {out['ended']} ended early")
-  lines.append("test  shown  starts  10-90%  over   accel  jerk  uneven   (s, s, s, mph, m/s2, m/s3, m/s2)")
+    return "No speed test found."
+  lines.append(f"Speed tests up to {out['when']}: {out['saved']} saved, {out['runs']} used, {out['part']} of those not whole")
+  for r in out["tests"]:
+    lines.append(f"{r['when'][5:]}  {r['test']}  {st.BY_ID[r['test']].name:<20} {r['far']}" + ("" if r["slope"] is None else f", slope {r['slope']:+.1f}%"))
+  lines.append("\ntest  shown  starts  10-90%  over   accel  jerk  uneven   (s, s, s, mph, m/s2, m/s3, m/s2)")
   for r in out["tests"]:
     cells = [r[k] for k in ("readback_s", "delay_s", "rise_s", "overshoot_mph", "peak_accel", "peak_jerk", "ripple")]
     lines.append(f"{r['test']}  {st.BY_ID[r['test']].name:<20}" + "".join("     - " if c is None else f"{c:7.2f}" for c in cells))
@@ -216,13 +202,14 @@ def text(out):
 
 def main():
   parser = argparse.ArgumentParser()
-  parser.add_argument("--save", action="store_true", help="store the result for the speed test page")
+  parser.add_argument("--save", action="store_true", help="keep tests found in the logs, and store the result for the speed test page")
   parser.add_argument("--logs", default=None)
+  parser.add_argument("--saved", default=store.default_dir(), help="where the saved tests are")
   args = parser.parse_args()
   if args.logs is None:
     from openpilot.common.hardware.hw import Paths
     args.logs = Paths.log_root()
-  out = analyse(collect(args.logs))
+  out = analyse(gather(args.logs, args.saved, args.save))
   print(text(out))
   if args.save:
     from openpilot.common.params import Params

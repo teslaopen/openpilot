@@ -417,7 +417,7 @@ def speed_test_running_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.
 
 
 def speed_test_done_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
-  return Alert(f"Speed Test {CS.preapSpeedTest.test} Done", "Normal following is back",
+  return Alert(f"Speed Test {CS.preapSpeedTest.test} Saved", "Normal following is back",
                AlertStatus.normal, AlertSize.mid,
                Priority.LOW, VisualAlert.none, AudibleAlert.preAlert, .2)
 

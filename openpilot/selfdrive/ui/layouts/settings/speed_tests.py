@@ -34,11 +34,13 @@ class SpeedTestsPage(Widget):
     can_start = lambda: not self._tests.unavailable() and not self._tests.busy  # noqa: E731
     self._stop_btn = self._child(Button("Stop", self._tests.stop, font_size=80, font_weight=FontWeight.BOLD, button_style=ButtonStyle.DANGER, border_radius=20))
     self._stop_btn.set_enabled(lambda: self._tests.busy)
-    self._all_btn = self._child(Button("Start all, one by one", self._tests.start_all, font_size=48, button_style=ButtonStyle.PRIMARY))
+    self._all_btn = self._child(Button(lambda: "Start missing tests" if self._tests.missing else "Start all again", self._tests.start_missing,
+                                       font_size=48, button_style=ButtonStyle.PRIMARY))
     self._all_btn.set_enabled(can_start)
     self._start_btns = []
     for test in self._tests.tests:
-      btn = self._child(Button("Start", lambda i=test.id: self._tests.start(i), font_size=46, button_style=ButtonStyle.PRIMARY))
+      btn = self._child(Button(lambda t=test: "Again" if self._tests.is_done(t) else "Start", lambda i=test.id: self._tests.start(i),
+                               font_size=46, button_style=ButtonStyle.PRIMARY))
       btn.set_enabled(can_start)
       self._start_btns.append((test, btn))
     self._page_btn = self._child(Button(lambda: "Results and tuning" if self._page == "tests" else "Back to tests", self._switch, font_size=48))
@@ -129,7 +131,9 @@ class SpeedTestsPage(Widget):
       if active:
         rl.draw_rectangle_rounded(rl.Rectangle(x - 16, row - 2, width + 32, step - 6), 0.2, 10, CARD)
       self._text(f"{test.id}  {test.name}", x, row + 2, 46, GREEN if active else WHITE, self._medium)
-      self._text(f"{test.what}, {test.seconds} s", x + 38, row + 50, 34, MUTED)
+      self._text(f"{test.what}. {test.seconds} s, {self._tests.road_text(test)}", x + 38, row + 50, 34, MUTED)
+      saved = self._tests.saved_text(test)
+      self._text(saved, x + width - 245, row + 6, 40, {"to do": MUTED, "part saved": AMBER}.get(saved, GREEN), self._medium, right=True)
       btn.render(rl.Rectangle(x + width - 220, row + 6, 220, step - 22))
       row += step
 

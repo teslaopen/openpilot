@@ -14,6 +14,7 @@ import time
 
 from openpilot.common.basedir import BASEDIR
 from openpilot.common.swaglog import cloudlog
+from openpilot.selfdrive.car import speed_test_store as store
 from openpilot.selfdrive.ui.ui_state import ui_state
 from opendbc.car.tesla.preap import speed_test as st
 from opendbc.car.tesla.preap import stalk_acc
@@ -28,6 +29,8 @@ except ImportError:
 CRUISE_TUNE = "NAPCruiseTune"
 
 MS_TO_MPH, MS_TO_KPH = 2.236936, 3.6
+MILE = 1.609344
+USUAL_MPH = 60  # for the road a test needs, before cruise has a speed
 REPORT = "scripts/nap/speed_test_report.py"
 MEASURED = ("gain_up", "gain_down", "delay_s", "lag_s", "max_up", "max_down")
 MEASURED_LABELS = {
@@ -54,6 +57,7 @@ class SpeedTests:
     self._reader: threading.Thread | None = None
     self.read_error = ""
     self._cache: dict = {}
+    self._progress: tuple[float, dict] = (-1e9, {})
 
   # live
 
@@ -132,21 +136,51 @@ class SpeedTests:
     if state == st.RUNNING:
       return f"Test {test} running", "Brake, gas or stalk ends it"
     if state == st.DONE:
-      return f"Test {test} done", "Normal following is back"
-    if state == st.ENDED or (test and reason):
+      return f"Test {test} saved", "Normal following is back"
+    if state == st.ENDED:
+      return f"Test {test} ended", f"{reason}. What it measured is saved"
+    if test and reason:
       return f"Test {test} ended", reason
     return "Pick a test", "Then pull the stalk twice"
+
+  # what is saved
+
+  def _saved(self) -> dict[int, tuple[int, int]]:
+    now = time.monotonic()
+    if now - self._progress[0] > 1.0:  # the page asks every frame
+      self._progress = (now, store.progress())
+    return self._progress[1]
+
+  def is_done(self, test: st.Test) -> bool:
+    return self._saved().get(test.id, (0, 0))[0] > 0
+
+  def saved_text(self, test: st.Test) -> str:
+    times, halves = self._saved().get(test.id, (0, 0))
+    if times:
+      return "done" if times == 1 else f"done {times}x"
+    return "part saved" if halves else "to do"
+
+  @property
+  def missing(self) -> tuple[st.Test, ...]:
+    return tuple(t for t in self.tests if not self.is_done(t))
+
+  def road_text(self, test: st.Test) -> str:
+    """Road this test takes at the speed cruise is set to."""
+    mph = ui_state.sm["carState"].cruiseState.speed * MS_TO_MPH if self.live else 0.0
+    miles = st.road_miles(test, mph if mph >= 18 else USUAL_MPH)
+    return f"{miles * MILE:.1f} km" if ui_state.is_metric else f"{miles:.1f} mi"
 
   def _ask(self, what: str):
     ui_state.params.put(NAPParamKeys.SPEED_TEST_REQUEST, f"{what}:{int(time.monotonic() * 1000)}")
 
   def start(self, test_id: int):
     if not self.unavailable():
-      self._ask(f"start:{test_id}")
+      self._ask(f"run:{test_id}")
 
-  def start_all(self):
+  def start_missing(self):
+    """The ones not done yet, one by one, each with its own tap. All of them once none is missing."""
     if not self.unavailable():
-      self._ask(f"all:{st.TESTS[0].id}")
+      self._ask("run:" + ",".join(str(t.id) for t in self.missing or self.tests))
 
   def stop(self):
     self._ask("stop:0")
@@ -198,7 +232,7 @@ class SpeedTests:
     if self.read_error:
       return self.read_error, False
     if result is None:
-      return "No results yet. Drive the tests, turn the car off, then read them.", False
+      return "No results yet. Drive some tests, turn the car off, then read them.", False
     if not result["ok"]:
       return f"{result['when']}: not good enough. {result['why']}.", False
     noisy = f" ({result['noisy']} noisy)" if result.get("noisy") else ""
@@ -223,7 +257,7 @@ class SpeedTests:
   def torque_note(self) -> str:
     result, rows = self.result(), self.torque_rows()
     if result is None:
-      return "No results yet. Drive the tests, turn the car off, then read them."
+      return "No results yet. Drive some tests, turn the car off, then read them."
     if not rows:
       return "No motor torque in these results. Press Read results again."
     steady = [r["torque_idle"] for r in rows if r.get("torque_idle") is not None]
@@ -238,11 +272,11 @@ class SpeedTests:
 
   # tune
 
-  def _saved(self) -> dict:
+  def _saved_tune(self) -> dict:
     return self._param(CRUISE_TUNE) or {}
 
   def tune(self) -> "CruiseTune":
-    return CruiseTune.from_json(json.dumps(self._saved()))
+    return CruiseTune.from_json(json.dumps(self._saved_tune()))
 
   def now_text(self, name: str) -> str:
     return f"{getattr(self.tune(), name):.2f}" if HAS_TUNE else "--"
@@ -250,7 +284,7 @@ class SpeedTests:
   def _save(self, changes: dict):
     if not HAS_TUNE or not ui_state.is_offroad():
       return
-    saved = {k: v for k, v in self._saved().items() if k in TUNE_LIMITS}
+    saved = {k: v for k, v in self._saved_tune().items() if k in TUNE_LIMITS}
     for name, value in changes.items():
       low, high = TUNE_LIMITS[name]
       value = round(min(high, max(low, float(value))), 3)

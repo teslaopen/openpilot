@@ -7,12 +7,19 @@ cruise model in cruise_tune.py. numpy only, runs on the comma.
 The model: stock cruise accelerates by so much per mph that the set speed is
 away from the car's speed, after a delay and a lag, up to a limit.
 
+Slopes: gravity adds to what the motor does, and cruise's limits are limits of
+the motor. The comma measures how far the car is tipped (its pitch), which gives
+that pull to about 1% of slope. Every run gets its own slope, steady or changing,
+that starts from there. So a slope is worked out of the numbers instead of being
+kept out of the tests. Without a pitch the slope is found from the speed alone.
+Runs that were cut short count too, up to just before the driver took over.
+
 Motor torque (DI_torque1.DI_torqueMotor) moves with stock cruise's own request:
 in a logged drive it went from 13 to 92 Nm within a second of a higher set speed.
 It is what is felt as a jerk, and it shows a change before the speed does.
 """
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -37,10 +44,21 @@ GOOD_FIT_MPH = 0.25
 SMOOTH_RIPPLE = 0.10  # m/s^2
 # Motor torque
 JUMP_S = 0.1          # a jump: the change within this time
+EVEN_FROM_S = 2.8     # how even a change is only shows when its steps span this long
 RATE_S = 0.5          # how fast it changes, over this time
 ACCEL_PER_NM = (0.002, 0.05)  # m/s^2 per Nm, anything else is not this car's motor
 FOLLOWS = 0.8         # share of the speed changes that the torque has to explain
 TORQUE_WEIGHT = 2.5   # 0.04 m/s^2 off in the torque counts like 0.1 mph off in the speed
+GRAVITY = 9.81
+# How far off the slope may be from what the pitch says: m/s^2, and m/s^2 per s
+SLOPE_KNOWN = (0.08, 0.008)
+SLOPE_GUESSED = (0.20, 0.020)  # without a pitch: 0 to 2% is usual
+OFFSET_USUAL = 1.0    # mph between the cluster's speed and ESP_B's, or what cruise trims away
+OWN_STEPS = (0.02, 0.02, 0.01, 0.001)
+OWN = len(OWN_STEPS)  # numbers of its own each run gets: offset, first speed, slope, change of slope
+TAKEOVER_S = 0.5      # left out before a run ended early: a foot may already have moved
+SHORTEST_S = 5.0      # a cut run needs this much, with a step in it
+HALF_ENOUGH_S = 3.4   # a half counts when it was watched this long after its last step
 
 
 @dataclass
@@ -57,6 +75,29 @@ class Run:
   torque_t: np.ndarray | None = None  # own times, from a few seconds before the start
   torque: np.ndarray | None = None    # Nm at the motor, negative is regen
   noisy: str = "none"                 # what may have disturbed it
+  mono: int = 0                       # logMonoTime of the first sample: tells runs apart
+  road: tuple[float, float] | None = None  # m/s^2 the slope pulls the car at the start, and its change per s
+
+  @property
+  def halves(self):
+    """How many direction changes were driven to their end, the first one included."""
+    if not self.taps:
+      return 0
+    ways = [STEP_BUTTONS.get(b, 0) > 0 for _, b in self.taps]
+    turns = [i for i in range(1, len(ways)) if ways[i] != ways[i - 1]]
+    ended = self.reason == "none" or self.t[-1] - self.taps[-1][0] >= HALF_ENOUGH_S
+    return len(turns) + (1 if ended else 0)
+
+  def usable(self):
+    """This run without the moment the driver took over, or None when too little is left."""
+    end = self.t[-1] - (0.0 if self.reason == "none" else TAKEOVER_S)
+    taps = [x for x in self.taps if x[0] <= end - 1.0]
+    if end < SHORTEST_S or not taps:
+      return None
+    if self.reason == "none":
+      return self
+    keep = self.t <= end
+    return replace(self, t=self.t[keep], v=self.v[keep], set_speed=self.set_speed[keep], taps=taps)
 
 
 @dataclass
@@ -175,20 +216,30 @@ def accel_per_nm(runs):
   return scale
 
 
-def simulate(values, integral, t, v0, a0, offset=0.0):
-  """Speed (mph) and acceleration (m/s^2) of the modelled car at times t (FIT_DT apart)."""
+def road_pull(t, pitch):
+  """(at t = 0, per second) in m/s^2 from the pitch in rad, nose up is positive. None without a usable one."""
+  t, pitch = np.asarray(t, float), np.asarray(pitch, float)
+  if len(t) < 100 or t[-1] - t[0] < 3.0 or not np.all(np.isfinite(pitch)) or np.max(np.abs(pitch)) > 0.35 or not np.any(pitch):
+    return None
+  change, start = np.polyfit(t, -GRAVITY * np.sin(pitch), 1)
+  return float(start), float(change)
+
+
+def simulate(values, integral, t, v0, a0, offset=0.0, slope=0.0, tilt=0.0):
+  """Speed (mph) and what the motor does (m/s^2, without the slope) of the modelled car at times t (FIT_DT apart)."""
   delay, lag = values["delay_s"], max(values["lag_s"], FIT_DT)
   set_speed = (integral(t + FIT_DT - delay) - integral(t - delay)) / FIT_DT + offset
+  road = slope + tilt * t
   gain_up, gain_down, max_up, max_down = (values[k] for k in ("gain_up", "gain_down", "max_up", "max_down"))
   keep = math.exp(-FIT_DT / lag)
-  v, a = v0, a0
+  v, a = v0, a0 - slope
   speed, accel = np.empty(len(t)), np.empty(len(t))
-  for i, s in enumerate(set_speed.tolist()):
+  for i, (s, r) in enumerate(zip(set_speed.tolist(), road.tolist(), strict=True)):
     speed[i], accel[i] = v, a
     error = s - v
     want = min(error * gain_up, max_up) if error > 0 else max(error * gain_down, -max_down)
     new = want + (a - want) * keep
-    v += (a + new) / 2 / MPS_PER_MPH * FIT_DT
+    v += ((a + new) / 2 + r) / MPS_PER_MPH * FIT_DT
     a = new
   return speed, accel
 
@@ -206,26 +257,38 @@ class _Problem:
       self.runs.append((_set_integral(run, points), t, v, float(accel[0]), float(run.v[:50].mean() - run.set_speed[0]),
                         None if torque is None else torque * scale))
 
+    self.roads = [r.road for r in runs]
+    ends = np.cumsum([0] + [len(r[1]) * (1 if r[5] is None else 2) + 3 for r in self.runs])
+    self.rows = [slice(a, b) for a, b in zip(ends[:-1], ends[1:], strict=True)]
+
+  def _one(self, i, values, own):
+    """What is off in one run: speed, then torque, then how unusual its own numbers are."""
+    integral, t, v, a0, _, pull = self.runs[i]
+    offset, v0, slope, tilt = own
+    speed, motor = simulate(values, integral, t, v0, a0, offset, slope, tilt)
+    parts = [speed - v]
+    if pull is not None:
+      off = motor - pull
+      parts.append((off - off.mean()) * TORQUE_WEIGHT)  # drag hardly changes
+    known, spread = (self.roads[i], SLOPE_KNOWN) if self.roads[i] is not None else ((0.0, 0.0), SLOPE_GUESSED)
+    return np.concatenate([*parts, [offset / OFFSET_USUAL, (slope - known[0]) / spread[0], (tilt - known[1]) / spread[1]]])
+
   def residual(self, params, names, fixed):
     values = {**fixed, **dict(zip(names, params, strict=False))}
-    speeds, pulls = [], []
-    for i, (integral, t, v, a0, _, pull) in enumerate(self.runs):
-      offset, v0 = params[len(names) + 2 * i], params[len(names) + 2 * i + 1]
-      speed, accel = simulate(values, integral, t, v0, a0, offset)
-      speeds.append(speed - v)
-      if pull is not None:
-        off = accel - pull  # drag and slope take a part that hardly changes
-        pulls.append((off - off.mean()) * TORQUE_WEIGHT)
-    self.speeds = np.concatenate(speeds)
-    return np.concatenate(speeds + pulls)
+    own = params[len(names):].reshape(-1, OWN)
+    return np.concatenate([self._one(i, values, own[i]) for i in range(len(self.runs))])
+
+  def speed_error(self, res):
+    x = np.concatenate([res[rows][:len(run[1])] for rows, run in zip(self.rows, self.runs, strict=True)])
+    return math.sqrt(float(x @ x) / len(x))
 
   def solve(self, names, fixed):
     low = np.array([MODEL[n][1] for n in names])
     high = np.array([MODEL[n][2] for n in names])
-    extra = [x for _, _, v, _, offset, _ in self.runs for x in (offset, v[0])]
+    extra = [x for (_, _, v, _, offset, _), road in zip(self.runs, self.roads, strict=True) for x in (offset, v[0], *(road or (0.0, 0.0)))]
     params = np.array([fixed.get(n, MODEL[n][0]) for n in names] + extra)
     n = len(names)
-    steps = np.concatenate([np.full(n, 0.01), np.full(len(extra), 0.02)])
+    steps = np.concatenate([np.full(n, 0.01), np.tile(OWN_STEPS, len(self.runs))])
 
     def clip(p):
       return np.concatenate([np.clip(p[:n], low, high), p[n:]])
@@ -234,11 +297,17 @@ class _Problem:
     res = self.residual(params, names, fixed)
     cost, damp, jac = float(res @ res), 1e-2, None
     for _ in range(40):
-      jac = np.empty((len(res), len(params)))
-      for k in range(len(params)):
+      jac = np.zeros((len(res), len(params)))
+      for k in range(n):
         moved = params.copy()
-        moved[k] += steps[k] if k >= n or moved[k] + steps[k] <= high[k] else -steps[k]
+        moved[k] += steps[k] if moved[k] + steps[k] <= high[k] else -steps[k]
         jac[:, k] = (self.residual(moved, names, fixed) - res) / (moved[k] - params[k])
+      values = {**fixed, **dict(zip(names, params, strict=False))}
+      for k in range(n, len(params)):  # a run's own numbers only move that run
+        i = (k - n) // OWN
+        moved = params.copy()
+        moved[k] += steps[k]
+        jac[self.rows[i], k] = (self._one(i, values, moved[n + OWN * i:n + OWN * (i + 1)]) - res[self.rows[i]]) / steps[k]
       normal, gradient = jac.T @ jac, jac.T @ res
       improved = False
       for _ in range(8):
@@ -253,8 +322,7 @@ class _Problem:
         damp *= 4
       if not improved:
         break
-    self.residual(params, names, fixed)
-    error = math.sqrt(float(self.speeds @ self.speeds) / len(self.speeds))
+    error = self.speed_error(res)
     # neighbouring samples are not independent: count one per second
     freedom = max(1.0, len(res) * FIT_DT - len(params))
     sigma2 = cost * FIT_DT / freedom
@@ -280,8 +348,8 @@ def _solve_with_limits(problem, first=None):
 
 
 def fit(runs):
-  """One set of values for all finished (or nearly finished) runs."""
-  runs = [r for r in runs if len(r.taps) > 0 and r.t[-1] > 6.0]
+  """One set of values for all runs, whole or cut short."""
+  runs = [u for r in runs if (u := r.usable()) is not None]
   ups = any(STEP_BUTTONS.get(b, 0) > 0 for r in runs for _, b in r.taps)
   downs = any(STEP_BUTTONS.get(b, 0) < 0 for r in runs for _, b in r.taps)
   if not runs or not (ups and downs):
@@ -297,7 +365,7 @@ def fit(runs):
                accel_per_nm=scale, used_torque=used)
   stuck = [k for k in BASE if values[k] >= MODEL[k][2] * 0.99 or (values[k] <= MODEL[k][1] * 1.01 and k != "delay_s")]
   if error > GOOD_FIT_MPH:
-    result.why = f"The car did not behave like the model ({error:.2f} mph off). Hills or wind? Repeat on a flat road"
+    result.why = f"The car did not behave like the model ({error:.2f} mph off). A steep hill or wind? Repeat some tests"
   elif stuck:
     result.why = f"{stuck[0]} ended at its limit. Repeat the tests"
   elif any(spread[k] > 0.35 * max(values[k], 0.3) for k in BASE):
@@ -326,7 +394,7 @@ def _torque_response(out, run, first, last):
   before = torque[t < first]
   out.torque_idle = _biggest_change(before, JUMP_S) if len(before) >= 100 else None
   middle = (t >= first + 2.0) & (t <= last + 0.5)
-  if last - first >= 3.0:
+  if last - first >= EVEN_FROM_S:
     out.torque_uneven = float(np.ptp(torque[middle]))
 
 
@@ -362,7 +430,7 @@ def response(run):
     settled = float(v[-50:].mean())
     out.overshoot_mph = float(max(0.0, np.max((v - settled) * direction)))
   middle = (run.t >= first + 2.0) & (run.t <= last + 0.5)
-  if last - first >= 3.0 and np.sum(middle) > 100:
+  if last - first >= EVEN_FROM_S and np.sum(middle) > 100:
     out.ripple = float(np.max(accel[middle]) - np.min(accel[middle]))
   return out
 

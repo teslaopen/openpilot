@@ -13,10 +13,15 @@ How a test runs:
 - As soon as following and cruise are on, a chime says ready.
 - The driver starts it by tapping the stalk up once. No screen needed.
 - Set speed goes down by at most 10 mph and back up to where it was.
-- Brake, accelerator, stalk, the Stop button or disengaging ends it and disarms
-  it: nothing starts again until the page is used again.
-- Brake Now, the hard slowdown in stalk_acc.py and cruise going off end it too.
-  Then it stays armed for a new tap.
+- Brake, accelerator, stalk, disengaging, Brake Now, the hard slowdown in
+  stalk_acc.py or cruise going off ends it at once. The same test then gets
+  ready again, for the next stretch of road, and waits for a new tap up.
+- Only the Stop button, or 20 minutes without a start, disarms it.
+- Several tests can wait in a row. Each needs its own tap up.
+
+Every test is short and stands alone: 11 to 19 s, any order, any road. Most have
+two halves, slower and back. speed_test_store.py saves what was driven the
+moment a test ends, also when the driver took over, and counts whole halves.
 
 It does NOT look at the road. A car ahead, the turn signal, steering, the speed
 and how steady it is neither hold a test back nor end it: the project's owner
@@ -38,7 +43,7 @@ DOWN_5 = 8
 # States and reasons: same names as CarState.PreapSpeedTest in car.capnp
 OFF, WAITING, READY, STARTING, RUNNING, DONE, ENDED = "off", "waiting", "ready", "starting", "running", "done", "ended"
 
-# The driver did it: disarm
+# The driver did it
 DRIVER_REASONS = ("brake", "gas", "stalk", "notEngaged", "stopped")
 # Marks a run as noisy, worst for the measurement first
 NOISE = ("notSteady", "steering", "turnSignal", "carAhead", "slowing", "none")
@@ -53,10 +58,11 @@ NOT_READY_S = 0.5        # a shorter flicker does not take "ready" away
 # (engagement.py, tesla_preap.h). A test step inside that would lower it.
 START_MIN_S = 3.5
 START_STEADY_S = 1.0     # better numbers when the speed is steady, but
-START_LATEST_S = 6.0     # it starts anyway after this
+START_LATEST_S = 5.0     # it starts anyway after this
 START_TIMEOUT_S = 20.0
 ARMED_S = 20 * 60.0
 SHOW_RESULT_S = 4.0
+ENOUGH_S = 3.5           # a half counts once its last step has been answered for this long
 CONFIRM_S = 1.2          # a step must show in the set speed within this
 MAX_RESENDS = 2
 # Noisy: this for so long
@@ -73,7 +79,7 @@ class Move:
   count: int = 0
   gap: float = 0.3         # seconds between steps
   near: float | None = None  # next step once the speed is this close to the set speed (mph), instead of gap
-  hold: float = 8.0        # seconds after the last step
+  hold: float = 5.0        # seconds after the last step
   cross: bool = False      # hold only until the speed is halfway to the new set speed
 
 
@@ -87,23 +93,32 @@ class Test:
   moves: tuple[Move, ...]
 
   @property
+  def halves(self):
+    """Direction changes, the first one included, that make this test complete."""
+    return len(self.moves) - 1 if self.id == BANG_BANG else len(self.moves)
+
+  @property
   def needs_five(self):
     return any(m.button == DOWN_5 for m in self.moves)
 
 
-def _taps(gap):
-  return Move(DOWN_1, 5, gap), Move(UP_1, 0, gap)
+BANG_BANG = 7
 
 
+def _taps(count, gap, hold):
+  return Move(DOWN_1, count, gap, hold=hold), Move(UP_1, 0, gap, hold=hold)
+
+
+# As short as they can be: long enough after the last step to see the answer,
+# and at least 3 s from first to last step where evenness is what counts.
 TESTS = (
-  Test(1, "Single 1 mph steps", "1 down, 1 up, twice", 33, (Move(DOWN_1, 1), Move(UP_1), Move(DOWN_1, 1), Move(UP_1))),
-  Test(2, "Fast taps", "5 taps down and up, 0.3 s apart", 19, _taps(0.3)),
-  Test(3, "Medium taps", "5 taps down and up, 1 s apart", 24, _taps(1.0)),
-  Test(4, "Slow taps", "5 taps down and up, 2 s apart", 32, _taps(2.0)),
-  Test(5, "One 5 mph step", "5 down in one step, then back up", 22, (Move(DOWN_5, 1, hold=10.0), Move(UP_1, 0, 0.3, hold=10.0))),
-  Test(6, "Two 5 mph steps", "second step timed from the car's speed", 25, (Move(DOWN_5, 2, near=2.5, hold=8.0), Move(UP_1, 0, 0.6))),
-  Test(7, "Bang-bang", "3 down, 3 up, switched by the car's speed", 19,
-       (Move(DOWN_1, 3, 0.2, cross=True), Move(UP_1, 0, 0.2, cross=True)) * 5),
+  Test(1, "Single 1 mph steps", "1 down, then 1 up", 10, (Move(DOWN_1, 1), Move(UP_1))),
+  Test(2, "Fast taps", "5 taps down, 5 up, 0.3 s apart", 13, _taps(5, 0.3, 5.0)),
+  Test(3, "Medium taps", "4 taps down, 4 up, 1 s apart", 16, _taps(4, 1.0, 4.5)),
+  Test(4, "Slow taps", "3 taps down, 3 up, 2 s apart", 17, _taps(3, 2.0, 4.5)),
+  Test(5, "One 5 mph step", "5 down in one step, then 5 up", 14, (Move(DOWN_5, 1, hold=6.5), Move(UP_1, 0, 0.3, hold=5.0))),
+  Test(6, "Two 5 mph steps", "10 down in two steps, then 10 up", 19, (Move(DOWN_5, 2, near=2.5), Move(UP_1, 0, 0.4))),
+  Test(BANG_BANG, "Bang-bang", "3 down, 3 up, three times", 12, (Move(DOWN_1, 3, 0.2, cross=True), Move(UP_1, 0, 0.2, cross=True)) * 3),
 )
 BY_ID = {t.id: t for t in TESTS}
 
@@ -133,15 +148,22 @@ def available_tests(five_down: bool):
   return tuple(t for t in TESTS if five_down or not t.needs_five)
 
 
+def road_miles(test, mph):
+  """Road one test takes at this speed, with the seconds between the tap up and the first step."""
+  return (test.seconds + START_LATEST_S) * mph / 3600
+
+
 def parse_request(text):
-  """'start:3:12345' -> ('start', 3). The last part only makes each press different."""
+  """'run:4,2:12345' -> ('run', (4, 2)): these tests, in this order. The last part only makes each press different."""
   if isinstance(text, bytes):
     text = text.decode("utf-8", "replace")
   parts = (text or "").split(":")
   if parts[0] == "stop":
-    return "stop", 0
-  if parts[0] in ("start", "all") and len(parts) >= 2 and parts[1].isdigit() and int(parts[1]) in BY_ID:
-    return parts[0], int(parts[1])
+    return "stop", ()
+  if parts[0] == "run" and len(parts) >= 2:
+    ids = parts[1].split(",")
+    if all(i.isdigit() and int(i) in BY_ID for i in ids):
+      return "run", tuple(int(i) for i in ids)
   return None
 
 
@@ -161,12 +183,12 @@ class SpeedTest:
     return self.state == RUNNING
 
   def status(self):
-    return {"state": self.state, "test": self.test_id, "reason": self.reason, "series": self.series,
+    return {"state": self.state, "test": self.test_id, "reason": self.reason, "series": len(self.queue) > 1,
             "step": self.steps_sent, "startSet": float(self.base or 0.0), "noisy": self.noisy}
 
   def _off(self):
     self.state = OFF
-    self.series = False
+    self.queue = ()             # this test and the ones after it
     self.button = None
     self.armed_frame = 0
     self._reset_run()
@@ -188,31 +210,36 @@ class SpeedTest:
     self.expected = None        # set speed the last step must bring
     self.before = None
     self.last_button = None
-    self.cross_at = None
+    self.all_sent = False       # every step of this move
 
   def _go(self, state, frame):
     self.state = state
     self.state_frame = frame
 
-  def _arm(self, test_id, series, frame):
+  def _arm(self, queue, frame):
     self._off()
-    self.test_id = test_id
-    self.series = series
+    self.test_id = queue[0]
+    self.queue = queue
     self.reason = "none"
     self.armed_frame = frame
     self._go(WAITING, frame)
 
   def _end(self, reason, frame):
-    if reason in DRIVER_REASONS:
-      self.series = False
-      self.armed_frame = -10**9  # disarmed
+    if reason == "stopped":
+      self.queue = ()
+    elif self._was_enough(frame):
+      self.queue = self.queue[1:]
     self.reason = reason
     self.button = None
     self._go(ENDED, frame)
 
-  def _next_test(self):
-    later = [t.id for t in available_tests(self.five_down) if t.id > self.test_id]
-    return later[0] if self.series and later else None
+  def _was_enough(self, frame):
+    """Cut short, but only at the very end: nothing left to repeat."""
+    if self.state != RUNNING or self.steps_sent == 0:
+      return False
+    test = BY_ID[self.test_id]
+    answered = self.expected is None and (frame - self.step_frame) * DT >= ENOUGH_S
+    return self.move_i + (1 if answered and self.all_sent else 0) >= test.halves
 
   def update(self, *, frame, request, v, set_speed, max_speed, units, accel, a_ego,
              long_active, cruise_on, lead, gas, brake, steering_pressed, steering_override,
@@ -238,9 +265,9 @@ class SpeedTest:
             self._off()
             self.reason = "stopped"
         elif self.state not in (STARTING, RUNNING):
-          test = BY_ID[cmd[1]]
-          if self.five_down or not test.needs_five:
-            self._arm(test.id, cmd[0] == "all", frame)
+          queue = tuple(i for i in cmd[1] if self.five_down or not BY_ID[i].needs_five)
+          if queue:
+            self._arm(queue, frame)
     if self.state == OFF:
       return
 
@@ -248,13 +275,9 @@ class SpeedTest:
     if self.state in (DONE, ENDED):
       if since < SHOW_RESULT_S:
         return
-      armed = (frame - self.armed_frame) * DT < ARMED_S
-      following = self._next_test() if self.state == DONE else self.test_id
-      if armed and following is not None:
-        # a new try does not extend the 20 minutes, a finished test does
-        armed_frame = frame if self.state == DONE else self.armed_frame
-        self._arm(following, self.series, frame)
-        self.armed_frame = armed_frame
+      queue = self.queue[1:] if self.state == DONE else self.queue
+      if queue:
+        self._arm(queue, frame)
       else:
         test_id, reason = self.test_id, self.reason
         self._off()
@@ -406,9 +429,11 @@ class SpeedTest:
       target = (self.before - (self.sent + 1) if size == 1 else set_speed - 1) if down else set_speed + 1
       self.sent += 1
       self.steps_sent += 1
+      self.all_sent = False
       self._step(frame, move.button, set_speed, target)
       return
 
+    self.all_sent = True
     if not landed:
       return
     done = since_step >= move.hold
@@ -418,6 +443,7 @@ class SpeedTest:
     if done:
       self.move_i += 1
       self.sent = 0
+      self.all_sent = False
       self.before = None
       self.expected = None
 
