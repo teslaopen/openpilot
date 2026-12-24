@@ -1,4 +1,5 @@
 """Lane changes: signal and a push on the wheel everywhere, and the signal alone as an extra on pre-AP."""
+import math
 import random
 
 from opendbc.can import CANPacker
@@ -25,7 +26,7 @@ class Drive:
     self.dh.start_on_signal, self.dh.start_delay = on, delay
     self.t, self.starts, self.changing_since = 0.0, [], None
 
-  def run(self, seconds, left=False, right=False, mph=60, active=True, torque=0.0, lane=True, **cs):
+  def run(self, seconds, left=False, right=False, mph=60, active=True, torque=0.0, lane=True, curvature=0.0, **cs):
     """left / right: on, off, or a function of the time since this call. lane: the model goes along."""
     t0 = self.t
     while self.t - t0 < seconds - DT_MDL / 2:
@@ -34,7 +35,7 @@ class Drive:
                                     steeringTorque=torque, steeringPressed=abs(torque) > 1, **cs)
       changing = lane and self.changing_since is not None and self.t - self.changing_since < CHANGE_TIME
       before = self.dh.desire
-      self.dh.update(CS, active, 0.9 if changing else 0.0)
+      self.dh.update(CS, active, 0.9 if changing else 0.0, curvature)
       self.t += DT_MDL
       if self.dh.desire not in (before, Desire.none):  # modeld sends the model one pulse per rising edge
         self.starts.append((round(self.t - t0, 2), "left" if self.dh.desire == Desire.laneChangeLeft else "right"))
@@ -130,12 +131,6 @@ class TestSignalOnly(OpenpilotTestCase):
     d = Drive().run(5, left=flashing(), active=False).run(30, left=flashing())
     assert not d.starts
 
-  def test_speed(self):
-    d = Drive().run(1, mph=15).run(5, left=True, mph=15).run(30, left=True, mph=60)  # merging with the lever on
-    assert not d.starts
-    d = Drive().run(1).run(1, left=True).run(0.2, left=True, mph=19).run(30, left=True)  # slowed down in between
-    assert not d.starts
-
   def test_other_side_starts_the_wait_again(self):
     d = Drive().run(1).run(1.2, left=True).run(3, right=True)
     assert len(d.starts) == 1 and d.starts[0][1] == "right" and d.starts[0][0] >= 1.45
@@ -207,11 +202,101 @@ class TestPush(OpenpilotTestCase):
       pre_ap, stock = Drive(on=False), Drive(on=False, pre_ap=False)
       for _ in range(15):
         side = rng.choice(("left", "right", None, None))
-        step = {"seconds": rng.uniform(0.7, 4), "torque": rng.choice((0, 0, 2, -2)), "mph": rng.choice((60, 60, 60, 15)),
+        step = {"seconds": rng.uniform(0.7, 4), "torque": rng.choice((0, 0, 2, -2)), "mph": rng.choice((60, 25)),
                 "active": rng.random() > 0.15, **({side: True} if side else {})}
         for d in (pre_ap, stock):
           d.run(0.7, mph=step["mph"], active=step["active"]).run(**step)
         assert (pre_ap.starts, pre_ap.state) == (stock.starts, stock.state), step
+
+
+class TestLowSpeed(OpenpilotTestCase):
+  """No minimum speed on pre-AP. What tells a lane change from a turn below 20 mph."""
+  SPEEDS = (3, 5, 10, 15, 19, 21, 40)
+
+  def push(self, d, side="left", seconds=0.5, **kw):
+    return d.run(seconds, torque=2 if side == "left" else -2, **{side: True}, **kw).run(0.1, **{side: True}, **kw)
+
+  def test_both_ways_at_any_speed(self):
+    for mph in self.SPEEDS:
+      for side in ("left", "right"):
+        d = Drive(delay=1.0).run(1, mph=mph).run(3, mph=mph, **{side: True})
+        assert [s[1] for s in d.starts] == [side], (mph, side)
+        d = Drive(on=False).run(1, mph=mph).run(1, mph=mph, **{side: True})
+        assert not d.starts
+        assert [s[1] for s in self.push(d, side, mph=mph).starts] == [side], (mph, side)
+
+  def test_other_cars_keep_the_minimum(self):
+    d = Drive(pre_ap=False).run(1, mph=15).run(1, left=True, mph=15)
+    assert not self.push(d, mph=15).starts and d.state == State.off
+
+  def test_speeding_up_or_slowing_through_20_mph(self):
+    for mphs in ((15, 25), (25, 15)):
+      d = Drive(on=False).run(1, mph=mphs[0]).run(1, left=True, mph=mphs[0]).run(1, left=True, mph=mphs[1])
+      assert len(self.push(d, mph=mphs[1]).starts) == 1
+      d = Drive(delay=1.5).run(1, mph=mphs[0]).run(1, left=True, mph=mphs[0]).run(2, left=True, mph=mphs[1])
+      assert len(d.starts) == 1
+
+  def test_stopped_at_a_light(self):
+    for mph in (0, 2):
+      d = Drive(delay=1.0).run(3, mph=mph).run(20, left=True, mph=mph).run(30, left=True, mph=10)
+      assert not d.starts, mph                              # nothing by itself when pulling away
+      assert len(self.push(d, mph=10).starts) == 1          # a push once rolling works
+    d = Drive(delay=3.0).run(1, mph=10).run(2, left=True, mph=10).run(5, left=True, mph=0).run(30, left=True, mph=10)
+    assert not d.starts                                     # signaled while rolling up to the light
+    d = Drive(on=False).run(3, mph=0).run(2, left=True, mph=0)
+    self.push(d, mph=0)
+    assert not d.run(10, left=True, mph=10).starts          # a push in the stop
+    d.run(1, left=True, mph=0, torque=2).run(0.5, left=True, mph=10, torque=2).run(5, left=True, mph=10)
+    assert not d.starts                                     # a hand on the wheel while pulling away
+
+  def test_steering_a_turn_is_not_a_push(self):
+    for mph in (5, 10, 15):
+      d = Drive(on=False).run(1, mph=mph).run(2, right=True, mph=mph)
+      d.run(4, right=True, mph=mph, torque=-2, curvature=-0.1).run(20, mph=mph, right=True)
+      assert not d.starts and d.state == State.off, mph
+      assert not self.push(d, "right", mph=mph).starts     # the turn used the signal up
+      d.run(1, mph=mph).run(1, right=True, mph=mph)
+      assert len(self.push(d, "right", mph=mph).starts) == 1
+
+  def test_a_turn_ends_a_lane_change(self):
+    for curvature in (0.08, 0.04):  # tight, and a wide one that only shows in the heading
+      d = Drive(delay=0.5).run(1, mph=12).run(1, left=True, mph=12)
+      assert d.state == State.laneChangeStarting
+      d.run(4.5, left=True, mph=12, curvature=curvature)
+      assert d.state == State.off and d.dh.desire == Desire.none, curvature
+      assert len(d.run(20, left=True, mph=12).starts) == 1
+
+  def test_a_lane_change_is_not_a_turn(self):
+    """3.5 m to the side as an S: in 6 s, or over 20 m where that would be shorter."""
+    for mph in (5, 8, 12, 19):
+      v = mph * MPH
+      T = max(6.0, 20 / v)
+      length = v * T
+      d = Drive(delay=0.5).run(1, mph=mph).run(0.7, left=True, mph=mph)
+      assert d.state == State.laneChangeStarting
+      for k in range(round(T / DT_MDL)):
+        x = k * DT_MDL * v
+        d.changing_since = d.t  # the model says it is still going
+        d.run(DT_MDL, left=True, mph=mph, curvature=2 * math.pi * 3.5 / length ** 2 * math.sin(2 * math.pi * x / length))
+        assert d.state == State.laneChangeStarting, (mph, k)
+
+  def test_slowing_down_means_a_turn_or_a_stop(self):
+    d = Drive(delay=2.0).run(1, mph=15).run(1, right=True, mph=15).run(0.5, right=True, mph=14, aEgo=-1.5).run(20, right=True, mph=10)
+    assert not d.starts
+    assert len(self.push(d, "right", mph=10).starts) == 1
+    assert Drive(delay=2.0).run(1).run(3, right=True, mph=50, aEgo=-1.5).starts  # not at speed
+
+  def test_a_stop_ends_a_lane_change(self):
+    d = Drive(delay=0.5).run(1, mph=10).run(1, left=True, mph=10).run(0.1, left=True, mph=0)
+    assert d.dh.desire == Desire.none
+    assert len(d.run(5, left=True, mph=0).run(20, left=True, mph=10).starts) == 1
+
+  def test_low_speed_push_while_the_status_is_dark(self):
+    for shift in range(14):
+      def signal(t, s=shift):
+        return (t + s * 0.05) % 0.7 < 0.35
+      d = Drive(on=False).run(1, mph=10).run(2, left=signal, mph=10).run(0.5, left=signal, mph=10, torque=2).run(1, left=signal, mph=10)
+      assert len(d.starts) == 1, shift
 
 
 class TestSetting(OpenpilotTestCase):

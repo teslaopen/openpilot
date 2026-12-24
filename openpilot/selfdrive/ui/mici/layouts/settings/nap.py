@@ -120,7 +120,7 @@ class LaneChangeControl(BigParamControl):
   def __init__(self):
     super().__init__("lane change on\nsignal alone", NAPParamKeys.SIGNAL_LANE_CHANGE,
                      description="Off: signal, then push the wheel gently toward the lane.\n" +
-                                 "On: above 20 mph the car also changes lanes by itself after you signal, even for an exit.\n" +
+                                 "On: at any speed the car also changes lanes by itself after you signal, even for an exit or a turn.\n" +
                                  "A push on the wheel starts it sooner.\n" +
                                  "Nothing checks your blind spot.")
 

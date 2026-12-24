@@ -1,3 +1,6 @@
+import math
+from collections import deque
+
 from openpilot.cereal import log
 from openpilot.common.constants import CV
 from openpilot.common.realtime import DT_MDL
@@ -12,6 +15,16 @@ LANE_CHANGE_START_TIME = 0.5
 # The car's signal status may go dark between flashes. Dark for longer than this
 # means the signal is off. A change never starts while it reads dark.
 SIGNAL_FLASH_GAP = 0.6
+
+# Pre-AP Model S: lane changes at any speed. Below LANE_CHANGE_SPEED_MIN a signal and a
+# hand on the wheel can just as well mean a turn, so these tell the two apart there.
+STOPPED_SPEED = 1.0        # m/s: nothing starts while the car stands
+PUSH_TIME_MAX = 1.5        # s: a longer push is the driver steering
+TURN_CURVATURE = 1 / 15    # 1/m: tighter than a lane change needs
+TURN_HEADING = math.radians(45)
+TURN_HEADING_TIME = 5.0    # s
+SLOWING_ACCEL = -0.7       # m/s^2: slowing down for a turn or a stop
+SLOWING_TIME = 0.25        # s
 
 
 def has_signal_start(CP) -> bool:
@@ -53,6 +66,10 @@ class DesireHelper:
   A push on the wheel still starts it sooner. One pull starts one change: a signal that
   was on before steering started, came on during a change or is still on after one only
   waits for a push.
+
+  Those cars have no minimum speed. At low speed a push counts when the driver lets go
+  again: a longer one is the driver steering a turn. A turn ends the lane change and uses
+  up the signal. Slowing down, or a stop, means the change no longer starts by itself.
   """
   def __init__(self, signal_start=False):
     self.signal_start = signal_start
@@ -61,6 +78,10 @@ class DesireHelper:
     self.signal = SignalPull()
     self.starts_by_itself = False  # a pull is waiting for its delay
     self.signal_timer = 0.0
+    self.push_time = 0.0
+    self.push_valid = 0.0
+    self.slowing_time = 0.0
+    self.headings: deque[float] = deque(maxlen=round(TURN_HEADING_TIME / DT_MDL))
     self.lane_change_state = LaneChangeState.off
     self.lane_change_direction = LaneChangeDirection.none
     self.lane_change_timer = 0.0
@@ -73,7 +94,7 @@ class DesireHelper:
   def get_lane_change_direction(CS):
     return LaneChangeDirection.left if CS.leftBlinker else LaneChangeDirection.right
 
-  def update(self, carstate, lateral_active, lane_change_prob):
+  def update(self, carstate, lateral_active, lane_change_prob, curvature=0.0):
     v_ego = carstate.vEgo
     one_blinker = signal_lit = carstate.leftBlinker != carstate.rightBlinker
     direction = self.get_lane_change_direction(carstate)
@@ -85,12 +106,21 @@ class DesireHelper:
       direction = self.signal.direction
       new_pull = self.signal.new
     below_lane_change_speed = v_ego < LANE_CHANGE_SPEED_MIN
+    low_speed = self.signal_start and below_lane_change_speed
+    stopped = self.signal_start and v_ego < STOPPED_SPEED
+    turning = self._is_turning(curvature, v_ego) and low_speed
+    if self.signal_start:
+      below_lane_change_speed = False
 
-    # only count steering presses that start after engaging
-    self.steering_pressed = lateral_active and carstate.steeringPressed and (self.steering_pressed or not self.prev_steering_pressed)
+    # only count steering presses that start after engaging, and not in a stop
+    self.steering_pressed = lateral_active and carstate.steeringPressed and \
+                            (self.steering_pressed or not (self.prev_steering_pressed or stopped))
     self.prev_steering_pressed = carstate.steeringPressed
 
-    can_start = one_blinker and lateral_active and not below_lane_change_speed and self.lane_change_state != LaneChangeState.laneChangeStarting
+    self.slowing_time = self.slowing_time + DT_MDL if low_speed and carstate.aEgo < SLOWING_ACCEL else 0.0
+    slowing = self.slowing_time > SLOWING_TIME
+    can_start = one_blinker and lateral_active and not (below_lane_change_speed or stopped or turning or slowing) and \
+                self.lane_change_state != LaneChangeState.laneChangeStarting
     self._update_signal_start(carstate, new_pull, direction, can_start)
 
     if not lateral_active or self.lane_change_timer > LANE_CHANGE_TIME_MAX:
@@ -111,11 +141,12 @@ class DesireHelper:
         torque_applied = self.steering_pressed and \
                          ((carstate.steeringTorque > 0 and self.lane_change_direction == LaneChangeDirection.left) or
                           (carstate.steeringTorque < 0 and self.lane_change_direction == LaneChangeDirection.right))
+        torque_applied = self._push_counts(torque_applied, low_speed, stopped)
 
         blindspot_detected = ((carstate.leftBlindspot and self.lane_change_direction == LaneChangeDirection.left) or
                               (carstate.rightBlindspot and self.lane_change_direction == LaneChangeDirection.right))
 
-        if not one_blinker or below_lane_change_speed:
+        if not one_blinker or below_lane_change_speed or turning:
           self.lane_change_state = LaneChangeState.off
           self.lane_change_direction = LaneChangeDirection.none
           self.lane_change_timer = 0.0
@@ -127,9 +158,9 @@ class DesireHelper:
       elif self.lane_change_state == LaneChangeState.laneChangeStarting:
         self.lane_change_timer += DT_MDL
 
-        if lane_change_prob < 0.02 and self.lane_change_timer >= LANE_CHANGE_START_TIME:
+        if (lane_change_prob < 0.02 and self.lane_change_timer >= LANE_CHANGE_START_TIME) or turning or stopped:
           self.lane_change_timer = 0.0
-          if one_blinker:
+          if one_blinker and not turning:
             self.lane_change_state = LaneChangeState.preLaneChange
             self.lane_change_direction = direction
           else:
@@ -154,6 +185,18 @@ class DesireHelper:
     elif new_pull:
       self.starts_by_itself = True
       self.signal_timer = 0.0
+
+  def _is_turning(self, curvature, v_ego):
+    self.headings.append(curvature * v_ego * DT_MDL)
+    return abs(curvature) > TURN_CURVATURE or abs(sum(self.headings)) > TURN_HEADING
+
+  def _push_counts(self, pushing, low_speed, stopped):
+    """Right away at speed. At low speed once let go, so that steering a turn is not a push."""
+    let_go = not pushing and 0.0 < self.push_time <= PUSH_TIME_MAX
+    self.push_time = self.push_time + DT_MDL if pushing else 0.0
+    # the signal may be dark between two flashes just then
+    self.push_valid = SIGNAL_FLASH_GAP if let_go and low_speed else max(0.0, self.push_valid - DT_MDL)
+    return not stopped and (self.push_valid > 0.0 if low_speed else pushing)
 
   def _delay_over(self):
     return self.starts_by_itself and self.signal_timer > self.start_delay - DT_MDL / 2

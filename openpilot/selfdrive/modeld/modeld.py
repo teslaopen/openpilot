@@ -477,7 +477,7 @@ def main(demo=False):
       lane_change_prob = l_lane_change_prob + r_lane_change_prob
       if DH.signal_start and meta_main.frame_id % ModelConstants.MODEL_RUN_FREQ == 0:  # the settings work right away
         read_signal_start()
-      DH.update(sm['carState'], sm['carControl'].latActive, lane_change_prob)
+      DH.update(sm['carState'], sm['carControl'].latActive, lane_change_prob, sm['controlsState'].curvature)
       modelv2_send.modelV2.meta.laneChangeState = DH.lane_change_state
       modelv2_send.modelV2.meta.laneChangeDirection = DH.lane_change_direction
       modelv2_send.modelV2.meta.laneChangeStartsByItself = DH.starts_by_itself

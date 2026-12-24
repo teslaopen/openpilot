@@ -183,8 +183,8 @@ def find_preset_index(presets: list, value, default: int = 0) -> int:
 LANE_CHANGE_WARNING = "You will crash if you do not ensure a clear lane."
 LANE_CHANGE_WARNING_WHY = "Nothing checks your blind spot."
 LANE_CHANGE_DESCRIPTION = " ".join((
-  "Off: signal, then push the wheel gently toward the lane. On: above 20 mph the car also changes lanes by itself",
-  "after you signal, even for an exit. A push on the wheel starts it sooner. Nothing checks your blind spot.",
+  "Off: signal, then push the wheel gently toward the lane. On: at any speed the car also changes lanes by itself",
+  "after you signal, even for an exit or a turn. A push on the wheel starts it sooner. Nothing checks your blind spot.",
 ))
 LANE_CHANGE_DELAY_DESCRIPTION = " ".join((
   "How long the signal is on before the car changes lanes by itself. Turn the signal off within that time to cancel.",

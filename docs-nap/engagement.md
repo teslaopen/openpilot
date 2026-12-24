@@ -74,18 +74,28 @@ Capability limits (not bugs): pre-AP has no emergency braking (no DAS/AEB) — t
 
 ## Lane changes on the turn signal
 
-**Signal, then a push on the wheel toward the lane** starts a lane change above 20 mph, like on every openpilot car. It works whether or not the setting below is on.
+**Signal, then a push on the wheel toward the lane** starts a lane change, like on every openpilot car, but at any speed: pre-AP has no 20 mph minimum. It works whether or not the setting below is on.
 
 **On the signal alone** is an extra, off by default. The switch is in the Steering settings on both screens (`NAPSignalLaneChange`) and goes on only after the driver accepts "You will crash if you do not ensure a clear lane." A pull of the turn signal then starts the change by itself after a wait of 0.0 to 5.0 s in tenths (`NAPSignalLaneChangeDelay`, 1.5 s by default). A push on the wheel during the wait starts it at once. The driving model process reads both settings once a second, so they work without a restart (`desire_helper.py`, pre-AP only).
 
-**Nothing checks the blind spot.** Pre-AP carstate has no blind spot signal, so the driver has to look before every change. With the setting on, a signal for an exit or a turn above 20 mph starts a lane change too.
+**Nothing checks the blind spot.** Pre-AP carstate has no blind spot signal, so the driver has to look before every change. With the setting on, a signal for an exit or a turn starts a lane change too.
 
-- One pull starts one change by itself. A signal that was already on when steering started, that came on during a change, or that is still on after one, only waits for a push. A signal that came on below 20 mph does nothing until it is pulled again.
-- **During the wait**, signal off or slowing below 20 mph cancels it, and so does anything that ends steering. A push against the signal cancels the start by itself; a push toward the lane still works. At 0.0 s there is no time to cancel.
+- One pull starts one change by itself. A signal that was already on when steering started, that came on during a change, or that is still on after one, only waits for a push.
+- **During the wait**, signal off cancels it, and so does anything that ends steering. A push against the signal cancels the start by itself; a push toward the lane still works. At 0.0 s there is no time to cancel.
 - **After it starts:** only ending steering stops it: push the cruise stalk away, or turn the wheel firmly (level 3). The driver then has the wheel. Signal off does not stop it, because the driving model gets the request once and finishes by itself.
 - The brake does not stop it, before or after: steering stays on with the brake on this car.
 - Pulling the other way during the wait starts the wait again for that side.
 - The screen says "Moving Left Soon, Check Your Blind Spot" while a change is about to start by itself, and "Steer Left to Start Lane Change Once Safe" while it waits for a push (`modelV2.meta.laneChangeStartsByItself`).
+
+**Below 20 mph** a signal and a hand on the wheel can just as well mean a turn at a junction. openpilot's own minimum is there for that reason. Instead of a minimum:
+
+- While the car stands (under 1 m/s) nothing starts. A signal that was on in a stop never starts a change by itself afterwards; a push once the car rolls does.
+- A push counts when the driver lets go of it within 1.5 s. A longer one is the driver steering.
+- Turning (tighter than 15 m, or 45 degrees within 5 s) ends a lane change and uses the signal up until it is pulled again.
+- Slowing harder than 0.7 m/s² for 0.25 s, for a turn or a stop, keeps the change from starting by itself. A push still works.
+- Steering a turn against openpilot still takes a firm hand, which switches steering off (level 3), as before.
+
+Not tested: what the driving model does with a lane change request at these speeds. comma's openpilot never asks it for one below 20 mph.
 
 Not known from the car yet: whether `BC_indicatorLStatus` / `RStatus` stay at 1 between flashes. The code works either way (dark for up to 0.6 s still counts as on, but a change never starts while the status is dark). A light tap gives three flashes, about 2 s: with a longer wait it starts nothing by itself.
 
