@@ -238,7 +238,8 @@ class DriverStateRenderer(Widget):
     driver_orient = driver_data.faceOrientation
 
     # Update pose values with scaling and smoothing
-    driver_orient = np.array(driver_orient)
+    # The icon is drawn from the start, before the cabin camera has sent anything: look straight ahead then
+    driver_orient = np.array(driver_orient) if len(driver_orient) == 3 else np.zeros(3)
     scales = np.where(driver_orient < 0, SCALES_NEG, SCALES_POS)
     v_this = driver_orient * scales
     self.driver_pose_diff = np.abs(self.driver_pose_vals - v_this)
