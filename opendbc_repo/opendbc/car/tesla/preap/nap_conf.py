@@ -38,7 +38,7 @@ DEFAULT_CONFIG = {
   'follow_max_speed': FOLLOW_MAX_SPEED_DEFAULT,
   'auto_wipers': False,
   'auto_beams': False,
-  'steering_stays_on': False,
+  'steering_stays_on': True,
   'steering_brake_behavior': 0,
   'steering_pause_speed': 15,
   'radar_enabled': False,
@@ -208,10 +208,15 @@ class NAPConf:
 
   @property
   def steering_stays_on(self):
-    """Off by default: brake turns steering and speed control off.
-    On (after its warning): brake drops speed control, steering stays,
-    subject to steering_brake_behavior."""
-    return self._get_param_bool(NAPParamKeys.STEERING_STAYS_ON, 'steering_stays_on')
+    """On by default: brake drops speed control, steering stays, subject
+    to steering_brake_behavior. Off: brake turns both off. A setting that
+    was never stored counts as on."""
+    if _PARAMS_AVAILABLE:
+      try:
+        return bool(_params.get(NAPParamKeys.STEERING_STAYS_ON, return_default=True))
+      except Exception as exc:
+        self._params_unavailable(NAPParamKeys.STEERING_STAYS_ON, exc)
+    return self._get('steering_stays_on', True)
 
   @property
   def steering_brake_behavior(self):

@@ -163,13 +163,13 @@ class TurnControl(WarnedParamControl):
 
 
 class SteeringStaysOnControl(WarnedParamControl):
-  """Brake drops speed control only; steering stays. Off by default."""
+  """Brake drops speed control only; steering stays. On by default."""
   WARNING = (STEERING_STAYS_ON_WARNING, STEERING_STAYS_ON_WARNING_WHY)
 
   def __init__(self):
     super().__init__("steering\nstays on", NAPParamKeys.STEERING_STAYS_ON,
-                     description="Off: the brake turns steering and speed control off.\n" +
-                                 "On: the brake drops speed control only, steering stays.\n" +
+                     description="On is normal: the brake drops speed control only, steering stays.\n" +
+                                 "Off: the brake turns steering and speed control off.\n" +
                                  "Choose keep / pause low / brake off below.\n" +
                                  "Push the stalk away or steer firmly to turn steering off.")
 

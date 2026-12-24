@@ -1,6 +1,7 @@
 """Lane changes: signal and a push on the wheel everywhere, and the signal alone as an extra on pre-AP."""
 import math
 import random
+from unittest import mock
 
 from opendbc.can import CANPacker
 from opendbc.car import gen_empty_fingerprint
@@ -394,3 +395,30 @@ class TestPreAPCar(OpenpilotTestCase):
         self.run_car(wait, right=1)
         self.run_car(0.2, right=1, **stop)
         assert self.active != stops and (self.dh.lane_change_state == State.off) == stops, (wait, stop)
+
+  def test_brake_keeps_steering_unless_switched_off(self):
+    """Never stored counts as on. Off, chosen by the driver, stays off."""
+    params, key = Params(), NAPParamKeys.STEERING_STAYS_ON
+    assert params.get(key) is None and params.get_default_value(key) is True and DEFAULTS[key] is True
+    with mock.patch("opendbc.car.tesla.preap.nap_conf._params", params):
+      for stored, stays in ((None, True), (True, True), (False, False)):
+        params.remove(key) if stored is None else params.put_bool(key, stored, block=True)
+        self.engage()
+        self.run_car(0.2, brake=2)
+        assert self.active == stays, stored
+        self.run_car(2, brake=2)
+        self.run_car(1)
+        assert self.active == stays, stored
+
+  def test_driver_can_always_end_steering_while_braking(self):
+    params = Params()
+    with mock.patch("opendbc.car.tesla.preap.nap_conf._params", params):
+      for stop in ({"stalk": CruiseButtons.CANCEL}, {"hands_on": 3}):
+        self.engage()
+        self.run_car(1, brake=2)
+        assert self.active
+        self.run_car(0.1, brake=2, **stop)
+        assert not self.active, stop
+        self.run_car(1, brake=2)
+        self.run_car(1)
+        assert not self.active, stop  # and it does not come back by itself

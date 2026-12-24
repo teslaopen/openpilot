@@ -104,7 +104,7 @@ class PreAPEngagement:
                       long_control_allowed, real_brake_pressed, di_cruise_state="OFF",
                       acc_spoof_ms=0, cancel_spoof_ms=0, di_cruise_set_units=None,
                       gear_shifter=GearShifter.drive, max_cap_units=None,
-                      steering_stays_on=False, brake_behavior=BRAKE_KEEP_STEERING,
+                      steering_stays_on=True, brake_behavior=BRAKE_KEEP_STEERING,
                       steering_pause_speed_ms=15 * CV.MPH_TO_MS):
     button_events = []
     # Speed control works in Drive only. In the other gears a pull gives steering.
@@ -181,9 +181,12 @@ class PreAPEngagement:
       if curr_time_ms - self.stalk_pull_time_ms > self.double_pull_window_ms:
         self.pending_enable = False
 
-    # Brake behaviour ("Steering stays on", off by default):
-    # - toggle OFF (stock): brake turns steering and speed control off.
+    # Brake behaviour ("Steering stays on", on by default):
+    # - toggle OFF: brake turns steering and speed control off.
     # - toggle ON + keep: brake drops speed control only, steering stays.
+    #   Without a pedal box the car's own cruise goes off with the brake, and
+    #   stalk_acc.py stops at once. enableLongControl has to stay as it is there:
+    #   it is what brings cruise back after a stop at a light.
     # - toggle ON + pause: like keep above the pause speed; brake held
     #   at/below the pause speed turns steering off too.
     # - toggle ON + off: brake turns steering and speed control off.
@@ -199,7 +202,8 @@ class PreAPEngagement:
         self._disengage_all(curr_time_ms, di_cruise_state)
       else:
         carlog.debug("BRAKE rising edge — dropping speed control, steering stays on")
-        self._drop_longitudinal()
+        if use_pedal and self.enableLongControl:
+          self._drop_longitudinal()
         self.brake_pause_armed = behavior == BRAKE_PAUSE_BELOW_SPEED
     elif (self.cruiseEnabled and real_brake_pressed and self.brake_pause_armed
           and v_ego <= steering_pause_speed_ms):
@@ -211,8 +215,7 @@ class PreAPEngagement:
     return button_events
 
   def _drop_longitudinal(self):
-    if self.enableLongControl:
-      self.longCtrlEvent = "pccDisabled"
+    self.longCtrlEvent = "pccDisabled"
     self.enableLongControl = False
     self.enableJustCC = True
     self.pending_enable = False

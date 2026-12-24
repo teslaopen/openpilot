@@ -95,7 +95,7 @@ class NAPParamKeys:
   SIGNAL_LANE_CHANGE_DELAY = "NAPSignalLaneChangeDelay"  # tenths of a second, 0-50
   TURN_STEERING = "NAPTurnSteering"  # the car steers turns, experimental, after its own warning
 
-  # Driving-enjoyment mods: all off by default (params_keys.h)
+  # Driving-enjoyment mods: all off by default (params_keys.h), except that steering stays on when you brake
   STEERING_STAYS_ON = "NAPSteeringStaysOn"
   STEERING_BRAKE_BEHAVIOR = "NAPSteeringBrakeBehavior"
   STEERING_PAUSE_SPEED = "NAPSteeringPauseSpeed"  # mph
@@ -156,7 +156,7 @@ DEFAULTS = {
   NAPParamKeys.SIGNAL_LANE_CHANGE: False,
   NAPParamKeys.SIGNAL_LANE_CHANGE_DELAY: LANE_CHANGE_DELAY_DEFAULT,
   NAPParamKeys.TURN_STEERING: False,
-  NAPParamKeys.STEERING_STAYS_ON: False,
+  NAPParamKeys.STEERING_STAYS_ON: True,  # on purpose: braking never ended steering on this car (owner, 2026-12-24)
   NAPParamKeys.STEERING_BRAKE_BEHAVIOR: BRAKE_KEEP_STEERING,
   NAPParamKeys.STEERING_PAUSE_SPEED: STEERING_PAUSE_SPEED_DEFAULT,
   NAPParamKeys.DEVELOPER_HUD: False,

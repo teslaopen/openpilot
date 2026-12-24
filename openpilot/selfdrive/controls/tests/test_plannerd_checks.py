@@ -49,6 +49,10 @@ def model():
   m.acceleration.x, m.acceleration.y, m.acceleration.z = zeros, zeros, zeros
   m.orientationRate.x, m.orientationRate.y, m.orientationRate.z = zeros, zeros, zeros
   m.meta.disengagePredictions.gasPressProbs = [1.0] * 6
+  for lead in m.init('leadsV3', 3):
+    lead.t = [0.0, 2.0, 4.0, 6.0, 8.0, 10.0]
+    lead.x, lead.y, lead.v, lead.a = [0.0] * 6, [0.0] * 6, [0.0] * 6, [0.0] * 6
+    lead.xStd, lead.yStd, lead.vStd, lead.aStd = [1.0] * 6, [1.0] * 6, [1.0] * 6, [1.0] * 6
   return m
 
 
@@ -73,14 +77,17 @@ def new_options_off():
   params, keys = Params(), ("NAPCurveSpeed", "NAPSpeedLimitAssist", "NAPConditionalExperimental")
   for k in keys:
     params.remove(k)
+  params.put_bool("NAPFollowLeadEnabled", True, block=True)  # stalk following, no pedal box
   yield
-  for k in keys:
+  for k in (*keys, "NAPFollowLeadEnabled"):
     params.remove(k)
 
 
 def planner():
   CP = CarInterface.get_params("TESLA_MODEL_S_PREAP", gen_empty_fingerprint(), [], True, False, False)
-  return LongitudinalPlanner(CP)
+  planner = LongitudinalPlanner(CP)
+  assert CP.openpilotLongitudinalControl and planner._stalk_following
+  return planner
 
 
 def test_planner_runs_and_publishes_a_valid_plan_with_every_new_option_off():

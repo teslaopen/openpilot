@@ -219,15 +219,15 @@ AUTO_BEAMS_DESCRIPTION = " ".join((
 ))
 
 
-# "Steering stays on" (always-on lateral). Off by default: the brake turns
-# steering and speed control off, like stock openpilot. On, after its
-# warning: the brake drops speed control and steering stays, subject to
-# the brake behaviour choice below it.
+# "Steering stays on" (always-on lateral). On by default: the brake drops
+# speed control and steering stays, subject to the brake behaviour choice
+# below it. Off: the brake turns steering and speed control off. Switching
+# it back on shows its warning.
 STEERING_STAYS_ON_WARNING = "The brake will not turn steering off."
 STEERING_STAYS_ON_WARNING_WHY = "Speed control drops, steering stays. Push the stalk away or steer firmly to turn it off."
 STEERING_STAYS_ON_DESCRIPTION = " ".join((
+  "On is normal: pressing the brake drops speed control only and steering stays on.",
   "Off: pressing the brake turns steering and speed control off.",
-  "On: pressing the brake drops speed control only and steering stays on, so you can slow for a turn without losing lane centering.",
   "The brake behaviour below chooses keep steering, pause steering below a speed, or brake turns steering off anyway.",
   "Push the stalk away or steer firmly to turn steering off at any time. You are always responsible for braking.",
 ))

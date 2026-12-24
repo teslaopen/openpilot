@@ -71,7 +71,7 @@ Steering can be engaged and stays engaged in P, R, N and D. Leaving Drive ends s
 
 What still ends steering: pushing the stalk away, firm steering (level 3), driver monitoring's lockout, a steering fault, lost communication and the other openpilot faults.
 
-Exact on/off: double-pull = steering + following; single pull = steering only; stalk up/down = top speed; stalk cancel or firm steering = off. Brake alone may leave steering on.
+Exact on/off: double-pull = steering + following; single pull = steering only; stalk up/down = top speed; stalk cancel or firm steering = off. The brake drops speed control and leaves steering on. That is the default of "Steering stays on" (`NAPSteeringStaysOn`); switched off, the brake ends steering too.
 
 Capability limits (not bugs): pre-AP has no emergency braking (no DAS/AEB) — the driver brakes. The turn signal can start a lane change (next section) but not a turn, unless the experimental turn setting is on (the section after it); steer turns yourself. Lateral control needs lane lines on both sides; with one line and a curb/median on the other side it can drift toward the curb — take over there.
 

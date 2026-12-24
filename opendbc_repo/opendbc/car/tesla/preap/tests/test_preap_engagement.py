@@ -3,25 +3,29 @@
 
 The panda safety layer hardcodes brake_pressed=false for Pre-AP (tesla_preap.h:340).
 Brake behaviour is handled here in the Python layer via the PreAPEngagement FSM.
-"Steering stays on" is off by default: brake turns steering and speed
-control off. Opted in, brake drops speed control and steering stays,
-subject to the keep / pause-below-speed / off brake behaviour setting.
+"Steering stays on" is on by default: brake drops speed control and steering
+stays, subject to the keep / pause-below-speed / off brake behaviour setting.
+Switched off, brake turns steering and speed control off.
 """
 import unittest
 
 from opendbc.car.tesla.preap.engagement import PreAPEngagement
+from opendbc.car.tesla.preap.nap_params import BRAKE_KEEP_STEERING, DEFAULTS, NAPParamKeys
 
 
 class TestPreAPBrakeDisengage(unittest.TestCase):
-  """Brake behaviour with "Steering stays on" off (default) and on."""
+  """Brake behaviour with "Steering stays on" on (default) and off."""
 
   def _make_engagement(self, double_pull=False):
     return PreAPEngagement(double_pull_enabled=double_pull, double_pull_window_ms=750)
 
   def _engage_single_pull(self, eng, use_pedal=True):
+    self._engage(eng, 1000, use_pedal)
+
+  def _engage(self, eng, t, use_pedal):
     eng.process_buttons(
       cruise_buttons=2, prev_cruise_buttons=0,  # MAIN rising edge
-      curr_time_ms=1000, v_ego=10.0, speed_units="KPH",
+      curr_time_ms=t, v_ego=10.0, speed_units="KPH",
       use_pedal=use_pedal, pedal_long_allowed=use_pedal,
       long_control_allowed=True, real_brake_pressed=False)
 
@@ -32,30 +36,51 @@ class TestPreAPBrakeDisengage(unittest.TestCase):
       use_pedal=use_pedal, pedal_long_allowed=use_pedal,
       long_control_allowed=True, real_brake_pressed=pressed, **kw)
 
-  def test_brake_default_off_turns_everything_off_pedal(self):
-    eng = self._make_engagement()
-    self._engage_single_pull(eng, use_pedal=True)
-    self._brake(eng)  # steering_stays_on defaults False
-    self.assertFalse(eng.cruiseEnabled, "Steering should turn off on brake by default")
-    self.assertFalse(eng.enableLongControl)
-    self.assertFalse(eng.enableJustCC)
-
-  def test_brake_default_off_turns_everything_off_no_pedal(self):
-    eng = self._make_engagement()
-    self._engage_single_pull(eng, use_pedal=False)
-    self.assertTrue(eng.cruiseEnabled)
-    self._brake(eng, use_pedal=False)
-    self.assertFalse(eng.cruiseEnabled, "Steering should turn off on brake by default")
-    self.assertFalse(eng.enableLongControl)
-
-  def test_steering_stays_on_keep_drops_longitudinal_only(self):
+  def test_default_is_steering_stays_on(self):
+    assert DEFAULTS[NAPParamKeys.STEERING_STAYS_ON] is True
+    assert DEFAULTS[NAPParamKeys.STEERING_BRAKE_BEHAVIOR] == BRAKE_KEEP_STEERING
     for use_pedal in (True, False):
       eng = self._make_engagement()
       self._engage_single_pull(eng, use_pedal=use_pedal)
-      self._brake(eng, use_pedal=use_pedal, steering_stays_on=True, brake_behavior=0)
-      self.assertTrue(eng.cruiseEnabled, "Steering stays on after brake when opted in")
-      self.assertFalse(eng.enableLongControl, "Speed control drops on brake")
-      self.assertTrue(eng.enableJustCC)
+      self._brake(eng, use_pedal=use_pedal)
+      self.assertTrue(eng.cruiseEnabled)
+
+  def test_switched_off_brake_turns_everything_off_pedal(self):
+    eng = self._make_engagement()
+    self._engage_single_pull(eng, use_pedal=True)
+    self._brake(eng, steering_stays_on=False)
+    self.assertFalse(eng.cruiseEnabled)
+    self.assertFalse(eng.enableLongControl)
+    self.assertFalse(eng.enableJustCC)
+
+  def test_switched_off_brake_turns_everything_off_no_pedal(self):
+    eng = self._make_engagement()
+    self._engage_single_pull(eng, use_pedal=False)
+    self.assertTrue(eng.cruiseEnabled)
+    self._brake(eng, use_pedal=False, steering_stays_on=False)
+    self.assertFalse(eng.cruiseEnabled)
+    self.assertFalse(eng.enableLongControl)
+
+  def test_keep_drops_the_pedal_only(self):
+    eng = self._make_engagement()
+    self._engage_single_pull(eng, use_pedal=True)
+    self._brake(eng, use_pedal=True, steering_stays_on=True, brake_behavior=0)
+    self.assertTrue(eng.cruiseEnabled)
+    self.assertFalse(eng.enableLongControl, "Speed control drops on brake")
+    self.assertTrue(eng.enableJustCC)
+
+  def test_keep_without_a_pedal_box_leaves_stalk_following_armed(self):
+    # The car's own cruise goes off with the brake. Following brings it back after
+    # a stop at a light, and only if this state is left alone (test_stop_return.py).
+    states = []
+    for pressed in (True, False):
+      eng = self._make_engagement(double_pull=True)
+      for t in (1000, 1300):
+        self._engage(eng, t, use_pedal=False)
+      self.assertTrue(eng.cruiseEnabled and eng.enableLongControl)
+      self._brake(eng, use_pedal=False, pressed=pressed, steering_stays_on=True, brake_behavior=0)
+      states.append({k: v for k, v in vars(eng).items() if k != "preap_brake_pressed_prev"})
+    self.assertEqual(*states)
 
   def test_steering_stays_on_brake_behavior_off(self):
     eng = self._make_engagement()
@@ -72,7 +97,6 @@ class TestPreAPBrakeDisengage(unittest.TestCase):
     self._brake(eng, v_ego=20.0, use_pedal=False, steering_stays_on=True,
                 brake_behavior=1, steering_pause_speed_ms=7.0)
     self.assertTrue(eng.cruiseEnabled)
-    self.assertFalse(eng.enableLongControl)
     self._brake(eng, t=3000, v_ego=10.0, use_pedal=False, steering_stays_on=True,
                 brake_behavior=1, steering_pause_speed_ms=7.0)
     self.assertTrue(eng.cruiseEnabled, "Still above pause speed, brake held: steering stays")
@@ -111,7 +135,7 @@ class TestPreAPBrakeDisengage(unittest.TestCase):
   def test_brake_disengage_then_reengage(self):
     eng = self._make_engagement()
     self._engage_single_pull(eng, use_pedal=True)
-    self._brake(eng)
+    self._brake(eng, steering_stays_on=False)
     self.assertFalse(eng.cruiseEnabled)
     self._brake(eng, t=3000, pressed=False)
     eng.process_buttons(

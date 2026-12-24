@@ -955,6 +955,8 @@ identification number and personal data excluded):
 
 ### Batch 1 landed (steering stays on, lane change verified, developer HUD)
 
+- SUPERSEDED, see "Owner decision: steering stays on when you brake"
+  below. As first landed:
 - "Steering stays on" OFF by default: brake now reliably turns
   steering and speed control off (previously steering could stay on
   after brake with no label). Opt-in behind a warning on both
@@ -1094,3 +1096,60 @@ validity checks. `test_plannerd_checks.py` runs the real SubMaster and
 planner without navigation, and fails on the earlier code. Rule: a
 process that not every driver runs must never be needed by a process
 that every driver runs.
+
+### Owner decision: steering stays on when you brake (2026-12-24)
+
+Evan decided: steering stays on through the brake, by default, on
+`preapone` for the pre-Autopilot car. Do not change this default back.
+
+- `NAPSteeringStaysOn` defaults to on and `NAPSteeringBrakeBehavior` to 0
+  (keep) in `params_keys.h`, `nap_params.py`, `nap_conf.py`,
+  `engagement.py` and `selfdrived.py`. A comma that never stored the
+  setting gets on. A driver who switched it off keeps off. The setting,
+  its warning and the "Steering Stays On" message stay.
+- Batch 1 was a behaviour change with every option untouched: the brake
+  ended steering, where it had always stayed on for this car. Eight car
+  tests and one lane change test failed on it (`test_stop_return.py`,
+  `test_regen_drop.py`, `test_desire_helper.py`), and the batch was
+  tested with a stub harness that does not run them.
+- Its "keep" mode was not the old behaviour either: without a pedal box
+  it also cleared `enableLongControl`, and cruise no longer came back
+  after a stop at a light. Keep now leaves that state alone; the car's own
+  cruise goes off with the brake and stalk following stops at once.
+- The stalk pushed away and a firm hold on the wheel always end steering,
+  also with the brake pressed (`test_driver_can_always_end_steering_while_braking`).
+
+### Second fault in the stack: the comma 3X driving screen stopped at start
+
+The face icon is now drawn from the start (tap to toggle), but the comma
+3X renderer read `driverStateV2.faceOrientation` before the first cabin
+camera message, when it is empty, and raised an error that ends the
+screen process. It now draws the icon looking straight ahead until data
+arrives (`test_driver_icon_start.py`).
+
+### Rule for all agents: what "off by default" means
+
+Evan asked for several features "off by default" for safety and to keep
+faults apart, and an earlier behaviour was replaced anyway. From now on,
+on `preapone`:
+
+1. "Off by default" means that with every new option off, the car behaves
+   exactly as in the commit before. That includes the brake, steering,
+   engaging, speed control, process health checks and the screens.
+2. Show it with a test: run the old and the new code on the same inputs
+   with all new options off and compare, and run the existing car tests
+   (`opendbc_repo/opendbc/car/tesla`, `openpilot/selfdrive/controls`,
+   `openpilot/selfdrive/car/tests`). A stub harness does not count.
+3. A changed default is not a new option. It needs the owner's own yes for
+   that change, named as a change.
+4. A failing existing test is a finding, never a test to rewrite so that
+   it passes.
+
+Checked for the stack 73295f0..fd43ff3 against 1d2d9a3 with all new
+options off, after the fixes above: the engagement state machine is
+identical over 1,200,000 random steps (237,279 of them braking while
+engaged), and the planner's speed, stop and lead decisions over 14,400
+random updates (stalk following, pedal box, neither, and a Honda). What
+still differs on purpose: the "Steering Stays On" message after braking,
+and the face icon that shows from the start and under alerts and takes
+taps in its corner. Not device-tested.
