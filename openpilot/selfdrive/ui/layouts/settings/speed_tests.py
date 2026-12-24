@@ -146,7 +146,7 @@ class SpeedTestsPage(Widget):
     row += 92
     for r in tests.torque_rows():
       name = next(t.name for t in ALL_TESTS if t.id == r["test"])
-      self._text(f"{r['test']}  {name}", x, row, 42)
+      self._text(f"{r['test']}  {name}", x, row, 42, AMBER if r.get("noisy", "none") != "none" else WHITE)
       uneven = r.get("torque_uneven")
       cells = (f"{r['speed_high']:.2f}, {r['speed_low']:.2f}", f"{r['torque_jump']:.1f}", f"{r['torque_rate']:.0f}",
                "--" if uneven is None else f"{uneven:.0f}")

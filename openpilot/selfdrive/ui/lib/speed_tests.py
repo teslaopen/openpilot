@@ -124,18 +124,18 @@ class SpeedTests:
       return "Not ready", why
     state, test, reason = self.state, self.current, st.REASON_TEXT.get(str(self._test().reason), "")
     if state == st.WAITING:
-      return f"Test {test} armed", reason or "Checking the road"
+      return f"Test {test} armed", reason or "Getting ready"
     if state == st.READY:
       return f"Test {test} ready", "Tap the stalk up once to start"
     if state == st.STARTING:
-      return f"Test {test} starting", "Keep the speed steady"
+      return f"Test {test} starting", "First step in a few seconds"
     if state == st.RUNNING:
       return f"Test {test} running", "Brake, gas or stalk ends it"
     if state == st.DONE:
       return f"Test {test} done", "Normal following is back"
     if state == st.ENDED or (test and reason):
       return f"Test {test} ended", reason
-    return "Pick a test", "Then hold a steady speed"
+    return "Pick a test", "Then pull the stalk twice"
 
   def _ask(self, what: str):
     ui_state.params.put(NAPParamKeys.SPEED_TEST_REQUEST, f"{what}:{int(time.monotonic() * 1000)}")
@@ -201,7 +201,8 @@ class SpeedTests:
       return "No results yet. Drive the tests, turn the car off, then read them.", False
     if not result["ok"]:
       return f"{result['when']}: not good enough. {result['why']}.", False
-    return f"{result['when']}: {result['runs']} tests, model within {result['error_mph']:.2f} mph.", True
+    noisy = f" ({result['noisy']} noisy)" if result.get("noisy") else ""
+    return f"{result['when']}: {result['runs']} tests{noisy}, model within {result['error_mph']:.2f} mph.", True
 
   def timing_text(self) -> str:
     result = self.result()
@@ -229,6 +230,8 @@ class SpeedTests:
     note = f"{result['when']}: less is smoother."
     if steady:
       note += f" At a steady speed the biggest jump is {max(steady):.0f} Nm."
+    if any(r.get("noisy", "none") != "none" for r in rows):
+      note += " Marked runs are noisy."
     if not result.get("accel_per_nm"):
       note += " Torque did not go with the speed, so the tune uses speed alone."
     return note

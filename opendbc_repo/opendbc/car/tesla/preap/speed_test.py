@@ -10,17 +10,21 @@ for every step (spacing, driver's maximum, gear, cruise on).
 
 How a test runs:
 - The page arms it. Nothing happens yet. This can be done while parked.
-- Once the car holds a steady speed with nothing ahead, a chime says ready.
+- As soon as following and cruise are on, a chime says ready.
 - The driver starts it by tapping the stalk up once. No screen needed.
 - Set speed goes down by at most 10 mph and back up to where it was.
-- The driver ends it with anything: brake, accelerator, stalk, firm steering,
-  turn signal. That also disarms it: nothing starts again until the page is
-  used again.
-- A car ahead, or following wanting to slow for anything, ends it as well and
-  following takes over in the same frame. The test stays armed for a new try.
+- Brake, accelerator, stalk, the Stop button or disengaging ends it and disarms
+  it: nothing starts again until the page is used again.
+- Brake Now, the hard slowdown in stalk_acc.py and cruise going off end it too.
+  Then it stays armed for a new tap.
 
-It never raises the set speed above the driver's maximum, and Brake Now and the
-hard slowdown in stalk_acc.py keep running during a test.
+It does NOT look at the road. A car ahead, the turn signal, steering, the speed
+and how steady it is neither hold a test back nor end it: the project's owner
+asked for that, the driver judges those. While a test sends its steps following
+does not send its own, so an ordinary slowdown for a car ahead does not happen.
+Such things only mark the run as noisy in the results.
+
+It never raises the set speed above the driver's maximum.
 """
 import math
 from dataclasses import dataclass
@@ -35,36 +39,31 @@ DOWN_5 = 8
 OFF, WAITING, READY, STARTING, RUNNING, DONE, ENDED = "off", "waiting", "ready", "starting", "running", "done", "ended"
 
 # The driver did it: disarm
-DRIVER_REASONS = ("brake", "gas", "stalk", "steering", "turnSignal", "notEngaged", "stopped")
+DRIVER_REASONS = ("brake", "gas", "stalk", "notEngaged", "stopped")
+# Marks a run as noisy, worst for the measurement first
+NOISE = ("notSteady", "steering", "turnSignal", "carAhead", "slowing", "none")
 
 MPH = {"MPH": 1.0, "KPH": 1.609344}
-MIN_BASE_MPH = 40.0      # start a test at this speed or faster
-MAX_BASE_MPH = 75.0
-MIN_SET_MPH = 30.0       # never step below this
-MAX_DROP = 10            # nor further than this below the start, in cluster units
+MIN_SET = {"MPH": 18.0, "KPH": 29.0}  # cruise's own lowest set speed (stalk_acc.py, tesla_preap.h)
+MAX_DROP = 10            # never further than this below the start, in cluster units
 STEADY_ERROR_MPH = 0.8   # speed this close to the set speed
 STEADY_ACCEL = 0.15      # m/s^2
-READY_S = 2.0            # everything right for this long
 NOT_READY_S = 0.5        # a shorter flicker does not take "ready" away
 # After the driver's own press the maximum follows the cluster for 3 s
 # (engagement.py, tesla_preap.h). A test step inside that would lower it.
 START_MIN_S = 3.5
-START_STEADY_S = 1.0
+START_STEADY_S = 1.0     # better numbers when the speed is steady, but
+START_LATEST_S = 6.0     # it starts anyway after this
 START_TIMEOUT_S = 20.0
 ARMED_S = 20 * 60.0
 SHOW_RESULT_S = 4.0
 CONFIRM_S = 1.2          # a step must show in the set speed within this
 MAX_RESENDS = 2
+# Noisy: this for so long
 STEER_PRESS_S = 0.5
 LEAD_S = 0.2
-# Following asks for this much slowing: it needs the car back
 SLOW_ACCEL = -0.3
 SLOW_S = 0.1
-# Below the driver's maximum with a clear road it asks for more speed. If it
-# does not, something ahead matters.
-HELD_ACCEL = -0.05
-HELD_BELOW_MPH = 1.5
-HELD_S = 0.5
 
 
 @dataclass(frozen=True)
@@ -120,10 +119,10 @@ REASON_TEXT = {
   "stopped": "Stopped",
   "cruiseOff": "Cruise is off",
   "carAhead": "Car ahead",
-  "slowing": "Following needed to slow down",
-  "notSteady": "Waiting for a steady speed",
-  "tooSlow": "Set 40 to 75 mph",
-  "tooFast": "Set 40 to 75 mph",
+  "slowing": "Slowing hard",
+  "notSteady": "Speed was not steady",
+  "tooSlow": "Cruise is at its lowest speed",
+  "tooFast": "Too fast",  # only in old logs
   "noResponse": "Cruise did not take a step",
   "noSpeed": "No speed reading",
   "timeout": "Not started within 20 minutes",
@@ -163,7 +162,7 @@ class SpeedTest:
 
   def status(self):
     return {"state": self.state, "test": self.test_id, "reason": self.reason, "series": self.series,
-            "step": self.steps_sent, "startSet": float(self.base or 0.0)}
+            "step": self.steps_sent, "startSet": float(self.base or 0.0), "noisy": self.noisy}
 
   def _off(self):
     self.state = OFF
@@ -174,13 +173,12 @@ class SpeedTest:
 
   def _reset_run(self):
     self.state_frame = 0
-    self.good_frames = 0
     self.bad_frames = 0
     self.steady_frames = 0
     self.lead_frames = 0
     self.slow_frames = 0
-    self.held_frames = 0
     self.steer_frames = 0
+    self.noisy = "none"
     self.base = None
     self.move_i = 0
     self.sent = 0               # steps sent in this move
@@ -263,98 +261,99 @@ class SpeedTest:
         self.test_id, self.reason = test_id, reason
       return
 
-    numbers = (v, set_speed, max_speed, accel, a_ego)
-    known = all(x is not None and math.isfinite(x) for x in numbers)
+    known = all(x is not None and math.isfinite(x) for x in (v, set_speed, max_speed))
     unit = MPH.get(units, 1.0)
-    stop = self._stop_reason(known, unit, v, set_speed, max_speed, accel, long_active, cruise_on, lead, gas, brake,
-                             steering_pressed, steering_override, turn_signal, following_busy)
+    stop = self._stop_reason(known, long_active, cruise_on, gas, brake, following_busy)
 
     if self.state in (WAITING, READY):
       if (frame - self.armed_frame) * DT >= ARMED_S:
         self._off()
         self.reason = "timeout"
         return
-      why = stop or self._not_steady(unit, v, set_speed, max_speed, a_ego)
-      self.good_frames = 0 if why else self.good_frames + 1
-      self.bad_frames = self.bad_frames + 1 if why else 0
+      self.bad_frames = self.bad_frames + 1 if stop else 0
       if self.state == WAITING:
-        self.reason = why or "none"
-        if self.good_frames * DT >= READY_S:
+        self.reason = stop or "none"
+        if not stop:
           self._go(READY, frame)
-      elif driver_up and not stop:
-        # The tap itself already moved the maximum, so "steady" is for STARTING to judge
+      elif driver_up and stop not in DRIVER_REASONS:
         self._reset_run()
         self.reason = "none"
         self.armed_frame = frame
         self._go(STARTING, frame)
       elif self.bad_frames * DT >= NOT_READY_S:
-        self.reason = why
+        self.reason = stop
         self._go(WAITING, frame)
       return
 
-    # A test is starting or running: anything the driver does ends it
+    if self.state == STARTING:
+      # Nothing is sent yet. A second tap up only starts the wait again
+      if driver_stalk and not driver_up:
+        stop = "stalk"
+      if stop in DRIVER_REASONS:
+        self._end(stop, frame)
+        return
+      if driver_up:
+        self._go(STARTING, frame)
+        self.steady_frames = 0
+        return
+      if stop:  # cruise coming back, or a blink in a reading
+        if since >= START_TIMEOUT_S:
+          self._end(stop, frame)
+        return
+      steady = abs(v - set_speed) <= STEADY_ERROR_MPH * unit and a_ego is not None and abs(a_ego) <= STEADY_ACCEL
+      self.steady_frames = self.steady_frames + 1 if steady else 0
+      settled = self.steady_frames * DT >= START_STEADY_S
+      if since >= START_LATEST_S or (since >= START_MIN_S and settled):
+        self.base = min(set_speed, max_speed)
+        if not settled:
+          self._note("notSteady")
+        self._go(RUNNING, frame)
+      return
+
     if driver_stalk:
       stop = "stalk"
     if stop:
       self._end(stop, frame)
       return
+    self._watch(accel, lead, steering_pressed or steering_override, turn_signal)
+    self._run(frame, unit, v, set_speed, max_speed, MIN_SET.get(units, MIN_SET["MPH"]))
 
-    if self.state == STARTING:
-      why = self._not_steady(unit, v, set_speed, max_speed, a_ego)
-      self.steady_frames = 0 if why else self.steady_frames + 1
-      if since >= START_MIN_S and self.steady_frames * DT >= START_STEADY_S:
-        self.base = set_speed
-        self._go(RUNNING, frame)
-      elif since >= START_TIMEOUT_S:
-        self._end(why or "notSteady", frame)
-      return
-
-    self._run(frame, unit, v, set_speed, max_speed)
-
-  def _stop_reason(self, known, unit, v, set_speed, max_speed, accel, long_active, cruise_on, lead, gas, brake,
-                   steering_pressed, steering_override, turn_signal, following_busy):
-    self.steer_frames = self.steer_frames + 1 if steering_pressed else 0
-    self.lead_frames = self.lead_frames + 1 if lead else 0
+  @staticmethod
+  def _stop_reason(known, long_active, cruise_on, gas, brake, following_busy):
+    """What a test cannot run with. The road, the traffic and the steering are the driver's to judge."""
     if brake:
       return "brake"
     if gas:
       return "gas"
-    if steering_override or self.steer_frames * DT >= STEER_PRESS_S:
-      return "steering"
     if not long_active:
       return "notEngaged"
     if following_busy:
       return "slowing"
     if not cruise_on:
       return "cruiseOff"
-    if turn_signal:
-      return "turnSignal"
     if not known:
       return "noSpeed"
+    return None
+
+  def _note(self, reason):
+    """Remember what may have disturbed this run. Never stops it."""
+    if NOISE.index(reason) < NOISE.index(self.noisy):
+      self.noisy = reason
+
+  def _watch(self, accel, lead, steering, turn_signal):
+    self.lead_frames = self.lead_frames + 1 if lead else 0
+    self.slow_frames = self.slow_frames + 1 if accel is not None and accel < SLOW_ACCEL else 0
+    self.steer_frames = self.steer_frames + 1 if steering else 0
+    if self.steer_frames * DT >= STEER_PRESS_S:
+      self._note("steering")
+    if turn_signal:
+      self._note("turnSignal")
     if self.lead_frames * DT >= LEAD_S:
-      return "carAhead"
-    self.slow_frames = self.slow_frames + 1 if accel < SLOW_ACCEL else 0
-    held = accel < HELD_ACCEL and v < max_speed - HELD_BELOW_MPH * unit
-    self.held_frames = self.held_frames + 1 if held else 0
-    if self.slow_frames * DT >= SLOW_S or self.held_frames * DT >= HELD_S:
-      return "slowing"
-    if v < (MIN_SET_MPH - 3) * unit:
-      return "tooSlow"
-    if v > (MAX_BASE_MPH + 4) * unit:
-      return "tooFast"
-    return None
+      self._note("carAhead")
+    if self.slow_frames * DT >= SLOW_S:
+      self._note("slowing")
 
-  @staticmethod
-  def _not_steady(unit, v, set_speed, max_speed, a_ego):
-    if max_speed < MIN_BASE_MPH * unit - 0.5:
-      return "tooSlow"
-    if max_speed > MAX_BASE_MPH * unit + 1.5:
-      return "tooFast"
-    if abs(set_speed - max_speed) > 0.5 or abs(v - set_speed) > STEADY_ERROR_MPH * unit or abs(a_ego) > STEADY_ACCEL:
-      return "notSteady"
-    return None
-
-  def _run(self, frame, unit, v, set_speed, max_speed):
+  def _run(self, frame, unit, v, set_speed, max_speed, lowest):
     test = BY_ID[self.test_id]
     if self.move_i >= len(test.moves):
       self.reason = "none"
@@ -380,8 +379,11 @@ class SpeedTest:
 
     if down:
       size = 5 if move.button == DOWN_5 else 1
-      floor = max(MIN_SET_MPH * unit, self.base - MAX_DROP)
+      floor = max(lowest, self.base - MAX_DROP)
       more = self.sent < move.count and set_speed - size >= floor - 0.01
+      if not more and self.steps_sent == 0:  # not one step fits
+        self._end("tooSlow", frame)
+        return
     else:
       size = 1
       more = set_speed + size <= min(self.base, max_speed) + 0.01 and (move.count == 0 or self.sent < move.count)

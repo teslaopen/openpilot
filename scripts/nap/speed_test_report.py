@@ -82,7 +82,7 @@ def motor_torque(dat):
 class Collector:
   def __init__(self):
     self.runs, self.rows, self.taps, self.test, self.when = [], [], [], 0, ""
-    self.torque = deque()
+    self.torque, self.noisy = deque(), "none"
 
   def close(self, reason):
     if len(self.rows) > 200:
@@ -91,7 +91,7 @@ class Collector:
       t0 = rows[0, 0]
       # everything in mph
       self.runs.append(fit.Run(self.test, rows[:, 0] - t0, rows[:, 1] * 2.236936, np.round(rows[:, 2] * 2.236936 * unit) / unit,
-                               [(t - t0, b) for t, b in self.taps], reason, unit, self.when, *self._torque(t0)))
+                               [(t - t0, b) for t, b in self.taps], reason, unit, self.when, *self._torque(t0), self.noisy))
     self.rows, self.taps = [], []
 
   def _torque(self, t0):
@@ -104,7 +104,7 @@ class Collector:
       cs = m.carState
       test = cs.preapSpeedTest
       if str(test.state) == st.RUNNING:
-        self.test = test.test
+        self.test, self.noisy = test.test, str(test.noisy)
         self.rows.append((m.logMonoTime * 1e-9, cs.vEgoRaw, cs.cruiseState.speed))
       elif self.rows:
         self.close(str(test.reason))
@@ -145,8 +145,11 @@ def analyse(runs):
   """The dict the page shows."""
   finished = [r for r in runs if r.reason == "none"][-MAX_RUNS:]
   result = fit.fit(finished)
+  clean = [r for r in finished if r.noisy == "none"]
+  if not result.ok and 0 < len(clean) < len(finished) and (alone := fit.fit(clean)).ok:
+    result = alone  # the noisy runs only blurred it
   out = {"version": 1, "when": finished[-1].when if finished else (runs[-1].when if runs else ""),
-         "ok": result.ok, "why": result.why, "runs": len(finished), "ended": len([r for r in runs if r.reason != "none"]),
+         "ok": result.ok, "why": result.why, "runs": len(finished), "noisy": len(finished) - len(clean), "ended": len([r for r in runs if r.reason != "none"]),
          "values": {}, "spread": {}, "error_mph": None, "timing": {}, "pid": {}, "tests": [],
          "accel_per_nm": result.accel_per_nm and round(result.accel_per_nm, 5), "used_torque": result.used_torque}
   if result.values:
@@ -157,7 +160,7 @@ def analyse(runs):
     out["timing"] = fit.step_timing(result.values)
   for run in finished:
     r = fit.response(run)
-    row = {"test": run.test, "when": run.when}
+    row = {"test": run.test, "when": run.when, "noisy": run.noisy}
     for key in ("readback_s", "delay_s", "rise_s", "overshoot_mph", "peak_accel", "peak_jerk", "ripple", "speed_high", "speed_low", *TORQUE_KEYS):
       value = getattr(r, key)
       row[key] = None if value is None else round(value, 2)
@@ -184,6 +187,7 @@ def text(out):
       lines.append(f"{r['test']}  {st.BY_ID[r['test']].name:<20}" + "".join("      - " if c is None else f"{c:8.1f}" for c in cells))
   else:
     lines.append("\nNo motor torque in these logs.")
+  lines += [f"Test {r['test']} is noisy: {st.REASON_TEXT[r['noisy']].lower()}" for r in out["tests"] if r["noisy"] != "none"]
   if out["values"]:
     if out["accel_per_nm"]:
       lines.append(f"\n10 Nm more speeds the car up by {10 * out['accel_per_nm']:.2f} m/s2."

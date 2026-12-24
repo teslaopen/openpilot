@@ -20,8 +20,8 @@ def can(packer, nm):
   return m
 
 
-def write_logs(root, tests, cut=False, torque=True):
-  """tests: (test id, seconds until a car ahead shows up or None)."""
+def write_logs(root, tests, cut=False, torque=True, busy=None):
+  """tests: (test id, seconds until a hard slowdown or None)."""
   minutes: dict[int, list] = {}
   packer = CANPacker("tesla_preap")
   t = 0.0
@@ -30,7 +30,7 @@ def write_logs(root, tests, cut=False, torque=True):
     m.logMonoTime = int((1000 + when) * 1e9)
     minutes.setdefault(int(when // 60), []).append(m)
 
-  for i, (test_id, lead_after) in enumerate(tests):
+  for i, (test_id, slow_after) in enumerate(tests):
     d = Drive(five_down=False, car=FakeCar(seed=i, hill=0.02))
     d.start(test_id)
     begun = d.frame
@@ -39,7 +39,7 @@ def write_logs(root, tests, cut=False, torque=True):
     t += 3
     while d.test.state != st.OFF and d.frame - begun < 6000:
       sent = len(d.sent)
-      d.tick(lead=lead_after is not None and d.frame - begun > lead_after * 100)
+      d.tick(following_busy=slow_after is not None and d.frame - begun > slow_after * 100, **(busy or {}))
       t += 0.01
       if len(d.sent) > sent:
         m = messaging.new_message("sendcan", 1)
@@ -78,6 +78,13 @@ def test_report(tmp_path):
     assert 0 < r["torque_idle"] < r["torque_jump"] < 60 and r["torque_low"] < r["torque_high"] < 120
     assert 53 < r["speed_low"] < 60 < r["speed_high"] < 62
   assert "Motor torque" in report.text(out)
+
+
+def test_noisy_runs_still_count(tmp_path):
+  write_logs(tmp_path, [(1, None), (2, None), (4, None)], busy={"turn_signal": True})
+  out = report.analyse(report.collect(str(tmp_path), say=lambda _: None))
+  assert out["ok"] and out["runs"] == out["noisy"] == 3 and out["tests"][0]["noisy"] == "turnSignal"
+  assert "Test 1 is noisy: turn signal" in report.text(out)
 
 
 def test_without_torque(tmp_path):

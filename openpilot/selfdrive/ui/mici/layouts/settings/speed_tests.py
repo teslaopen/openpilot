@@ -128,7 +128,8 @@ class TuneLayoutMici(NavScroller):
       if test_id in rows:
         r = rows[test_id]
         uneven = r.get("torque_uneven")
-        card.set_value(f"jump {r['torque_jump']:.1f} Nm, {r['torque_rate']:.0f} Nm/s" + ("" if uneven is None else f", uneven {uneven:.0f}"))
+        card.set_value(f"jump {r['torque_jump']:.1f} Nm, {r['torque_rate']:.0f} Nm/s" + ("" if uneven is None else f", uneven {uneven:.0f}")
+                       + (", noisy" if r.get("noisy", "none") != "none" else ""))
     values = result["values"] if result else {}
     for name, card in self._cards.items():
       if name in new:

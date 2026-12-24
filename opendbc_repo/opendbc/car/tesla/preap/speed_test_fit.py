@@ -56,6 +56,7 @@ class Run:
   when: str = ""
   torque_t: np.ndarray | None = None  # own times, from a few seconds before the start
   torque: np.ndarray | None = None    # Nm at the motor, negative is regen
+  noisy: str = "none"                 # what may have disturbed it
 
 
 @dataclass

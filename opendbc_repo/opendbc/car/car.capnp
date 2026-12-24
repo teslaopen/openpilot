@@ -279,10 +279,11 @@ struct CarState {
     series @3 :Bool;      # the next test gets ready after this one
     step @4 :UInt16;      # speed steps sent in this run
     startSet @5 :Float32; # set speed at the start, cluster units
+    noisy @6 :Reason;     # what may have disturbed this run, it goes on anyway
 
     enum State {
       off @0;
-      waiting @1;   # armed, conditions not right yet
+      waiting @1;   # armed, following or cruise is not on
       ready @2;     # a stalk tap up starts it
       starting @3;
       running @4;

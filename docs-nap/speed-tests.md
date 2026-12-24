@@ -7,11 +7,13 @@ Page: Settings > Developer > Speed tests and tuning (3X), settings > developer >
 ## How a test runs
 
 1. Arm a test on the page, or all of them. This works while parked. A request only arms: `NAPSpeedTestRequest`, read by the car controller, cleared when the car turns on or off.
-2. With following on, a steady speed of 40 to 75 mph at the driver's maximum, no lead, no turn signal and no slowing asked for 2 s, a chime says "Speed Test n Ready".
-3. The driver taps the stalk up once. That starts it, 3.5 s later at the earliest: for 3 s after a driver press the maximum follows the cluster (`engagement.py`, `tesla_preap.h`), and a test step in that time would lower it.
-4. The set speed goes down by at most 10 and back to where it was. Never above the driver's maximum, never below 30 mph.
+2. As soon as following (double pull) and cruise are on, a chime says "Speed Test n Ready". Nothing else is checked.
+3. The driver taps the stalk up once. The first step comes 3.5 to 6 s later, earlier when the speed is steady: for 3 s after a driver press the maximum follows the cluster (`engagement.py`, `tesla_preap.h`), and a test step in that time would lower it.
+4. The set speed goes down by at most 10 and back to where it was. Never above the driver's maximum, never below cruise's own lowest speed (18 mph).
 
-Brake, accelerator, any stalk press, firm steering (or 0.5 s of steering torque), a turn signal, the Stop button or a disengagement ends it in the same frame and disarms it. A lead (0.2 s), a slowdown asked by following, Brake Now, the hard slowdown cancel or cruise leaving ENABLED ends it too; following has the steps back in the same frame, and the test waits for a new tap. An unused request expires after 20 minutes. An exception in the test switches the tests off until the next start and nothing else.
+Brake, accelerator, any stalk press, the Stop button or a disengagement ends it in the same frame and disarms it. Brake Now, the hard slowdown cancel or cruise leaving ENABLED ends it too; following has the steps back in the same frame, and the test waits for a new tap.
+
+**A test does not look at the road.** The project's owner asked on 2026-12-24 for the test's own checks to come off: on a clear road in the rain they never let a test start, because one bad frame restarted a 2 s wait. A car ahead, the turn signal, steering, the speed range and a steady speed neither hold a test back nor end it. Following sends no steps while a test does, so it does not slow gently for a car ahead, and the steps back up can close in on one. Only the hard slowdown and Brake Now still act. What happened is kept in `preapSpeedTest.noisy` and shown with the results, and noisy runs still count: if the fit fails with them, it is tried without. An unused request expires after 20 minutes. An exception in the test switches the tests off until the next start and nothing else.
 
 `StalkACC.update(hold_steps=True)` keeps running during a test, so Brake Now and the cancel for full regen work as always. The panda has no notion of a test: every step passes its normal rules.
 

@@ -123,3 +123,25 @@ def test_a_crash_in_the_test_leaves_the_car_driving(monkeypatch):
   c.drive(30)
   assert c.CS.cruiseState.enabled and str(c.CS.preapSpeedTest.state) == "off"
   assert c.set_speed == round(c.CS.preapDriverMaxSpeed * 2.23694)
+
+
+def test_a_car_ahead_and_a_blinking_plan_do_not_stop_it(monkeypatch):
+  """Rain: the plan dips and a car shows up for a moment with every swipe of the wiper."""
+  c = TestCar(monkeypatch)
+  c.arm("start:2:1")
+  c.tap_up()
+  seen = set()
+  for i in range(4000):
+    c.drive(0.01, accel=-1.2 if i % 120 < 8 else 0.2)
+    seen.add(str(c.CS.preapSpeedTest.state))
+    if "done" in seen:
+      break
+  assert "done" in seen and "ended" not in seen, c.CS.preapSpeedTest
+  assert c.CS.preapSpeedTest.step == 10
+
+
+@pytest.mark.parametrize("mph", [30, 78])
+def test_outside_the_old_speed_range(monkeypatch, mph):
+  c = TestCar(monkeypatch, mph=mph)
+  c.begin("start:1:1")
+  assert c.drive(60, until="done"), c.CS.preapSpeedTest

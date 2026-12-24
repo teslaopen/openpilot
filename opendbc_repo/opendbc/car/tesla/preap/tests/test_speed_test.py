@@ -156,29 +156,74 @@ class TestSequence:
     d.tick(500)
     assert d.test.state == st.OFF
 
-  def test_waits_for_a_steady_open_road(self):
+  @pytest.mark.parametrize("busy", [
+    {"lead": True}, {"accel": -0.6}, {"accel": -0.1}, {"turn_signal": True}, {"steering_pressed": True}, {"steering_override": True},
+    {"a_ego": 1.0}, {"max_speed": 66}, {"accel": float("nan")}, {},
+  ])
+  def test_the_road_never_holds_it_back(self, busy):
     d = Drive()
-    d.over = {"lead": True}
+    d.over = busy
     d.ask("start:2")
-    d.tick(1000)
-    assert d.test.state == st.WAITING and d.test.reason == "carAhead"
-    d.tap_up()
-    d.tick(500)
-    assert d.test.state == st.WAITING
-    d.over = {}
-    assert d.until(st.READY, 4)
-    # a short flicker does not take it away, a real one does
-    d.tick(20, lead=True)
-    d.tick(5)
+    d.tick(2)
     assert d.test.state == st.READY
-    d.tick(100, lead=True)
-    assert d.test.state == st.WAITING
+    d.tick(500)
+    assert d.test.state == st.READY
+    d.tick(driver_up=True)
+    assert d.until(st.RUNNING, 6.1)
+    assert d.until(st.DONE, 40), d.test.reason
+    assert [b for _, b in d.sent] == [32] * 5 + [16] * 5
 
-  @pytest.mark.parametrize("max_speed,ok", [(30, False), (39, False), (40, True), (75, True), (78, False)])
-  def test_speed_range(self, max_speed, ok):
-    d = Drive(max_speed=max_speed)
+  def test_a_wiper_that_blinks_in_every_swipe(self):
+    # one bad frame in each swipe used to restart a 2 s wait, so it never got ready
+    d = Drive()
+    d.ask("all:1")
+    done = 0
+    for i in range(30000):
+      swipe = i % 120 < 8
+      if d.test.state == st.READY:
+        d.tick(driver_up=True, lead=swipe, accel=-1.0 if swipe else 0.3)
+      else:
+        d.tick(lead=swipe, accel=-1.0 if swipe else 0.3, a_ego=0.4 if swipe else 0.0, following_busy=swipe and d.test.state in (st.READY, st.STARTING))
+      done += d.test.state == st.DONE and d.log[-2][3] != st.DONE
+    assert done == 7
+
+  @pytest.mark.parametrize("over,reason", [({"long_active": False}, "notEngaged"), ({"cruise_on": False}, "cruiseOff"), ({"set_speed": None}, "noSpeed")])
+  def test_waits_only_for_what_it_needs(self, over, reason):
+    d = Drive()
+    d.over = over
     d.ask("start:2")
-    assert d.until(st.READY, 5) == ok
+    d.tick(300)
+    d.tap_up()
+    d.tick(300)
+    assert d.test.state == st.WAITING and d.test.reason == reason and st.REASON_TEXT[reason]
+    d.over = {}
+    d.tick(2)
+    assert d.test.state == st.READY
+
+  @pytest.mark.parametrize("max_speed", [22, 30, 39, 78, 85])
+  def test_any_speed(self, max_speed):
+    d = Drive(max_speed=max_speed)
+    for test_id in (1, 7):
+      d.start(test_id)
+      assert d.until(st.DONE, 90)
+      d.until(st.OFF, 10)
+    assert min(r[2] for r in d.log) >= 18
+
+  def test_at_the_lowest_speed_of_cruise(self):
+    d = Drive(max_speed=18)
+    d.start(2)
+    assert d.until(st.ENDED, 5) and d.test.reason == "tooSlow" and not d.sent
+
+  def test_a_second_tap_up_only_waits_again(self):
+    d = Drive()
+    d.ask("start:2")
+    d.tick(5)
+    d.tap_up()
+    d.tick(200)
+    d.tap_up()
+    again = d.car.t
+    assert d.until(st.DONE, 60)
+    assert d.sent[0][0] - again > 3.2
 
   def test_no_step_in_the_first_seconds_after_the_drivers_tap(self):
     # engagement.py and the panda let the maximum follow the cluster for 3 s after a press
@@ -192,7 +237,7 @@ class TestSequence:
 
   @pytest.mark.parametrize("what,reason", [
     ({"brake": True}, "brake"), ({"gas": True}, "gas"), ({"driver_stalk": True}, "stalk"), ({"driver_up": True}, "stalk"),
-    ({"steering_override": True}, "steering"), ({"turn_signal": True}, "turnSignal"), ({"long_active": False}, "notEngaged"),
+    ({"long_active": False}, "notEngaged"),
   ])
   def test_the_driver_ends_it_in_one_frame_and_disarms(self, what, reason):
     for series in (False, True):
@@ -208,24 +253,42 @@ class TestSequence:
       d.tick(3000)
       assert d.test.state == st.OFF and len(d.sent) == count
 
-  @pytest.mark.parametrize("what,reason,within", [
-    ({"lead": True}, "carAhead", 0.25), ({"accel": -0.8}, "slowing", 0.15), ({"accel": -0.1}, "slowing", 0.55),
-    ({"following_busy": True}, "slowing", 0.02), ({"cruise_on": False}, "cruiseOff", 0.02), ({"v": float("nan")}, "noSpeed", 0.02),
-    ({"set_speed": None}, "noSpeed", 0.02), ({"steering_pressed": True}, "steering", 0.55),
+  @pytest.mark.parametrize("what,reason", [
+    ({"following_busy": True}, "slowing"), ({"cruise_on": False}, "cruiseOff"), ({"v": float("nan")}, "noSpeed"), ({"set_speed": None}, "noSpeed"),
   ])
-  def test_the_road_ends_it_too(self, what, reason, within):
+  def test_what_else_ends_it(self, what, reason):
     d = Drive()
     d.start(3)
     d.tick(450)
-    d.over = what
-    d.tick(int(within * 100))
+    d.tick(**what)
     assert d.test.state == st.ENDED and d.test.reason == reason
 
-  def test_after_a_car_ahead_it_needs_a_new_tap(self):
+  @pytest.mark.parametrize("what,noisy", [
+    ({"lead": True}, "carAhead"), ({"accel": -0.8}, "slowing"), ({"steering_pressed": True}, "steering"), ({"steering_override": True}, "steering"),
+    ({"turn_signal": True}, "turnSignal"), ({"accel": -0.1}, "none"), ({"accel": float("nan")}, "none"),
+  ])
+  def test_the_road_only_marks_it_as_noisy(self, what, noisy):
+    d = Drive()
+    d.start(3)
+    d.tick(450)
+    d.tick(100, **what)
+    assert d.until(st.DONE, 60) and d.test.noisy == noisy
+    assert d.car.set_speed == 60
+    assert noisy == "none" or st.REASON_TEXT[noisy]
+
+  def test_an_unsteady_start_is_noisy(self):
+    d = Drive()
+    d.over = {"a_ego": 0.5}
+    d.ask("start:2")
+    d.tick(3)
+    d.tap_up()
+    assert not d.until(st.RUNNING, 5.5) and d.until(st.RUNNING, 1) and d.test.noisy == "notSteady"
+
+  def test_after_a_hard_slowdown_it_needs_a_new_tap(self):
     d = Drive()
     d.start(1)
     d.tick(300)
-    d.tick(50, lead=True)
+    d.tick(50, following_busy=True)
     assert d.test.state == st.ENDED
     count = len(d.sent)
     d.car.button(16)
