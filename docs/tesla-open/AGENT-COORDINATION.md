@@ -913,3 +913,42 @@ walk of both pages through safety/ready/recording/confirm/done
 for all four sequences passed. Not device-tested: verify on comma
 4 and comma 3X that all four Developer entries open, marker grids
 fit, stages gate, frames record, summaries and file paths show.
+
+## Enjoyment/ease build claim (2026-12-24, Robot coordinator)
+
+Evan directed: build all driving-enjoyment/ease features, OFF by
+default, on `preapone` ONLY, push each batch; Autopilot-branch
+port later by cherry-pick (not now, no mirror pushes). Claim scope:
+
+1. Batch 1: "Steering stays on" (always-on lateral; brake behavior
+   keep / pause below speed / off; default OFF = brake reliably
+   cancels steering+speed), "Lane change without nudge" (signal +
+   timer, blind-spot/speed/confidence gates, default OFF, built on
+   current signal-plus-push any-speed path), "Developer HUD"
+   (lead distance/speed, desired gap, engagement, plain-word
+   blocker; default OFF).
+2. Batch 2: "Curve speed", "Speed limit assist" (never above
+   driver maximum, stale data = no effect), "Conditional
+   experimental", driving-feel parity check. All default OFF.
+   Pre-Autopilot follow still cannot friction-brake/stop/hold;
+   user interface must not imply it can.
+3. Batch 3: "Driving model picker" (size before download, stock
+   fallback, corrupt/tiny model detection), fun toggles each
+   separate default OFF (green-light alert, lead-departed alert,
+   rainbow path, themes/sounds; safety warnings never muted).
+4. Batch 4: closed-course joystick, spec first in this doc,
+   default OFF, parked-arm, driver in seat, deadman, hard caps,
+   heartbeat release, NO panda safety weakening. Implement only
+   what can be bounded and host-tested; rest spec-only.
+
+AP port notes (all batches): each feature own commit(s);
+shared settings/UI/HUD/model-picker/themes/lane-timer/speed logic
+car-agnostic where the tree allows; pre-Autopilot specifics
+(brake-cancel semantics, cruise-tap/regen limits, joystick
+longitudinal limits, vacuum-booster no-stop wording) isolated
+behind car-capability boundaries; capability-driven UI wording.
+Per-batch AP port line appended here as batches land.
+
+Toolbox findings from the 2026-12-24 session (vehicle
+identification number and personal data excluded):
+`docs/tesla-open/toolbox-2013-model-s-findings.md`.
