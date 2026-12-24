@@ -119,6 +119,8 @@ class CarEvents:
           events.add(EventName.preapReverse)
         elif steering_paused(CS.gearShifter):
           events.add(EventName.preapGearUnknown)
+        if CS.preapNoSpeed:
+          events.add(EventName.preapNoSpeed)
         if self.CP.pcmCruise:
           if getattr(CS, 'teslaCCEngaged', False):
             events.add(EventName.teslaCCEngaged)
@@ -136,7 +138,7 @@ class CarEvents:
             events.add(EventName.pedalNotCalibrated)
           # Following only works on a running stock cruise: say so when it is off
           if not nap_conf.use_pedal and getattr(CS, 'teslaCCNotArmed', False):
-            events.add(EventName.teslaCCNotArmed)
+            events.add(EventName.preapCruiseRefused if CS.preapCruiseRefused else EventName.teslaCCNotArmed)
           if getattr(CS, 'preapBrakeNow', False):
             events.add(EventName.preapBrakeNow)
           if getattr(CS, 'preapCruiseDropped', False):

@@ -33,6 +33,11 @@ CRUISE_PEDAL_DECAY_MS = 1000
 FOLLOW_MIN_CRUISE_SPEED = 19 * CV.MPH_TO_MS
 CRUISE_MISSING_ALERT_MS = 1500
 
+# "No speed" alert: ESP_B reads standing still while two other sources move
+NO_SPEED_MAX = 0.5  # m/s
+NO_SPEED_OTHERS_MIN = 8.0  # mph on the drive unit, dash units on the dash
+NO_SPEED_ALERT_MS = 2000
+
 
 def _current_time_millis():
   return int(round(time.time() * 1000))
@@ -70,6 +75,33 @@ def following_without_cruise(cs, engaged, v_ego, curr_time_ms):
   since = getattr(cs, "preap_cruise_missing_since_ms", curr_time_ms)
   cs.preap_cruise_missing_since_ms = since
   return nap_conf.follow_lead_enabled and curr_time_ms - since > CRUISE_MISSING_ALERT_MS
+
+
+def update_cruise_refused(cs, asked, v_ego, real_brake_pressed):
+  """True from a double pull on until the car's own cruise has come on once.
+
+  Only counts a pull the car should accept: fast enough and no brake.
+  """
+  if cs.di_cruise_state in ("ENABLED", "OVERRIDE", "STANDSTILL") or real_brake_pressed:
+    cs.preap_cruise_asked = False
+  if asked:
+    cs.preap_cruise_asked = v_ego >= FOLLOW_MIN_CRUISE_SPEED and not real_brake_pressed
+  return getattr(cs, "preap_cruise_asked", False) and cs.di_cruise_state != "OFF"
+
+
+def speed_missing(cs, v_ego_raw, drive_unit_mph, dash_speed, curr_time_ms):
+  """The stability system sends 0 although the car moves.
+
+  vEgo comes from ESP_B alone. Both others must agree, so that one signal
+  that reads oddly at a standstill (or SNA) can't raise the alert.
+  """
+  moving = NO_SPEED_OTHERS_MIN < drive_unit_mph < 150 and NO_SPEED_OTHERS_MIN < dash_speed < 250
+  if not moving or v_ego_raw > NO_SPEED_MAX:
+    cs.preap_no_speed_since_ms = curr_time_ms
+    return False
+  since = getattr(cs, "preap_no_speed_since_ms", curr_time_ms)
+  cs.preap_no_speed_since_ms = since
+  return curr_time_ms - since > NO_SPEED_ALERT_MS
 
 
 class OpenedWhileMoving:
@@ -278,6 +310,10 @@ def update_preap(cs, can_parsers):
   cruise_returns = ret.preapCruiseDropped or str(ret.preapCruiseReturn) != "none"
   ret.teslaCCNotArmed = (stock_cruise_engaged and not cruise_returns and
                          (cs.di_cruise_state not in ("STANDBY", "ENABLED") or cruise_missing))
+  ret.preapCruiseRefused = (update_cruise_refused(cs, cs.preap_cc_engage_needed and stock_cruise_engaged, ret.vEgo, real_brake_pressed)
+                            and ret.teslaCCNotArmed)
+  ret.preapNoSpeed = speed_missing(cs, ret.vEgoRaw, cp_chassis.vl["DI_torque2"]["DI_vehicleSpeed"],
+                                   cp_chassis.vl["DI_state"]["DI_digitalSpeed"], curr_time_ms)
   ret.pedalLongActive = cs.enableLongControl and nap_conf.use_pedal
   driver_max_units = getattr(cs.engagement, "driver_max_units", None)
   if driver_max_units:

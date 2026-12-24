@@ -1233,6 +1233,21 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
     ET.PERMANENT: NormalPermanentAlert("Cruise Is Off, No Speed Control", "Pull the stalk twice to resume"),
   },
 
+  # A double pull asked for cruise and the car never switched it on. Seen on
+  # the car on 2026-12-24: Service Mode Plus was on, so its own cruise stayed off.
+  EventName.preapCruiseRefused: {
+    ET.PERMANENT: NormalPermanentAlert("Car Refused Cruise", "Check Service Mode and dash warnings"),
+  },
+
+  # Steering limits depend on this speed, so the driver has to know at once.
+  EventName.preapNoSpeed: {
+    ET.PERMANENT: Alert(
+      "No Speed From The Car",
+      "Steer yourself, check stability control",
+      AlertStatus.userPrompt, AlertSize.mid,
+      Priority.HIGH, VisualAlert.steerRequired, AudibleAlert.prompt, .2),
+  },
+
   EventName.userBookmark: {
     ET.PERMANENT: NormalPermanentAlert("Bookmark Saved", duration=1.5),
   },

@@ -93,6 +93,25 @@ def test_cruise_off_warns_in_stalk_following_mode():
     assert (EventName.teslaCCNotArmed in names) == expected
 
 
+def test_refused_cruise_replaces_the_pull_twice_advice():
+  cs = _make_cs()
+  cs.teslaCCNotArmed = cs.preapCruiseRefused = True
+  with patch(NAP_CONF_PATH, new_callable=PropertyMock, return_value=True), \
+       patch(NAP_USE_PEDAL_PATH, new_callable=PropertyMock, return_value=False):
+    names = CarSpecificEvents(_make_cp()).update(cs, _make_cs(), car.CarControl.new_message()).names
+  assert EventName.preapCruiseRefused in names and EventName.teslaCCNotArmed not in names
+
+
+def test_no_speed_warns_in_every_mode():
+  cs = _make_cs()
+  cs.preapNoSpeed = True
+  for kw in ({"pcm_cruise": True, "op_long": False}, {}):
+    with patch(NAP_CONF_PATH, new_callable=PropertyMock, return_value=True), \
+         patch(NAP_USE_PEDAL_PATH, new_callable=PropertyMock, return_value=False):
+      names = CarSpecificEvents(_make_cp(**kw)).update(cs, _make_cs(), car.CarControl.new_message()).names
+    assert EventName.preapNoSpeed in names
+
+
 def test_brake_now_turns_loud_one_second_into_missing_deceleration():
   from openpilot.selfdrive.selfdrived.events import DT_CTRL, ET, Events
   loud = log.SelfdriveState.AudibleAlert.warningSoft

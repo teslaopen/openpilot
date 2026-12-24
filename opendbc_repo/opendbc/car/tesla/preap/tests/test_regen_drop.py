@@ -24,6 +24,7 @@ class Car:
     self.brake, self.body = False, {}  # body: GTW_carState signals
     self.gear = 4  # Drive
     self.gas, self.stop_ahead = False, False
+    self.refuses, self.esp_kph = False, None  # stock cruise never comes on; ESP_B speed if not the real one
 
   def step(self, accel=0.0, lever=IDLE, frames=1):
     for _ in range(frames):
@@ -36,11 +37,11 @@ class Car:
       self.pending = []
       msgs = [self.packer.make_can_msg("STW_ACTN_RQ", 0, {"SpdCtrlLvr_Stat": x, "DTR_Dist_Rq": 255, "MC_STW_ACTN_RQ": i}) for i, x in enumerate(levers)]
       msgs += [self.packer.make_can_msg("DI_state", 0, {"DI_cruiseState": self.cruise, "DI_cruiseSet": self.set_speed,
-                                                       "DI_speedUnits": 0 if self.units == "MPH" else 1}),
+                                                       "DI_speedUnits": 0 if self.units == "MPH" else 1, "DI_digitalSpeed": round(self.speed)}),
                self.packer.make_can_msg("DI_torque1", 0, {"DI_pedalPos": 20 if self.gas or self.cruise == ENABLED else 0}),
-               self.packer.make_can_msg("DI_torque2", 0, {"DI_gear": self.gear}),
+               self.packer.make_can_msg("DI_torque2", 0, {"DI_gear": self.gear, "DI_vehicleSpeed": kph / 1.609344}),
                self.packer.make_can_msg("BrakeMessage", 0, {"driverBrakeStatus": 2 if self.brake else 1}),
-               self.packer.make_can_msg("ESP_B", 0, {"ESP_vehicleSpeed": kph}),
+               self.packer.make_can_msg("ESP_B", 0, {"ESP_vehicleSpeed": kph if self.esp_kph is None else self.esp_kph}),
                self.packer.make_can_msg("GTW_carState", 0, self.body)]
       with patch("time.time", return_value=self.t):
         CS = self.CI.update([(int(self.t * 1e9), msgs)])
@@ -56,7 +57,7 @@ class Car:
           if x == CANCEL:
             self.cruise = STANDBY
           elif x == UP and self.cruise == STANDBY:
-            if self.speed * (1.0 if self.units == "MPH" else 0.6214) >= 18:
+            if not self.refuses and self.speed * (1.0 if self.units == "MPH" else 0.6214) >= 18:
               self.cruise, self.set_speed = ENABLED, round(self.speed)
           elif self.cruise == ENABLED:
             self.set_speed += 1 if x == UP else -1

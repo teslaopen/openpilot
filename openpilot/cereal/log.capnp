@@ -156,6 +156,8 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     preapCruiseWaiting @128;
     preapCruiseReady @129;
     preapCruiseBack @130;
+    preapCruiseRefused @131;
+    preapNoSpeed @132;
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;

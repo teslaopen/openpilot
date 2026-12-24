@@ -216,6 +216,8 @@ struct CarState {
   preapDoorOpen @71 :Bool;  # pre-AP: a side door reads open; does not block engagement
   preapHoodOpened @72 :Bool;  # pre-AP: hood went from closed to open while moving
   preapDoorOpened @73 :Bool;  # pre-AP: a side door went from closed to open while moving
+  preapCruiseRefused @77 :Bool;  # pre-AP stalk following: asked for by a double pull, but the car's own cruise never came on
+  preapNoSpeed @78 :Bool;  # pre-AP: ESP_B says standing still while the drive unit and the dash say moving
   preapMotorTorque @76 :Float32;  # pre-AP: DI_torqueMotor, Nm at the motor, negative is regen
   preapCruiseReturn @75 :PreapCruiseReturn;  # pre-AP stalk following: cruise went off for a stop and comes back by itself
   preapSpeedTest @74 :PreapSpeedTest;  # pre-AP stalk following: open road speed test (preap/speed_test.py)
