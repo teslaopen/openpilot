@@ -1,6 +1,7 @@
 import raylib_nb as rl
 from openpilot.cereal import log
 from openpilot.selfdrive.ui.lib.dev_hud import collect_hud_lines
+from openpilot.selfdrive.ui.onroad.alert_renderer import is_banner
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.text_measure import measure_text_cached
@@ -32,7 +33,8 @@ class DeveloperHud(Widget):
   @staticmethod
   def _should_show() -> bool:
     return bool(getattr(ui_state, "developer_hud", False)) and \
-      ui_state.sm['selfdriveState'].alertSize != AlertSize.full
+      ui_state.sm['selfdriveState'].alertSize != AlertSize.full and \
+      not is_banner(ui_state.sm['selfdriveState'].alertType)  # drawn where these lines are
 
   def _render(self, rect: rl.Rectangle):
     lines = collect_hud_lines(ui_state.sm, ui_state.params, ui_state.is_metric)

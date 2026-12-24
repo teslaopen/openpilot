@@ -5,7 +5,7 @@ from opendbc.car.structs import car
 from openpilot.cereal.visionipc import VisionStreamType
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.selfdrive.ui.mici.onroad import SIDE_PANEL_WIDTH
-from openpilot.selfdrive.ui.mici.onroad.alert_renderer import AlertRenderer
+from openpilot.selfdrive.ui.mici.onroad.alert_renderer import AlertRenderer, is_banner
 from openpilot.selfdrive.ui.mici.onroad.dev_hud import DeveloperHud
 from openpilot.selfdrive.ui.mici.onroad.driver_state import DriverStateRenderer
 from openpilot.selfdrive.ui.mici.onroad.status import StatusFade
@@ -271,7 +271,8 @@ class AugmentedRoadView(CameraView):
 
     self._hud_renderer.set_can_draw_top_icons(alert_to_render is None)
     # critical alerts show a warning icon where the torque bar is
-    self._hud_renderer.set_torque_bar_hidden(alert_to_render is not None and alert_to_render.status == log.SelfdriveState.AlertStatus.critical)
+    self._hud_renderer.set_torque_bar_hidden(alert_to_render is not None and (alert_to_render.status == log.SelfdriveState.AlertStatus.critical or
+                                                                              is_banner(alert_to_render.alert_type)))
     showing = alert_to_render is not None and not not_animating_out
     event = alert_to_render.alert_type.split('/')[0] if showing else ''
     warning = showing and event not in UNCOLORED_ALERTS and (alert_to_render.status != log.SelfdriveState.AlertStatus.normal or

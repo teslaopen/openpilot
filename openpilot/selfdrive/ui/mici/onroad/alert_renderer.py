@@ -6,7 +6,7 @@ import raylib_nb as rl
 import random
 import string
 from openpilot.cereal import log
-from openpilot.selfdrive.ui.onroad.alert_renderer import Alert, get_alert, is_banner
+from openpilot.selfdrive.ui.onroad.alert_renderer import BANNER_TEXT_SHADOW, Alert, get_alert, is_banner
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.common.filter_simple import BounceFilter, FirstOrderFilter
 from openpilot.system.ui.lib.application import gui_app, FontWeight, TextAlignment
@@ -30,10 +30,11 @@ ALERT_COLORS = {
   AlertStatus.critical: rl.Color(255, 0, 21, 255),
 }
 
-# Regen won't be enough, the driver has to brake: big, but the road shows through and stays free below it
+# Regen won't be enough, the driver has to brake: a red strip along the bottom that the road shows through.
+# Cars ahead stand on the road above it: the horizon is at 100 of 240, a car 15 m away touches the road at about 175
 BANNER_ALPHA = 0.6
-BANNER_HEIGHT = 0.55  # of the view
-BANNER_TITLE_MIN_FONT = 44  # one line, so all of the text is on the banner
+BANNER_HEIGHT = 62
+BANNER_FONT = 60
 
 TURN_SIGNAL_BLINK_PERIOD = 1 / (80 / 60)  # Mazda heartbeat turn signal BPM
 
@@ -179,6 +180,10 @@ class AlertRenderer(Widget):
     else:
       self._prev_alert = alert
 
+    if is_banner(alert.alert_type):
+      self._draw_banner(alert)
+      return True
+
     self._draw_background(alert)
 
     alert_layout = self._icon_helper(alert)
@@ -212,14 +217,23 @@ class AlertRenderer(Widget):
 
   @staticmethod
   def banner_rect(rect: rl.Rectangle) -> rl.Rectangle:
-    return rl.Rectangle(rect.x, rect.y, rect.width, round(rect.height * BANNER_HEIGHT))
+    return rl.Rectangle(rect.x, rect.y + rect.height - BANNER_HEIGHT, rect.width, BANNER_HEIGHT)
+
+  def _draw_banner(self, alert: Alert) -> None:
+    alpha = self._alpha_filter.x
+    banner, color = self.banner_rect(self._rect), ALERT_COLORS[AlertStatus.critical]
+    rl.draw_rectangle_rec(banner, rl.Color(color.r, color.g, color.b, int(255 * BANNER_ALPHA * alpha)))
+
+    # one line only, so the strip stays short
+    font, text, font_size = gui_app.font(FontWeight.DISPLAY), alert.text1.lower(), BANNER_FONT
+    while (size := measure_text_cached(font, text, font_size, font_size * ALERT_TITLE_LETTER_SPACING)).x > banner.width - 2 * ALERT_MARGIN:
+      font_size -= 2
+    x, y = banner.x + (banner.width - size.x) / 2, banner.y + (banner.height - size.y) / 2 - 4  # room for the letters that hang below
+    for offset, text_color in ((2, BANNER_TEXT_SHADOW), (0, rl.WHITE)):
+      rl.draw_text_ex(font, text, rl.Vector2(x + offset, y + offset), font_size, font_size * ALERT_TITLE_LETTER_SPACING,
+                      rl.Color(text_color.r, text_color.g, text_color.b, int(text_color.a * alpha)))
 
   def _draw_background(self, alert: Alert) -> None:
-    if is_banner(alert.alert_type):
-      color = ALERT_COLORS[AlertStatus.critical]
-      rl.draw_rectangle_rec(self.banner_rect(self._rect), rl.Color(color.r, color.g, color.b, int(255 * BANNER_ALPHA * self._alpha_filter.x)))
-      return
-
     # draw top gradient for alert text at top
     color = ALERT_COLORS.get(alert.status, ALERT_COLORS[AlertStatus.normal])
     color = rl.Color(color.r, color.g, color.b, int(255 * 0.90 * self._alpha_filter.x))
@@ -267,8 +281,7 @@ class AlertRenderer(Widget):
     # keep one-line titles on one line next to the confidence ball
     if '\n' not in alert_text1 and ' ' in alert_text1:
       font = gui_app.font(FontWeight.DISPLAY)
-      min_font = BANNER_TITLE_MIN_FONT if is_banner(alert.alert_type) else ALERT_TITLE_MIN_FONT
-      while font_size > min_font and \
+      while font_size > ALERT_TITLE_MIN_FONT and \
             measure_text_cached(font, alert_text1, font_size, font_size * ALERT_TITLE_LETTER_SPACING).x > alert_layout.text_rect.width:
         font_size -= 2
 
@@ -311,7 +324,7 @@ class AlertRenderer(Widget):
         alert_layout.text_rect.width,
         alert_layout.text_rect.height - last_line_h
       )
-      color = rl.Color(255, 255, 255, int(255 * (0.9 if is_banner(alert.alert_type) else 0.65) * self._alpha_filter.x))
+      color = rl.Color(255, 255, 255, int(255 * 0.65 * self._alpha_filter.x))
 
       self._alert_text2_label.set_text(alert_text2)
       self._alert_text2_label.set_text_color(color)

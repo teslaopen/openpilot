@@ -8,11 +8,13 @@ from opendbc.car.tesla.preap.nap_params import NAPParamKeys, REGEN_ALARM_LOW_THE
 from openpilot.cereal import log
 from openpilot.common.params import Params
 from openpilot.common.test import OpenpilotTestCase
+from openpilot.common.transformations.camera import DEVICE_CAMERAS
 from openpilot.selfdrive.selfdrived.events import EVENTS
 from openpilot.selfdrive.ui.layouts.settings.nap import NAPLayout
 from openpilot.selfdrive.ui.layouts.settings.nap_content import REGEN_ALARM_DESCRIPTION, REGEN_ALARM_LABELS, REGEN_ALARM_LABELS_MICI
 from openpilot.selfdrive.ui.mici.layouts.settings import nap as mici_nap
 from openpilot.selfdrive.ui.mici.onroad import alert_renderer as mici_renderer
+from openpilot.selfdrive.ui.mici.onroad.augmented_road_view import CAM_Y_OFFSET
 from openpilot.selfdrive.ui.onroad import alert_renderer as tici_renderer
 from openpilot.system.ui.lib.application import MousePos, gui_app
 
@@ -40,7 +42,12 @@ class TestRegenBanner(OpenpilotTestCase):
     banner = tici_renderer.AlertRenderer.banner_rect(big)
     assert banner.height < 0.45 * big.height and banner.y > big.y + big.height / 2
     assert banner.y + banner.height <= big.y + big.height
-    assert mici_renderer.AlertRenderer.banner_rect(small).height < 0.6 * small.height
+    strip = mici_renderer.AlertRenderer.banner_rect(small)
+    assert strip.y + strip.height == small.y + small.height
+    # on the comma 4 the road meets the horizon 20 px above the middle of the view (CAM_Y_OFFSET). At 22 mph a car
+    # 15 m ahead, and everything further away, stays above the strip
+    focal, camera_height, zoom = DEVICE_CAMERAS["mici", "os04c10"].narrow_road.focal_length, 1.22, 0.8
+    assert small.y + small.height / 2 - CAM_Y_OFFSET + focal * zoom * camera_height / 15 < strip.y
     assert tici_renderer.BANNER_COLOR.a < 0.7 * 255 and mici_renderer.BANNER_ALPHA < 0.7
 
   def test_only_these_warnings_and_none_is_full_size(self):
@@ -63,6 +70,18 @@ class TestRegenBanner(OpenpilotTestCase):
     finally:
       tici_renderer.get_alert = original
     assert drawn == [alert]
+
+  def test_comma_4_draws_only_the_strip(self):
+    # not the red fade over the whole view that other alerts have there, and those keep it
+    for alert_type, strip in (("preapBrakeSoon/warning", True), ("preapBrakeNow/permanent", True), ("steerUnavailable/immediateDisable", False)):
+      drawn = []
+      alert = tici_renderer.Alert("Get Ready To Brake", "x", AlertSize.mid, 2, alert_type=alert_type)
+      renderer = mici_renderer.AlertRenderer(alert_source=lambda alert=alert: alert)
+      renderer._draw_background = lambda a, drawn=drawn: drawn.append("fade")
+      draw_banner = renderer._draw_banner
+      renderer._draw_banner = lambda a, drawn=drawn, draw=draw_banner: (drawn.append("strip"), draw(a))
+      renderer.render(rl.Rectangle(60, 0, 476, 240))
+      assert drawn == (["strip"] if strip else ["fade"])
 
   def test_3x_setting(self):
     Params().remove(KEY)
