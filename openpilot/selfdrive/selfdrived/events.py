@@ -229,6 +229,22 @@ def get_display_speed(speed_ms: float, metric: bool) -> str:
 AlertCallbackType = Callable[[car.CarParams, car.CarState, messaging.SubMaster, bool, int, log.ControlsState], Alert]
 
 
+def turn_side(sm: messaging.SubMaster) -> str:
+  return "Left" if sm['modelV2'].meta.turnDirection == log.LaneChangeDirection.left else "Right"
+
+
+def turn_ready_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  return Alert(f"Push the Wheel {turn_side(sm)} to Start the Turn", "Check traffic, people and lights first",
+               AlertStatus.normal, AlertSize.mid,
+               Priority.LOW, VisualAlert.none, AudibleAlert.none, .1)
+
+
+def turning_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  return Alert(f"Turning {turn_side(sm)}, Be Ready to Steer", "It can go wide or straight on",
+               AlertStatus.userPrompt, AlertSize.mid,
+               Priority.LOW, VisualAlert.none, AudibleAlert.prompt, .1)
+
+
 def pre_lane_change_alert(text_1: str, text_2: str, by_itself_text_1: str, by_itself_text_2: str) -> AlertCallbackType:
   """A change that starts by itself must not read as if it waits for a push on the wheel."""
   def func(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
@@ -1217,6 +1233,23 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       "Steering Paused, Gear Unknown",
       AlertStatus.userPrompt, AlertSize.full,
       Priority.MID, VisualAlert.steerRequired, AudibleAlert.warningSoft, .2, creation_delay=0.3),
+  },
+
+  # Turns steered by the car (turn_helper.py), experimental
+  EventName.preapTurnReady: {
+    ET.WARNING: turn_ready_alert,
+  },
+
+  EventName.preapTurning: {
+    ET.WARNING: turning_alert,
+  },
+
+  EventName.preapTurnPaused: {
+    ET.WARNING: Alert(
+      "Steer Yourself, Turn Ended",
+      "It steers again once the wheel is straight",
+      AlertStatus.userPrompt, AlertSize.mid,
+      Priority.MID, VisualAlert.steerRequired, AudibleAlert.disengage, .2),
   },
 
   # Open road speed test (preap/speed_test.py). Low priority: any warning about

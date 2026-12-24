@@ -151,6 +151,7 @@ def update_preap(cs, can_parsers):
   # CarState.brake was removed in 1.0; brakePressed below is the signal.
   real_brake_pressed = cp_chassis.vl["BrakeMessage"]["driverBrakeStatus"] == 2
   ret.brakePressed = real_brake_pressed
+  ret.preapDriverBrake = real_brake_pressed
 
   # Steering wheel
   epas_status = cp_chassis.vl["EPAS_sysStatus"]

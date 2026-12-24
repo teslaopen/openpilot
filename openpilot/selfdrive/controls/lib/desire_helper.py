@@ -70,6 +70,7 @@ class DesireHelper:
   Those cars have no minimum speed. At low speed a push counts when the driver lets go
   again: a longer one is the driver steering a turn. A turn ends the lane change and uses
   up the signal. Slowing down, or a stop, means the change no longer starts by itself.
+  While `signal_means_turn` (turn_helper.py) a signal starts no lane change.
   """
   def __init__(self, signal_start=False):
     self.signal_start = signal_start
@@ -94,7 +95,7 @@ class DesireHelper:
   def get_lane_change_direction(CS):
     return LaneChangeDirection.left if CS.leftBlinker else LaneChangeDirection.right
 
-  def update(self, carstate, lateral_active, lane_change_prob, curvature=0.0):
+  def update(self, carstate, lateral_active, lane_change_prob, curvature=0.0, signal_means_turn=False):
     v_ego = carstate.vEgo
     one_blinker = signal_lit = carstate.leftBlinker != carstate.rightBlinker
     direction = self.get_lane_change_direction(carstate)
@@ -110,7 +111,7 @@ class DesireHelper:
     stopped = self.signal_start and v_ego < STOPPED_SPEED
     turning = self._is_turning(curvature, v_ego) and low_speed
     if self.signal_start:
-      below_lane_change_speed = False
+      below_lane_change_speed = signal_means_turn
 
     # only count steering presses that start after engaging, and not in a stop
     self.steering_pressed = lateral_active and carstate.steeringPressed and \
@@ -167,7 +168,7 @@ class DesireHelper:
             self.lane_change_state = LaneChangeState.off
             self.lane_change_direction = LaneChangeDirection.none
 
-    self.prev_one_blinker = one_blinker and lateral_active
+    self.prev_one_blinker = one_blinker and lateral_active and not (self.signal_start and signal_means_turn)
 
     self.desire = log.Desire.none
     if self.lane_change_state == LaneChangeState.laneChangeStarting:

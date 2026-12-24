@@ -26,6 +26,8 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   FLASH_EPAS_INSTRUCTIONS,
   LANE_CHANGE_WARNING,
   LANE_CHANGE_WARNING_WHY,
+  TURN_WARNING,
+  TURN_WARNING_WHY,
   lane_change_delay_label,
   RESTORE_EPAS_INSTRUCTIONS,
   CALIBRATE_PEDAL_INSTRUCTIONS,
@@ -89,15 +91,15 @@ class FollowMaxSpeedButton(BigButton):
     self.set_value(follow_max_speed_label(self._saved(), ui_state.is_metric))
 
 
-class LaneChangeWarning(BigDialogBase):
-  """Red page with the crash warning. Sliding accepts it, swiping down does not."""
+class RedWarning(BigDialogBase):
+  """Red page with a warning. Sliding accepts it, swiping down does not."""
   RED = rl.Color(190, 0, 16, 255)
 
-  def __init__(self, accept):
+  def __init__(self, accept, warning: str = LANE_CHANGE_WARNING, why: str = LANE_CHANGE_WARNING_WHY):
     super().__init__()
-    self._warning = self._child(UnifiedLabel(LANE_CHANGE_WARNING, font_size=38, font_weight=FontWeight.BOLD, text_color=rl.WHITE,
+    self._warning = self._child(UnifiedLabel(warning, font_size=38, font_weight=FontWeight.BOLD, text_color=rl.WHITE,
                                               line_height=0.9, elide=False))
-    self._why = self._child(UnifiedLabel(LANE_CHANGE_WARNING_WHY, font_size=24, font_weight=FontWeight.MEDIUM, text_color=rl.WHITE))
+    self._why = self._child(UnifiedLabel(why, font_size=24, font_weight=FontWeight.MEDIUM, text_color=rl.WHITE))
     self._slider = self._child(LargerSlider("slide to accept", lambda: self.dismiss(accept), green=False))
     self._slider.set_enabled(lambda: self.enabled and not self.is_dismissing)
 
@@ -115,8 +117,25 @@ class LaneChangeWarning(BigDialogBase):
     self._slider.render(rl.Rectangle(x + (w - slider.width) / 2, y + h - slider.height - 2, slider.width, slider.height))
 
 
-class LaneChangeControl(BigParamControl):
-  """Lane changes on the turn signal alone. Off is one tap. On only after the crash warning is accepted."""
+class WarnedParamControl(BigParamControl):
+  """Off is one tap. On only after its warning is accepted."""
+  WARNING: tuple[str, str]
+
+  def _handle_mouse_release(self, mouse_pos):
+    if self._checked:
+      super()._handle_mouse_release(mouse_pos)
+    else:
+      gui_app.push_widget(RedWarning(self._accept, *self.WARNING))
+
+  def _accept(self):
+    self.params.put_bool(self.param, True, block=True)
+    self.set_checked(True)
+
+
+class LaneChangeControl(WarnedParamControl):
+  """Lane changes on the turn signal alone."""
+  WARNING = (LANE_CHANGE_WARNING, LANE_CHANGE_WARNING_WHY)
+
   def __init__(self):
     super().__init__("lane change on\nsignal alone", NAPParamKeys.SIGNAL_LANE_CHANGE,
                      description="Off: signal, then push the wheel gently toward the lane.\n" +
@@ -124,15 +143,17 @@ class LaneChangeControl(BigParamControl):
                                  "A push on the wheel starts it sooner.\n" +
                                  "Nothing checks your blind spot.")
 
-  def _handle_mouse_release(self, mouse_pos):
-    if self._checked:
-      super()._handle_mouse_release(mouse_pos)
-    else:
-      gui_app.push_widget(LaneChangeWarning(self._accept))
 
-  def _accept(self):
-    self.params.put_bool(self.param, True, block=True)
-    self.set_checked(True)
+class TurnControl(WarnedParamControl):
+  """Turns steered by the car, experimental."""
+  WARNING = (TURN_WARNING, TURN_WARNING_WHY)
+
+  def __init__(self):
+    super().__init__("steer turns\n(experimental)", NAPParamKeys.TURN_STEERING,
+                     description="Below 20 mph the turn signal then means a turn, not a lane change.\n" +
+                                 "Signal, then push the wheel gently toward the turn while moving. Never from a stop.\n" +
+                                 "It can run wide or go straight. It never checks for cars, people or lights.\n" +
+                                 "Push the wheel or press the brake and you are steering at once.")
 
 
 class LaneChangeDelayPicker(SpeedPicker):
@@ -233,6 +254,7 @@ class NAPLayoutMici(NavScroller):
     self._max_speed_btn = FollowMaxSpeedButton()
     self._lane_change_btn = LaneChangeControl()
     self._lane_change_delay_btn = LaneChangeDelayButton()
+    self._turn_btn = TurnControl()
 
     lane_values = list(range(-60, 61, 10))
     lane_btn = BigMultiToggle("lane position", [lane_offset_label(v) for v in lane_values],
@@ -268,6 +290,7 @@ class NAPLayoutMici(NavScroller):
       self._max_speed_btn,
       self._lane_change_btn,
       self._lane_change_delay_btn,
+      self._turn_btn,
       lane_btn,
       gap_btn,
       accel_btn,

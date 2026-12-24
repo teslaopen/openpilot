@@ -40,6 +40,7 @@ from openpilot.common.transformations.camera import DEVICE_CAMERAS
 from openpilot.system.camerad.cameras.nv12_info import get_nv12_info
 from openpilot.common.transformations.model import get_warp_matrix
 from openpilot.selfdrive.controls.lib.desire_helper import DesireHelper, has_signal_start
+from openpilot.selfdrive.controls.lib.turn_helper import TurnHelper
 from openpilot.selfdrive.controls.lib.drive_helpers import get_accel_from_plan, should_stop, smooth_value, get_curvature_from_plan
 from openpilot.selfdrive.modeld.parse_model_outputs import Parser
 from openpilot.selfdrive.modeld.fill_model_msg import fill_model_msg, fill_driving_model_data, fill_pose_msg, PublishState
@@ -231,6 +232,10 @@ class ModelState:
       outputs_dict['raw_pred'] = model_output.copy()
     return outputs_dict
 
+  def forget_desire(self) -> None:
+    """The model remembers for seconds what it was asked for, and keeps steering a turn that is over."""
+    self.input_queues['state_desire_q'].assign(0).realize()
+
   def warmup(self) -> None:
     dummy_frames = {k: np.zeros(self.frame_copy_size, dtype=np.uint8) for k in self.vision_input_names}
     eye = np.eye(3, dtype=np.float32)
@@ -351,10 +356,12 @@ def main(demo=False):
   prev_action = log.ModelDataV2.Action()
 
   DH = DesireHelper(signal_start=has_signal_start(CP))
+  TH = TurnHelper()
 
   def read_signal_start():
     DH.start_on_signal = params.get_bool(NAPParamKeys.SIGNAL_LANE_CHANGE)
     DH.start_delay = clamp_lane_change_delay(params.get(NAPParamKeys.SIGNAL_LANE_CHANGE_DELAY, return_default=True)) / 10
+    TH.enabled = params.get_bool(NAPParamKeys.TURN_STEERING)
 
   if DH.signal_start:
     read_signal_start()
@@ -393,7 +400,7 @@ def main(demo=False):
       meta_extra = meta_main
 
     sm.update(0)
-    desire = DH.desire
+    desire = TH.desire if TH.state == log.TurnState.turning else DH.desire
     is_rhd = sm["driverMonitoringState"].isRHD
     frame_id = sm["narrowRoadCameraState"].frameId
     v_ego = max(sm["carState"].vEgo, 0.)
@@ -477,10 +484,17 @@ def main(demo=False):
       lane_change_prob = l_lane_change_prob + r_lane_change_prob
       if DH.signal_start and meta_main.frame_id % ModelConstants.MODEL_RUN_FREQ == 0:  # the settings work right away
         read_signal_start()
-      DH.update(sm['carState'], sm['carControl'].latActive, lane_change_prob, sm['controlsState'].curvature)
+      if DH.signal_start:
+        TH.update(sm['carState'], sm['carControl'].latActive, desire_state[log.Desire.turnLeft] + desire_state[log.Desire.turnRight],
+                  sm['controlsState'].curvature, DH.lane_change_state == log.LaneChangeState.laneChangeStarting)
+        if TH.ended:
+          model.forget_desire()
+      DH.update(sm['carState'], sm['carControl'].latActive, lane_change_prob, sm['controlsState'].curvature, TH.owns_signal)
       modelv2_send.modelV2.meta.laneChangeState = DH.lane_change_state
       modelv2_send.modelV2.meta.laneChangeDirection = DH.lane_change_direction
       modelv2_send.modelV2.meta.laneChangeStartsByItself = DH.starts_by_itself
+      modelv2_send.modelV2.meta.turnState = TH.state
+      modelv2_send.modelV2.meta.turnDirection = TH.direction
 
       fill_driving_model_data(drivingdata_send, modelv2_send)
       fill_pose_msg(posenet_send, model_output, meta_main.frame_id, vipc_dropped_frames, meta_main.timestamp_eof, extrinsics_calibration_seen)

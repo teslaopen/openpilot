@@ -64,6 +64,7 @@ class NAPParamKeys:
   FOLLOW_MAX_SPEED = "NAPFollowMaxSpeed"  # mph, 25-75
   SIGNAL_LANE_CHANGE = "NAPSignalLaneChange"  # lane changes on the turn signal alone, after a crash warning
   SIGNAL_LANE_CHANGE_DELAY = "NAPSignalLaneChangeDelay"  # tenths of a second, 0-50
+  TURN_STEERING = "NAPTurnSteering"  # the car steers turns, experimental, after its own warning
 
   # Wipers and high beams from the camera (body.py)
   AUTO_WIPERS = "NAPAutoWipers"
@@ -105,6 +106,7 @@ DEFAULTS = {
   NAPParamKeys.FOLLOW_MAX_SPEED: FOLLOW_MAX_SPEED_DEFAULT,
   NAPParamKeys.SIGNAL_LANE_CHANGE: False,
   NAPParamKeys.SIGNAL_LANE_CHANGE_DELAY: LANE_CHANGE_DELAY_DEFAULT,
+  NAPParamKeys.TURN_STEERING: False,
   NAPParamKeys.AUTO_WIPERS: False,
   NAPParamKeys.AUTO_BEAMS: False,
   NAPParamKeys.PEDAL_PROFILE: 4,

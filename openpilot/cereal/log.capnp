@@ -159,6 +159,9 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     preapCruiseRefused @131;
     preapNoSpeed @132;
     preapBeamsNotDipping @133;
+    preapTurnReady @134;
+    preapTurning @135;
+    preapTurnPaused @136;
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;
@@ -426,6 +429,12 @@ enum LaneChangeState {
   preLaneChange @1;
   laneChangeStarting @2;
   laneChangeFinishing @3;
+}
+
+enum TurnState {
+  off @0;
+  waiting @1;  # for a push on the wheel
+  turning @2;
 }
 
 enum LaneChangeDirection {
@@ -1158,6 +1167,8 @@ struct ModelDataV2 {
     laneChangeState @8 :LaneChangeState;
     laneChangeDirection @9 :LaneChangeDirection;
     laneChangeStartsByItself @10 :Bool;  # preLaneChange: on the turn signal alone, without a push on the wheel
+    turnState @11 :TurnState;  # pre-AP turns steered by the car (turn_helper.py)
+    turnDirection @12 :LaneChangeDirection;
 
     deprecated :group {
       brakeDisengageProb @2 :Float32;

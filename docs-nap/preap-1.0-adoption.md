@@ -113,7 +113,8 @@ in both layers, in therotherman/opendbc `preap-1.0`:
 
 - **No braking, no AEB, no blind spot check.** Lane changes need the signal
   and a push on the wheel. A setting behind a crash warning starts them on the
-  signal alone (`engagement.md`). Pedal mode is
+  signal alone (`engagement.md`). An experimental setting steers turns below
+  20 mph; it can run wide or go straight. Pedal mode is
   regen-only decel; stalk following taps cruise set speed (never above
   your set maximum in Python, ~18 mph floor), cancels cruise for full
   regen when it has to slow hard, and cannot brake, stop, or hold. It

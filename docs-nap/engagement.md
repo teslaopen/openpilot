@@ -73,7 +73,7 @@ What still ends steering: pushing the stalk away, firm steering (level 3), drive
 
 Exact on/off: double-pull = steering + following; single pull = steering only; stalk up/down = top speed; stalk cancel or firm steering = off. Brake alone may leave steering on.
 
-Capability limits (not bugs): pre-AP has no emergency braking (no DAS/AEB) — the driver brakes. The turn signal can start a lane change (next section) but never a turn; steer turns yourself. Lateral control needs lane lines on both sides; with one line and a curb/median on the other side it can drift toward the curb — take over there.
+Capability limits (not bugs): pre-AP has no emergency braking (no DAS/AEB) — the driver brakes. The turn signal can start a lane change (next section) but not a turn, unless the experimental turn setting is on (the section after it); steer turns yourself. Lateral control needs lane lines on both sides; with one line and a curb/median on the other side it can drift toward the curb — take over there.
 
 ## Lane changes on the turn signal
 
@@ -101,6 +101,22 @@ Capability limits (not bugs): pre-AP has no emergency braking (no DAS/AEB) — t
 Not tested: what the driving model does with a lane change request at these speeds. comma's openpilot never asks it for one below 20 mph.
 
 Not known from the car yet: whether `BC_indicatorLStatus` / `RStatus` stay at 1 between flashes. The code works either way (dark for up to 0.6 s still counts as on, but a change never starts while the status is dark). A light tap gives three flashes, about 2 s: with a longer wait it starts nothing by itself.
+
+## Turns steered by the car (experimental)
+
+Off by default. "Steer turns (experimental)" in the Steering settings on both screens (`NAPTurnSteering`) goes on only after the driver accepts "Experimental: it can run wide or go straight. It never checks for cars, people or lights." With it off nothing changes: the lane change code gave identical results with and without it over 400,000 random steps.
+
+With it on, below 20 mph the turn signal means a turn and above it a lane change (`turn_helper.py`, run by the driving model process next to `desire_helper.py`):
+
+1. Signal, then push the wheel gently toward the turn and let go within 1.5 s, while the car rolls. The signal alone never starts a turn, and nothing starts while the car stands.
+2. The driving model is asked for a turn (`turnLeft`/`turnRight`) once and steers it. The driver controls the speed: stock cruise does not work below 18 mph.
+3. It ends when the model is done, after 60 degrees with the wheel about straight, after 6 s without 15 degrees of turn, after 130 degrees, 15 s, above 25 mph or in a stop. Signal off calls it off before 15 degrees; later it does not, because the lever springs back in a turn. What the model was asked for is then wiped from its memory, or it would keep steering the old turn.
+
+**The driver always wins.** Any push on the wheel (1 Nm, so a firm rest of the hand is enough) or the brake pedal during a turn stops the car's steering in the same 10 ms cycle (`TurnTakeover` in controlsd). Steering then stays paused, like in reverse, until wheel and brake have been let go for 1 s with the wheel about straight. A firm hold on the wheel or the stalk ends engagement as always.
+
+**One signal never starts both.** A signal that started a lane change starts no turn when the car slows down, and the other way round. A new pull is needed.
+
+**What it can do** (the real driving model steering a simulated car through public road video, 2026-12-24, never on a car): a left turn of about 14 m radius at 10 to 20 mph stayed within 2.5 m of the driver's path, and the model did much the same without being asked. In a tighter right turn at 6 to 14 mph it ran wide: 11 degrees when the driver had turned 34. At junctions where the driver of the video went straight, it mostly did too. The steering limits are the normal ones: the tightest turn is about 7 m at 10 mph, 12.5 m at 15 and 22 m at 20.
 
 ## Stalk spoofing and echo filters
 

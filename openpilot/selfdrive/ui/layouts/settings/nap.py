@@ -22,6 +22,9 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   LANE_CHANGE_DESCRIPTION,
   LANE_CHANGE_WARNING,
   LANE_CHANGE_WARNING_WHY,
+  TURN_DESCRIPTION,
+  TURN_WARNING,
+  TURN_WARNING_WHY,
   RESTORE_EPAS_INSTRUCTIONS,
   SETUP_NAME,
   acknowledgments_html,
@@ -166,6 +169,13 @@ class NAPLayout(Widget):
       center_width=240,
     )
     self._all_items.append(stepper_item("Wait after the signal", LANE_CHANGE_DELAY_DESCRIPTION, self._lane_change_delay_stepper))
+
+    self._turn_item = toggle_item(
+      "Steer turns (experimental)", description=TURN_DESCRIPTION,
+      initial_state=self._params.get_bool(NAPParamKeys.TURN_STEERING), callback=self._on_turn_toggle,
+    )
+    self._toggle_map[NAPParamKeys.TURN_STEERING] = self._turn_item
+    self._all_items.append(self._turn_item)
 
     self._add_driving_feel_section()
 
@@ -328,18 +338,24 @@ class NAPLayout(Widget):
     return clamp_lane_change_delay(self._params.get(NAPParamKeys.SIGNAL_LANE_CHANGE_DELAY, return_default=True))
 
   def _on_lane_change_toggle(self, state: bool):
-    """Off is one tap. On only after the crash warning is accepted."""
+    self._toggle_behind_warning(NAPParamKeys.SIGNAL_LANE_CHANGE, state, LANE_CHANGE_WARNING, LANE_CHANGE_WARNING_WHY)
+
+  def _on_turn_toggle(self, state: bool):
+    self._toggle_behind_warning(NAPParamKeys.TURN_STEERING, state, TURN_WARNING, TURN_WARNING_WHY)
+
+  def _toggle_behind_warning(self, param: str, state: bool, warning: str, why: str):
+    """Off is one tap. On only after the warning is accepted."""
     if not state:
-      self._params.put_bool(NAPParamKeys.SIGNAL_LANE_CHANGE, False, block=True)
+      self._params.put_bool(param, False, block=True)
       return
-    self._lane_change_item.action_item.set_state(False)
+    self._toggle_map[param].action_item.set_state(False)
 
     def confirm_callback(result: int):
       if result == DialogResult.CONFIRM:
-        self._params.put_bool(NAPParamKeys.SIGNAL_LANE_CHANGE, True, block=True)
+        self._params.put_bool(param, True, block=True)
       self._refresh_toggles()
 
-    content = f"<h1>{LANE_CHANGE_WARNING}</h1><br><p>{LANE_CHANGE_WARNING_WHY}</p>"
+    content = f"<h1>{warning}</h1><br><p>{why}</p>"
     gui_app.push_widget(ConfirmDialog(content, "I accept", cancel_text="Keep it off", rich=True, callback=confirm_callback))
 
   # ── Script runner ──

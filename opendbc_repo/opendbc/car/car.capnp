@@ -220,6 +220,7 @@ struct CarState {
   preapNoSpeed @78 :Bool;  # pre-AP: ESP_B says standing still while the drive unit and the dash say moving
   preapMotorTorque @76 :Float32;  # pre-AP: DI_torqueMotor, Nm at the motor, negative is regen
   preapCruiseReturn @75 :PreapCruiseReturn;  # pre-AP stalk following: cruise went off for a stop and comes back by itself
+  preapDriverBrake @80 :Bool;  # pre-AP: the brake pedal. brakePressed stays false there, so that braking does not end steering
   preapBody @79 :PreapBody;  # pre-AP: beam lever, wiper switch and lamps (preap/body.py)
   preapSpeedTest @74 :PreapSpeedTest;  # pre-AP stalk following: open road speed test (preap/speed_test.py)
 
@@ -435,6 +436,7 @@ struct CarControl {
 
   preapStopAhead @19 :Bool;  # pre-AP stalk following: the model plans a stop
   preapWipeCount @20 :UInt8;  # pre-AP: goes up by one for each single wipe wanted
+  preapTurnPaused @22 :Bool;  # pre-AP: the driver stepped in during a turn, steering waits
   preapBeams @21 :PreapBeams;  # pre-AP: what the camera says about high beams
 
   enum PreapBeams {

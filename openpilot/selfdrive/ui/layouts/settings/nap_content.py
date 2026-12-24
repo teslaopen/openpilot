@@ -196,6 +196,16 @@ def lane_change_delay_label(tenths: int) -> str:
   return f"{tenths / 10:.1f} s"
 
 
+# Turns steered by the car (pre-AP, turn_helper.py). Experimental, with its own warning.
+TURN_WARNING = "Experimental: it can run wide or go straight."
+TURN_WARNING_WHY = "It never checks for cars, people or lights."
+TURN_DESCRIPTION = " ".join((
+  "Experimental. Below 20 mph the turn signal then means a turn, not a lane change. Signal, then push the wheel gently toward",
+  "the turn while the car is moving. It never starts from a stop. It can run wide or go straight, and it never checks for cars,",
+  "people or lights. Push the wheel or press the brake and you are steering at once. You control the speed.",
+))
+
+
 # Wipers and high beams from the road camera (pre-AP). Off until switched on.
 AUTO_WIPERS_DESCRIPTION = " ".join((
   "In Drive, the comma wipes once when it sees enough water on the glass, the same as a tap on the wiper button.",

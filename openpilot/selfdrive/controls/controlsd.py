@@ -24,6 +24,7 @@ from openpilot.selfdrive.controls.lib.latcontrol_angle import LatControlAngle, S
 from openpilot.selfdrive.controls.lib.latcontrol_curvature import LatControlCurvature
 from openpilot.selfdrive.controls.lib.latcontrol_torque import LatControlTorque
 from openpilot.selfdrive.controls.lib.longcontrol import LongControl
+from openpilot.selfdrive.controls.lib.turn_helper import TurnTakeover
 from openpilot.selfdrive.modeld.modeld import LAT_SMOOTH_SECONDS
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
 
@@ -71,6 +72,7 @@ class Controls:
 
     self.LoC = LongControl(self.CP)
     self.VM = VehicleModel(self.CP)
+    self.turn_takeover = TurnTakeover()
     self.LaC: LatControl
     if self.CP.steerControlType == car.CarParams.SteerControlType.angle:
       self.LaC = LatControlAngle(self.CP, self.CI, DT_CTRL)
@@ -138,6 +140,11 @@ class Controls:
     # Pre-AP stays engaged in every gear, with steering paused in reverse. The
     # desired curvature follows the wheel meanwhile, so it resumes from there.
     if self.CP.carFingerprint == 'TESLA_MODEL_S_PREAP' and steering_paused(CS.gearShifter):
+      CC.latActive = False
+    # Pre-AP turns: the driver's hand or foot takes the steering at once, the same way
+    CC.preapTurnPaused = self.turn_takeover.update(self.sm['selfdriveState'].active, model_v2.meta.turnState == log.TurnState.turning,
+                                                   CS, self.curvature)
+    if CC.preapTurnPaused:
       CC.latActive = False
     CC.longActive = CC.enabled and not any(e.overrideLongitudinal for e in self.sm['onroadEvents']) and self.CP.openpilotLongitudinalControl
 

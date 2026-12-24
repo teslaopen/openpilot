@@ -378,6 +378,14 @@ class SelfdriveD:
                                                     LaneChangeState.laneChangeFinishing):
       self.events.add(EventName.laneChange)
 
+    # Pre-AP turns steered by the car
+    if self.sm['carControl'].preapTurnPaused:
+      self.events.add(EventName.preapTurnPaused)
+    elif self.sm['modelV2'].meta.turnState == log.TurnState.turning:
+      self.events.add(EventName.preapTurning)
+    elif self.sm['modelV2'].meta.turnState == log.TurnState.waiting:
+      self.events.add(EventName.preapTurnReady)
+
     for i, pandaState in enumerate(self.sm['pandaStates']):
       # All pandas must match the list of safetyConfigs, and if outside this list, must be silent or noOutput
       if i < len(self.CP.safetyConfigs):
