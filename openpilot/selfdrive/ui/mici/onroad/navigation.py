@@ -40,6 +40,7 @@ class NavigationPanel(Widget):
     self._frame_time = 0.0
     self._texture = None
     self._eta_label = UnifiedLabel('', 34, FontWeight.BOLD, rl.WHITE, scroll=True)
+    self._road_label = UnifiedLabel('', 28, FontWeight.BOLD, rl.WHITE, alignment_vertical=TextAlignmentVertical.MIDDLE)
     self._accent = rl.Color(155, 230, 185, 255)
     self._muted = rl.Color(162, 175, 185, 255)
 
@@ -78,6 +79,12 @@ class NavigationPanel(Widget):
       gui_label(rl.Rectangle(rect.x + 10, rect.y + 12 + i * 28, rect.width - 20, 26), f'{name}: {"yes" if ok else "no"}', 22,
                 self._accent if ok else self._muted, FontWeight.MEDIUM, alignment_vertical=TextAlignmentVertical.TOP)
 
+  def _draw_next_road(self, rect, text):
+    """The road to turn onto, in place of the map, with the credit OpenStreetMap asks for."""
+    self._road_label.set_text(text)
+    self._road_label.render(rl.Rectangle(rect.x + 10, rect.y + 4, rect.width - 20, rect.height - 30))
+    gui_label(rl.Rectangle(rect.x + 10, rect.y + rect.height - 26, rect.width - 20, 22), 'Data: OpenStreetMap', 18, self._muted, FontWeight.MEDIUM)
+
   def _render(self, rect):
     x, y = rect.x, rect.y
     rl.draw_rectangle_rec(rect, rl.Color(7, 13, 18, 255))
@@ -88,6 +95,8 @@ class NavigationPanel(Widget):
       # The maneuver arrow on a 1.4x grid, centered in the header's icon box, with round joins for the thick stroke.
       if direction in ('straight', ''):
         shape = [(0, 14), (0, -12), (-6, -5), (0, -12), (6, -5)]
+      elif direction == 'uturn':
+        shape = [(8, 14), (8, -8), (3, -13), (-3, -13), (-8, -8), (-8, 9), (-14, 2), (-8, 9), (-2, 2)]
       else:
         shape = [(-flip*9, 14), (-flip*9, -4), (-flip*2, -9), (flip*9, -9), (flip*3, -15), (flip*9, -9), (flip*3, -3)]
       points = [rl.Vector2(x + 31 + 1.4*px, y + 30 + 1.4*py) for px, py in shape]
@@ -108,6 +117,8 @@ class NavigationPanel(Widget):
       source = rl.Rectangle((SIZE - width) // 2, min(SIZE - height, max(0, EGO[1] + MARKER_MARGIN - height)), width, height)
       target = rl.Rectangle(map_rect.x + (map_rect.width - width) / 2, map_rect.y + map_rect.height - height, width, height)
       rl.draw_texture_pro(self._texture, source, target, rl.Vector2(0, 0), 0, rl.WHITE)
+    elif self.routing and instruction.maneuverPrimaryText:
+      self._draw_next_road(map_rect, instruction.maneuverPrimaryText)
     else:
       self._draw_status(map_rect)
     if self.routing:

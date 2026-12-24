@@ -86,7 +86,8 @@ class DeveloperLayoutMici(NavScroller):
                                                     "you brake to stop at red lights. This may disable Automatic Emergency " +
                                                     "Braking (AEB).")
     self._navigation_toggle = BigParamControl("navigation (alpha)", "NavigationEnabled",
-                                              description="Turn-by-turn navigation with a route map. Set a destination from comma connect.")
+                                              description="Turn-by-turn directions to a place you send from your phone. Without comma prime, " +
+                                                          "OpenStreetMap's public servers find the route and see where the car is and where it's going.")
     self._debug_mode_toggle = BigParamControl("ui debug mode", "ShowDebugInfo",
                                               toggle_callback=lambda checked: (gui_app.set_show_touches(checked), gui_app.set_show_fps(checked)),
                                               description="Show touch locations and the UI frame rate.")

@@ -1,4 +1,5 @@
 import gzip
+import json
 import re
 import struct
 import tempfile
@@ -18,6 +19,7 @@ import openpilot.cereal.messaging as messaging
 from openpilot.common.prefix import OpenpilotPrefix
 from openpilot.selfdrive.navigation.mapsd import MapsD
 from openpilot.selfdrive.navigation.navd import REROUTE_COUNTER_MIN, ROUTE_RESEND_PERIOD, RouteEngine, set_banner
+from openpilot.selfdrive.navigation.osm import ROUTE_URL, decode_polyline
 from openpilot.selfdrive.navigation.pmtiles import PMTiles, decode_directory, tile_id
 from openpilot.selfdrive.navigation.renderer import MAJOR, MEDIUM, MINOR, SIZE, STREET, TRACK, MapRenderer, draw_segments, mercator, project, stroke_widths
 from openpilot.selfdrive.navigation.route import RouteTracker
@@ -93,6 +95,7 @@ def route_engine(sm, pm, values):
   params = MagicMock()
   params.get.side_effect = values.get
   params.remove.side_effect = lambda key: values.pop(key, None)
+  params.put.side_effect = lambda key, value, block=False: values.__setitem__(key, value)
   with patch('openpilot.selfdrive.navigation.navd.Api') as api:
     api.return_value.get_token.return_value = 'test-token'
     return RouteEngine(sm, pm, params=params)
@@ -164,7 +167,7 @@ class TestEndToEnd(TileServerCase):
     with OpenpilotPrefix():
       pm = messaging.PubMaster(['navInstruction', 'navRoute', 'gpsLocationExternal'])
       sm = messaging.SubMaster(['gpsLocation', 'gpsLocationExternal', 'navRoute'])
-      values = {'NavDestination': dict(destination)}
+      values = {'NavDestination': dict(destination), 'PrimeType': 1}
       navd = route_engine(messaging.SubMaster(['gpsLocation', 'gpsLocationExternal']), pm, values)
       mapsd = MapsD()
       self.addCleanup(mapsd.close)
@@ -259,12 +262,12 @@ class TestRemoteTiles(TileServerCase):
 class TestRouteEngine(unittest.TestCase):
   def setUp(self):
     self.pm = MagicMock()
-    self.values = {'NavDestination': {'latitude': 0, 'longitude': 0.002}, 'LanguageSetting': 'main_en'}
+    self.values = {'NavDestination': {'latitude': 0, 'longitude': 0.002}, 'LanguageSetting': 'main_en', 'PrimeType': 1}
     self.sm = MagicMock()
     self.sm.valid = dict.fromkeys(('gpsLocation', 'gpsLocationExternal'), True)
     self.sm.logMonoTime = dict.fromkeys(self.sm.valid, time.monotonic_ns())
     self.sm.recv_time = dict.fromkeys(self.sm.valid, time.monotonic())
-    self.sm.__getitem__.return_value = SimpleNamespace(hasFix=True, latitude=0, longitude=0, bearingDeg=90)
+    self.sm.__getitem__.return_value = SimpleNamespace(hasFix=True, latitude=0, longitude=0, bearingDeg=90, speed=10)
     self.engine = route_engine(self.sm, self.pm, self.values)
     self.engine.last_position, self.engine.last_bearing = (0, 0), 90
     distance = 111.195  # Mapbox's length of 0.001 degrees at the equator
@@ -356,8 +359,8 @@ class TestRouteEngine(unittest.TestCase):
     self.assertFalse(self.last_message('navInstruction').valid)
 
   def test_gps_source(self):
-    fixes = {'gpsLocation': SimpleNamespace(hasFix=True, latitude=1, longitude=1, bearingDeg=180),
-             'gpsLocationExternal': SimpleNamespace(hasFix=True, latitude=2, longitude=2, bearingDeg=0)}
+    fixes = {'gpsLocation': SimpleNamespace(hasFix=True, latitude=1, longitude=1, bearingDeg=180, speed=10),
+             'gpsLocationExternal': SimpleNamespace(hasFix=True, latitude=2, longitude=2, bearingDeg=0, speed=10)}
     self.sm.__getitem__.side_effect = fixes.get
     self.sm.logMonoTime = {'gpsLocation': 2, 'gpsLocationExternal': 1}  # replayed logs are judged by receipt time
     with patch('requests.get', return_value=self.response):
@@ -366,10 +369,112 @@ class TestRouteEngine(unittest.TestCase):
       self.sm.valid['gpsLocation'] = False
       self.engine.update()
       self.assertEqual(self.engine.last_position, (2, 2))  # unless it is invalid
-      fixes['gpsLocationExternal'] = SimpleNamespace(hasFix=True, latitude=3, longitude=3, bearingDeg=0)
+      fixes['gpsLocationExternal'] = SimpleNamespace(hasFix=True, latitude=3, longitude=3, bearingDeg=0, speed=10)
       self.sm.recv_time = dict.fromkeys(self.sm.valid, time.monotonic() - 3)  # or stale
       self.engine.update()
       self.assertEqual(self.engine.last_position, (2, 2))
+
+
+def valhalla_step(road, maneuver, modifier, distance, duration, geometry):
+  primary = {'type': maneuver, 'modifier': modifier, 'text': road, 'components': [{'text': road, 'type': 'text'}]}
+  banner = {'primary': primary, 'distanceAlongGeometry': distance}
+  return {'bannerInstructions': [banner] if maneuver else [], 'duration': duration, 'distance': distance, 'mode': 'driving', 'geometry': geometry}
+
+
+# What the Valhalla engine (3.9.3) answered for a made-up street grid: east, left onto Cedar Ave, right onto Fourth St
+VALHALLA_STEPS = [
+  valhalla_step('Cedar Ave', 'turn', 'left', 834.945, 85.898, '__lhkAnbov}D?_kH?owH'),
+  valhalla_step('Fourth St', 'turn', 'right', 1671.0, 102.401, '__lhkA~}{u}DowH?owH?owH?'),
+  valhalla_step('Your destination is on the right.', 'arrive', 'right', 400.709, 46.611, 'ohiikA~}{u}D?wdH'),
+  valhalla_step('', '', '', 0.0, 0.0, 'ohiikAfxru}D??'),
+]
+
+
+class TestWithoutPrime(unittest.TestCase):
+  """Routes from OpenStreetMap data, to a destination the phone sent."""
+
+  def setUp(self):
+    self.pm = MagicMock()
+    destination = {'latitude': 40.0148, 'longitude': -99.9853}
+    self.values = {'NavDestination': destination, 'NavDestinationSaved': destination | {'time': time.time()}, 'LanguageSetting': 'en'}  # noqa: TID251
+    self.sm = MagicMock(frame=1)
+    self.sm.valid = dict.fromkeys(('gpsLocation', 'gpsLocationExternal'), True)
+    self.sm.logMonoTime = dict.fromkeys(self.sm.valid, 1)
+    self.gps = SimpleNamespace(hasFix=True, latitude=40.0, longitude=-99.9998, bearingDeg=90, speed=10)
+    self.sm.__getitem__.return_value = self.gps
+    self.engine = route_engine(self.sm, self.pm, self.values)
+    self.response = mapbox_response(VALHALLA_STEPS)
+
+  def update(self, longitude=-99.9998, latitude=40.0):
+    self.gps.longitude, self.gps.latitude = longitude, latitude
+    self.sm.recv_time = dict.fromkeys(self.sm.valid, time.monotonic())
+    with patch('requests.get', return_value=self.response) as get:
+      self.engine.update()
+    return get, next(call.args[1] for call in reversed(self.pm.send.call_args_list) if call.args[0] == 'navInstruction')
+
+  def test_polyline(self):
+    self.assertEqual(decode_polyline('__lhkAnbov}D?_kH?owH'), [[-99.9998, 40.0], [-99.995, 40.0], [-99.99, 40.0]])
+
+  def test_request(self):
+    get, _ = self.update()
+    self.assertEqual(get.call_args.args, (ROUTE_URL,))
+    self.assertNotIn(' ', get.call_args.kwargs['params']['json'])  # Valhalla refuses a space that requests encoded
+    query = json.loads(get.call_args.kwargs['params']['json'])
+    self.assertEqual(query['locations'], [{'lon': -99.9998, 'lat': 40.0, 'heading': 90, 'heading_tolerance': 90}, {'lon': -99.9853, 'lat': 40.0148}])
+    self.assertEqual((query['format'], query['banner_instructions'], query['language']), ('osrm', True, 'en'))
+    self.assertEqual(get.call_args.kwargs['headers'], {'User-Agent': 'openpilot-navd', 'X-Client-Id': 'openpilot-navd'})
+    self.gps.speed = 0  # parked: the GPS bearing means nothing
+    self.values['NavDestination'] = {'latitude': 40.01, 'longitude': -99.99}  # asked for at once, not after the hold
+    get, _ = self.update()
+    self.assertNotIn('heading', json.loads(get.call_args.kwargs['params']['json'])['locations'][0])
+
+  def test_drive(self):
+    _, message = self.update()
+    instruction = message.navInstruction
+    self.assertTrue(message.valid)
+    self.assertEqual((instruction.maneuverPrimaryText, instruction.maneuverModifier), ('Cedar Ave', 'left'))
+    self.assertAlmostEqual(instruction.distanceRemaining, 2906.7, delta=0.1)
+    get, message = self.update(-99.99, 40.0003)  # 33 m after the turn: the next step, and no new route
+    self.assertEqual(message.navInstruction.maneuverPrimaryText, 'Fourth St')
+    self.assertAlmostEqual(message.navInstruction.maneuverDistance, 1638, delta=1)
+    get.assert_not_called()
+    self.update(-99.99, 40.015)  # straight on at Fourth St: off route after a few updates
+    self.assertEqual(sum(self.update(-99.99, 40.016)[0].call_count for _ in range(REROUTE_COUNTER_MIN + 2)), 1)
+
+  def test_failures_back_off(self):
+    self.response.raise_for_status.side_effect = requests.HTTPError('429')
+    asked = [i for i in range(151) if self.update()[0].call_count]
+    self.assertEqual(asked, [0, 10, 30, 70, 150])
+    self.values['NavDestination'] = {'latitude': 40.01, 'longitude': -99.99}
+    self.assertEqual(self.update()[0].call_count, 1)
+
+  def test_saved_destination(self):
+    saved = dict(self.values['NavDestinationSaved'])
+    self.values.pop('NavDestination')  # the manager clears it when the car is switched off
+    route_engine(self.sm, self.pm, self.values)
+    self.assertEqual(self.values['NavDestination'], {'latitude': 40.0148, 'longitude': -99.9853})
+    self.values.pop('NavDestination')  # cleared during the drive: the engine doesn't bring it back
+    self.update()
+    self.assertNotIn('NavDestination', self.values)
+    self.values['NavDestinationSaved'] = saved | {'time': saved['time'] - 5 * 3600}
+    route_engine(self.sm, self.pm, self.values)  # too old
+    self.assertNotIn('NavDestination', self.values)
+    self.assertNotIn('NavDestinationSaved', self.values)
+
+  def test_saved_destination_ends(self):
+    old = time.time() - 3 * 3600  # noqa: TID251
+    self.values['NavDestinationSaved']['time'] = old
+    self.update()
+    self.assertGreater(self.values['NavDestinationSaved']['time'], old)  # still under way after three hours
+    self.update(-99.9855, 40.015)  # there: the next drive doesn't route back
+    self.assertNotIn('NavDestinationSaved', self.values)
+    self.assertIn('NavDestination', self.values)
+
+  def test_other_services(self):
+    self.assertTrue(self.engine.use_osm)
+    self.assertFalse(route_engine(self.sm, self.pm, {'PrimeType': 2}).use_osm)
+    with patch.dict('os.environ', MAPBOX_TOKEN='token'):
+      self.assertFalse(route_engine(self.sm, self.pm, {}).use_osm)
 
 
 class TestTiles(unittest.TestCase):

@@ -9,6 +9,7 @@ Documentation for contributors working on NotAutopilot. These are NAP-specific �
 - **[safety-model.md](safety-model.md)** — panda safety invariants for the Pre-AP target
 - **[engagement.md](engagement.md)** — stalk FSM, pedal-vs-no-pedal engagement paths, brake behavior
 - **[speed-tests.md](speed-tests.md)** — open road speed tests and the values they give for smoother speed changes
+- **[navigation.md](navigation.md)** — directions on the comma 4 without prime, sent from a phone
 - **[local-development.md](local-development.md)** — UV setup, local replay, UI, webcam manager, and focused test workflows
 
 ## Layout
