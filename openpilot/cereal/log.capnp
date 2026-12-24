@@ -164,6 +164,8 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     preapTurnPaused @136;
     preapSteeringStaysOn @137;  # brake dropped speed control, steering stayed
     preapBrakeSoon @138;
+    preapSlowingForStop @139;
+    preapSlowingForCar @140;
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;

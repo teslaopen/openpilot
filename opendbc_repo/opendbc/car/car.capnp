@@ -275,6 +275,8 @@ struct CarState {
     waiting @1;  # off for a stop
     ready @2;    # fast enough again: comes back when the accelerator is released
     back @3;     # just switched back on
+    slowingStop @4;  # off, and the car slows for a planned stop
+    slowingLead @5;  # off, and the car slows for a car ahead
   }
 
   struct PreapBody {

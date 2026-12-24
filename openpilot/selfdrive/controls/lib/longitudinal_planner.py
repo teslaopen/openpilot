@@ -154,7 +154,10 @@ class LongitudinalPlanner:
       self.a_cruise = self.output_a_target
       self.accel_boost.reset()
       self.curve_speed.reset()
-      self.model_stop.reset()
+      # With the driver's foot on the accelerator a planned stop is still a planned
+      # stop: cruise must not be offered into a red light.
+      if not (self._stalk_following and sm['selfdriveState'].enabled):
+        self.model_stop.reset()
       self.float_gap.reset()
 
     # Prevent divergence, smooth in current v_ego

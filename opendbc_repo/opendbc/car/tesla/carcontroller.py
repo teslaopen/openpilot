@@ -228,6 +228,8 @@ class CarController(CarControllerBase):
         cancel_allowed=int(_time.time() * 1000) - getattr(CS, "preap_cancel_last_spoof_ms", 0) >= CANCEL_SPACING_MS,
         stop_ahead=bool(CC.preapStopAhead),
         stop_targets=_unpack_stop_targets(CC.preapStopTargets),
+        foot=bool(CS.out.gasPressed),
+        pedal_pos=float(getattr(CS, "preap_pedal_pos", 0.0)),
       )
       if self.stalk_acc.cancel_request:
         CS.preap_cc_cancel_needed = True
@@ -243,7 +245,8 @@ class CarController(CarControllerBase):
     CS.preap_brake_soon = self.stalk_acc.brake_soon
     CS.preap_cruise_dropped = self.stalk_acc.regen_drop
     CS.preap_stop_wait = self.stalk_acc.stop_wait
-    CS.preap_stop_ready = self.stalk_acc.stop_ready
+    CS.preap_cruise_ready = self.stalk_acc.handover.ready
+    CS.preap_slowing_for = self.stalk_acc.slowing_for
     CS.preap_cruise_resumed = self.stalk_acc.resumed
 
     # Stock-CC stalk spoofs (CANCEL / SET_ACCEL), the only cruise 0x45 TX path

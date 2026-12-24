@@ -32,7 +32,7 @@ class TestModelStop(OpenpilotTestCase):
     assert CP.openpilotLongitudinalControl
     return LongitudinalPlanner(CP, init_v=V)
 
-  def _run(self, planner, seconds, decel=0.0, desired=None, yaw_rate=0.0, vCruise=V):
+  def _run(self, planner, seconds, decel=0.0, desired=None, yaw_rate=0.0, vCruise=V, foot=False):
     out = []
     for _ in range(round(seconds * 20)):
       model = log.ModelDataV2.new_message()
@@ -47,7 +47,7 @@ class TestModelStop(OpenpilotTestCase):
       planner.update({
         'modelV2': model, 'radarState': log.RadarState.new_message(),
         'carState': car.CarState.new_message(vEgo=V, vCruise=vCruise * 3.6),
-        'controlsState': log.ControlsState.new_message(longControlState='pid'),
+        'controlsState': log.ControlsState.new_message(longControlState='off' if foot else 'pid'),
         'selfdriveState': log.SelfdriveState.new_message(personality='standard', enabled=True),
         'vehicleParameters': log.VehicleParameters.new_message(),
       })
@@ -88,6 +88,13 @@ class TestModelStop(OpenpilotTestCase):
     pedal = self._planner(pedal=True)
     self._run(pedal, 3.0, decel=2.0)
     assert not published(pedal)
+
+  def test_red_light_is_seen_with_the_foot_on_the_accelerator(self):
+    planner = self._planner()
+    self._run(planner, 3.0, decel=2.0, foot=True)
+    assert planner.model_stop.active
+    self._run(planner, 3.0, foot=True)
+    assert not planner.model_stop.active
 
   def test_one_bad_frame_does_nothing(self):
     planner = self._planner()

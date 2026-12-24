@@ -338,6 +338,12 @@ class TestTeslaPreapSafety(common.SafetyTestBase):
     self.assertFalse(self._tx(spoof(32)))  # speed step needs stalk-ACC flag + cruise ENABLED
     self.assertFalse(self._tx(spoof(4)))
     self.assertFalse(self._tx(spoof(8)))
+    # cruise may be set, not stepped, with the driver's foot on the accelerator (handover.py)
+    self._rx(msg(0x108, 0, [0, 0, 0, 0, 0, 0, 100, 0]))
+    self.safety.set_controls_allowed(True)
+    self.assertTrue(self._tx(spoof(16)))
+    self.assertTrue(self._tx(spoof(1)))
+    self.assertFalse(self._tx(spoof(32)))
 
 
 class TestTeslaPreapPedal(common.SafetyTestBase):

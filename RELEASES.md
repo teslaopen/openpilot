@@ -10,6 +10,7 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * Stalk following cancels cruise for full regen when it has to slow hard. Steering stays on, and cruise comes back by itself once no more slowing is needed
 * Stalk following: 3 second gap by default, 2 at least, floating a second either way. The setting starts over at 3 seconds. Pre-AP cars only
 * Stalk following changes speed smoothly: the next 1 mph step goes out before the pull of the last one fades, timed by the car's own speed
+* Letting go of the accelerator hands over to cruise at the speed the car has and climbs back to the maximum, unless a stop or a car ahead needs slowing. The screen then says which
 * At a red light or another stop the model plans, cruise goes off, steering stays on, and cruise comes back by itself above 18 mph once the accelerator is released, up to the speed from before
 * A double pull takes the present speed as the maximum, not the car's old set speed. After a lane change by hand it keeps the earlier maximum
 * The screens show the car's own cruise speed next to MAX when following has set it lower

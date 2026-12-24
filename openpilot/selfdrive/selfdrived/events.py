@@ -1188,7 +1188,24 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
 
   EventName.preapCruiseReady: {
     ET.WARNING: Alert(
-      "Let Go Of The Pedal For Cruise",
+      "Let Go And Cruise Takes Over",
+      "",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlert.none, .2),
+  },
+
+  # Letting go of the pedal would not bring cruise back now: say why
+  EventName.preapSlowingForStop: {
+    ET.WARNING: Alert(
+      "Slowing For The Stop",
+      "",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlert.none, .2),
+  },
+
+  EventName.preapSlowingForCar: {
+    ET.WARNING: Alert(
+      "Slowing For The Car Ahead",
       "",
       AlertStatus.normal, AlertSize.small,
       Priority.LOW, VisualAlert.none, AudibleAlert.none, .2),

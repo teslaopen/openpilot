@@ -10,7 +10,7 @@ from opendbc.car.tesla.interface import CarInterface
 from opendbc.car.tesla.preap.nap_conf import NAPConf
 
 IDLE, CANCEL, MAIN, UP, DOWN = 0, 1, 2, 16, 32
-STANDBY, ENABLED = 1, 2
+STANDBY, ENABLED, OVERRIDE = 1, 2, 4
 
 
 class Car:
@@ -26,6 +26,8 @@ class Car:
     self.gear = 4  # Drive
     self.gas, self.stop_ahead = False, False
     self.targets = []
+    self.pedal_now = None  # percent, instead of gas
+    self.refuses_under_foot = False
     self.refuses, self.esp_kph = False, None  # stock cruise never comes on; ESP_B speed if not the real one
 
   def step(self, accel=0.0, lever=IDLE, frames=1):
@@ -38,9 +40,9 @@ class Car:
       levers = [lever] + (self.pending if self.echo else [])
       self.pending = []
       msgs = [self.packer.make_can_msg("STW_ACTN_RQ", 0, {"SpdCtrlLvr_Stat": x, "DTR_Dist_Rq": 255, "MC_STW_ACTN_RQ": i}) for i, x in enumerate(levers)]
-      msgs += [self.packer.make_can_msg("DI_state", 0, {"DI_cruiseState": self.cruise, "DI_cruiseSet": self.set_speed,
+      msgs += [self.packer.make_can_msg("DI_state", 0, {"DI_cruiseState": OVERRIDE if self.cruise == ENABLED and self.foot_over_cruise() else self.cruise, "DI_cruiseSet": self.set_speed,
                                                        "DI_speedUnits": 0 if self.units == "MPH" else 1, "DI_digitalSpeed": round(self.speed)}),
-               self.packer.make_can_msg("DI_torque1", 0, {"DI_pedalPos": 20 if self.gas or self.cruise == ENABLED else 0}),
+               self.packer.make_can_msg("DI_torque1", 0, {"DI_pedalPos": self._pedal()}),
                self.packer.make_can_msg("DI_torque2", 0, {"DI_gear": self.gear, "DI_vehicleSpeed": kph / 1.609344}),
                self.packer.make_can_msg("BrakeMessage", 0, {"driverBrakeStatus": 2 if self.brake else 1}),
                self.packer.make_can_msg("ESP_B", 0, {"ESP_vehicleSpeed": kph if self.esp_kph is None else self.esp_kph}),
@@ -60,12 +62,20 @@ class Car:
           if x == CANCEL:
             self.cruise = STANDBY
           elif x == UP and self.cruise == STANDBY:
-            if not self.refuses and self.speed * (1.0 if self.units == "MPH" else 0.6214) >= 18:
+            if not self.refuses and not (self.foot_over_cruise() and self.refuses_under_foot) and self.speed * (1.0 if self.units == "MPH" else 0.6214) >= 18:
               self.cruise, self.set_speed = ENABLED, round(self.speed)
           elif self.cruise == ENABLED:
             self.set_speed += 1 if x == UP else -1
     self.CS = CS
     return CS
+
+  def foot_over_cruise(self):
+    return self.pedal_now is not None and self.pedal_now > 2
+
+  def _pedal(self):
+    if self.pedal_now is not None and (self.cruise != ENABLED or self.foot_over_cruise()):
+      return self.pedal_now
+    return 20 if self.gas or self.cruise == ENABLED else 0
 
   def double_pull(self):
     for lever in (IDLE, MAIN, IDLE, MAIN, IDLE):

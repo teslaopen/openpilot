@@ -18,6 +18,8 @@ CRUISE_RETURN_EVENTS = {
   "waiting": EventName.preapCruiseWaiting,
   "ready": EventName.preapCruiseReady,
   "back": EventName.preapCruiseBack,
+  "slowingStop": EventName.preapSlowingForStop,
+  "slowingLead": EventName.preapSlowingForCar,
 }
 
 # CarState.preapSpeedTest.state -> event. "waiting" shows on the page only.
@@ -145,7 +147,7 @@ class CarEvents:
             events.add(EventName.preapBrakeNow)
           if CS.preapBrakeSoon:
             events.add(EventName.preapBrakeSoon)
-          elif getattr(CS, 'preapCruiseDropped', False):
+          elif getattr(CS, 'preapCruiseDropped', False) and not CS.gasPressed:
             events.add(EventName.preapRegenOnly)
           cruise_return = CRUISE_RETURN_EVENTS.get(str(CS.preapCruiseReturn))
           if cruise_return is not None:

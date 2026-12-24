@@ -38,7 +38,7 @@ def test_cruise_goes_off_for_a_light_and_steering_stays(monkeypatch):
   c.stop_ahead = True
   CS = c.step(accel=-1.0, frames=300)
   assert CANCEL in c.sent and c.cruise == STANDBY
-  assert CS.cruiseState.enabled and str(CS.preapCruiseReturn) == "waiting" and not CS.teslaCCNotArmed
+  assert CS.cruiseState.enabled and str(CS.preapCruiseReturn) == "slowingStop" and not CS.teslaCCNotArmed
 
 
 def test_a_short_false_stop_keeps_cruise(monkeypatch):
@@ -147,10 +147,10 @@ def test_accelerator_after_a_hard_slowdown_only_pauses(monkeypatch):
   c.step(accel=-2.5, frames=70)
   assert c.cruise == STANDBY
   c.gas = True
-  c.step(accel=0.0, frames=200)
+  c.step(accel=0.0, frames=50)
   assert c.cruise == STANDBY
   c.gas = False
-  c.step(accel=0.5, frames=150)
+  c.step(accel=0.5, frames=30)
   assert c.cruise == ENABLED
 
 

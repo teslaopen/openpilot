@@ -145,6 +145,7 @@ def update_preap(cs, can_parsers):
   ret.vEgo, ret.aEgo = cs.update_speed_kf(ret.vEgoRaw)
 
   # Gas pedal — threshold avoids sticky overrides from DI_pedalPos noise
+  cs.preap_pedal_pos = cp_pt.vl["DI_torque1"]["DI_pedalPos"]
   ret.gasPressed = cp_pt.vl["DI_torque1"]["DI_pedalPos"] > PEDAL_DI_PRESSED
 
   # Brake pedal
@@ -311,7 +312,9 @@ def update_preap(cs, can_parsers):
   if stock_cruise_engaged:
     if getattr(cs, "preap_cruise_resumed", False):
       ret.preapCruiseReturn = "back"
-    elif getattr(cs, "preap_stop_ready", False):
+    elif slowing_for := getattr(cs, "preap_slowing_for", 0):
+      ret.preapCruiseReturn = "slowingStop" if slowing_for == 1 else "slowingLead"
+    elif getattr(cs, "preap_cruise_ready", False):
       ret.preapCruiseReturn = "ready"
     elif getattr(cs, "preap_stop_wait", False):
       ret.preapCruiseReturn = "waiting"

@@ -27,8 +27,9 @@ Safety shape:
 """
 import math
 
-from opendbc.car.tesla.preap import regen_stop
+from opendbc.car.tesla.preap import handover, regen_stop
 from opendbc.car.tesla.preap.cruise_tune import CruiseTune
+from opendbc.car.tesla.preap.handover import Handover
 from opendbc.car.tesla.preap.regen_stop import RegenStop
 
 # STW_ACTN_RQ SpdCtrlLvr_Stat values (values.py CruiseButtons); duplicated
@@ -201,6 +202,7 @@ STOP_BRAKED_FRAMES = 1500      # the driver may brake up to 15 s before the mode
 STOP_WAIT_FRAMES = 60000       # give up after 10 minutes
 RESUME_STOP_SPEED = {"MPH": 18.0, "KPH": 29.0}
 RESUME_STOP_ACCEL = -0.3       # a car ahead that is still close: hold the speed, then step down
+SLOWING_SAID_FRAMES = 150     # keep saying why cruise is off this long, not on and off
 RESUME_STOP_FRAMES = 30        # 0.3 s after the accelerator is released
 # Set speed this far below the car's own speed: go back up quickly. That only
 # ends slowing nobody wants any more, it does not speed the car up.
@@ -259,7 +261,10 @@ class StalkACC:
     self.resume_frame = -10**9
     # Stop (see STOP_*)
     self.stop_wait = False       # cruise went off for a stop and comes back after it
-    self.stop_ready = False      # it comes back as soon as the accelerator is released
+    self.handover = Handover()   # from the accelerator to cruise
+    self.slowing_for = handover.NOTHING  # say why cruise stays off
+    self.slowing_frame = -10**9
+    self.drop_frame = -10**9     # since then regen_drop has been waiting without the driver's foot
     self.resumed = False         # one frame: cruise is back on by itself
     self.stop_frames = 0
     self.stop_frame = -10**9     # when the model last planned a stop
@@ -278,12 +283,11 @@ class StalkACC:
 
   def _clear_stop(self):
     self.stop_wait = False
-    self.stop_ready = False
     self.stop_frame = -10**9
     self.braked_frame = -10**9
     self.stop_frames = 0
 
-  def _update_stop(self, frame, stop_ahead, cruise_on, v_ego_units, speed_units, gas_pressed, brake_pressed):
+  def _update_stop(self, frame, stop_ahead, cruise_on, v_ego_units, speed_units, brake_pressed):
     """Did cruise go off for a stop, and may it come back by itself after it?"""
     self.stop_frames = self.stop_frames + 1 if stop_ahead else 0
     if stop_ahead:
@@ -291,7 +295,7 @@ class StalkACC:
     if cruise_on:
       self.cruise_on_frame = frame
       self.braked_frame = -10**9
-      self.stop_wait = self.stop_ready = False
+      self.stop_wait = False
       return
     fast = v_ego_units > RESUME_STOP_SPEED.get(speed_units, RESUME_STOP_SPEED["MPH"])
     recent = frame - self.stop_frame <= STOP_RECENT_FRAMES
@@ -308,7 +312,6 @@ class StalkACC:
       self.stop_resume_tries = 0
     if self.stop_wait and frame - self.wait_frame > STOP_WAIT_FRAMES:
       self._clear_stop()
-    self.stop_ready = self.stop_wait and fast and gas_pressed and not brake_pressed and not stop_ahead
 
   def _cancel_for_stop(self, accel, v_ego_units, speed_units):
     if self.stop_frames < STOP_FRAMES:
@@ -317,7 +320,7 @@ class StalkACC:
     return accel <= STOP_CANCEL_ACCEL or (slow and accel <= STOP_CANCEL_SLOW)
 
   def _update_stop_resume(self, frame, accel, stop_ahead, v_ego_units, max_speed_units, speed_units):
-    wanted = (accel >= RESUME_STOP_ACCEL and not stop_ahead and max_speed_units is not None and
+    wanted = (accel >= RESUME_STOP_ACCEL and not stop_ahead and self.handover.slowing_for == handover.NOTHING and max_speed_units is not None and
               v_ego_units > RESUME_STOP_SPEED.get(speed_units, RESUME_STOP_SPEED["MPH"]))
     self.stop_resume_frames = self.stop_resume_frames + 1 if wanted else 0
     if self.stop_resume_frames >= RESUME_STOP_FRAMES and frame - self.resume_frame >= RESUME_RETRY_FRAMES:
@@ -327,6 +330,34 @@ class StalkACC:
       else:
         self.stop_resume_tries += 1
         self._request_resume(frame, accel)
+
+  def _update_handover(self, frame, active, foot, pedal, di_cruise_state, v, v_ms, a_ego, set_speed, max_speed, units,
+                       stop_ahead, targets, cancel_allowed, accel):
+    """The accelerator is down or was just released: cruise takes over at the speed the car has."""
+    hand = self.handover
+    if not active or a_ego is None or not all(math.isfinite(x) for x in (v, v_ms, a_ego, pedal)):
+      hand.reset()
+      self.slowing_for = handover.NOTHING
+      return
+    hand.road.scale = self.regen_stop.scale
+    hand.update(frame, may_return=(self.regen_drop and self.drop_seen) or self.stop_wait, foot=foot, pedal=pedal,
+                cruise_state=di_cruise_state, v=v, v_ms=v_ms, a_ego=a_ego, set_speed=set_speed, max_speed=max_speed,
+                min_speed=RESUME_STOP_SPEED.get(units, RESUME_STOP_SPEED["MPH"]), units=units, stop_ahead=stop_ahead,
+                targets=targets, cancel_allowed=cancel_allowed)
+    off = di_cruise_state not in ("ENABLED", "OVERRIDE") and (self.regen_drop or self.stop_wait)
+    if hand.slowing_for != handover.NOTHING:
+      self.slowing_frame = frame
+    if not off or v <= RESUME_STOP_SPEED.get(units, RESUME_STOP_SPEED["MPH"]) or frame - self.slowing_frame > SLOWING_SAID_FRAMES:
+      self.slowing_for = handover.NOTHING
+    elif hand.slowing_for != handover.NOTHING:
+      self.slowing_for = hand.slowing_for
+    if hand.disarm:
+      self._clear_drop()
+      self._request_cancel(frame, cancel_allowed)
+    elif hand.arm:
+      self._request_resume(frame, accel if math.isfinite(accel) else 0.0)
+    elif di_cruise_state == "OVERRIDE" and self.regen_drop and frame - self.cancel_frame > CANCEL_LAND_FRAMES:
+      self._clear_drop()  # it is set again, under the driver's foot
 
   def _request_resume(self, frame, accel):
     self.resume_request = True
@@ -526,7 +557,7 @@ class StalkACC:
       self.slowing_missing = True
 
   def _update_resume(self, frame, accel, v_ego_units, max_speed_units, speed_units):
-    wanted = (accel >= RESUME_ACCEL and not self.brake_now and max_speed_units is not None and
+    wanted = (accel >= RESUME_ACCEL and not self.brake_now and self.handover.slowing_for == handover.NOTHING and max_speed_units is not None and
               v_ego_units > REGEN_FADE_SPEED.get(speed_units, REGEN_FADE_SPEED["MPH"]))
     self.resume_frames = self.resume_frames + 1 if wanted else 0
     if (self.resume_frames >= RESUME_FRAMES and self.resume_tries < RESUME_MAX_TRIES and
@@ -535,14 +566,14 @@ class StalkACC:
       self._request_resume(frame, accel)
 
   def reset(self):
-    regen_scale = self.regen_stop.scale  # still the same battery and regen setting
+    regen_scale, refused = self.regen_stop.scale, self.handover.refused  # still the same car
     self.__init__(self.tune)
-    self.regen_stop.scale = regen_scale
+    self.regen_stop.scale, self.handover.refused = regen_scale, refused
 
   def update(self, *, frame, active, accel, v_ego_units, set_speed_units,
              max_speed_units, speed_units, di_cruise_state,
              gas_pressed, brake_pressed, a_ego=None, cancel_allowed=True, hold_steps=False, stop_ahead=False,
-             stop_targets=()):
+             stop_targets=(), foot=None, pedal_pos=0.0):
     """Return a CruiseButtons value to spoof this frame, or None.
 
     Also sets cancel_request (send one stalk cancel this frame),
@@ -558,6 +589,7 @@ class StalkACC:
     hold_steps: cruise is being switched on, no steps yet.
     stop_ahead: the model plans a stop.
     stop_targets: (gap, speed, acceleration, time constant) of what is ahead, see regen_stop.py.
+    foot: the accelerator itself. pedal_pos: how far down, percent.
     """
     self.cancel_request = False
     cruise_on = di_cruise_state in ("ENABLED", "OVERRIDE")
@@ -566,7 +598,7 @@ class StalkACC:
       self.resume_frame = -10**9
     self.resume_request = False
     if active:
-      self._update_stop(frame, stop_ahead, cruise_on, v_ego_units, speed_units, gas_pressed, brake_pressed)
+      self._update_stop(frame, stop_ahead, cruise_on, v_ego_units, speed_units, brake_pressed)
     else:
       self._clear_stop()
       self.cruise_on_frame = -10**9
@@ -576,12 +608,17 @@ class StalkACC:
     if cruise_on:
       self.braked_since_cruise = False
     self.braked_since_cruise |= bool(brake_pressed or gas_pressed)
-    if self.regen_drop and self.drop_seen and frame - self.cancel_frame > RESUME_GIVE_UP_FRAMES:
+    if gas_pressed or self.cancel_frame > self.drop_frame:
+      self.drop_frame = frame
+    if self.regen_drop and self.drop_seen and frame - self.drop_frame > RESUME_GIVE_UP_FRAMES:
       self._clear_drop()
     if self.stop_wait and not self.regen_drop and not brake_pressed and not gas_pressed:
       # The driver braked for the stop. Nothing to do until the car drives again.
       if math.isfinite(accel) and math.isfinite(v_ego_units):
         self._update_stop_resume(frame, accel, stop_ahead, v_ego_units, max_speed_units, speed_units)
+    self._update_handover(frame, active and not brake_pressed, gas_pressed if foot is None else foot, pedal_pos, di_cruise_state,
+                          v_ego_units, v_ego_ms, a_ego, set_speed_units, max_speed_units, speed_units, stop_ahead, stop_targets,
+                          cancel_allowed, accel)
     # The accelerator only pauses this: letting go of it brings cruise back.
     if active and gas_pressed and not brake_pressed and self.regen_drop and di_cruise_state != "ENABLED":
       self.drop_seen = True

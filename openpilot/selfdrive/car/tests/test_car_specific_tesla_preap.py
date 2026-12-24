@@ -181,6 +181,15 @@ def test_the_driver_is_told_that_cruise_returns_after_a_stop():
   assert shown[45] == shown[100] == "preapCruiseBack/warning"  # one frame of it stays for a few seconds
 
 
+def test_why_cruise_stays_off_is_said():
+  for state, name in (("slowingStop", "preapSlowingForStop"), ("slowingLead", "preapSlowingForCar")):
+    shown = _alerts([(state,)] * 20, fields=("preapCruiseReturn",))[-1]
+    assert shown.alert_type == f"{name}/warning" and "Slowing" in shown.alert_text_1
+  # with the foot on the accelerator the car is not slowing with regen
+  shown = _alerts([("ready", True, True)] * 20, fields=("preapCruiseReturn", "preapCruiseDropped", "gasPressed"))[-1]
+  assert shown.alert_type == "preapCruiseReady/warning"
+
+
 DOOR_FIELDS = ("preapHoodOpen", "preapDoorOpen", "preapHoodOpened", "preapDoorOpened")
 
 
