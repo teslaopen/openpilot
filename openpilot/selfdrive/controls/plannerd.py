@@ -8,6 +8,14 @@ from openpilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPl
 import openpilot.cereal.messaging as messaging
 
 
+def make_submaster() -> messaging.SubMaster:
+  # navd only runs with Navigation on. Without it navInstruction never arrives, and that must not make
+  # the plan invalid: selfdrived would refuse to engage. Speed limit assist checks its age and validity itself.
+  optional = ['navInstruction']
+  return messaging.SubMaster(['carControl', 'carState', 'controlsState', 'radarState', 'modelV2', 'selfdriveState', 'vehicleParameters'] + optional,
+                             poll='modelV2', ignore_alive=optional, ignore_avg_freq=optional, ignore_valid=optional)
+
+
 def main():
   config_realtime_process(6, Priority.CTRL_LOW)
 
@@ -19,8 +27,7 @@ def main():
   ldw = LaneDepartureWarning()
   longitudinal_planner = LongitudinalPlanner(CP)
   pm = messaging.PubMaster(['longitudinalPlan', 'driverAssistance'])
-  sm = messaging.SubMaster(['carControl', 'carState', 'controlsState', 'radarState', 'modelV2', 'selfdriveState', 'vehicleParameters', 'navInstruction'],
-                           poll='modelV2')
+  sm = make_submaster()
 
   while True:
     sm.update()

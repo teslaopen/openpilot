@@ -1080,3 +1080,17 @@ the icon and clipped by the bottom edge (photo evidence).
   (Autopilot car has iBooster/factory adaptive cruise, so stop
   trigger can become real there) and stalk-following regen-only
   wording, which must become capability-driven on that branch.
+
+### Fix after Batch 2: car could refuse to engage with a communication error
+
+`plannerd` subscribed to `navInstruction` without ignoring it in its
+health check. `navd` only runs with Navigation on, so with it off (the
+default) that message never arrives, `longitudinalPlan.valid` and
+`driverAssistance.valid` went false, and `selfdrived` raised
+`commIssue`: the car would not engage. Now an optional message is in
+`ignore_alive`, `ignore_avg_freq` and `ignore_valid` (`make_submaster()`
+in `plannerd.py`), and speed limit assist keeps its own age and
+validity checks. `test_plannerd_checks.py` runs the real SubMaster and
+planner without navigation, and fails on the earlier code. Rule: a
+process that not every driver runs must never be needed by a process
+that every driver runs.
