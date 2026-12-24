@@ -760,19 +760,16 @@ class DiscWipePassiveRun:
       self._file = None
 
 
-# ----- ABS/stability pressure-event tests (2026-12-24) -----
+# ----- four ABS/stability pressure-event tests (2026-12-24) -----
 # Evan: "have plenty of sloppy stuff to do traction control test on -
 # will do that - build the test for all 4 events". Each event is its own
 # gated sequence in the Developer tab: hill hold, traction control,
-# true ABS stop. (Diagnostic bleed sniff was removed 2026-12-24:
-# Toolbox and comma cannot be connected at the same time, and a
-# standalone logger would need a new harness; not necessary — see
-# docs/tesla-open/AGENT-COORDINATION.md optional-future note.)
-# Same rules as the staged test:
+# diagnostic bleed sniff, true ABS stop. Same rules as the staged test:
 # every stage starts only on an explicit user tap, the next stage stays
 # locked until the user confirms the previous stage completed safely,
 # abort never unlocks, "not safe" stops the sequence. Listen-only:
-# no transmit code anywhere; the ABS-stop test is driver braking.
+# no transmit code anywhere; the diagnostic test only records while a
+# service tool does the work, and the ABS-stop test is driver braking.
 # Decoded values use the Unity database layout, unproven on the April
 # 2013 car; raw bytes are always logged as the truth.
 
@@ -913,6 +910,73 @@ EVENT_SEQUENCES = {
     short_safety="closed sloppy area, clear runoff, nobody near path, steering straight, belts on, passenger taps. max 15 mph. listen-only, never sends. lift off + abort on yaw or sideways slide.",
     file_prefix="abs_sniff_traction",
   ),
+  "diagnostic_bleed": EventSequence(
+    id="diagnostic_bleed",
+    title="Diagnostic bleed sniff (passive only)",
+    short_title="bleed sniff",
+    purpose=("Record car messages while Toolbox runs the stability-unit pump for bleeding. "
+             "Toolbox uses a separate connector, so the comma logs at the same time; "
+             "no breakout harness needed."),
+    safety_lines=(
+      "THIS TEST ONLY RECORDS. It does not run the pump and cannot bleed brakes.",
+      "Toolbox: separate connector. Comma stays connected, logging passively. No breakout harness needed.",
+      "Tesla service manual exactly, qualified person. Parked, supported if wheel removed; pressure bleeder + catch bottles.",
+      "Unlock and routines by Toolbox only. Routine ~5 seconds, cannot stop once started. No configuration edits.",
+      "Stiffness test only if Toolbox offers it for this car and the manual procedure applies.",
+      "Do not drive until bleed complete and pedal firm. Stages start only on your tap after prior confirmed safe.",
+    ),
+    stages=(
+      EventStage("bleed_baseline", "Baseline: parked, awake, Toolbox not yet connected",
+                 "Car parked and awake, comma connected and logging, Toolbox not yet connected. Tap Start "
+                 "and record about a minute of baseline. End stage. Frames that appear later but not "
+                 "here are the interesting ones.",
+                 "baseline parked",
+                 "parked, comma logging, toolbox not connected. record 1 minute.",
+                 (("baseline_note", "Note moment", "note"),),
+                 ceiling_mph=0.5),
+      EventStage("bleed_tool_connected", "Toolbox connected (separate connector)",
+                 "Connect Toolbox on its separate connector per the manual; the comma stays connected "
+                 "and keeps logging — no breakout harness needed. Tap Start before connecting if you "
+                 "can, mark 'Toolbox connected', then mark 'Gateway unlocked' when Toolbox reports it. "
+                 "This screen only records those moments.",
+                 "tool connected",
+                 "start, connect toolbox (own connector), comma logs. mark connected + unlocked.",
+                 (("toolbox_connected", "Toolbox connected", "connected"),
+                  ("gateway_unlocked", "Gateway unlocked", "unlocked")),
+                 ceiling_mph=0.5),
+      EventStage("bleed_routine_fl_rr", "Bleed routine: front-left / rear-right",
+                 "Per the service manual only, pressure bleeder and catch bottles ready: start this stage, "
+                 "mark 'Routine started' as Toolbox starts the front-left/rear-right bleed routine "
+                 "(about 5 seconds, cannot be stopped once started), mark 'Routine stopped' when it "
+                 "finishes. Follow the manual for bleed screws and fluid; this screen just listens.",
+                 "routine FL/RR",
+                 "manual procedure: mark routine started/stopped, front-left/rear-right.",
+                 (("routine_started", "Routine started", "started"),
+                  ("pump_heard", "Pump heard", "pump heard"),
+                  ("routine_stopped", "Routine stopped", "stopped")),
+                 ceiling_mph=0.5),
+      EventStage("bleed_routine_fr_rl", "Bleed routine: front-right / rear-left",
+                 "Per the service manual only, pressure bleeder and catch bottles ready: start this stage, "
+                 "mark 'Routine started' as Toolbox starts the front-right/rear-left bleed routine "
+                 "(about 5 seconds, cannot be stopped once started), mark 'Routine stopped' when it finishes.",
+                 "routine FR/RL",
+                 "manual procedure: mark routine started/stopped, front-right/rear-left.",
+                 (("routine_started", "Routine started", "started"),
+                  ("pump_heard", "Pump heard", "pump heard"),
+                  ("routine_stopped", "Routine stopped", "stopped")),
+                 ceiling_mph=0.5),
+      EventStage("bleed_pedal_check", "Finish: pedal firm check",
+                 "Complete the manual's finishing steps. Start this stage, do the pedal firmness check, "
+                 "mark 'Pedal firm check done' only when the pedal is verified firm. Do not drive on a "
+                 "soft pedal — if it is not firm, that is 'Not safe', and the car stays parked.",
+                 "pedal firm check",
+                 "finish per manual. mark only when pedal verified firm. soft pedal = not safe, do not drive.",
+                 (("pedal_firm_check_done", "Pedal firm check done", "pedal firm"),),
+                 ceiling_mph=0.5),
+    ),
+    short_safety="only records, never runs pump. toolbox separate connector, comma logs too, no harness needed. tesla manual exactly, qualified, parked, supported if wheels off. do not drive until pedal firm.",
+    file_prefix="abs_sniff_bleed",
+  ),
   "abs_stop": EventSequence(
     id="abs_stop",
     title="True ABS stop test (optional, highest caution)",
@@ -964,11 +1028,11 @@ EVENT_SEQUENCES = {
   ),
 }
 
-EVENT_ORDER = ("hill_hold", "traction", "abs_stop")
+EVENT_ORDER = ("hill_hold", "traction", "diagnostic_bleed", "abs_stop")
 
 
 class AbsEventTest:
-  """One gated event sequence (hill hold / traction / ABS stop).
+  """One gated event sequence (hill hold / traction / bleed / ABS stop).
 
   Same state machine as AbsSniffTest: safety -> ready -> recording ->
   confirm -> ready (next stage) ... -> done; abort -> ready (same
@@ -1241,6 +1305,7 @@ class AbsEventTest:
                     ("pedal_released", "foot_back_on_brake")),
       "traction": (("throttle_on", "wheelspin_started"), ("wheelspin_started", "wheelspin_stopped"),
                    ("throttle_on", "throttle_off")),
+      "diagnostic_bleed": (("routine_started", "routine_stopped"),),
       "abs_stop": (("brake_pressed_hard", "stopped"), ("brake_pressed_hard", "abs_felt")),
     }.get(self.sequence.id, ())
     intervals = []
@@ -1256,7 +1321,7 @@ class AbsEventTest:
 
   def frames_only_in_later_stages(self) -> dict:
     """Frame IDs seen in a stage but not in stage 1 (baseline comparison,
-    reported for every sequence)."""
+    built for the diagnostic bleed sniff; reported for every sequence)."""
     if not self.stage_frame_ids:
       return {}
     baseline = self.stage_frame_ids[0]

@@ -290,7 +290,7 @@ class DiscWipeLayoutMici(NavWidget):
 class AbsEventLayoutMici(NavWidget):
   """One gated ABS/stability pressure-event test, comma 4 (536x240).
 
-  Hill hold / traction / true ABS stop.
+  Hill hold / traction / diagnostic bleed sniff / true ABS stop.
   Same gated listen-only logic as comma 3X (AbsEventTest in
   ui/lib/abs_sniff.py); short labels only. Swipe down to close
   (closing while recording aborts and unlocks nothing).
