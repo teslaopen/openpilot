@@ -13,6 +13,7 @@ import os
 import re
 import sys
 import time
+from collections import deque
 
 import numpy as np
 import zstandard
@@ -22,6 +23,8 @@ from opendbc.car.tesla.preap import speed_test as st
 from opendbc.car.tesla.preap import speed_test_fit as fit
 
 STALK = 0x45
+DI_TORQUE1 = 0x108
+LEAD_IN = 3.0  # s of motor torque before a test starts, for how even it is on its own
 MAX_SEGMENTS = 180   # three hours
 MAX_RUNS = 21
 
@@ -67,9 +70,19 @@ def cluster_units(speeds_ms):
   return 1.0 if off(2.236936) <= off(3.6) else st.MPH["KPH"]
 
 
+def motor_torque(dat):
+  """DI_torqueMotor in Nm, None when the car sends no value (tesla_preap.dbc)."""
+  if len(dat) < 8:
+    return None
+  raw = dat[2] | (dat[3] & 0x1F) << 8
+  raw -= 0x2000 if raw & 0x1000 else 0
+  return None if raw == -0x1000 else raw * 0.25
+
+
 class Collector:
   def __init__(self):
     self.runs, self.rows, self.taps, self.test, self.when = [], [], [], 0, ""
+    self.torque = deque()
 
   def close(self, reason):
     if len(self.rows) > 200:
@@ -78,8 +91,12 @@ class Collector:
       t0 = rows[0, 0]
       # everything in mph
       self.runs.append(fit.Run(self.test, rows[:, 0] - t0, rows[:, 1] * 2.236936, np.round(rows[:, 2] * 2.236936 * unit) / unit,
-                               [(t - t0, b) for t, b in self.taps], reason, unit, self.when))
+                               [(t - t0, b) for t, b in self.taps], reason, unit, self.when, *self._torque(t0)))
     self.rows, self.taps = [], []
+
+  def _torque(self, t0):
+    x = np.array([(t, nm) for t, nm in self.torque if t >= t0 - LEAD_IN]).reshape(-1, 2)
+    return (x[:, 0] - t0, x[:, 1]) if len(x) else (None, None)
 
   def add(self, m):
     which = m.which()
@@ -91,6 +108,13 @@ class Collector:
         self.rows.append((m.logMonoTime * 1e-9, cs.vEgoRaw, cs.cruiseState.speed))
       elif self.rows:
         self.close(str(test.reason))
+    elif which == "can":  # the comma logs all of it, so tests driven on an older version have it too
+      now = m.logMonoTime * 1e-9
+      for c in m.can:
+        if c.address == DI_TORQUE1 and c.src == 0 and (nm := motor_torque(c.dat)) is not None:
+          self.torque.append((now, nm))
+      while self.torque and not self.rows and self.torque[0][0] < now - LEAD_IN - 1:
+        self.torque.popleft()
     elif which == "sendcan" and self.rows:
       for c in m.sendcan:
         if c.address == STALK and c.dat and (c.dat[0] & 0x3F) in fit.STEP_BUTTONS:
@@ -114,13 +138,17 @@ def collect(root, say=print):
   return collector.runs
 
 
+TORQUE_KEYS = ("torque_jump", "torque_rate", "torque_uneven", "torque_idle", "torque_high", "torque_low")
+
+
 def analyse(runs):
   """The dict the page shows."""
   finished = [r for r in runs if r.reason == "none"][-MAX_RUNS:]
   result = fit.fit(finished)
   out = {"version": 1, "when": finished[-1].when if finished else (runs[-1].when if runs else ""),
          "ok": result.ok, "why": result.why, "runs": len(finished), "ended": len([r for r in runs if r.reason != "none"]),
-         "values": {}, "spread": {}, "error_mph": None, "timing": {}, "pid": {}, "tests": []}
+         "values": {}, "spread": {}, "error_mph": None, "timing": {}, "pid": {}, "tests": [],
+         "accel_per_nm": result.accel_per_nm and round(result.accel_per_nm, 5), "used_torque": result.used_torque}
   if result.values:
     out["error_mph"] = round(result.error_mph, 3)
     out["values"] = {k: round(v, 2) for k, v in result.values.items()}
@@ -130,7 +158,7 @@ def analyse(runs):
   for run in finished:
     r = fit.response(run)
     row = {"test": run.test, "when": run.when}
-    for key in ("readback_s", "delay_s", "rise_s", "overshoot_mph", "peak_accel", "peak_jerk", "ripple"):
+    for key in ("readback_s", "delay_s", "rise_s", "overshoot_mph", "peak_accel", "peak_jerk", "ripple", "speed_high", "speed_low", *TORQUE_KEYS):
       value = getattr(r, key)
       row[key] = None if value is None else round(value, 2)
     out["tests"].append(row)
@@ -148,7 +176,20 @@ def text(out):
   for r in out["tests"]:
     cells = [r[k] for k in ("readback_s", "delay_s", "rise_s", "overshoot_mph", "peak_accel", "peak_jerk", "ripple")]
     lines.append(f"{r['test']}  {st.BY_ID[r['test']].name:<20}" + "".join("     - " if c is None else f"{c:7.2f}" for c in cells))
+  if any(r["torque_jump"] is not None for r in out["tests"]):
+    lines.append("\nMotor torque, less is smoother: biggest jump within 0.1 s, fastest change, how uneven a slowdown was, jump while steady")
+    lines.append("test   mph from    to      jump Nm  Nm/s  uneven Nm  steady Nm  most Nm  least Nm")
+    for r in out["tests"]:
+      cells = [r[k] for k in ("speed_high", "speed_low", "torque_jump", "torque_rate", "torque_uneven", "torque_idle", "torque_high", "torque_low")]
+      lines.append(f"{r['test']}  {st.BY_ID[r['test']].name:<20}" + "".join("      - " if c is None else f"{c:8.1f}" for c in cells))
+  else:
+    lines.append("\nNo motor torque in these logs.")
   if out["values"]:
+    if out["accel_per_nm"]:
+      lines.append(f"\n10 Nm more speeds the car up by {10 * out['accel_per_nm']:.2f} m/s2."
+                   + (" The values below use torque and speed." if out["used_torque"] else " Speed alone gave the surer values below."))
+    elif any(r["torque_jump"] is not None for r in out["tests"]):
+      lines.append("\nTorque did not go with the speed in these tests, so the values below use speed alone.")
     lines.append(f"\nHow cruise answers (model is {out['error_mph']} mph off on average):")
     lines += [f"  {k:<10}{v:6.2f}  +-{out['spread'][k]:.2f}" for k, v in out["values"].items()]
     for k in ("max_up", "max_down"):

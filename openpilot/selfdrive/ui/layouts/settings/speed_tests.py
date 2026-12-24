@@ -8,6 +8,7 @@ from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.lib.wrap_text import wrap_text
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.button import Button, ButtonStyle
+from opendbc.car.tesla.preap.speed_test import TESTS as ALL_TESTS
 
 MARGIN = 60
 LEFT_WIDTH = 660
@@ -25,7 +26,7 @@ class SpeedTestsPage(Widget):
   def __init__(self):
     super().__init__()
     self._tests = SpeedTests()
-    self._tune_page = False
+    self._page = "tests"
     self._bold = gui_app.font(FontWeight.BOLD)
     self._medium = gui_app.font(FontWeight.MEDIUM)
     self._normal = gui_app.font(FontWeight.NORMAL)
@@ -40,7 +41,8 @@ class SpeedTestsPage(Widget):
       btn = self._child(Button("Start", lambda i=test.id: self._tests.start(i), font_size=46, button_style=ButtonStyle.PRIMARY))
       btn.set_enabled(can_start)
       self._start_btns.append((test, btn))
-    self._page_btn = self._child(Button(lambda: "Back to tests" if self._tune_page else "Results and tuning", self._switch, font_size=48))
+    self._page_btn = self._child(Button(lambda: "Results and tuning" if self._page == "tests" else "Back to tests", self._switch, font_size=48))
+    self._torque_btn = self._child(Button(lambda: "Results and tuning" if self._page == "torque" else "Motor torque", self._switch_torque, font_size=48))
     self._close_btn = self._child(Button("Close", gui_app.pop_widget, font_size=48))
 
     off = ui_state.is_offroad
@@ -67,7 +69,10 @@ class SpeedTestsPage(Widget):
     return True
 
   def _switch(self):
-    self._tune_page = not self._tune_page
+    self._page = "tune" if self._page == "tests" else "tests"
+
+  def _switch_torque(self):
+    self._page = "tune" if self._page == "torque" else "torque"
 
   def _text(self, text, x, y, size, color=WHITE, font=None, width=None, right=False):
     """Draws the text, wrapped to width. Returns the y under it."""
@@ -84,23 +89,27 @@ class SpeedTestsPage(Widget):
     self._render_live(x, y)
     right = x + LEFT_WIDTH + GAP
     width = self._rect.x + self._rect.width - MARGIN - right
-    if self._tune_page:
+    if self._page == "tune":
       self._render_tune(right, y, width)
+    elif self._page == "torque":
+      self._render_torque(right, y, width)
     else:
       self._render_tests(right, y, width)
     button_y = self._rect.y + self._rect.height - 150
-    self._page_btn.render(rl.Rectangle(right, button_y, 560, 105))
-    self._close_btn.render(rl.Rectangle(right + width - 300, button_y, 300, 105))
+    self._page_btn.render(rl.Rectangle(right, button_y, 510, 105))
+    self._torque_btn.render(rl.Rectangle(right + 535, button_y, 510, 105))
+    self._close_btn.render(rl.Rectangle(right + width - 250, button_y, 250, 105))
 
   def _render_live(self, x, y):
     tests = self._tests
     self._text(tests.speed_text(), x, y, 230, font=self._bold)
     self._text(tests.units, x + 6, y + 235, 60, MUTED, self._medium)
-    row = y + 330
-    for label, value in (("Cruise set", tests.cruise_text()), ("Your max", tests.max_text()), ("Accel, m/s²", tests.accel_text())):
-      self._text(label, x, row, 50, MUTED)
-      self._text(value, x + LEFT_WIDTH, row, 56, font=self._medium, right=True)
-      row += 72
+    row = y + 318
+    for label, value in (("Cruise set", tests.cruise_text()), ("Your max", tests.max_text()), ("Accel, m/s²", tests.accel_text()),
+                         ("Motor, Nm", tests.torque_text())):
+      self._text(label, x, row, 48, MUTED)
+      self._text(value, x + LEFT_WIDTH, row, 52, font=self._medium, right=True)
+      row += 60
     title, detail = tests.status()
     top = row + 14
     card = rl.Rectangle(x, top, LEFT_WIDTH, 200)
@@ -123,6 +132,27 @@ class SpeedTestsPage(Widget):
       self._text(f"{test.what}, {test.seconds} s", x + 38, row + 50, 34, MUTED)
       btn.render(rl.Rectangle(x + width - 220, row + 6, 220, step - 22))
       row += step
+
+  def _render_torque(self, x, y, width):
+    tests = self._tests
+    self._text("Motor torque", x, y, 74, font=self._bold)
+    self._read_btn.render(rl.Rectangle(x + width - 460, y - 4, 460, 100))
+    row = max(self._text(tests.torque_note(), x, y + 108, 38, MUTED, width=width), y + 200)
+    columns = ((x + 700, "mph"), (x + 900, "biggest"), (x + 1120, "fastest"), (x + width, "uneven"))
+    under = ("from, to", "jump, Nm", "Nm/s", "Nm")
+    for (right, title), unit in zip(columns, under, strict=True):
+      self._text(title, right, row, 36, MUTED, right=True)
+      self._text(unit, right, row + 38, 36, MUTED, right=True)
+    row += 92
+    for r in tests.torque_rows():
+      name = next(t.name for t in ALL_TESTS if t.id == r["test"])
+      self._text(f"{r['test']}  {name}", x, row, 42)
+      uneven = r.get("torque_uneven")
+      cells = (f"{r['speed_high']:.2f}, {r['speed_low']:.2f}", f"{r['torque_jump']:.1f}", f"{r['torque_rate']:.0f}",
+               "--" if uneven is None else f"{uneven:.0f}")
+      for (right, _), cell in zip(columns, cells, strict=True):
+        self._text(cell, right, row, 42, font=self._medium, right=True)
+      row += 58
 
   def _render_tune(self, x, y, width):
     tests = self._tests

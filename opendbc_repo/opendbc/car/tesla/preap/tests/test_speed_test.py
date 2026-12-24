@@ -4,6 +4,7 @@ FakeCar is an invented stock cruise, only good for checking the code. The real
 numbers come from the road.
 """
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -12,6 +13,8 @@ from opendbc.car.tesla.preap import speed_test as st
 from opendbc.car.tesla.preap import speed_test_fit as fit
 
 MPS = 0.44704
+PER_NM = 0.008   # m/s^2 per Nm, about what a logged drive showed
+DRAG = 0.25      # m/s^2
 
 
 class FakeCar:
@@ -20,8 +23,9 @@ class FakeCar:
     self.p = (gain_up, gain_down, delay, lag, max_up, max_down)
     self.set_speed = self.shown = set_speed
     self.v, self.a, self.t = float(set_speed), 0.0, 0.0
+    self.pull = 0.0  # the part of the acceleration that comes from the motor
     self.takes, self.five, self.hill, self.noise = takes, five, hill, noise
-    self.rng = np.random.default_rng(seed)
+    self.rng, self.torque_rng = np.random.default_rng(seed), np.random.default_rng(seed + 1000)
     self.queue, self.show, self.n = [], [], 0
 
   def button(self, b):
@@ -34,6 +38,11 @@ class FakeCar:
 
   target = None
 
+  @property
+  def torque(self):
+    """Nm at the motor, in the steps of the real signal."""
+    return round(((self.pull + DRAG) / PER_NM + self.torque_rng.normal(0, 0.5)) * 4) / 4
+
   def step(self):
     gain_up, gain_down, _, lag, max_up, max_down = self.p
     self.target = self.set_speed if self.target is None else self.target
@@ -43,6 +52,7 @@ class FakeCar:
       self.shown = self.show.pop(0)[1]
     error = self.target - self.v
     want = min(error * gain_up, max_up) if error > 0 else max(error * gain_down, -max_down)
+    self.pull += (want - self.pull) * 0.01 / (lag + 0.01)
     want += self.hill * math.sin(self.t / 9)
     self.a += (want - self.a) * 0.01 / (lag + 0.01)
     self.v += self.a / MPS * 0.01
@@ -56,7 +66,7 @@ class Drive:
     self.car = car or FakeCar(max_speed)
     self.max_speed, self.units = max_speed, units
     self.frame, self.request = 0, None
-    self.sent, self.log = [], []
+    self.sent, self.log, self.torque = [], [], []
     self.over = {}
     self.tick()
 
@@ -76,6 +86,7 @@ class Drive:
         self.sent.append((self.car.t, self.test.button))
         self.car.button(self.test.button)
       self.log.append((self.car.t, self.car.v + self.car.rng.normal(0, self.car.noise), self.car.shown, self.test.state, self.car.a))
+      self.torque.append((self.car.t, self.car.torque))
       self.car.step()
       self.frame += 1
 
@@ -104,7 +115,9 @@ class Drive:
     part = [r for r in self.log if r[3] == st.RUNNING]
     t0 = part[0][0]
     rows = np.array([(t - t0, v, s) for t, v, s, _, _ in part])
-    return fit.Run(self.test.test_id, rows[:, 0], rows[:, 1], rows[:, 2], [(t - t0, b) for t, b in self.sent if t >= t0], unit=st.MPH[self.units])
+    torque = np.array([(t - t0, nm) for t, nm in self.torque if t >= t0 - 3])
+    return fit.Run(self.test.test_id, rows[:, 0], rows[:, 1], rows[:, 2], [(t - t0, b) for t, b in self.sent if t >= t0], unit=st.MPH[self.units],
+                   torque_t=torque[:, 0], torque=torque[:, 1])
 
 
 class TestSequence:
@@ -315,6 +328,43 @@ class TestFit:
       assert result.values[name] == pytest.approx(car[key], rel=tolerance)
     assert result.values["delay_s"] == pytest.approx(car["delay"], abs=0.2)
     assert result.values["lag_s"] == pytest.approx(car["lag"], abs=0.35)
+
+  def test_torque_makes_the_answer_surer(self):
+    runs = drive_all(dict(hill=0.02), tests=(1, 2, 3, 4, 7))
+    both = fit.fit(runs)
+    alone = fit.fit([replace(r, torque=None, torque_t=None) for r in runs])
+    assert both.ok and both.used_torque and alone.ok and not alone.used_torque
+    assert both.accel_per_nm == pytest.approx(PER_NM, rel=0.1) and alone.accel_per_nm is None
+    assert both.spread["delay_s"] + both.spread["lag_s"] < alone.spread["delay_s"] + alone.spread["lag_s"]
+    assert both.values["delay_s"] == pytest.approx(0.35, abs=0.1)
+    assert both.values["lag_s"] == pytest.approx(0.6, abs=0.12)
+
+  @pytest.mark.parametrize("wrong", [
+    lambda nm: np.zeros_like(nm), lambda nm: -nm, lambda nm: np.random.default_rng(3).normal(0, 50, len(nm)), lambda nm: np.full_like(nm, 40.0),
+  ])
+  def test_a_torque_that_does_not_go_with_the_speed_is_left_out(self, wrong):
+    runs = drive_all({}, tests=(1, 2, 3))
+    alone = fit.fit([replace(r, torque=None, torque_t=None) for r in runs])
+    result = fit.fit([replace(r, torque=wrong(r.torque)) for r in runs])
+    assert result.accel_per_nm is None and not result.used_torque
+    assert result.values == alone.values
+
+  def test_torque_with_a_hole_is_left_out(self):
+    run = drive_all({}, tests=(3,))[0]
+    keep = (run.torque_t < 5) | (run.torque_t > 8)
+    r = fit.response(replace(run, torque=run.torque[keep], torque_t=run.torque_t[keep]))
+    assert r.torque_jump is None and r.peak_accel > 0
+
+  def test_torque_shows_which_steps_jerk(self):
+    fast, slow = (fit.response(r) for r in drive_all({}, tests=(2, 4)))
+    assert fast.torque_rate > slow.torque_rate
+    assert slow.torque_uneven > 5
+    assert fast.torque_jump > fast.torque_idle > 0
+    assert fast.torque_low < 0 < fast.torque_high
+    # one sudden change is seen for what it is
+    run = drive_all({}, tests=(2,))[0]
+    kick = replace(run, torque=run.torque + 40.0 * (run.torque_t > 10))
+    assert fit.response(kick).torque_jump == pytest.approx(40, abs=8)
 
   def test_limits_are_only_reported_when_reached(self):
     gentle = fit.fit(drive_all(dict(max_up=0.65, max_down=0.65), tests=(1, 4)))

@@ -10,6 +10,7 @@ from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets.button import Button, ButtonStyle
 from openpilot.system.ui.widgets.nav_widget import NavWidget
 from openpilot.system.ui.widgets.scroller import NavScroller
+from opendbc.car.tesla.preap.speed_test import TESTS as ALL_TESTS
 
 WHITE = rl.Color(255, 255, 255, int(255 * 0.9))
 MUTED = rl.Color(0xAA, 0xAA, 0xAA, 255)
@@ -39,9 +40,10 @@ class LiveSpeed(NavWidget):
     tests, x, y = self._tests, self._rect.x + 24, self._rect.y
     rl.draw_rectangle_rec(self._rect, rl.BLACK)
     self._text(tests.speed_text(), x, y + 12, 116, font=self._bold, max_width=310)
-    self._text(tests.units, self._rect.x + 350, y + 26, 36, MUTED)
-    self._text(f"cruise {tests.cruise_text()}", self._rect.x + 350, y + 64, 36, max_width=170)
-    self._text(f"max {tests.max_text()}", self._rect.x + 350, y + 100, 36, max_width=170)
+    self._text(tests.units, self._rect.x + 350, y + 16, 32, MUTED)
+    self._text(f"cruise {tests.cruise_text()}", self._rect.x + 350, y + 48, 32, max_width=170)
+    self._text(f"max {tests.max_text()}", self._rect.x + 350, y + 80, 32, max_width=170)
+    self._text(f"motor {tests.torque_text()} Nm", self._rect.x + 350, y + 112, 32, max_width=170)
     title, detail = tests.status()
     width = 340 if tests.busy else self._rect.width - 48
     self._text(title.lower(), x, y + 146, 40, STATE_COLORS.get(tests.state, WHITE), self._bold, max_width=width)
@@ -61,6 +63,8 @@ class TuneLayoutMici(NavScroller):
     self._timing = GreyBigButton("", " ")
     self._timing.set_visible(lambda: tests.summary()[1] and bool(tests.timing_text()))
     self._cards = {name: GreyBigButton(MEASURED_LABELS[name][0].lower(), " ") for name in MEASURED}
+    self._torque_note = GreyBigButton("", " ")
+    self._torque_cards = {t.id: GreyBigButton(f"motor: {t.name.lower()}", " ") for t in ALL_TESTS}
     self._accept_btn = BigButton("use new values", "from the next drive")
     self._accept_btn.set_click_callback(self._confirm)
     self._accept_btn.set_enabled(lambda: off() and bool(tests.proposed()))
@@ -81,7 +85,7 @@ class TuneLayoutMici(NavScroller):
     for item in (self._accept_btn, *self._taste.values(), reset_btn):
       item.set_visible(HAS_TUNE)
     self._scroller.add_widgets([self._read_btn, self._note, self._timing, *self._cards.values(), self._accept_btn,
-                                *self._taste.values(), self._five, reset_btn])
+                                *self._taste.values(), self._five, reset_btn, self._torque_note, *self._torque_cards.values()])
 
   @staticmethod
   def _options(name: str) -> list[str]:
@@ -116,6 +120,15 @@ class TuneLayoutMici(NavScroller):
     self._read_btn.set_value("reading..." if tests.reading else ("from the logs" if ui_state.is_offroad() else "car off first"))
     self._note.set_value(tests.summary()[0])
     self._timing.set_value(tests.timing_text())
+    rows = {r["test"]: r for r in tests.torque_rows()}
+    self._torque_note.set_visible(result is not None)
+    self._torque_note.set_value(tests.torque_note())
+    for test_id, card in self._torque_cards.items():
+      card.set_visible(test_id in rows)
+      if test_id in rows:
+        r = rows[test_id]
+        uneven = r.get("torque_uneven")
+        card.set_value(f"jump {r['torque_jump']:.1f} Nm, {r['torque_rate']:.0f} Nm/s" + ("" if uneven is None else f", uneven {uneven:.0f}"))
     values = result["values"] if result else {}
     for name, card in self._cards.items():
       if name in new:

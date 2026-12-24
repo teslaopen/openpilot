@@ -64,6 +64,13 @@ class TestPreAPCarStateUpdate(unittest.TestCase):
     self.assertFalse(self._gas(CI, ENABLED, 24.8))  # cruise pulling, no foot
     self.assertTrue(self._gas(CI, OVERRIDE, 48.4))  # DI says driver override
 
+  def test_motor_torque_reaches_carstate(self):
+    CI = self._make_interface()
+    packer = CANPacker("tesla_preap")
+    for i, nm in enumerate((91.75, -72.25)):
+      CS = CI.update([(int((i + 1) * 1e7), [packer.make_can_msg("DI_torque1", 0, {"DI_torqueMotor": nm, "DI_torqueDriver": 300})])])
+      self.assertAlmostEqual(CS.preapMotorTorque, nm)
+
   def test_pedal_decay_after_cruise_drops(self):
     cs = SimpleNamespace()
     self.assertTrue(stock_cruise_owns_pedal(cs, "ENABLED", 25.0, 10_000))

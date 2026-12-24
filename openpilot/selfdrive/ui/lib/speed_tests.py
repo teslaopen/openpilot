@@ -82,6 +82,9 @@ class SpeedTests:
   def accel_text(self) -> str:
     return f"{ui_state.sm['carState'].aEgo:+.2f}" if self.live else "--"
 
+  def torque_text(self) -> str:
+    return f"{ui_state.sm['carState'].preapMotorTorque:+.0f}" if self.live else "--"
+
   # tests
 
   @property
@@ -209,6 +212,26 @@ class SpeedTests:
     if "five_near_mph" in timing:
       parts.append(f"Next 5 mph step at {timing['five_near_mph']:.1f} mph to go.")
     return " ".join(parts)
+
+  def torque_rows(self) -> list[dict]:
+    """The newest run of each test that has motor torque, in the order of the tests."""
+    result = self.result()
+    rows = {r["test"]: r for r in (result or {}).get("tests", []) if r.get("torque_jump") is not None and r["test"] in st.BY_ID}
+    return [rows[i] for i in sorted(rows)]
+
+  def torque_note(self) -> str:
+    result, rows = self.result(), self.torque_rows()
+    if result is None:
+      return "No results yet. Drive the tests, turn the car off, then read them."
+    if not rows:
+      return "No motor torque in these results. Press Read results again."
+    steady = [r["torque_idle"] for r in rows if r.get("torque_idle") is not None]
+    note = f"{result['when']}: less is smoother."
+    if steady:
+      note += f" At a steady speed the biggest jump is {max(steady):.0f} Nm."
+    if not result.get("accel_per_nm"):
+      note += " Torque did not go with the speed, so the tune uses speed alone."
+    return note
 
   # tune
 

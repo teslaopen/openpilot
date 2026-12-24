@@ -23,8 +23,19 @@ Brake, accelerator, any stalk press, firm steering (or 0.5 s of steering torque)
 
 `scripts/nap/speed_test_report.py` reads the logs (`carState` at 100 Hz, `sendcan`), and `speed_test_fit.py` fits the model of `cruise_tune.py`: gain up and down, delay, lag, and the strongest acceleration either way when a test reached it. It refuses the result when the model is more than 0.25 mph off, a value sits at its limit, or the spread is too wide. The page shows measured next to current values. Nothing is used until "Use new values" is pressed with the car off, and the car controller reads values at start only.
 
-Why not a PID tune: a PID controller on a set speed that only moves in whole mph hunts around the target. The bang-bang test still gives the textbook PI numbers for comparison. A measured response plus steps timed from it does the job input shaping does on a 3D printer: the steps blend into one push.
+## Motor torque
 
-Until `cruise_tune.py` is in the tree the page shows measured values only, and following does not use them.
+`DI_torque1.DI_torqueMotor` (0x108, bus 0, 0.25 Nm steps, negative is regen) follows stock cruise's own request. In a logged drive on 2026-12-22 it went from 13.5 to 91.75 Nm within a second of the set speed going from 44 to 49 mph, with the foot off. No motor or battery current is on the bus the comma listens to: the ids known for it on the powertrain bus (0x102, 0x126, 0x154, 0x266) are not in the pre-AP fingerprint.
+
+The page shows it live (`carState.preapMotorTorque`). The report reads the raw `can` messages instead, so tests driven on a version without that field have it too. Per test:
+
+- biggest jump: largest change within 0.1 s
+- fastest: steepest change over 0.5 s, per second
+- uneven: up and down between the steps of one slowdown, only for steps at least 3 s from first to last
+- steady: biggest jump in the 3 s before the first step, the level of plain noise
+
+The fit first checks that torque explains at least 80% of the speed changes, with drag and slope taken as slow. If so it fits torque and speed together, and keeps that answer only when it is surer about gain, delay and lag and still fits the speed. Otherwise speed alone counts, as before.
+
+Why not a PID tune: a PID controller on a set speed that only moves in whole mph hunts around the target. The bang-bang test still gives the textbook PI numbers for comparison. A measured response plus steps timed from it does the job input shaping does on a 3D printer: the steps blend into one push.
 
 Numbers in the tests come from an invented car (`FakeCar`). Only a drive gives real ones.

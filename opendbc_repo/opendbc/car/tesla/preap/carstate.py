@@ -247,6 +247,7 @@ def update_preap(cs, can_parsers):
   gas_sensor = cp_ap_party.vl.get("GAS_SENSOR", {})
   cs.pedal.update(gas_sensor, curr_time_ms)
   cs.pedal.update_torque(cp_pt.vl.get("DI_torque1", {}))
+  ret.preapMotorTorque = float(cs.pedal.torque_level)
 
   cs.pedal_interceptor_value = cs.pedal.interceptor_value
   cs.pedal_timeout = cs.pedal.timeout
