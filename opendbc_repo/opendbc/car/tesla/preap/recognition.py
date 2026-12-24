@@ -15,7 +15,14 @@ Rules (fail closed):
   check set in tesla_preap.h). Any missing/wrong-length message: no
   force, dashcam/MOCK as before.
 - No new CAN signals: these are the existing RX-checked messages.
+- Late is not wrong. With the opt-in, a car whose messages are only missing
+  gets up to LATE_WAIT_S to send them. Giving up after the normal 2 s would
+  leave the whole drive in dashcam mode because one module woke up late. A
+  wrong length ends the wait at once: that is another car.
 """
+import time
+
+LATE_WAIT_S = 120.
 
 PREAP_FINGERPRINT = "TESLA_MODEL_S_PREAP"
 
@@ -55,3 +62,22 @@ def decide_forced_preap(candidate, opt_in, fingerprints):
     return None
   ok, _ = preap_can_sanity((fingerprints or {}).get(0, {}))
   return PREAP_FINGERPRINT if ok else None
+
+
+def wait_for_late_messages(can_recv, fingerprints, limit_s=LATE_WAIT_S, clock=time.monotonic):
+  """Keep listening while required bus-0 messages are missing. Adds what arrives to `fingerprints`.
+
+  Returns the seconds waited. Only listens, and never relaxes the rule itself:
+  decide_forced_preap() still needs every message with its exact length.
+  """
+  bus0 = fingerprints.setdefault(0, {})
+  start = clock()
+  while clock() - start < limit_s:
+    ok, problems = preap_can_sanity(bus0)
+    if ok or not all(p.startswith("missing") for p in problems):
+      break
+    for can_packet in can_recv(wait_for_one=True):
+      for can in can_packet:
+        if can.src < 128:
+          fingerprints.setdefault(can.src, {})[can.address] = len(can.dat)
+  return clock() - start

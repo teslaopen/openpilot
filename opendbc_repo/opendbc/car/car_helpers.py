@@ -153,7 +153,11 @@ def fingerprint(can_recv: CanRecvCallable, can_send: CanSendCallable, set_obd_mu
     except Exception:
       opt_in = False
     if opt_in:
-      from opendbc.car.tesla.preap.recognition import decide_forced_preap, preap_can_sanity
+      from opendbc.car.tesla.preap.recognition import decide_forced_preap, preap_can_sanity, wait_for_late_messages
+      _, late = preap_can_sanity(finger.get(0, {}))
+      if late:
+        waited = wait_for_late_messages(can_recv, finger)
+        carlog.error({"event": "pre-AP messages late at start", "waited": round(waited, 1), "late": late})
       forced = decide_forced_preap(car_fingerprint, opt_in, finger)
       if forced is not None:
         carlog.warning("Forcing pre-AP fingerprint: opt-in + CAN sanity passed")
