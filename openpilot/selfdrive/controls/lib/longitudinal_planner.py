@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import math
+import time
 
 import numpy as np
 
@@ -20,6 +21,10 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (accel_clip_bound, cl
                                                              clamp_follow_distance, comfort_decel_cap, e2e_autospeed_allowed,
                                                              jerk_cost_factor, preap_follow_seconds, DECEL_SMOOTH, DEFAULT_ACCEL_PROFILE,
                                                              DEFAULT_DECEL_PROFILE, PARAM_FOLLOW_DISTANCE)
+from openpilot.selfdrive.controls.lib.enjoyment_long import (bound_experimental_accel, clamp_curve_strength,
+                                                              clamp_speed_limit_offset_mph,
+                                                              conditional_experimental_active, curve_accel_cap,
+                                                              speed_limit_accel, speed_limit_cap_ms)
 from openpilot.selfdrive.controls.lib.float_gap import FloatGap
 from openpilot.selfdrive.controls.lib.model_stop import ModelStop
 from openpilot.common.params import Params
@@ -78,7 +83,9 @@ class LongitudinalPlanner:
     # Pre-AP (teslaopen): stalk following / pedal longitudinal. Defaults
     # reproduce pre-port behaviour; see driving_prefs.py.
     self._is_preap = (CP.brand == "tesla" and CP.carFingerprint == "TESLA_MODEL_S_PREAP")
-    self._params = Params() if self._is_preap else None
+    # Enjoyment longitudinal toggles are car-agnostic (AP-portable);
+    # pre-AP specifics below stay gated on _is_preap.
+    self._params = Params()
     self._alpha_longitudinal = self._params.get_bool("AlphaLongitudinalEnabled") if self._is_preap else False
     # Brake authority only with fitted pedal box or iBooster (audit S1-3).
     self._brake_authority = bool(self._is_preap and (self._params.get_bool("NAPPedalEnabled") or self._params.get_bool("NAPiBoosterEnabled")))
@@ -92,14 +99,28 @@ class LongitudinalPlanner:
     self.driving_decel_profile = clamp_decel_profile(self._params.get("DrivingDecelProfile", return_default=True)) if self._is_preap else DEFAULT_DECEL_PROFILE
     self._decel_emergency = False
     self._frame = 0
+    self._read_enjoyment_params()
 
     self.v_desired_trajectory = np.zeros(CONTROL_N)
     self.a_desired_trajectory = np.zeros(CONTROL_N)
     self.j_desired_trajectory = np.zeros(CONTROL_N)
 
+  def _read_enjoyment_params(self):
+    # All off by default; stock behaviour until the driver enables one.
+    self.curve_speed_enabled = self._params.get_bool("NAPCurveSpeed")
+    self.curve_speed_strength = clamp_curve_strength(self._params.get("NAPCurveSpeedStrength", return_default=True))
+    self.speed_limit_enabled = self._params.get_bool("NAPSpeedLimitAssist")
+    self.speed_limit_offset = clamp_speed_limit_offset_mph(self._params.get("NAPSpeedLimitOffset", return_default=True))
+    self.cond_exp_enabled = self._params.get_bool("NAPConditionalExperimental")
+    self.cond_exp_curve = self._params.get_bool("NAPCondExpCurve")
+    self.cond_exp_lead = self._params.get_bool("NAPCondExpLead")
+    self.cond_exp_stop = self._params.get_bool("NAPCondExpStop")
+
   def update(self, sm):
     self._frame += 1
-    if self._is_preap and self._frame % 20 == 0:  # ~1 s cadence, live-editable
+    if self._frame % 20 == 0:  # ~1 s cadence, live-editable
+      self._read_enjoyment_params()
+    if self._is_preap and self._frame % 20 == 0:
       # AlphaLongitudinalEnabled snapshotted at init (audit S1-3): no mid-drive switch-on
       self.nap_follow_dist = clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True))
       self.nap_adaptive_accel = self._params.get_bool("NAPAdaptiveAccel")
@@ -194,6 +215,40 @@ class LongitudinalPlanner:
       candidates.append((output_a_target_e2e, LongitudinalPlanSource.e2e, output_should_stop_e2e))
     elif model_stop:
       candidates.append((self.model_stop.accel(sm['modelV2'].action.desiredAcceleration), LongitudinalPlanSource.e2e, output_should_stop_e2e))
+
+    # Driving-enjoyment longitudinal (all off by default). Caps only
+    # ever slow the car; nothing here can exceed the driver's set
+    # maximum (v_cruise) or create brake authority. On stalk
+    # following a negative request drops stock cruise / uses regen:
+    # it cannot friction-brake, stop or hold, and the settings say so.
+    driver_max = v_cruise if v_cruise_initialized and math.isfinite(v_cruise) else None
+    lead_present = sm['radarState'].leadOne.present or sm['radarState'].leadTwo.present
+    cond_exp = conditional_experimental_active(
+      enabled=self.cond_exp_enabled, trigger_curve=self.cond_exp_curve,
+      trigger_lead=self.cond_exp_lead, trigger_stop=self.cond_exp_stop,
+      curve_offset=curve_offset, lead_present=lead_present,
+      stop_ahead=bool(model_stop), brake_authority=self._brake_authority)
+    if cond_exp and not e2e_autospeed_allowed(self._is_preap, self._alpha_longitudinal, self._brake_authority):
+      # Experimental model speed only while a chosen trigger holds,
+      # bounded at the driver's set maximum. Stop trigger already
+      # required brake authority inside the helper.
+      candidates.append((bound_experimental_accel(output_a_target_e2e, v_ego, driver_max),
+                         LongitudinalPlanSource.e2e, output_should_stop_e2e and self._brake_authority))
+    curve_cap = curve_accel_cap(curve_offset, self.curve_speed_strength,
+                                enabled=self.curve_speed_enabled or (cond_exp and self.cond_exp_curve))
+    if curve_cap is not None:
+      candidates.append((curve_cap, LongitudinalPlanSource.cruise, False))
+    if self.speed_limit_enabled and driver_max is not None:
+      try:
+        nav = sm['navInstruction']
+        age_s = time.monotonic() - sm.recv_time['navInstruction']
+        cap_ms = speed_limit_cap_ms(nav.speedLimit, self.speed_limit_offset, driver_max,
+                                    valid=bool(sm.valid['navInstruction']), age_s=age_s, enabled=True)
+      except Exception:
+        cap_ms = None  # no navigation speed-limit source: no effect
+      limit_accel = speed_limit_accel(v_ego, cap_ms)
+      if limit_accel is not None:
+        candidates.append((limit_accel, LongitudinalPlanSource.cruise, False))
 
     output_a_target, self.mpc.source, _ = min(candidates, key=lambda c: c[0])
     self.output_should_stop = any(should_stop for _, _, should_stop in candidates)

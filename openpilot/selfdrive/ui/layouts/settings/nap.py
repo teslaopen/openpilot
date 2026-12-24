@@ -22,6 +22,15 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   LANE_CHANGE_DESCRIPTION,
   LANE_CHANGE_WARNING,
   LANE_CHANGE_WARNING_WHY,
+  COND_EXP_CURVE_DESCRIPTION,
+  COND_EXP_LEAD_DESCRIPTION,
+  COND_EXP_STOP_DESCRIPTION,
+  CONDITIONAL_EXPERIMENTAL_DESCRIPTION,
+  CURVE_SPEED_DESCRIPTION,
+  CURVE_STRENGTH_DESCRIPTION,
+  CURVE_STRENGTH_LABELS,
+  SPEED_LIMIT_DESCRIPTION,
+  SPEED_LIMIT_OFFSET_DESCRIPTION,
   STEERING_BRAKE_BEHAVIOR_DESCRIPTION,
   STEERING_BRAKE_BEHAVIOR_LABELS,
   STEERING_PAUSE_SPEED_DESCRIPTION,
@@ -35,6 +44,7 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   SETUP_NAME,
   acknowledgments_html,
   lane_change_delay_label,
+  speed_limit_offset_label,
   steering_pause_speed_label,
 )
 from opendbc.car.tesla.preap.nap_params import (
@@ -212,6 +222,32 @@ class NAPLayout(Widget):
     )
     self._all_items.append(stepper_item("Pause below", STEERING_PAUSE_SPEED_DESCRIPTION, self._pause_speed_stepper))
 
+    # Curve speed / speed limit / conditional experimental: all off
+    # by default, never above the driver's set maximum.
+    self._add_toggle(NAPParamKeys.CURVE_SPEED, "Curve speed", CURVE_SPEED_DESCRIPTION)
+    self._curve_strength_item = multiple_button_item(
+      "Curve speed strength", CURVE_STRENGTH_DESCRIPTION, list(CURVE_STRENGTH_LABELS),
+      max(0, min(2, self._params.get(NAPParamKeys.CURVE_SPEED_STRENGTH, return_default=True) or 0)),
+      button_width=250,
+      callback=lambda i: self._params.put(NAPParamKeys.CURVE_SPEED_STRENGTH, i),
+    )
+    self._all_items.append(self._curve_strength_item)
+    self._add_toggle(NAPParamKeys.SPEED_LIMIT_ASSIST, "Speed limit assist", SPEED_LIMIT_DESCRIPTION)
+    self._speed_limit_offset_stepper = StepperAction(
+      value=max(-10, min(15, self._params.get(NAPParamKeys.SPEED_LIMIT_OFFSET, return_default=True) or 0)),
+      min_value=-10, max_value=15, step=1,
+      label_fn=lambda v: speed_limit_offset_label(v, ui_state.is_metric),
+      callback=lambda v: self._params.put(NAPParamKeys.SPEED_LIMIT_OFFSET, v),
+      center_width=240,
+    )
+    self._all_items.append(stepper_item("Speed limit offset", SPEED_LIMIT_OFFSET_DESCRIPTION,
+                                        self._speed_limit_offset_stepper))
+    self._add_toggle(NAPParamKeys.CONDITIONAL_EXPERIMENTAL, "Conditional experimental",
+                     CONDITIONAL_EXPERIMENTAL_DESCRIPTION)
+    self._add_toggle(NAPParamKeys.COND_EXP_CURVE, "Experimental on curves", COND_EXP_CURVE_DESCRIPTION)
+    self._add_toggle(NAPParamKeys.COND_EXP_LEAD, "Experimental with car in front", COND_EXP_LEAD_DESCRIPTION)
+    self._add_toggle(NAPParamKeys.COND_EXP_STOP, "Experimental at stop signs/lights", COND_EXP_STOP_DESCRIPTION)
+
     self._add_driving_feel_section()
 
     self._all_items.append(section_header_item("Wipers and lights"))
@@ -350,6 +386,10 @@ class NAPLayout(Widget):
       clamp_brake_behavior(self._params.get(NAPParamKeys.STEERING_BRAKE_BEHAVIOR, return_default=True)))
     self._pause_speed_stepper.set_value(
       clamp_steering_pause_speed(self._params.get(NAPParamKeys.STEERING_PAUSE_SPEED, return_default=True)))
+    self._curve_strength_item.action_item.set_selected_button(
+      max(0, min(2, self._params.get(NAPParamKeys.CURVE_SPEED_STRENGTH, return_default=True) or 0)))
+    self._speed_limit_offset_stepper.set_value(
+      max(-10, min(15, self._params.get(NAPParamKeys.SPEED_LIMIT_OFFSET, return_default=True) or 0)))
 
   def _add_toggle(self, param_key: str, title: str, description: str,
                    enabled: bool | None = None, needs_reboot: bool = False):

@@ -26,12 +26,14 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   FLASH_EPAS_INSTRUCTIONS,
   LANE_CHANGE_WARNING,
   LANE_CHANGE_WARNING_WHY,
+  CURVE_STRENGTH_LABELS,
   STEERING_BRAKE_BEHAVIOR_LABELS,
   STEERING_STAYS_ON_WARNING,
   STEERING_STAYS_ON_WARNING_WHY,
   TURN_WARNING,
   TURN_WARNING_WHY,
   lane_change_delay_label,
+  speed_limit_offset_label,
   steering_pause_speed_label,
   RESTORE_EPAS_INSTRUCTIONS,
   CALIBRATE_PEDAL_INSTRUCTIONS,
@@ -283,6 +285,38 @@ class NAPLayoutMici(NavScroller):
       clamp_steering_pause_speed(self._params.get(NAPParamKeys.STEERING_PAUSE_SPEED, return_default=True)),
       ui_state.is_metric))
 
+    # Curve speed / speed limit / conditional experimental: off by
+    # default, never above the driver's set maximum, regen-only
+    # slowing on stalk following (no brake promise).
+    curve_btn = BigParamControl("curve speed", NAPParamKeys.CURVE_SPEED,
+                                description="Off by default. Slows before sharp curves\nthe camera model sees ahead.\n" +
+                                            "Cruise taps and regen only - cannot\nuse the brakes. Never above your\nset maximum.")
+    curve_strength_btn = BigMultiParamToggle("curve strength", NAPParamKeys.CURVE_SPEED_STRENGTH,
+                                             list(CURVE_STRENGTH_LABELS))
+    speed_limit_btn = BigParamControl("speed limit assist", NAPParamKeys.SPEED_LIMIT_ASSIST,
+                                      description="Off by default. Slows toward the\nnavigation speed limit plus offset.\n" +
+                                                  "Never above your set maximum, only\nslows, never speeds up. No route or\n" +
+                                                  "no limit data means no effect.\nRegen only - cannot use the brakes.")
+    offset_values = [-10, -5, 0, 5, 10, 15]
+    offset_labels = [speed_limit_offset_label(v, ui_state.is_metric) for v in offset_values]
+    offset_btn = BigMultiToggle("speed limit offset", offset_labels,
+                                select_callback=lambda label: self._params.put(
+                                  NAPParamKeys.SPEED_LIMIT_OFFSET, offset_values[offset_labels.index(label)]))
+    _offset_now = max(-10, min(15, self._params.get(NAPParamKeys.SPEED_LIMIT_OFFSET, return_default=True) or 0))
+    offset_btn.set_value(speed_limit_offset_label(min(offset_values, key=lambda v: abs(v - _offset_now)),
+                                                  ui_state.is_metric))
+    cond_exp_btn = BigParamControl("conditional\nexperimental", NAPParamKeys.CONDITIONAL_EXPERIMENTAL,
+                                   description="Off by default. Calm speed control,\nexperimental model speed only for\n" +
+                                               "the triggers below. Never above\nyour set maximum. Stop trigger needs\n" +
+                                               "pedal box or iBooster; stock vacuum\nbooster gets no stopping promise.")
+    cond_curve_btn = BigParamControl("experimental\non curves", NAPParamKeys.COND_EXP_CURVE,
+                                     description="Only counts while conditional\nexperimental is on.")
+    cond_lead_btn = BigParamControl("experimental with\ncar in front", NAPParamKeys.COND_EXP_LEAD,
+                                    description="Only counts while conditional\nexperimental is on.")
+    cond_stop_btn = BigParamControl("experimental at\nstop signs/lights", NAPParamKeys.COND_EXP_STOP,
+                                    description="Only counts while conditional\nexperimental is on, and only with\n" +
+                                                "pedal box or iBooster. Stock vacuum\nbooster: no effect, you brake.")
+
     lane_values = list(range(-60, 61, 10))
     lane_btn = BigMultiToggle("lane position", [lane_offset_label(v) for v in lane_values],
                               select_callback=lambda label: self._params.put(
@@ -321,6 +355,14 @@ class NAPLayoutMici(NavScroller):
       self._steering_stays_on_btn,
       brake_behavior_btn,
       pause_btn,
+      curve_btn,
+      curve_strength_btn,
+      speed_limit_btn,
+      offset_btn,
+      cond_exp_btn,
+      cond_curve_btn,
+      cond_lead_btn,
+      cond_stop_btn,
       lane_btn,
       gap_btn,
       accel_btn,

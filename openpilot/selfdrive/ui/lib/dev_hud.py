@@ -73,7 +73,8 @@ def desired_gap_m(v_ego_ms, set_gap_s):
 
 def hud_lines(*, enabled, lat_active, long_active, v_ego_ms, lead_present,
               lead_d_rel_m=0.0, lead_v_ms=0.0, lead_radar=False,
-              set_gap_s=0.0, event_names=(), alert_text="", is_metric=False):
+              set_gap_s=0.0, event_names=(), alert_text="", is_metric=False,
+              speed_limit_ms=0.0, speed_limit_offset_mph=0, driver_max_ms=0.0):
   """Three short lines: state, lead/gap, blocker. Units follow the car."""
   lines = [engagement_plain(enabled, lat_active, long_active)]
 
@@ -95,6 +96,12 @@ def hud_lines(*, enabled, lat_active, long_active, v_ego_ms, lead_present,
     lines.append("No lead car")
     if set_gap_s > 0:
       lines.append(f"Set gap {set_gap_s:.1f} s")
+
+  if speed_limit_ms and speed_limit_ms > 0:
+    cap = speed_limit_ms + speed_limit_offset_mph * 0.44704
+    if driver_max_ms and driver_max_ms > 0:
+      cap = min(cap, driver_max_ms)
+    lines.append(f"Speed limit {speed(speed_limit_ms)} {speed_limit_offset_mph:+d}, cap {speed(cap)} (navigation)")
 
   blocker = blocker_plain(event_names, alert_text)
   if blocker:
@@ -121,9 +128,19 @@ def collect_hud_lines(sm, params, is_metric=False):
       event_names.append(getattr(name, "name", None) or str(name))
   except Exception:
     pass
+  speed_limit_ms, speed_limit_offset, driver_max_ms = 0.0, 0, 0.0
+  try:
+    if params.get_bool("NAPSpeedLimitAssist"):
+      speed_limit_ms = float(sm["navInstruction"].speedLimit)
+      speed_limit_offset = int(params.get("NAPSpeedLimitOffset", return_default=True) or 0)
+      driver_max_ms = float(cs.vCruise) / 3.6 if cs.vCruise and cs.vCruise < 250 else 0.0
+  except Exception:
+    speed_limit_ms = 0.0
   return hud_lines(
     enabled=bool(ss.enabled), lat_active=bool(cc.latActive), long_active=bool(cc.longActive),
     v_ego_ms=float(cs.vEgo), lead_present=bool(lead.present),
     lead_d_rel_m=float(lead.dRel), lead_v_ms=float(lead.vLeadK or lead.vLead),
     lead_radar=bool(lead.radar), set_gap_s=set_gap_s,
-    event_names=event_names, alert_text=ss.alertText1, is_metric=is_metric)
+    event_names=event_names, alert_text=ss.alertText1, is_metric=is_metric,
+    speed_limit_ms=speed_limit_ms, speed_limit_offset_mph=speed_limit_offset,
+    driver_max_ms=driver_max_ms)

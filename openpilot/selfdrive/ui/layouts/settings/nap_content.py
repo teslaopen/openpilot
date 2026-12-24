@@ -242,3 +242,40 @@ STEERING_PAUSE_SPEED_DESCRIPTION = "Only counts for Pause low. Brake held at or 
 
 def steering_pause_speed_label(mph: int, is_metric: bool) -> str:
   return f"{round(mph * 1.609344)} km/h" if is_metric else f"{mph} mph"
+
+
+# Curve speed / speed limit assist / conditional experimental.
+# All off by default, never above the driver's set maximum. Stalk
+# following slows with cruise taps and regen only: it cannot use the
+# friction brakes, stop, or hold the car, and the wording says so.
+CURVE_SPEED_DESCRIPTION = " ".join((
+  "Off by default. On: when the camera model sees a sharp curve ahead, speed control asks to slow before it.",
+  "On this car that means cruise taps down and regen only - it cannot use the brakes, so you still brake for tight turns.",
+  "Never speeds the car up and never goes above your set maximum.",
+))
+CURVE_STRENGTH_LABELS = ["Gentle", "Standard", "Firm"]
+CURVE_STRENGTH_DESCRIPTION = "How firmly Curve speed asks to slow for a sharp curve. Only counts while Curve speed is on."
+SPEED_LIMIT_DESCRIPTION = " ".join((
+  "Off by default. On: if navigation provides a speed limit for this road, speed control slows toward that limit plus your offset.",
+  "Never above your set maximum, and it can only slow the car, never speed it up.",
+  "No navigation route, no speed-limit data, or stale data means no effect at all.",
+  "On this car slowing is cruise taps and regen only - it cannot use the brakes.",
+  "Turn on the Developer heads-up display to see the limit and cap it is using.",
+))
+SPEED_LIMIT_OFFSET_DESCRIPTION = "Added to the navigation speed limit. The cap is still never above your set maximum."
+CONDITIONAL_EXPERIMENTAL_DESCRIPTION = " ".join((
+  "Off by default. On: normal calm speed control, except the experimental model speed behaviour switches on only for the triggers you choose below, then back to calm.",
+  "Never above your set maximum.",
+  "Stop sign/light trigger only counts with a pedal box or iBooster (real brake control).",
+  "With the stock vacuum brake booster there is no stopping promise: following slows with regen only and you brake to stop.",
+))
+COND_EXP_CURVE_DESCRIPTION = "Experimental speed behaviour while a sharp curve is ahead. Only counts while Conditional experimental is on."
+COND_EXP_LEAD_DESCRIPTION = "Experimental speed behaviour while a car is in front. Only counts while Conditional experimental is on."
+COND_EXP_STOP_DESCRIPTION = " ".join((
+  "Experimental speed behaviour for a stop sign or light ahead. Only counts while Conditional experimental is on,",
+  "and only with a pedal box or iBooster. Stock vacuum booster: no effect, you brake to stop.",
+))
+
+
+def speed_limit_offset_label(mph: int, is_metric: bool) -> str:
+  return f"{round(mph * 1.609344):+d} km/h" if is_metric else f"{mph:+d} mph"

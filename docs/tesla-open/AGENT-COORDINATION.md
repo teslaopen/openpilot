@@ -1042,3 +1042,41 @@ the icon and clipped by the bottom edge (photo evidence).
   ports directly (driver monitoring exists on the Autopilot branch
   with the same semantics); only the two icon renderers and
   settings rows are screen-specific, no car-specific logic.
+
+### Batch 2 landed (curve speed, speed limit assist, conditional experimental)
+
+- All off by default, mirrored both screens, plain names, never
+  above the driver's set maximum, caps only ever slow the car.
+  Pure helpers in `controls/lib/enjoyment_long.py` (car-agnostic);
+  planner wires them as extra candidates, params re-read ~1 s.
+- Curve speed: existing CurveSpeed vision offset (sharp curve in
+  next ~6 s) now also caps stalk-following/pedal accel, strength
+  Gentle/Standard/Firm scales 0.5/1.0/1.5, floor -1.0 m/s^2, never
+  positive. Stalk following slows by cruise taps/regen only.
+- Speed limit assist: consumes `navInstruction.speedLimit` +
+  driver offset (-10..+15 mph), cap = min(driver maximum,
+  limit+offset), gentle slowdown only, stale (>10 s)/absent/bogus
+  data = no effect, never accelerates on bad data. HONEST LIMIT:
+  current navd does not populate speedLimit (checked: no producer
+  in tree), so until a navigation source provides it this is inert
+  by design rather than faked; Developer HUD shows limit/offset/cap
+  and source when data exists. plannerd now subscribes
+  navInstruction.
+- Conditional experimental: calm planner normally; experimental
+  model accel candidate only while chosen triggers hold (curve /
+  lead / stop), bounded at set maximum. Stop trigger requires real
+  brake authority (pedal box/iBooster); vacuum-booster car gets no
+  stopping promise in code or wording.
+- Driving-feel parity verified by inspection: lane position,
+  following gap, acceleration and braking profiles exist on both
+  screens with same params/defaults; defaults unchanged.
+- Tests: `test_enjoyment_long.py` 7 passed (clamps, curve cap
+  strength/floor/never-positive, speed-limit cap never above
+  driver max, bad/stale data no effect, slow-only accel, trigger
+  gating incl. no-brake-authority stop, experimental bound).
+  Developer HUD tests still pass. Compile clean. NOT device-tested.
+- AP port notes: helpers + settings wording shared; planner
+  candidate wiring is car-agnostic except brake-authority flag
+  (Autopilot car has iBooster/factory adaptive cruise, so stop
+  trigger can become real there) and stalk-following regen-only
+  wording, which must become capability-driven on that branch.
