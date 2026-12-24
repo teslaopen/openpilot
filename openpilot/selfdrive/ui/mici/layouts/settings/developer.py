@@ -5,6 +5,7 @@ from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigToggle, Big
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigDialog, BigInputDialog, BigConfirmationCircleButton
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.ui.layouts.settings.common import restart_needed_callback
+from openpilot.selfdrive.ui.mici.layouts.settings.abs_sniff import AbsSniffLayoutMici, DiscWipeLayoutMici
 from openpilot.selfdrive.ui.mici.layouts.settings.speed_tests import SpeedTestsLayoutMici
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.widgets.ssh_key import SshKeyFetcher
@@ -92,11 +93,24 @@ class DeveloperLayoutMici(NavScroller):
                                               toggle_callback=lambda checked: (gui_app.set_show_touches(checked), gui_app.set_show_fps(checked)),
                                               description="Show touch locations and the UI frame rate.")
 
+    abs_sniff_btn = BigButton("abs sniff test\n1-5 mph", "staged, listen-only",
+                              description="Parked, then 1, 2, 3, 4, 5 mph brake tests, then a no-brake control run. "
+                                          "Each stage unlocks only after you confirm the last one completed safely. Never sends CAN messages.")
+    abs_sniff_btn.set_click_callback(lambda: gui_app.push_widget(AbsSniffLayoutMici()))
+
+    disc_wipe_btn = BigButton("disc wipe log\nwet highway", "passive, listen-only",
+                              description="Separate run, not locked behind the 1-5 mph stages: rain, wipers continuous, "
+                                          "steady highway speed. Logs disc-wipe request, wipe-active flag and brake pressure. "
+                                          "Never sends CAN messages; cannot start a wipe.")
+    disc_wipe_btn.set_click_callback(lambda: gui_app.push_widget(DiscWipeLayoutMici()))
+
     speed_tests_panel = SpeedTestsLayoutMici()
     speed_tests_btn = BigButton("speed tests\nand tuning", "")
     speed_tests_btn.set_click_callback(lambda: gui_app.push_widget(speed_tests_panel))
 
     self._scroller.add_widgets([
+      abs_sniff_btn,
+      disc_wipe_btn,
       speed_tests_btn,
       self._adb_toggle,
       self._ssh_toggle,

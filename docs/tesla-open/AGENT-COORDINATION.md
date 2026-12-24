@@ -567,3 +567,246 @@ the device photos below).
   slash shows, and turning back on restores warnings.
 - Mirrors were already diverged before this change (preap-1.0 and
   therotherman preapone/preap-1.0 behind preapone); not force-pushed.
+
+## 2026-12-24: staged ABS CAN sniff test in Developer tab (preapone)
+
+Evan directed: design a 1-5 mph test to sniff records, put it in the
+developer tab; then, after the ABS-signal research was reported:
+"If you find info on tbe abs signal, let's make a test that has
+different parts to it (1mph first brake test) (2mph after that) et
+cetera, each test only initiated by the user after the prior one is
+completed safely."
+
+### What the research found (bake this into interpretation)
+
+- No known external "brake now" CAN command to the ABS/ESP unit on
+  the April 2013 pre-Autopilot Model S in any code/database source
+  checked. The ESP unit sends brake status; it does not take a
+  general brake command. Vacuum-booster car; the iBooster retrofit
+  (Project Delta) is the proven commanded-braking path.
+- Target frames: `0x115` ESP_115h (payload undecoded, ~50 Hz
+  inferred), `0x125` ESP_ACC (acceleration, firmware-dependent),
+  `0x135` ESP_135h (ABS event, brake lamp, disc wipe active, hill
+  hold active, hydraulic boost), `0x145` ESP_145h (master-cylinder
+  pressure; layout NOT in this repo's tesla_can.dbc, and the Model 3
+  layout for 0x145 differs - do not mix), `0x155` ESP_B (speed,
+  wheel pulse counts, 50 Hz), `0x20A` BrakeMessage (driver brake
+  status, sender undocumented), `0x208` GTW_ESP1 (gateway -> ESP,
+  only documented ESP input: disc-wipe request none/light/strong,
+  hill-hold enable, ESP mode).
+- Expected absent on a stock 2013 car: `0x175`, `0x148`, `0x39D`,
+  `0x553`, `0x554`. The recorder summary reports present/absent for
+  every target and expected-absent ID, and flags expected-absent
+  frames if seen (check equipment/firmware before interpreting).
+- Raw bytes are logged for every frame. In the staged test the
+  only decoded values are speed (carState, from 0x155) and manual
+  markers, because this repo's database has no 0x145/0x208 layout.
+  The disc-wipe run (below) additionally decodes 0x208/0x135/0x145
+  with the Unity (Tinkla/xnor) database layout, labeled
+  `decoded_unity_layout_unproven` in every record: that layout is
+  unproven on the April 2013 car and raw bytes remain the truth.
+  Note:
+  carState.brakePressed is suppressed to False on preap, so brake
+  truth in the log is the raw 0x20A frames plus marker taps.
+
+### Where it lives
+
+- Comma 3X: Settings > Developer > "ABS brake-signal sniff test
+  (1-5 mph)" and, separately, "Disc wipe passive log (wet
+  highway)".
+- Comma 4: settings > developer > "abs sniff test 1-5 mph" and,
+  separately, "disc wipe log / wet highway".
+- Shared logic: `openpilot/selfdrive/ui/lib/abs_sniff.py`; pages:
+  `ui/layouts/settings/abs_sniff.py` (2160x1080) and
+  `ui/mici/layouts/settings/abs_sniff.py` (536x240).
+- Listen-only: subscribes to the received `can` service, writes a
+  file. No transmit socket, no sendcan, no panda command. Session
+  only, default off; leaving the page while recording aborts the
+  stage and unlocks nothing. No effect on driving, steering, speed
+  help, driver monitoring, or the safety board.
+
+### Stage table and gating rules
+
+| # | Stage | Target band | Notes |
+|---|-------|-------------|-------|
+| 1 | Parked baseline | parked (<0.5 mph) | 30 s, foot off brake, auto-ends, still needs safety confirmation |
+| 2 | Parked brake sweep | parked | slow press / hold / release x2, Brake pressed/released markers |
+| 3 | 1 mph brake test | 0.5-1.5 mph | gentle brake to full stop |
+| 4 | 2 mph brake test | 1.5-2.5 mph | locked until stage 3 confirmed safe |
+| 5 | 3 mph brake test | 2.5-3.5 mph | same gating |
+| 6 | 4 mph brake test | 3.5-4.5 mph | same gating |
+| 7 | 5 mph brake test | 4.5-5.5 mph | fastest stage |
+| 8 | Control run | 2.5-3.5 mph | NO brake pedal, coast/regen stop; separates rolling from braking frames |
+
+- Safety screen first (closed private area, passenger taps, driver
+  drives, foot ready, listen-only, abort anytime); user taps
+  "I understand" to unlock stage 1 setup. Nothing records yet.
+- Every stage starts only on an explicit Start tap. Skipping ahead
+  is impossible in the UI and in the logic (`start_stage(index)`
+  refuses any index but the current unlocked stage).
+- End stage -> confirmation screen with two big choices:
+  "Completed safely - unlock next" (unlocks exactly the next stage,
+  which still needs its own Start tap) and "Not safe - stop test"
+  (test stops, nothing further unlocks).
+- Abort is always visible while recording. Abort ends recording,
+  marks the stage aborted, never unlocks the next stage; the same
+  stage can be retried.
+- Live speed is shown big, green in band, amber below, red above
+  the stage ceiling with "TOO FAST" wording; over-speed frames are
+  flagged in the log, data is not deleted.
+- Restart whole test requires a second confirming tap and resets
+  all locks; the old session file is kept.
+- Future stage candidate (not implemented, keep it simple): hill
+  hold observation - stop on a slight slope, release pedal, mark
+  hold start/release, watch 0x135 hillStartAssistActive and 0x145
+  pressure decay vs pump activity. Add only as a new locked stage
+  after the control run, same gating.
+
+### Log file format
+
+One session file per test run:
+`/data/media/0/abs_sniff/abs_sniff_YYYYMMDD_HHMMSS.jsonl`
+(fallback `~/abs_sniff/` off-device; `ABS_SNIFF_DIR` overrides).
+JSON lines, append-only. Record types: `session_start` (target and
+expected-absent tables, stage list, listen_only true),
+`stage_start`, `frame` (t_mono, stage, bus, id hex, len, data hex,
+speed_mph, over_speed), `marker`, `speed` (10 Hz samples with
+band state), `stage_end` (how, seconds, frames, over-speed frames,
+max speed), `stage_confirmed_safe`, `stage_not_safe`,
+`session_restarted`, `summary` (per-stage outcomes, total frames,
+per-target counts, present/absent lists, expected-absent-seen,
+session path/seconds). End screen shows the same summary and the
+exact file path.
+
+### Analysis criteria
+
+- Braking stages vs control run: frames/bytes that change in brake
+  stages but not the no-brake control are braking-related; frames
+  identical across both are rolling/status.
+- Frame-before-pressure signature: the only evidence that could
+  revive a direct-command hypothesis is a frame NOT sent by the
+  ESP unit, appearing before master-cylinder pressure (0x145)
+  rises, scaling with deceleration, repeating across stages.
+  Changes after wheel slip / pressure rise are ESP status.
+- Decode 0x115 by correlation against markers, pedal sweep, hold,
+  standstill, and speed across stages; it is the largest completely
+  undecoded ESP frame on the car.
+- Correlate 0x208 disc-wipe request changes against 0x135
+  wipe-active and 0x145 pressure: the one natural experiment where
+  an external request produces ESP pressure; calibrates light vs
+  strong wipe pressure. Disc wipe is a pad kiss, not service
+  braking, and spoofing it is unproven (Unity transmit code was
+  never called in the tree checked).
+- Confirm presence and true rates of 0x115/0x125/0x135/0x145/
+  0x155/0x208/0x20A on the actual car/firmware, and the expected
+  absences.
+
+
+### Disc-wipe passive log (separate run, wet highway)
+
+Evan 2026-12-24: "Add disc-wipe passive logging stage, then push
+preapone." Placement decision: a separate Developer-tab run, NOT
+stage 9 and NOT locked behind the 1-5 mph stages, because natural
+disc wipe is a wet/highway function (Bosch pattern: wipers
+continuous, above about 43 mph, roughly every 90 s, imperceptible
+force). It unlocks nothing and needs nothing unlocked. Passive
+only: no transmit code, it cannot start a wipe, and active
+spoofing is explicitly not implemented.
+
+- Instruction screen (plain language, both screens): purpose,
+  conditions (rain/wet road, wipers continuous, steady above
+  about 45 mph where legal/safe, minimal driver braking),
+  passenger taps markers / driver drives, listen-only, suggested
+  about 20 minutes or at least 3 wipe events, dry wipers-off run
+  as control. Starts only on explicit Start tap; End run and
+  Abort always available while recording; leaving the page aborts
+  and keeps the partial log.
+- During the run: elapsed time, speed, recording indicator, total
+  frames, live counts for 0x208/0x135/0x145, marker buttons:
+  Wipers continuous / intermittent / off, Rain heavier / lighter,
+  Driver braked, Felt or heard something.
+- Log: same directory and JSON-lines format as the staged test,
+  file `abs_sniff_discwipe_YYYYMMDD_HHMMSS.jsonl`, stage label
+  `disc_wipe_passive`, raw unfiltered frames, markers, 10 Hz speed
+  samples. Frames 0x208/0x135/0x145 also carry
+  `decoded_unity_layout_unproven` (0x208 request bits 4-5 of
+  byte 0; 0x135 wipe-active mask 0x10, ABS event 0x04, brake lamp
+  0x08; 0x145 pressure bits 32-41, 0.25 bar/step, -42.5 offset
+  suspect so relative only). Summary: duration, max/mean speed,
+  target present/absent and counts, marker timeline, decoded
+  request events (value, start, hold duration), wipe-active
+  events (start, duration, delay from request), pressure
+  min/max/last (relative bar).
+
+Phase A passive matrix (the disc-wipe run serves A2-A4; A1 is the
+staged parked baseline):
+
+| Run | Conditions | Purpose |
+|-----|-----------|---------|
+| A1 | Dry, parked, awake, 5 min | Confirm 0x208/0x135/0x145 presence and period; pressure baseline |
+| A2 | Dry highway, wipers off, 15+ min | Control: no wipe expected |
+| A3 | Wet highway, wipers continuous, steady >~45 mph, minimal braking, 20+ min | Trigger condition; want 3+ natural wipes or a clean negative |
+| A4 | Wet, wipers intermittent, then off | What turns the request off |
+
+Length-control hypotheses and their log signatures (research
+2026-12-24: request is a 2-bit level none/light/strong with no
+duration field; later Teslas fault a request held >10 s and
+invalidate retrigger within 10 s, so fixed profile is most
+plausible and length is probably not controllable):
+
+- Fixed internal profile: active-flag duration and pressure pulse
+  identical regardless of request hold time; light vs strong may
+  change peak pressure only.
+- Level-following: active flag and pressure track request
+  start/stop; doubling hold doubles wipe. Contradicted by the
+  held-request fault on later cars.
+- Retrigger extends/repeats: second request inside ~10 s does
+  nothing; after lockout it starts a fresh pulse. Repeat-count
+  control, not length control.
+- Cancel on return-to-none: active flag drops and pressure
+  decays within a frame or two of request -> none. Unknown.
+
+Gateway conflict note for any future active phase: the gateway
+already transmits 0x208, so a second sender fights its counter,
+interleaves flickering request values, and must keep collateral
+fields (hill-hold enable, ESP mode, temperature, pedal
+calibration) plausible. Unity's create_brake_wipe_request was
+never called; spoofing is unproven and may be speed-gated to
+nothing when parked. Phase B parked active stages (single light
+pulse, single strong, held 3 s, held 8 s under the 10 s fault
+threshold, cancel test, retrigger at 5 s vs 15 s; each
+user-initiated and safety-gated like the staged test, wheels
+chocked, parking brake, nobody in path, abort on any movement /
+pressure beyond a pad kiss / warning lamp) are FUTURE ONLY, after
+Phase A logs are reviewed and Evan directs it. Do not implement
+active transmission from this note.
+
+### Proof standard
+
+Status vs request vs command must stay separate. A frame that
+changes during braking is not a brake command. No transmission
+experiments on a road car, period: any candidate command path
+needs sender attribution, counter/checksum decoding across many
+samples, and bench proof with the module isolated before anyone
+discusses sending anything. The iBooster gates (controller,
+captures, bench hardware-in-the-loop, panda safety, maintainer)
+are unchanged by this test.
+
+### Tests
+
+`openpilot/selfdrive/ui/tests/test_abs_sniff.py` (14 tests):
+disc-wipe run starts only on tap and is independent of staged
+locks, Unity-layout decoding, request/active event timing and
+summary, abort/close keep partial log; plus locked stage
+cannot start, skipping impossible, abort does not unlock and allows
+same-stage retry, safety confirmation unlocks exactly the next
+stage, not-safe stops everything, baseline auto-ends without
+unlocking, over-speed flagging and target counts, expected-absent
+reporting, log file format round-trip, close-while-recording
+aborts without unlocking, stage bands. Host lacks pytest/capnp in
+this environment; tests were run with a manual harness and passed.
+Syntax compile clean on all touched files; layout fit estimated at
+2160x1080 and 536x240 with a wider-than-Inter proxy font.
+Not device-tested: verify on comma 4 and comma 3X that the page
+opens from Developer, stages gate as designed, frames record from
+the car, and the summary/file path show correctly.

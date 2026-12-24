@@ -1,4 +1,5 @@
 from openpilot.common.params import Params
+from openpilot.selfdrive.ui.layouts.settings.abs_sniff import AbsSniffPage, DiscWipePage
 from openpilot.selfdrive.ui.layouts.settings.speed_tests import SpeedTestsPage
 from openpilot.selfdrive.ui.widgets.ssh_key import ssh_key_item
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -143,7 +144,26 @@ class DeveloperLayout(Widget):
       callback=lambda: gui_app.push_widget(SpeedTestsPage()),
     )
 
+    self._abs_sniff_btn = button_item(
+      lambda: tr("ABS brake-signal sniff test (1-5 mph)"),
+      lambda: tr("OPEN"),
+      description=lambda: tr("Staged listen-only recording: parked, then 1, 2, 3, 4, 5 mph brake tests, then a no-brake control run. "
+                             "Each stage unlocks only after you confirm the last one completed safely. Never sends CAN messages."),
+      callback=lambda: gui_app.push_widget(AbsSniffPage()),
+    )
+
+    self._disc_wipe_btn = button_item(
+      lambda: tr("Disc wipe passive log (wet highway)"),
+      lambda: tr("OPEN"),
+      description=lambda: tr("Separate listen-only run, not locked behind the 1-5 mph stages: rain, wipers continuous, "
+                             "steady highway speed. Logs whether the car requests a brake disc wipe and what pressure does. "
+                             "Never sends CAN messages; cannot start a wipe."),
+      callback=lambda: gui_app.push_widget(DiscWipePage()),
+    )
+
     self._scroller = Scroller([
+      self._abs_sniff_btn,
+      self._disc_wipe_btn,
       self._speed_tests_btn,
       self._adb_toggle,
       self._ssh_toggle,
