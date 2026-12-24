@@ -9,6 +9,7 @@ from openpilot.selfdrive.ui.onroad.driver_state import DriverStateRenderer
 from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer
 from openpilot.selfdrive.ui.onroad.lane_position import LanePositionControl
 from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer
+from openpilot.selfdrive.ui.onroad.navigation import NavigationPanel
 from openpilot.selfdrive.ui.onroad.cameraview import CameraView
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.transformations.camera import DEVICE_CAMERAS, DeviceCameraConfig, view_frame_from_device_frame
@@ -49,6 +50,7 @@ class AugmentedRoadView(CameraView):
     self.alert_renderer = AlertRenderer()
     self.driver_state_renderer = DriverStateRenderer()
     self._lane_position = self._child(LanePositionControl())
+    self._navigation = NavigationPanel()
 
   def _render(self, rect):
     # Only render when system is started to avoid invalid data access
@@ -83,6 +85,7 @@ class AugmentedRoadView(CameraView):
     # Draw all UI overlays
     self.model_renderer.render(self._content_rect)
     self._hud_renderer.render(self._content_rect)
+    self._navigation.render(self._navigation.place(self._content_rect, below_lane_position=self._lane_position.is_visible))
     self.alert_renderer.render(self._content_rect)
     self.driver_state_renderer.render(self._content_rect)
     self._lane_position.render(self._lane_position.place(self._content_rect))
