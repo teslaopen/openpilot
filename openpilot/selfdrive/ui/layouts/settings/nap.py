@@ -284,6 +284,15 @@ class NAPLayout(Widget):
     self._add_toggle(NAPParamKeys.AUTO_WIPERS, "Automatic wipers", AUTO_WIPERS_DESCRIPTION)
     self._add_toggle(NAPParamKeys.AUTO_BEAMS, "Dip high beams for other cars", AUTO_BEAMS_DESCRIPTION)
 
+    self._all_items.append(section_header_item("Fun"))
+    self._add_toggle(
+      NAPParamKeys.RAINBOW_PATH,
+      "Rainbow driving path (experimental)",
+      "Experimental, not yet tested on a device. Display only: the driving path on screen becomes a fixed "
+      "rainbow instead of green. It changes nothing about steering or speed, is no more opaque than the "
+      "stock path, and lane lines, the car in front and every warning keep their normal colors. Off by default.",
+    )
+
     self._all_items.append(section_header_item("Your settings"))
     self._settings_backup_item = button_item(
       "Save a copy of my settings (experimental)",
