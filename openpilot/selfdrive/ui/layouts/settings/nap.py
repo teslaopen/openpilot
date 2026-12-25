@@ -77,11 +77,13 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (
 from openpilot.selfdrive.ui.widgets.driving_feel import HoldStepperAction, StepperAction, stepper_item
 from openpilot.selfdrive.ui.widgets.warning_dialog import WarningDialog
 from openpilot.selfdrive.ui.lib.alert_volumes import ROUTINE_VOLUMES, clamp_routine_volume
+from openpilot.selfdrive.ui.lib.model_status import model_status
 from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS, clamp_night_dim
 from openpilot.selfdrive.ui.lib.settings_backup import (
   backup_keys,
   BACKUP_PARAM, apply_backup, backup_summary, backup_to_text, make_backup, parse_backup,
 )
+from openpilot.selfdrive.ui.lib.theme_path import THEME_LABELS, clamp_theme_index
 
 
 class SectionHeader(Widget):
@@ -332,6 +334,23 @@ class NAPLayout(Widget):
       callback=lambda i: self._params.put(NAPParamKeys.SCREEN_NIGHT_DIM, i),
     )
     self._all_items.append(self._night_dim_item)
+    self._theme_item = multiple_button_item(
+      "Color of the driving path",
+      "Only the path on the driving screen changes. The normal path turns from green to red as the car slows, "
+      "a fixed color hides that. Rainbow path wins over this.",
+      list(THEME_LABELS),
+      clamp_theme_index(self._params.get(NAPParamKeys.THEME, return_default=True)),
+      button_width=200,
+      callback=lambda i: self._params.put(NAPParamKeys.THEME, i),
+    )
+    self._all_items.append(self._theme_item)
+
+    self._model_status_item = button_item(
+      "Driving model files", "Check",
+      description="Shows whether the driving models were really downloaded to this comma. If not, it starts but never shows a path.",
+      callback=self._on_model_status,
+    )
+    self._all_items.append(self._model_status_item)
 
     self._all_items.append(section_header_item("Your settings"))
     self._settings_backup_item = button_item(
@@ -504,6 +523,7 @@ class NAPLayout(Widget):
       clamp_routine_volume(self._params.get(NAPParamKeys.ROUTINE_ALERT_VOLUME, return_default=True)))
     self._night_dim_item.action_item.set_selected_button(
       clamp_night_dim(self._params.get(NAPParamKeys.SCREEN_NIGHT_DIM, return_default=True)))
+    self._theme_item.action_item.set_selected_button(clamp_theme_index(self._params.get(NAPParamKeys.THEME, return_default=True)))
     self._speed_limit_offset_stepper.set_value(
       max(-10, min(15, self._params.get(NAPParamKeys.SPEED_LIMIT_OFFSET, return_default=True) or 0)))
 
@@ -654,6 +674,10 @@ class NAPLayout(Widget):
   def _settings_backup_keys(self):
     return backup_keys(NAPParamKeys, [PARAM_FOLLOW_DISTANCE, PARAM_ACCEL_PROFILE,
                                       PARAM_DECEL_PROFILE, PARAM_LANE_OFFSET_CM])
+
+  def _on_model_status(self):
+    content = "<h1>Driving model files</h1><br>" + "".join(f"<p>{line}</p>" for line in model_status())
+    gui_app.push_widget(ConfirmDialog(content, "Done", cancel_text="", rich=True))
 
   def _on_save_settings_backup(self):
     backup = make_backup(self._params, self._settings_backup_keys())

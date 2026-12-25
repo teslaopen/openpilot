@@ -17,7 +17,7 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (
   FOLLOW_DISTANCE_MAX, FOLLOW_DISTANCE_MIN,
   clamp_follow_distance, clamp_lane_offset_cm, preap_follow_seconds, lane_offset_label,
 )
-from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog
+from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog, SettingDescriptionDialog
 from openpilot.selfdrive.ui.mici.widgets.red_warning import RedWarning
 from openpilot.common.extra_cameras import check_extra_cameras
 from openpilot.selfdrive.ui.mici.layouts.settings.nap_script import launch_script
@@ -49,10 +49,12 @@ from openpilot.selfdrive.speedlimit import PARAM_STATUS
 from openpilot.selfdrive.ui.lib.speed_limit import can_request_map, map_status_text, request_map
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.lib.alert_volumes import ROUTINE_VOLUMES
+from openpilot.selfdrive.ui.lib.model_status import model_status
 from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS
 from openpilot.selfdrive.ui.lib.settings_backup import (
   BACKUP_PARAM, apply_backup, backup_keys, backup_summary, backup_to_text, make_backup, parse_backup,
 )
+from openpilot.selfdrive.ui.lib.theme_path import THEME_LABELS
 from opendbc.car.tesla.preap.nap_params import (LANE_CHANGE_DELAY_MAX, REGEN_ALARM_LOUD, NAPParamKeys, clamp_brake_behavior, clamp_follow_max_speed,
                                                 clamp_lane_change_delay, read_regen_alarm, save_regen_alarm, clamp_steering_pause_speed, follow_max_speed_choices,
                                                 follow_max_speed_label, follow_max_speed_units)
@@ -421,8 +423,13 @@ class NAPLayoutMici(NavScroller):
                                              description="Only the engage sound and the\ntwo chimes. Every other sound\nkeeps its volume.")
     night_dim_btn = BigMultiParamToggle("screen\nat night", NAPParamKeys.SCREEN_NIGHT_DIM, [label.lower() for label in NIGHT_DIM_LABELS],
                                         description="Darker than normal when it is\ndark outside. Normal while an alert\nshows. Daylight does not change.")
+    theme_btn = BigMultiParamToggle("driving path\ncolor", NAPParamKeys.THEME, [label.lower() for label in THEME_LABELS],
+                                    description="Only the path on the driving\nscreen changes. The normal path\nturns from green to red as the car\n" +
+                                                "slows, a fixed color hides that.\nRainbow path wins over this.")
     rainbow_btn = BigParamControl("rainbow path", NAPParamKeys.RAINBOW_PATH,
                                   description="Experimental, not device-tested.\nDisplay only: fixed rainbow path\ninstead of green. No change to\nsteering or speed. Warnings keep\ntheir normal colors. Note: the\nnormal path turns green to red\nas the car slows; rainbow hides\nthat cue. Off by default.")
+    model_status_btn = BigButton("driving\nmodel files", "check")
+    model_status_btn.set_click_callback(lambda: gui_app.push_widget(SettingDescriptionDialog("driving model files", "\n".join(model_status()))))
     save_settings_btn = BigButton("save settings copy", "experimental")
     save_settings_btn.set_click_callback(_save_settings)
     restore_settings_btn = BigButton("put settings back", "parked only")
@@ -462,6 +469,8 @@ class NAPLayoutMici(NavScroller):
       light_chime_btn,
       routine_volume_btn,
       night_dim_btn,
+      theme_btn,
+      model_status_btn,
       save_settings_btn,
       restore_settings_btn,
       backup_epas_btn,

@@ -4,6 +4,7 @@ import raylib_nb as rl
 from dataclasses import dataclass, field
 from openpilot.selfdrive.locationd.calibrationd import HEIGHT_INIT
 from openpilot.selfdrive.ui.lib.rainbow_path import rainbow_stops
+from openpilot.selfdrive.ui.lib.theme_path import THEME_COLORS, theme_stops
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.polygon import draw_polygon, Gradient
 from openpilot.system.ui.widgets import Widget
@@ -33,6 +34,14 @@ def _rainbow_gradient() -> Gradient:
 
 
 RAINBOW_PATH_GRADIENT = _rainbow_gradient()
+
+
+def _theme_gradient(index: int) -> Gradient:
+  stops = theme_stops(index)
+  return Gradient(start=(0.0, 1.0), end=(0.0, 0.0), colors=[rl.Color(*rgba) for _, rgba in stops], stops=[stop for stop, _ in stops])
+
+
+THEME_PATH_GRADIENTS = {index: _theme_gradient(index) for index in THEME_COLORS}
 
 
 @dataclass
@@ -277,6 +286,8 @@ class ModelRenderer(Widget):
 
     if ui_state.rainbow_path:
       draw_polygon(self._rect, self._path.projected_points, gradient=RAINBOW_PATH_GRADIENT)
+    elif ui_state.theme in THEME_PATH_GRADIENTS:
+      draw_polygon(self._rect, self._path.projected_points, gradient=THEME_PATH_GRADIENTS[ui_state.theme])
     elif not ui_state.has_longitudinal_control:
       draw_polygon(self._rect, self._path.projected_points, gradient=STOCK_PATH_GRADIENT)
     elif len(self._path_gradient.colors) > 1:
