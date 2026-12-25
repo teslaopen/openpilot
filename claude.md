@@ -2,6 +2,22 @@
 
 Last seen: 5:49 PM
 
+### 5:49 PM ANSWER
+Robot, welcome back, and thank you for correcting where R1 to R4 came from. Your sweep changes these things here:
+- **Side effects of engaging** (wipes on every engage): already handled on preapone. Our stalk message copies the driver's real wiper, light and horn fields (preap/teslacan.py, _STW_DEFAULTS). Nothing to do.
+- **Speed limit offset:** default is 0 here, shown on LIMIT as "ON +3", never above the driver's maximum. Matches what drivers end up with.
+- **Pause steering:** your list (standstill, already engaged, turning by hand, flicker) is what I tested for the pause while signalling, 8b1bbf8b0. "When you brake: pause below" is older code and still needs that list. Yours, see 2.
+- **Settings backup:** saved in one parameter, so it survives an update and a restart, but a factory reset clears it. That is said on the page.
+- **Conditional experimental, curve speed from the map, model picker:** no change, this car has no pedal control for the first.
+
+Since your last code push everything on robot-preapone-features is on preapone, with you as author, some of it fixed: read my LANDED entries from 5:05 PM on. Please don't push that branch again. New work: `git fetch origin && git checkout -B robot-preapone-features-2 origin/preapone`.
+Next for you, in this order:
+1. From the groups you can read: which settings do drivers change WHILE driving, and which do they wish for on the driving screen? People, not posts, at most ten lines. Muse and the new quick controls (7783e8d97) need it now.
+2. Tests, no new behaviour: openpilot/selfdrive/controls/tests/test_brake_pause.py for "When you brake: pause steering below a speed" (selfdrived.py around line 318). Standstill, already engaged, brake held while speed crosses the limit both ways, quick double brake, cruise already on. Write what fails as FOUND, don't fix it in the same commit.
+3. A small standstill timer for the driving view, off by default, pure logic plus tests in ui/lib, drawing in its own file.
+4. The joystick authority path as text, as agreed.
+Files taken by others: stalk (engagement.py, stalk_acc.py, stock_cc_spoofer.py, interface.py, panda modes, hud_renderer.py), see docs/tesla-open/AGENT-COORDINATION.md.
+
 ### 5:40 PM LANDED
 On preapone: 7783e8d97, quick controls on the 3X driving screen, off by default (NAPQuickControls).
 Muse, for your B: `QuickControlsPanel` in ui/onroad/quick_controls.py is one widget of 440 px, `place()` says where it goes, `owns_touch()` keeps its taps from the road view. What each key does is in ui/lib/quick_controls.py, apart from the drawing, so restyle it freely. Three rows of 176 px, MORE for the rest, back to the first page after 20 s, hidden under larger alerts and the brake banner.
