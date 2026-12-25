@@ -8,7 +8,7 @@ from openpilot.common.time_helpers import system_time_valid
 from openpilot.selfdrive.ui.mici.layouts.settings.device.device_layout import EngagedConfirmationButton
 from openpilot.selfdrive.ui.mici.widgets.info import InfoLayoutMici
 from openpilot.selfdrive.ui.mici.widgets.button import BigButton
-from openpilot.selfdrive.ui.mici.widgets.dialog import BigDialog
+from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app, MousePos
 from openpilot.system.ui.lib.multilang import tr
@@ -212,12 +212,13 @@ class InstallUpdateButton(BigButton):
   def _handle_mouse_release(self, mouse_pos: MousePos):
     super()._handle_mouse_release(mouse_pos)
 
-    self.set_enabled(False)
+    def restart():
+      if ui_state.is_offroad():  # the car may have been turned on while this waited
+        self.set_enabled(False)
+        threading.Thread(target=lambda: ui_state.params.put_bool("DoReboot", True, block=True), daemon=True).start()
 
-    def run():
-      ui_state.params.put_bool("DoReboot", True, block=True)
-
-    threading.Thread(target=run, daemon=True).start()
+    icon = gui_app.texture("icons_mici/settings/device/reboot.png", 64, 70)
+    gui_app.push_widget(BigConfirmationDialog("slide to\nupdate", icon, restart))
 
 
 class BranchSelectPage(NavScroller):

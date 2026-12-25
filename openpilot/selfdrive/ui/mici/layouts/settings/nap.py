@@ -20,6 +20,7 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog, SettingDescriptionDialog
 from openpilot.selfdrive.ui.mici.widgets.red_warning import RedWarning
 from openpilot.common.extra_cameras import check_extra_cameras
+from openpilot.selfdrive.ui.mici.layouts.settings.nap_groups import CHANGED, GroupPage, changed_buttons, fill, sort_buttons
 from openpilot.selfdrive.ui.mici.layouts.settings.nap_script import launch_script
 from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   BACKUP_EPAS_INSTRUCTIONS,
@@ -499,8 +500,13 @@ class NAPLayoutMici(NavScroller):
     restore_settings_btn = BigButton("put settings back", "parked only")
     restore_settings_btn.set_click_callback(_restore_settings)
 
-    self._scroller.add_widgets([
+    self._first = [
       guided_btn,
+      BigParamControl("settings\nin groups", NAPParamKeys.NEW_LOOK, toggle_callback=self._use_groups,
+                      description="Off by default. Speed, steering,\nscreen and sound, car and setup, and\nwhat you changed, instead of one\nlong row."),
+    ]
+    self._last = [emergency_btn]
+    self._buttons = [
       follow_btn,
       self._max_speed_btn,
       BigParamControl("say what\nis on", NAPParamKeys.STATUS_LINE,
@@ -555,6 +561,40 @@ class NAPLayoutMici(NavScroller):
       backup_epas_btn,
       flash_epas_btn,
       restore_epas_btn,
-      emergency_btn,
       extra_cameras_btn,
-    ])
+    ]
+    self._group_buttons = {name: self._group_button(name) for name in (*sort_buttons([]), CHANGED)}
+    self._in_groups = self._want_groups = self._params.get_bool(NAPParamKeys.NEW_LOOK)
+    self._lay_out()
+
+  def _use_groups(self, on: bool) -> None:
+    self._want_groups = on  # laid out before the next frame, not while the row passes on the tap
+
+  def _group_button(self, name: str) -> BigButton:
+    button = BigButton(name.lower(), " ")
+    button.set_click_callback(lambda: gui_app.push_widget(GroupPage(self._in_group(name))))
+    return button
+
+  def _in_group(self, name: str) -> list:
+    return changed_buttons(self._buttons, self._params) if name == CHANGED else sort_buttons(self._buttons)[name]
+
+  def _count(self) -> None:
+    for name, button in self._group_buttons.items():
+      count = len(self._in_group(name))
+      button.set_value("1 setting" if count == 1 else f"{count} settings")
+    self._group_buttons[CHANGED].set_enabled(bool(self._in_group(CHANGED)))
+
+  def _lay_out(self) -> None:
+    fill(self._scroller, [*self._first, *(self._group_buttons.values() if self._in_groups else self._buttons), *self._last])
+    self._count()
+
+  def show_event(self):
+    if self._want_groups or self._in_groups:  # a button may still belong to a group's page
+      self._lay_out()
+    super().show_event()
+
+  def _update_state(self):
+    super()._update_state()
+    if self._want_groups != self._in_groups:
+      self._in_groups = self._want_groups
+      self._lay_out()
