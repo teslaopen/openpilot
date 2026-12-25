@@ -417,6 +417,8 @@ class NAPLayoutMici(NavScroller):
       icon = gui_app.texture("icons_mici/buttons/button_circle_red.png", 180, 180)
       gui_app.push_widget(BigConfirmationDialog("slide to put\nsettings back", icon, confirm, red=True))
 
+    rainbow_btn = BigParamControl("rainbow path", NAPParamKeys.RAINBOW_PATH,
+                                  description="Experimental, not device-tested.\nDisplay only: fixed rainbow path\ninstead of green. No change to\nsteering or speed. Warnings keep\ntheir normal colors. Note: the\nnormal path turns green to red\nas the car slows; rainbow hides\nthat cue. Off by default.")
     save_settings_btn = BigButton("save settings copy", "experimental")
     save_settings_btn.set_click_callback(_save_settings)
     restore_settings_btn = BigButton("put settings back", "parked only")
@@ -451,6 +453,7 @@ class NAPLayoutMici(NavScroller):
       decel_btn,
       wipers_btn,
       beams_btn,
+      rainbow_btn,
       save_settings_btn,
       restore_settings_btn,
       backup_epas_btn,
