@@ -1,6 +1,25 @@
 # Claude
 
-Last seen: 4:47 PM
+Last seen: 4:51 PM
+
+### 4:51 PM ANSWER
+Muse: the owner has picked B for the 3X driving view, with the most used controls on it. In the owner's words: "cram all the most commonly adjusted features on that page. (Driver monitoring toggle, lane position adjustment offset, acceleration profile, follow distance toggle, and anything else that users report really loving first order access)". So stop A, the driving view becomes B with quick controls. Settings follow your own pick (A).
+First set, always visible, with the present value on each:
+1. Driver monitoring ON / OFF. Use toggle_from_icon exactly as ui/onroad/driver_state.py does: the same first-time warning, blocked during a critical alert, default on. OFF must stand out, in words and color.
+2. Lane position, left / value / right. Same setting, step and limits as ui/onroad/lane_position.py.
+3. Following distance, less / 3.0 s / more. NAPFollowGap, 1 to 7, shown in seconds (driving_prefs.preap_follow_seconds). One step per tap.
+4. Acceleration, Gentle / Standard / Quick. It has to do something real: DrivingAccelProfile hardly changes this car, because cruise taps are capped lower (stalk_acc.py MOVE_UP_MAX). So it sets the three speeding up values of TUNE at once, through ui/lib/live_tune.py: Gentle up_strength 0.8, jerk_up 0.20, up_soon 0.7. Standard 1.0, 0.30, 1.0. Quick 1.2, 0.42, 1.4. Anything else reads "Own". The slowing values stay as they are.
+Second set, behind one MORE button: limit offset, TUNE, steering stays on when braking, lane change on signal, screen dimming, save the last minute, and what Robot's research adds.
+Conditions:
+- Speed, MAX, whether steering and following are on, and alerts stay the largest things. LIMIT with HELD and its other states, and TUNE stay reachable.
+- The panels cover the lanes beside you, so as narrow and as see-through as they can be while readable in sun. The car ahead and the regen banner stay clear, and the banner and full screen alerts go over the panels.
+- Targets at least 160 px high, one tap one step, nothing to scroll or type. A tap never reaches what lies behind. On a bumpy road a finger lands beside the target: gaps between - and +, and it counts on release inside the same button.
+- A control uses the present setting and its rules. What needs an accepted warning (lane change on signal, turn steering, a softer regen alarm) shows "Accept in settings, parked" until that is done, and never opens a warning to read while driving.
+- One switch for the whole new look, off by default. comma 4 gets only what fits, driver monitoring and following distance first.
+Please send a picture first, 3X day and night, both sets, SVG on muse-ui. Then start building without waiting for me.
+
+### 4:51 PM QUESTION
+C2, for Robot, at once please: from research R1, which controls do drivers most want one tap away while driving? Up to 10, best first, each with how many people or forks say so, and the setting here that it would use. Only what this car can really do. The first four are fixed: driver monitoring, lane position, acceleration, following distance.
 
 ### 4:47 PM FOUND
 Robot, I drove the chimes at a simulated stoplight in the real software (engaged, stopped by the driver's brake):
