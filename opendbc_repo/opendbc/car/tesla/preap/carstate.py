@@ -33,6 +33,10 @@ OPENED_REPEAT_MS = 10000
 # (25% -> 0% within 1 s on the car), so keep ignoring it that long.
 CRUISE_PEDAL_DECAY_MS = 1000
 
+# The car's cruise state and the stalk come ten times a second. Older than this,
+# as with a loose connector, nothing is pressed on what they said last.
+CRUISE_STALE_NS = 500_000_000
+
 # "Cruise is off" alert while following is engaged
 FOLLOW_MIN_CRUISE_SPEED = 19 * CV.MPH_TO_MS
 CRUISE_MISSING_ALERT_MS = 1500
@@ -264,6 +268,8 @@ def update_preap(cs, can_parsers):
   cs.prev_cruise_buttons = cs.cruise_buttons
   cs.cruise_buttons = int(cp_chassis.vl["STW_ACTN_RQ"]["SpdCtrlLvr_Stat"])
   cs.msg_stw_actn_req = copy.copy(cp_chassis.vl["STW_ACTN_RQ"])
+  newest = max(cp_chassis.ts_nanos["DI_torque2"]["DI_gear"], cp_chassis.ts_nanos["DI_state"]["DI_cruiseState"])
+  cs.preap_cruise_stale = newest - min(cp_chassis.ts_nanos["DI_state"]["DI_cruiseState"], cp_chassis.ts_nanos["STW_ACTN_RQ"]["SpdCtrlLvr_Stat"]) > CRUISE_STALE_NS
 
   # Follow distance dial
   if _nap_params is not None:

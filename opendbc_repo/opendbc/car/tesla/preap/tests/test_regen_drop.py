@@ -28,6 +28,7 @@ class Car:
     self.targets = []
     self.pedal_now = None  # percent, instead of gas
     self.refuses_under_foot = False
+    self.openpilot, self.silent = True, ()  # selfdrived is on; messages of the car that are missing
     self.refuses, self.esp_kph = False, None  # stock cruise never comes on; ESP_B speed if not the real one
 
   def step(self, accel=0.0, lever=IDLE, frames=1):
@@ -47,9 +48,10 @@ class Car:
                self.packer.make_can_msg("BrakeMessage", 0, {"driverBrakeStatus": 2 if self.brake else 1}),
                self.packer.make_can_msg("ESP_B", 0, {"ESP_vehicleSpeed": kph if self.esp_kph is None else self.esp_kph}),
                self.packer.make_can_msg("GTW_carState", 0, self.body)]
+      msgs = [m for m in msgs if m[0] not in self.silent]
       with patch("time.time", return_value=self.t):
         CS = self.CI.update([(int(self.t * 1e9), msgs)])
-        CC = car.CarControl.new_message(enabled=True, latActive=True, longActive=bool(CS.cruiseState.enabled and not CS.gasPressed))
+        CC = car.CarControl.new_message(enabled=self.openpilot, latActive=self.openpilot, longActive=bool(self.openpilot and CS.cruiseState.enabled and not CS.gasPressed))
         CC.preapStopAhead = self.stop_ahead
         CC.preapStopTargets = self.targets
         CC.actuators.accel = accel

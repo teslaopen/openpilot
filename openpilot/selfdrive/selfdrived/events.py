@@ -573,12 +573,13 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
 
   EventName.cruiseMismatch: {
     # The car still thinks cruise is engaged but openpilot is not steering
-    # (for example after the steering process restarted). Say so plainly,
-    # once, and tell the driver how to re-engage: push cancel first so the
-    # next stalk pull is a fresh engage.
+    # (for example after the steering process restarted, or the car's messages
+    # stopped for a moment). Say so plainly, once. The car's own cruise may
+    # still hold the speed it had. A moment later the next pull is a fresh one
+    # (engagement.py openpilot_off).
     ET.PERMANENT: Alert(
-      "Not steering",
-      "Push cancel, then pull stalk to re-engage",
+      "Not Steering, Not Following",
+      "Cruise may stay on. Pull the stalk twice",
       AlertStatus.userPrompt, AlertSize.mid,
       Priority.HIGH, VisualAlert.steerRequired, AudibleAlert.prompt, 4.),
   },

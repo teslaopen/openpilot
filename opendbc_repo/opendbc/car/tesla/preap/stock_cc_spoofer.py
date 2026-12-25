@@ -128,6 +128,9 @@ class StockCCSpoofer:
       self.pending_step_button = None
     if self.engaging:
       self.pending_step_button = None
+    stale = getattr(CS, "preap_cruise_stale", False)  # what cruise does now is not known: wait, a cancel may go
+    if stale:
+      self.pending_step_button = None
 
     # --- TX one frame per slot (frame % 10 == 0, i.e. every 100 ms) ---
     cancel_ready = (frame - self.cancel_frame) >= CANCEL_DELAY_FRAMES
@@ -178,7 +181,7 @@ class StockCCSpoofer:
         carlog.warning("StockCC: engage timeout after %d frames",
                        frame - self.cc_engage_start_frame)
         self.cc_engage_phase = _PHASE_IDLE
-      elif not self._too_slow(CS):
+      elif not (stale or self._too_slow(CS)):
         sent = self._send(CS, tesla_can, can_bus_party, CruiseButtons.SET_ACCEL)
         if sent is not None:
           can_sends.append(sent)

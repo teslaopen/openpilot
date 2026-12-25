@@ -101,15 +101,7 @@ class PreAPEngagement:
     if steering_disengage and not self.prev_steering_disengage:
       self.keep_driver_max(curr_time_ms)
       was_long_active = self.enableLongControl
-      self.cruiseEnabled = False
-      self.enableLongControl = False
-      self.enableJustCC = False
-      self.pending_enable = False
-      self.pedal_speed_kph = 0.0
-      self.driver_max_units = None
-      self.stalk_pull_time_ms = 0
-      self.prev_stalk_pull_time_ms = -1000
-      self.pending_cancel_at_ms = 0
+      self._reset_control()
       if was_long_active:
         self.longCtrlEvent = "pccDisabled"
     self.prev_steering_disengage = steering_disengage
@@ -252,6 +244,26 @@ class PreAPEngagement:
       maximum=self.driver_max_units, set_units=float(set_units) if set_units else None, prev_set=self.prev_set_units,
       units=speed_units, v_units=v_ego * (CV.MS_TO_MPH if speed_units == "MPH" else CV.MS_TO_KPH), foot=foot, cap=cap)
     self.driver_moved_ms += self.push.moved * (CV.MPH_TO_MS if speed_units == "MPH" else CV.KPH_TO_MS)
+
+  def openpilot_off(self):
+    """openpilot ended control by itself, as when the car's messages stop for a moment, or never took the pull.
+
+    This stayed engaged then: MAX stayed on the screen, nobody followed, and a pull
+    was no new engagement. Now the next pull starts afresh, at the present speed.
+    """
+    self._reset_control()
+    self.kept_max_units = None
+
+  def _reset_control(self):
+    self.cruiseEnabled = False
+    self.enableLongControl = False
+    self.enableJustCC = False
+    self.pending_enable = False
+    self.pedal_speed_kph = 0.0
+    self.driver_max_units = None
+    self.stalk_pull_time_ms = 0
+    self.prev_stalk_pull_time_ms = -1000
+    self.pending_cancel_at_ms = 0
 
   def _drop_longitudinal(self):
     self.longCtrlEvent = "pccDisabled"

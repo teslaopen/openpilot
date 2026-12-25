@@ -29,6 +29,8 @@ CANCEL_SPACING_MS = 1100
 # With NAPStalkPush the lever's own rules say when to step again (push_follow.py)
 PUSH_PAUSE_FRAMES = 30
 TUNE_READ_FRAMES = 50  # 0.5 s
+# openpilot off this long while the stalk state is still engaged: selfdrived warns after 1 s
+OPENPILOT_OFF_FRAMES = 150
 # The panda takes the 5 mph down detent (tesla_preap.h)
 FIVE_DOWN_AVAILABLE = hasattr(_stalk_acc, "DECEL_5")
 
@@ -72,6 +74,7 @@ class CarController(CarControllerBase):
       self._speed_test_request = None
       self._speed_test_failed = False
       self._last_driver_stalk_ms = -10000
+      self._openpilot_off_frames = 0
       self._traffic = False      # TRAFFIC of the quick controls
       self.tesla_can = init_preap_can(dbc_names, self.packers)
       # Limiter vehicle model must match the safety VM params
@@ -208,6 +211,12 @@ class CarController(CarControllerBase):
       # panda safety; only request it while lateral is active.
       can_sends.append(self.tesla_can.create_epas_control(cntr, 1 if lat_active else 0))
 
+    # Engaged here and not in openpilot, longer than any normal start takes
+    self._openpilot_off_frames = self._openpilot_off_frames + 1 if CS.engagement.cruiseEnabled and not CC.enabled else 0
+    if self._openpilot_off_frames >= OPENPILOT_OFF_FRAMES:
+      carlog.warning("openpilot is off, the stalk state follows")
+      CS.engagement.openpilot_off()
+
     # One-frame edge events for teslaCC{Engaged,Disengaged} alerts
     CS.pccEvent = None
 
@@ -247,7 +256,7 @@ class CarController(CarControllerBase):
         gas_pressed=bool(CS.out.gasPressed or not CC.longActive),
         brake_pressed=bool(getattr(CS, "real_brake_pressed", False)),
         a_ego=float(getattr(CS.out, "aEgo", 0.0)),
-        hold_steps=self.stock_cc.engaging or self.speed_test.active,
+        hold_steps=self.stock_cc.engaging or self.speed_test.active or getattr(CS, "preap_cruise_stale", False),
         # Panda treats only one of our cancels per second as our own echo.
         cancel_allowed=int(_time.time() * 1000) - getattr(CS, "preap_cancel_last_spoof_ms", 0) >= CANCEL_SPACING_MS,
         stop_ahead=bool(CC.preapStopAhead),

@@ -17,6 +17,7 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * A stop the camera sees by mistake for a second no longer switches cruise off, and after a longer mistake cruise is back sooner
 * Cruise also comes back by itself after a stop the model did not see coming
 * When the car's own cruise has a fault, openpilot says so and stops asking for it
+* When openpilot loses contact with the car for a moment it says that nobody steers or follows, MAX goes away, and a double pull starts it again
 * The screens show the car's own cruise speed next to MAX when following has set it lower
 * TUNE on the comma 3X driving screen: change while driving how strongly and how gently cruise slows down and speeds up, with one tap back to the values before this drive or to standard. Untouched, nothing changes. Hard slowdowns and the brake alarm do not depend on it (docs-nap/live-tuning.md)
 * Stalk following holds a steady speed on the highway instead of surging; it speeds up more gently
