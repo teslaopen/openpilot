@@ -39,7 +39,9 @@ jobs:
           xcodebuild -version
           xcrun simctl list devices available | grep -E "iOS|iPhone" | head -30
       - name: The install script, with a pretend account and iPhone
+        timeout-minutes: 2
         run: |
+          set -x
           B=/tmp/pretend; mkdir -p $B
           openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -days 9 -subj "/CN=Apple Development: x (AAAAAAAAAA)/OU=TEAM123456/O=x/C=US" -out /tmp/cert.pem 2>/dev/null
           printf '#!/bin/bash\n[ "$1" = find-certificate ] && cat /tmp/cert.pem\n' > $B/security

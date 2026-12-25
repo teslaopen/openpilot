@@ -35,7 +35,7 @@ xcodebuild -version >/dev/null 2>&1 || {
 
 # --- The account: Xcode makes a certificate for it, and the certificate names the team
 teams() {
-  security find-certificate -a -p -c "Apple Development" 2>/dev/null | awk '/BEGIN/{n++} {print > "'"$KEEP"'/cert" n ".pem"}'
+  security find-certificate -a -p -c "Apple Development" 2>/dev/null | awk -v to="$KEEP/cert" '/BEGIN/{file = to (++n) ".pem"} {print > file}'
   local c
   for c in "$KEEP"/cert*.pem; do
     [ -f "$c" ] || continue
