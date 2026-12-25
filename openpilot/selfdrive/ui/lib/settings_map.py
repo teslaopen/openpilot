@@ -91,6 +91,15 @@ SCREEN = Group("Screen", "view, colors, units", (
     Setting("Navigation", "Directions to a place set in comma connect.", "", "navigation", "NavigationEnabled",
             experimental=True, words="map route directions"),
   )),
+  Part("Colors and light", (
+    Setting("Screen at night", "Darker than normal when it is dark outside.", "Screen at night", "screen at night", K.SCREEN_NIGHT_DIM,
+            words="brightness dim dark"),
+    Setting("Screen colors", "Calm shows more of the camera picture.", "Screen colors", "screen colors", K.SCREEN_COLORS, words="bright calm"),
+    Setting("Color of the driving path", "A fixed color hides that it turns red as you slow.", "Color of the driving path", "driving path color",
+            K.THEME, words="theme green"),
+    Setting("Rainbow driving path", "Wins over the color above.", "Rainbow driving path", "rainbow path", K.RAINBOW_PATH, experimental=True,
+            words="theme fun"),
+  )),
   Part("Units, language, menus", (
     Setting("Metric units", "Speed in km/h instead of mph.", "Use Metric System", "use metric units", "IsMetric", words="kilometers mph"),
     Setting("Language", "The language of this screen.", "Change Language", "", words="english"),
@@ -176,6 +185,7 @@ DEVELOPERS = Group(DEVELOPER, "access, tests, logs", (
 # The things people change most, first what counts with Tesla's own cruise too. In a fixed order, so that a finger learns where they are.
 MOST_USED_NAMES = (
   "Lane position",
+  "Screen at night",
   "Wi-Fi and network", "Check for updates", "Speed control with gas and brake", "Following gap",
 )
 

@@ -3,6 +3,7 @@ import raylib_nb as rl
 from openpilot.cereal import log
 from dataclasses import dataclass
 from openpilot.selfdrive.ui import UI_BORDER_SIZE
+from openpilot.selfdrive.ui.lib.calm import FACE, PLATE, calm
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.widgets import Widget
@@ -86,15 +87,15 @@ class DriverStateRenderer(Widget):
     opacity = 0.65 if self.is_active else 0.2
 
     # Draw background circle
-    rl.draw_circle(int(self.position_x), int(self.position_y), BTN_SIZE // 2, rl.Color(0, 0, 0, 70))
+    rl.draw_circle(int(self.position_x), int(self.position_y), BTN_SIZE // 2, calm.tone(rl.Color(0, 0, 0, 70), PLATE))
 
     # Draw face icon
     icon_pos = rl.Vector2(self.position_x - self.dm_img.width // 2, self.position_y - self.dm_img.height // 2)
-    rl.draw_texture_v(self.dm_img, icon_pos, rl.Color(255, 255, 255, int(255 * opacity)))
+    rl.draw_texture_v(self.dm_img, icon_pos, calm.tone(rl.Color(255, 255, 255, int(255 * opacity)), FACE))
 
     # Draw face outline
     self.white_color.a = int(255 * opacity)
-    rl.draw_spline_linear(self.face_lines, len(self.face_lines), 5.2, self.white_color)
+    rl.draw_spline_linear(self.face_lines, len(self.face_lines), 5.2, calm.tone(self.white_color, FACE))
 
     # Set arc color based on engaged state
     self.arc_color = self.engaged_color if ui_state.engaged else self.disengaged_color
@@ -102,9 +103,9 @@ class DriverStateRenderer(Widget):
 
     # Draw arcs
     if self.h_arc_data:
-      rl.draw_spline_linear(self.h_arc_lines, len(self.h_arc_lines), self.h_arc_data.thickness, self.arc_color)
+      rl.draw_spline_linear(self.h_arc_lines, len(self.h_arc_lines), self.h_arc_data.thickness, calm.tone(self.arc_color, FACE))
     if self.v_arc_data:
-      rl.draw_spline_linear(self.v_arc_lines, len(self.v_arc_lines), self.v_arc_data.thickness, self.arc_color)
+      rl.draw_spline_linear(self.v_arc_lines, len(self.v_arc_lines), self.v_arc_data.thickness, calm.tone(self.arc_color, FACE))
 
   def _update_state(self):
     """Update the driver monitoring state based on model data"""

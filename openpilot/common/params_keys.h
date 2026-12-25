@@ -154,4 +154,8 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     // The options that Tesla Open adds (common/options.py). All of them off as installed, except the menus
     {"NAPNewMenus", {PERSISTENT, BOOL, "1"}},  // settings in eight groups. Off: the old pages (ui/lib/settings_map.py)
     {"NAPSettingsBackup", {PERSISTENT, STRING}},  // one JSON copy of the options (ui/lib/settings_backup.py)
+    {"NAPScreenColors", {PERSISTENT, INT, "0"}},  // driving screen: 0 calm, 1 bright (ui/lib/calm.py)
+    {"NAPScreenNightDim", {PERSISTENT, INT, "0"}},  // darker screen at night: 0 off, 1 darker, 2 darkest (ui/lib/screen_dim.py)
+    {"NAPTheme", {PERSISTENT, INT, "0"}},  // color of the driving path (ui/lib/theme_path.py)
+    {"NAPRainbowPath", {PERSISTENT, BOOL}},  // rainbow driving path
 };

@@ -16,6 +16,25 @@ NEW_MENUS = " ".join((
 ))
 
 
+SCREEN_COLORS = " ".join((
+  "Calm: the path, lines, buttons and numbers on the driving screen are softer, more so at night, so you see more of the camera",
+  "picture. The buttons fade after 5 seconds without a touch, a tap still works at once. Bright: the strong colors from before.",
+  "Warnings that need you always come at full strength.",
+))
+NIGHT_DIM = " ".join((
+  "Makes the driving screen darker than normal when it is dark outside. While an alert shows, it is as bright as normal.",
+  "Daylight does not change.",
+))
+THEME = " ".join((
+  "Only the path on the driving screen changes. The normal path turns from green to red as the car slows, a fixed color hides that.",
+  "Rainbow path wins over this.",
+))
+RAINBOW = " ".join((
+  "Display only: the path on the driving screen becomes a fixed rainbow instead of green. It changes nothing about steering or speed,",
+  "and every warning keeps its normal color. The normal path turns from green to red as the car slows, and the rainbow hides that.",
+))
+
+
 SAVE_COPY = " ".join((
   "Saves one copy of your settings on this comma, so a reset or a bad experiment can be undone. What you chose behind a safety",
   "warning, driver monitoring and calibration are never copied: you accept warnings again in person.",

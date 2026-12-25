@@ -4,10 +4,14 @@ from openpilot.common.options import (
   OptionKeys as K,
 )
 from openpilot.selfdrive.ui.layouts.settings import options_text as text
+from openpilot.selfdrive.ui.lib.calm import LABELS as SCREEN_COLOR_LABELS
+from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS
 from openpilot.selfdrive.ui.lib.settings_backup import (
   apply_backup, backup_summary, copy_path, make_backup, option_keys, saved_copy, share_text, store_copy,
 )
+from openpilot.selfdrive.ui.lib.theme_path import THEME_LABELS
 from openpilot.selfdrive.ui.mici.widgets.button import BigButton
+from openpilot.selfdrive.ui.mici.widgets.button import BigMultiParamToggle
 from openpilot.selfdrive.ui.mici.widgets.button import BigParamControl
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog
 from openpilot.selfdrive.ui.mici.widgets.qr import CodeDialog
@@ -21,6 +25,16 @@ class OptionsLayoutMici(NavScroller):
     super().__init__()
     self._scroller.add_widgets([
       BigParamControl("new menus", K.NEW_MENUS, description="On by default. All settings\nin eight groups.\nOff: the old settings pages."),
+      BigMultiParamToggle("screen\ncolors", K.SCREEN_COLORS, [label.lower() for label in SCREEN_COLOR_LABELS],
+                          description="Calm: softer path, lines and\nnumbers, more so at night, so you\nsee more of the camera picture.\n" +
+                                      "Bright: the strong colors from before.\nWarnings that need you always come\nat full strength."),
+      BigMultiParamToggle("screen\nat night", K.SCREEN_NIGHT_DIM, [label.lower() for label in NIGHT_DIM_LABELS],
+                          description="Darker than normal when it is\ndark outside. Normal while an alert\nshows. Daylight does not change."),
+      BigMultiParamToggle("driving path\ncolor", K.THEME, [label.lower() for label in THEME_LABELS],
+                          description="Only the path on the driving\nscreen changes. The normal path\nturns from green to red as the car\n" +
+                                      "slows, a fixed color hides that.\nRainbow path wins over this."),
+      BigParamControl("rainbow path", K.RAINBOW_PATH,
+                      description="Off by default. Display only:\na fixed rainbow instead of green.\nIt hides that the path turns\nred as the car slows."),
       *self._copies(),
     ])
 

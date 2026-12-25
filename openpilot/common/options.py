@@ -21,6 +21,10 @@ class OptionKeys:
   SETTINGS_BACKUP = "NAPSettingsBackup"  # a JSON copy of the options, see ui/lib/settings_backup.py
 
   # Driving screen
+  SCREEN_COLORS = "NAPScreenColors"  # 0 calm, 1 bright, see ui/lib/calm.py
+  SCREEN_NIGHT_DIM = "NAPScreenNightDim"  # 0-2, see ui/lib/screen_dim.py
+  THEME = "NAPTheme"  # color of the path, see ui/lib/theme_path.py
+  RAINBOW_PATH = "NAPRainbowPath"
 
   # Sounds and warnings
 
@@ -33,6 +37,10 @@ K = OptionKeys
 # As installed. The same as in common/params_keys.h
 DEFAULTS = {
   K.NEW_MENUS: True,
+  K.SCREEN_COLORS: 0,
+  K.SCREEN_NIGHT_DIM: 0,
+  K.THEME: 0,
+  K.RAINBOW_PATH: False,
 }
 
 

@@ -10,7 +10,10 @@ from openpilot.common.options import OptionKeys as K
 from openpilot.common.params import Params
 from openpilot.common.realtime import drop_realtime
 from openpilot.common.swaglog import cloudlog
+from openpilot.selfdrive.ui.lib.calm import clamp_screen_colors
 from openpilot.selfdrive.ui.lib.prime_state import PrimeState
+from openpilot.selfdrive.ui.lib.screen_dim import clamp_night_dim, night_dim_factor
+from openpilot.selfdrive.ui.lib.theme_path import clamp_theme_index
 from openpilot.selfdrive.ui.lib.notifications import Notifications
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.hardware import HARDWARE, PC
@@ -117,6 +120,10 @@ class UIState:
     self.is_body: bool | None = False
     self.CP: car.CarParams | None = None
     self.new_menus: bool = True
+    self.screen_colors: int = 0  # lib/calm.py
+    self.night_dim: int = 0
+    self.theme: int = 0
+    self.rainbow_path: bool = False
     self.light_sensor: float = -1.0
 
     self._params_thread: threading.Thread | None = None
@@ -267,6 +274,10 @@ class UIState:
     self.personality_param = self.params.get("LongitudinalPersonality", return_default=True)
     self.navigation_enabled = self.params.get_bool("NavigationEnabled")
     self.new_menus = self.params.get(K.NEW_MENUS, return_default=True) is not False
+    self.screen_colors = clamp_screen_colors(self.params.get(K.SCREEN_COLORS, return_default=True))
+    self.night_dim = clamp_night_dim(self.params.get(K.SCREEN_NIGHT_DIM, return_default=True))
+    self.theme = clamp_theme_index(self.params.get(K.THEME, return_default=True))
+    self.rainbow_path = self.params.get_bool(K.RAINBOW_PATH)
     self.nav_destination_set = self.params.get("NavDestination") is not None
     self.chestnut_active = self.params.get("ChestnutActive")
     self.chestnut_loading = self.params.get_bool("ChestnutLoading")
@@ -356,6 +367,12 @@ class Device:
       brightness = BACKLIGHT_OFFROAD
     self._offroad_brightness = min(max(brightness, 0), 100)
 
+  @staticmethod
+  def _alert_showing() -> bool:
+    """Any alert, or no word from selfdrived: the driving screen has its own alert for that."""
+    ss = ui_state.sm["selfdriveState"]
+    return not ui_state.sm.alive["selfdriveState"] or ss.alertSize != log.SelfdriveState.AlertSize.none
+
   def _update_brightness(self):
     clipped_brightness = self._offroad_brightness
 
@@ -369,6 +386,12 @@ class Device:
         clipped_brightness = ((clipped_brightness + 16.0) / 116.0) ** 3.0
 
       clipped_brightness = float(np.interp(clipped_brightness, [0, 1], [BRIGHTNESS_MIN, 100]))
+
+      if ui_state.night_dim:
+        if self._alert_showing():
+          self._brightness_filter.x = max(self._brightness_filter.x, clipped_brightness)  # at once, not over 10 s
+        else:
+          clipped_brightness *= night_dim_factor(ui_state.night_dim, ui_state.light_sensor)
 
     brightness = self._brightness_filter.update(clipped_brightness)
     gui_app.set_dim(1 - brightness / BACKLIGHT_MIN)

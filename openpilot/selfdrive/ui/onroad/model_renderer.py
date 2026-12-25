@@ -3,10 +3,14 @@ import numpy as np
 import raylib_nb as rl
 from dataclasses import dataclass, field
 from openpilot.selfdrive.locationd.calibrationd import HEIGHT_INIT
+from openpilot.selfdrive.ui.lib.rainbow_path import rainbow_stops
+from openpilot.selfdrive.ui.lib.calm import EDGE, LANE, LEAD, PATH, calm, calm_path
+from openpilot.selfdrive.ui.lib.theme_path import THEME_COLORS, theme_stops
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.polygon import draw_polygon, Gradient
 from openpilot.system.ui.widgets import Widget
 
+PATH_EDGE = 0.045  # of the path's width, each side, while the screen is calm
 CLIP_MARGIN = 500
 MIN_DRAW_DISTANCE = 10.0
 MAX_DRAW_DISTANCE = 100.0
@@ -17,6 +21,29 @@ STOCK_PATH_GRADIENT = Gradient(
   colors=[rl.Color(13, 248, 122, 102), rl.Color(114, 255, 92, 89), rl.Color(114, 255, 92, 0)],
   stops=[0.0, 0.5, 1.0],
 )
+
+
+def _rainbow_gradient() -> Gradient:
+  # Experimental, display only (NAPRainbowPath, off by default). Same
+  # alpha envelope as the stock path; fixed colors, no animation.
+  stops = rainbow_stops()
+  colors = []
+  for _stop, hue, saturation, lightness, alpha in stops:
+    r, g, b = colorsys.hls_to_rgb(hue / 360.0, lightness, saturation)
+    colors.append(rl.Color(int(r * 255), int(g * 255), int(b * 255), int(alpha * 255)))
+  return Gradient(start=(0.0, 1.0), end=(0.0, 0.0), colors=colors,
+                  stops=[stop for stop, *_ in stops])
+
+
+RAINBOW_PATH_GRADIENT = _rainbow_gradient()
+
+
+def _theme_gradient(index: int) -> Gradient:
+  stops = theme_stops(index)
+  return Gradient(start=(0.0, 1.0), end=(0.0, 0.0), colors=[rl.Color(*rgba) for _, rgba in stops], stops=[stop for stop, _ in stops])
+
+
+THEME_PATH_GRADIENTS = {index: _theme_gradient(index) for index in THEME_COLORS}
 
 
 @dataclass
@@ -244,7 +271,7 @@ class ModelRenderer(Widget):
         continue
 
       alpha = np.clip(self._lane_line_probs[i], 0.0, 0.7)
-      color = rl.Color(255, 255, 255, int(alpha * 255))
+      color = calm.tone(rl.Color(255, 255, 255, int(alpha * 255)), LANE)
       draw_polygon(self._rect, lane_line.projected_points, color)
 
     for i, road_edge in enumerate(self._road_edges):
@@ -252,19 +279,38 @@ class ModelRenderer(Widget):
         continue
 
       alpha = np.clip(1.0 - self._road_edge_stds[i], 0.0, 1.0)
-      color = rl.Color(255, 0, 0, int(alpha * 255))
+      color = calm.tone(rl.Color(255, 0, 0, int(alpha * 255)), EDGE)
       draw_polygon(self._rect, road_edge.projected_points, color)
 
   def _draw_path(self):
     if not self._path.projected_points.size:
       return
 
-    if not ui_state.has_longitudinal_control:
-      draw_polygon(self._rect, self._path.projected_points, gradient=STOCK_PATH_GRADIENT)
-    elif len(self._path_gradient.colors) > 1:
-      draw_polygon(self._rect, self._path.projected_points, gradient=self._path_gradient)
+    gradient = self._current_path_gradient()
+    if gradient is None:
+      draw_polygon(self._rect, self._path.projected_points, calm.tone(rl.Color(255, 255, 255, 30), PATH))
     else:
-      draw_polygon(self._rect, self._path.projected_points, rl.Color(255, 255, 255, 30))
+      self._draw_path_polygon(self._path.projected_points, gradient, gradient is self._path_gradient)
+
+  def _current_path_gradient(self) -> Gradient | None:
+    if ui_state.rainbow_path:
+      return RAINBOW_PATH_GRADIENT
+    if ui_state.theme in THEME_PATH_GRADIENTS:
+      return THEME_PATH_GRADIENTS[ui_state.theme]
+    if not ui_state.has_longitudinal_control:
+      return STOCK_PATH_GRADIENT
+    return self._path_gradient if len(self._path_gradient.colors) > 1 else None
+
+  def _draw_path_polygon(self, points: np.ndarray, gradient: Gradient, shows_slowing: bool):
+    if not calm.on:
+      draw_polygon(self._rect, points, gradient=gradient)
+      return
+    fill, edge = calm_path(gradient.colors, shows_slowing)
+    draw_polygon(self._rect, points, gradient=Gradient(gradient.start, gradient.end, fill, gradient.stops))
+    left, right = points[:len(points) // 2], points[len(points) // 2:][::-1]
+    lines = Gradient(gradient.start, gradient.end, edge, gradient.stops)
+    for side, other in ((left, right), (right, left)):
+      draw_polygon(self._rect, np.vstack((side, (side + (other - side) * PATH_EDGE)[::-1])), gradient=lines)
 
   def _draw_lead_indicator(self):
     # Draw lead vehicles if available
@@ -272,8 +318,8 @@ class ModelRenderer(Widget):
       if not lead.glow or not lead.chevron:
         continue
 
-      rl.draw_triangle_fan(lead.glow, len(lead.glow), rl.Color(218, 202, 37, 255))
-      rl.draw_triangle_fan(lead.chevron, len(lead.chevron), rl.Color(201, 34, 49, lead.fill_alpha))
+      rl.draw_triangle_fan(lead.glow, len(lead.glow), calm.tone(rl.Color(218, 202, 37, 255), LEAD))
+      rl.draw_triangle_fan(lead.chevron, len(lead.chevron), calm.tone(rl.Color(201, 34, 49, lead.fill_alpha), LEAD))
 
   @staticmethod
   def _get_path_length_idx(pos_x_array: np.ndarray, path_distance: float) -> int:

@@ -7,6 +7,7 @@ from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.widgets import Widget
 from openpilot.selfdrive.ui.mici.onroad import glow_highlight_texture
 from openpilot.selfdrive.ui.mici.onroad.status import lerp_color
+from openpilot.selfdrive.ui.lib.calm import FACE, calm
 from openpilot.selfdrive.ui.ui_state import ui_state
 
 
@@ -116,7 +117,8 @@ class DriverStateRenderer(Widget):
                             self._rect.y + (self._rect.height - self._dm_person.height) / 2)
     person_color = lerp_color(PERSON_WHITE, PERSON_ORANGE, warning)
     person_alpha = 255 * 0.9 * self._fade_filter.x
-    rl.draw_texture_ex(self._dm_person, person_pos, 0.0, 1.0, rl.Color(person_color.r, person_color.g, person_color.b, int(person_alpha)))
+    rl.draw_texture_ex(self._dm_person, person_pos, 0.0, 1.0,
+                       calm.tone(rl.Color(person_color.r, person_color.g, person_color.b, int(person_alpha)), FACE))
     rl.draw_texture_ex(self._dm_person_highlight, person_pos, 0.0, 1.0, rl.Color(255, 255, 255, int(person_alpha * warning)))
 
     green_amount = self._color_fade_filter.update(0.0 if self._awareness_unfull or self._warning else 1.0)
@@ -132,7 +134,7 @@ class DriverStateRenderer(Widget):
       cone_color = lerp_color(rl.Color(*CONE_COLOR_ORANGE, 255), rl.Color(*CONE_COLOR_GREEN, 255), green_amount)
       cone_color.a = int(255 * self._fade_filter.x * (1 - self._dimmed))
       rl.draw_texture_pro(self._dm_cone, source_rect, dest_rect, rl.Vector2(dest_rect.width / 2, dest_rect.height / 2),
-                          self._rotation_filter.x - 90, cone_color)
+                          self._rotation_filter.x - 90, calm.tone(cone_color, FACE))
 
   def get_driver_data(self):
     sm = ui_state.sm
