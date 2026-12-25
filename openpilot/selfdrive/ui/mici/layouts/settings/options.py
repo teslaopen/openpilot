@@ -4,6 +4,7 @@ from openpilot.common.options import (
   OptionKeys as K,
 )
 from openpilot.selfdrive.ui.layouts.settings import options_text as text
+from openpilot.selfdrive.ui.lib.alert_volumes import ROUTINE_VOLUMES
 from openpilot.selfdrive.ui.lib.calm import LABELS as SCREEN_COLOR_LABELS
 from openpilot.selfdrive.ui.lib.model_status import model_status
 from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS
@@ -30,6 +31,14 @@ class OptionsLayoutMici(NavScroller):
       BigParamControl("warn when the\ncar isn't steering", K.STEER_CHECK,
                       description="Off by default. Experimental.\n\"Take control\" when the wheel stays\naway from where it was sent for\n" +
                                   "about a second. It can be wrong."),
+      BigParamControl("car ahead\nmoved chime", K.LEAD_DEPARTED_ALERT,
+                      description="Off by default. Experimental.\nStanding behind a car, engaged:\na soft chime when it drives off.\n" +
+                                  "Your car does nothing by itself.\nLook, then go. It can be late\nor stay silent."),
+      BigParamControl("check the\nlight chime", K.GREEN_LIGHT_ALERT,
+                      description="Off by default. Experimental.\nStanding still, engaged: a chime\nwhen the wait may be over.\n" +
+                                  "It does not see the color of the\nlight and can be wrong. Look.\nYour car does nothing by itself."),
+      BigMultiParamToggle("volume of\nroutine sounds", K.ROUTINE_ALERT_VOLUME, [f"{v:.0%}" for v in ROUTINE_VOLUMES],
+                          description="Only the engage sound and the\ntwo chimes. Every other sound\nkeeps its volume."),
       BigParamControl("quick controls\nbeside the road", K.QUICK_CONTROLS,
                       description="Off by default. On the driving\nscreen, swipe right: big keys for\nlane position, colors, sounds and\nmore. " +
                                   "They change the same settings\nas here. An alert, or 5 seconds\nwithout a touch, brings the road back."),

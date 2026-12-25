@@ -166,4 +166,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPStatusLine", {PERSISTENT, BOOL}},  // driving screen: steering, cruise and the real gap in words (ui/lib/status_line.py)
     {"NAPDeveloperHud", {PERSISTENT, BOOL}},  // driving screen: more numbers and what is wrong, in words (ui/lib/dev_hud.py)
     {"NAPSteerCheck", {PERSISTENT, BOOL}},  // warn when the car stops steering without reporting a fault (selfdrived/steer_check.py)
+    {"NAPLeadDepartedAlert", {PERSISTENT, BOOL}},  // chime when the car ahead drives off (selfdrived/chimes.py)
+    {"NAPGreenLightAlert", {PERSISTENT, BOOL}},  // chime to check the light
+    {"NAPRoutineAlertVolume", {PERSISTENT, INT, "3"}},  // 0-3: 25, 50, 75, 100% (ui/lib/alert_volumes.py), warnings keep their volume
 };

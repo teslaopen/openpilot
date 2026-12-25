@@ -34,6 +34,9 @@ class OptionKeys:
   DEVELOPER_HUD = "NAPDeveloperHud"  # see ui/lib/dev_hud.py
 
   # Sounds and warnings
+  LEAD_DEPARTED_ALERT = "NAPLeadDepartedAlert"  # see selfdrived/chimes.py
+  GREEN_LIGHT_ALERT = "NAPGreenLightAlert"
+  ROUTINE_ALERT_VOLUME = "NAPRoutineAlertVolume"  # 0-3: 25, 50, 75, 100%, see ui/lib/alert_volumes.py
   STEER_CHECK = "NAPSteerCheck"  # warn when the wheel doesn't follow, see selfdrived/steer_check.py
 
   # Steering. Each counts only after its warning
@@ -56,6 +59,9 @@ DEFAULTS = {
   K.QUICK_CONTROLS: False,
   K.STATUS_LINE: False,
   K.DEVELOPER_HUD: False,
+  K.LEAD_DEPARTED_ALERT: False,
+  K.GREEN_LIGHT_ALERT: False,
+  K.ROUTINE_ALERT_VOLUME: 3,
   K.STEER_CHECK: False,
 }
 

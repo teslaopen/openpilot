@@ -23,6 +23,18 @@ STEER_CHECK = " ".join((
 ))
 
 
+LEAD_DEPARTED = " ".join((
+  "Off by default. When you stand behind a car while openpilot steers, a soft chime and \"Car Ahead Moved\" tell you",
+  "that it drove off. Your car does nothing by itself: look, then go. It can be late or stay silent.",
+))
+GREEN_LIGHT = " ".join((
+  "Off by default. When you stand still while openpilot steers and the driving model no longer expects to wait, a soft",
+  "chime and \"Check The Light\" ask you to look. It does not see the color of the light and it can be wrong.",
+  "Your car does nothing by itself.",
+))
+ROUTINE_VOLUME = "Only the sound when you engage and the two chimes above. Every other sound, like the one for steering off, keeps its volume."
+
+
 QUICK_CONTROLS = " ".join((
   "Off by default. One-tap keys on the right side while driving: colors, sounds, speed limits and more. They change the same",
   "settings as here, and what needs a safety warning asks for it first.",

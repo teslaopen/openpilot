@@ -664,6 +664,23 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
     ET.SOFT_DISABLE: soft_disable_alert("The Car Isn't Steering"),
   },
 
+  # chimes.py, off by default. There is no traffic light detection: never word it as "green"
+  EventName.preapLeadDeparted: {
+    ET.WARNING: Alert(
+      "Car Ahead Moved",
+      "Check before you go",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlert.preAlert, 2.5),
+  },
+
+  EventName.preapCheckTheLight: {
+    ET.WARNING: Alert(
+      "Check The Light",
+      "It may have changed",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlert.preAlert, 2.5),
+  },
+
   # Thrown when the fan is driven at >50% but is not rotating
   EventName.fanMalfunction: {
     ET.PERMANENT: NormalPermanentAlert("Fan Malfunction", "Contact comma.ai/support"),

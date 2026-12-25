@@ -86,6 +86,14 @@ WARNINGS = Group("Warnings", "alarms, sounds", (
     Setting("Always-on driver monitoring", "It also watches while openpilot is off.", "Always-On Driver Monitoring", "always-on driver monitor",
             "AlwaysOnDM", words="face camera"),
   )),
+  Part("Chimes", (
+    Setting("Chime when the car ahead drives off", "While you stand. Your car does nothing by itself.", "Chime when the car ahead drives off",
+            "car ahead moved chime", K.LEAD_DEPARTED_ALERT, experimental=True, words="sound lead departed"),
+    Setting("Chime to check the light", "While you stand. It doesn't see the color.", "Chime to check the light", "check the light chime",
+            K.GREEN_LIGHT_ALERT, experimental=True, words="sound green traffic light"),
+    Setting("Volume of routine sounds", "Engaging and chimes. No warning.", "Volume of routine sounds", "volume of routine sounds",
+            K.ROUTINE_ALERT_VOLUME, words="loud quiet sound"),
+  )),
 ))
 
 SCREEN = Group("Screen", "view, colors, units", (

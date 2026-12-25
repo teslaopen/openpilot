@@ -5,6 +5,7 @@ from openpilot.common.options import (
 from openpilot.common.params import Params
 from openpilot.selfdrive.controls.lib.driving_prefs import PARAM_ACCEL_PROFILE, PARAM_DECEL_PROFILE, PARAM_FOLLOW_DISTANCE, PARAM_LANE_OFFSET_CM
 from openpilot.selfdrive.ui.layouts.settings import options_text as text
+from openpilot.selfdrive.ui.lib.alert_volumes import ROUTINE_VOLUMES, clamp_routine_volume
 from openpilot.selfdrive.ui.lib.calm import LABELS as SCREEN_COLOR_LABELS, clamp_screen_colors
 from openpilot.selfdrive.ui.lib.model_status import model_status
 from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS, clamp_night_dim
@@ -70,6 +71,10 @@ class OptionsLayout(Widget):
     self._toggle(K.NEW_MENUS, "New menus", text.NEW_MENUS)
 
     self._toggle(K.STEER_CHECK, "Warn when the car isn't steering", text.STEER_CHECK)
+
+    self._toggle(K.LEAD_DEPARTED_ALERT, "Chime when the car ahead drives off", text.LEAD_DEPARTED)
+    self._toggle(K.GREEN_LIGHT_ALERT, "Chime to check the light", text.GREEN_LIGHT)
+    self._choice(K.ROUTINE_ALERT_VOLUME, "Volume of routine sounds", text.ROUTINE_VOLUME, [f"{v:.0%}" for v in ROUTINE_VOLUMES], clamp_routine_volume, 180)
 
     self._toggle(K.NEW_LOOK, "New driving screen, numbers at the sides", text.NEW_LOOK)
     self._toggle(K.QUICK_CONTROLS, "Quick controls on the driving screen", text.QUICK_CONTROLS)

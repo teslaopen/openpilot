@@ -73,6 +73,7 @@ class QuickControls:
       Item("SCREEN\nAT NIGHT", lambda: NIGHT_DIM_LABELS[self.night_dim], tap=self._next_night_dim),
       Item("SCREEN\nCOLORS", lambda: SCREEN_COLOR_LABELS[self.screen_colors], tap=self._next_screen_colors),
       Item("PATH\nCOLOR", lambda: THEME_LABELS[self.theme], tap=self._next_theme),
+      Item("CHIMES", lambda: "ON" if self.chimes else "OFF", tap=self._toggle_chimes, on=lambda: self.chimes),
     )
     # the comma 3X has its own control for this (onroad/lane_position.py)
     self.lane_position = Item("LANE POSITION", lambda: lane_offset_label(self.lane_offset), step=self._step_lane_offset,
@@ -133,3 +134,12 @@ class QuickControls:
   def _next_theme(self) -> None:
     ui_state.theme = (self.theme + 1) % len(THEME_LABELS)
     self.settings.put(K.THEME, ui_state.theme)
+
+  @property
+  def chimes(self) -> bool:
+    return bool(self.settings.get(K.LEAD_DEPARTED_ALERT)) and bool(self.settings.get(K.GREEN_LIGHT_ALERT))
+
+  def _toggle_chimes(self) -> None:
+    on = not self.chimes
+    self.settings.put(K.LEAD_DEPARTED_ALERT, on)
+    self.settings.put(K.GREEN_LIGHT_ALERT, on)

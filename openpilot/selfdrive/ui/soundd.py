@@ -7,10 +7,13 @@ import wave
 from openpilot.cereal import log, messaging
 from openpilot.common.basedir import BASEDIR
 from openpilot.common.filter_simple import FirstOrderFilter
+from openpilot.common.options import OptionKeys
+from openpilot.common.params import Params
 from openpilot.common.realtime import Ratekeeper
 from openpilot.common.utils import retry
 from openpilot.common.swaglog import cloudlog
 
+from openpilot.selfdrive.ui.lib.alert_volumes import volume_factor
 from openpilot.system import micd
 from openpilot.common.hardware import HARDWARE
 
@@ -87,6 +90,11 @@ class Soundd:
 
     self.selfdrive_timeout_alert = False
     self.pending_stop = False
+    # routine sounds can be turned down, see lib/alert_volumes.py
+    self.params = Params()
+    self.routine_volume = self.params.get(OptionKeys.ROUTINE_ALERT_VOLUME, return_default=True)
+    self.routine_volume_read = 0.
+    self.volume_factor = 1.0
 
     self.spl_filter_weighted = FirstOrderFilter(0, 2.5, FILTER_DT, initialized=False)
 
@@ -130,14 +138,16 @@ class Soundd:
           self.pending_stop = False
           break
 
-    return ret * self.current_volume
+    return ret * self.current_volume * self.volume_factor
 
   def callback(self, data_out: np.ndarray, frames: int, time, status) -> None:
     if status:
       cloudlog.warning(f"soundd stream over/underflow: {status}")
     data_out[:frames, 0] = self.get_sound_data(frames)
 
-  def update_alert(self, new_alert):
+  def update_alert(self, new_alert, alert_type=""):
+    if new_alert != AudibleAlert.none:  # a sound that is ending keeps its volume
+      self.volume_factor = volume_factor(new_alert, alert_type, self.routine_volume)
     current_alert_played_once = self.current_alert == AudibleAlert.none or self.current_sound_frame >= len(self.loaded_sounds[self.current_sound])
     # let looping sounds finish the current loop instead of cutting off mid tone
     if new_alert == AudibleAlert.none and self.current_alert != AudibleAlert.none and sound_list[self.current_alert][1] is None:
@@ -159,7 +169,7 @@ class Soundd:
   def get_audible_alert(self, sm):
     if sm.updated['selfdriveState']:
       new_alert = sm['selfdriveState'].alertSound.raw
-      self.update_alert(new_alert)
+      self.update_alert(new_alert, sm['selfdriveState'].alertType)
     elif check_selfdrive_timeout_alert(sm):
       self.update_alert(AudibleAlert.warningImmediateSystem)
       self.selfdrive_timeout_alert = True
@@ -208,6 +218,10 @@ class Soundd:
           if elapsed >= ALERT_MAX_TIME and self.current_sound != max_sound:
             self.current_sound = max_sound
             self.current_sound_frame = 0
+
+        if time.monotonic() - self.routine_volume_read > 1.0:
+          self.routine_volume_read = time.monotonic()
+          self.routine_volume = self.params.get(OptionKeys.ROUTINE_ALERT_VOLUME, return_default=True)
 
         rk.keep_time()
 
