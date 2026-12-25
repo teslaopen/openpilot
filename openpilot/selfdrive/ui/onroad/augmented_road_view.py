@@ -14,6 +14,7 @@ from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer
 from openpilot.selfdrive.ui.onroad.navigation import NavigationPanel
 from openpilot.selfdrive.ui.onroad.cameraview import CameraView
 from openpilot.selfdrive.ui.onroad.speed_limit import SpeedLimitButton
+from openpilot.selfdrive.ui.newlook import driving as newlook_driving
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.transformations.camera import DEVICE_CAMERAS, DeviceCameraConfig, view_frame_from_device_frame
 from openpilot.common.transformations.orientation import rot_from_euler
@@ -63,6 +64,8 @@ class AugmentedRoadView(CameraView):
     # Only render when system is started to avoid invalid data access
     if not ui_state.started:
       return
+    if newlook_driving.handover(self, rect):  # NAPNewLook on: new look draws; off: stock below, untouched
+      return
 
     self._switch_stream_if_needed(ui_state.sm)
 
@@ -111,7 +114,7 @@ class AugmentedRoadView(CameraView):
     self._draw_border(rect)
 
   def _handle_mouse_press(self, mouse_pos):
-    if any(w.owns_touch(mouse_pos) for w in (self._lane_position, self._speed_limit, self._live_tune, self._live_tune_button, self.driver_state_renderer)):
+    if newlook_driving.owns_touch(mouse_pos) or any(w.owns_touch(mouse_pos) for w in (self._lane_position, self._speed_limit, self._live_tune, self._live_tune_button, self.driver_state_renderer)):
       return  # lane control / speed limit button / tuning / driver face icon own this tap; do not open the sidebar
     if self._click_callback is not None:
       self._click_callback()
