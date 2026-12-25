@@ -2,8 +2,8 @@
 
 The tests themselves run in the car process (opendbc preap/speed_test.py). A
 page only asks for one, so closing it or the UI restarting never leaves the car
-in a test. Tune values are only saved here, by hand, with the car off. The car
-process reads them when it starts.
+in a test. Tune values are only saved here, by hand, with the car off. The comma
+3X's driving screen can change the same setting while driving (live_tune.py).
 """
 import json
 import os

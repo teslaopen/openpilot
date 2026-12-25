@@ -237,13 +237,17 @@ class NAPConf:
   @property
   def cruise_tune(self):
     """How stock cruise answers the stalk (cruise_tune.py). Defaults when nothing usable is saved."""
-    data = None
-    if _PARAMS_AVAILABLE:
-      try:
-        data = _params.get(NAPParamKeys.CRUISE_TUNE)
-      except Exception as exc:
-        self._params_unavailable(NAPParamKeys.CRUISE_TUNE, exc)
-    return CruiseTune.from_json(data)
+    return self.read_cruise_tune() or CruiseTune()
+
+  def read_cruise_tune(self):
+    """The same while driving: None when the setting can't be read, so that the car keeps what it has."""
+    if not _PARAMS_AVAILABLE:
+      return None
+    try:
+      return CruiseTune.from_json(_params.get(NAPParamKeys.CRUISE_TUNE))
+    except Exception as exc:
+      self._params_unavailable(NAPParamKeys.CRUISE_TUNE, exc)
+      return None
 
   @property
   def speed_test_request(self):

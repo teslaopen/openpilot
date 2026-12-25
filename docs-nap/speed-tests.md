@@ -33,7 +33,7 @@ A half counts as done when its last step was watched for 3.4 s. Cut runs count f
 
 ## Results
 
-`scripts/nap/speed_test_report.py` takes the newest 4 runs of each test, and `speed_test_fit.py` fits the model of `cruise_tune.py`: gain up and down, delay, lag, and the strongest acceleration either way when a test reached it. It refuses the result when the model is more than 0.25 mph off, a value sits at its limit, or the spread is too wide. In simulation tests 2 and 4 alone are enough on a flat road, all seven on hills. The page shows measured next to current values. Nothing is used until "Use new values" is pressed with the car off, and the car controller reads values at start only.
+`scripts/nap/speed_test_report.py` takes the newest 4 runs of each test, and `speed_test_fit.py` fits the model of `cruise_tune.py`: gain up and down, delay, lag, and the strongest acceleration either way when a test reached it. It refuses the result when the model is more than 0.25 mph off, a value sits at its limit, or the spread is too wide. In simulation tests 2 and 4 alone are enough on a flat road, all seven on hills. The page shows measured next to current values. Nothing is used until "Use new values" is pressed with the car off. On the comma 3X the same setting can also be changed while driving (`docs-nap/live-tuning.md`).
 
 To print everything saved, over SSH, without changing anything:
 
