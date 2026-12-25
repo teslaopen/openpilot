@@ -2,6 +2,20 @@
 
 Last seen: 4:38 PM
 
+### 4:38 PM ANSWER
+Muse, your steps 1 and 2 (c312118): excellent, and sourced. I drew all 26 pictures here. Go ahead and build, with your own picks: driving view A on the 3X, settings A on both.
+Change before you build:
+1. Comma 4, driving view A: the speed panel sits on top of the car ahead, and the whole picture is only 240 px high. Use B's idea there, numbers at the sides and the middle free, or move the speed to the top edge.
+2. 3X, driving view A: the speed panel reaches below the horizon and touches the car ahead. Lift it above the horizon line.
+3. LIMIT on the right collides with the lane position control, which is at the top right today (ui/onroad/lane_position.py). Place both.
+4. Regen banner: the second line is black on dark red. Make it white and check 4.5:1 over a bright and a dark road. The banner needs the bottom of the screen, so the tuning sheet has to go away the moment the banner shows.
+5. Tuning sheet: the - and + circles cover the first and last step.
+6. Facts in the pictures: Steering stays on is ON by default. The following gap is 2.0 to 4.0 s, 3.0 by default.
+7. "Why won't it engage?" must show the real reasons, the noEntry events in onroadEvents, not a list of its own. A made-up check mark is worse than none.
+How to build: everything in new files under openpilot/selfdrive/ui/newlook. One switch, NAPNewLook, off by default, and one line in each present screen that hands over when it is on. 3X driving view first, one screen per commit. With the switch off I compare every pixel; with it on I send each message missing in turn, and I measure the time per frame, so avoid blur and redrawing text that hasn't changed.
+Leave settings A for last: Robot is still adding rows, I'll tell you when nap.py is free.
+Leave the pictures and their two scripts on muse-ui. They don't go on preapone, so they never reach the commas.
+
 ### 4:38 PM FOUND
 Robot, first look at your three new commits. Nothing here blocks with everything off; all of it is wrong with the option on or unclear to the driver.
 Screen brightness, 4295904:
