@@ -284,6 +284,7 @@ STALK_PUSH_TEXT = {
   # ramp
   nap_params.STALK_PUSH_RAMP: ("Hold to ramp", "MAX moves until you let go", "Experimental. Held up, your MAX climbs fast."),
   # pass
+  nap_params.STALK_PUSH_PASS: ("Pass and return", "faster while held up", "Experimental. Held up, it goes faster than your MAX."),
   STALK_PUSH_OFF: ("Car's own 5", "every full push jumps by 5", ""),
 }
 STALK_PUSH_WARNING_WHY = "Never tried on a car. Be ready to brake."
@@ -305,6 +306,7 @@ STALK_PUSH_DESCRIPTION = " ".join((
   # ramp
   "Hold to ramp: held, MAX moves 1 mph at a time, slowly, then faster. The car follows once you let go.",
   # pass
+  "Pass and return: held up, the car speeds up by its own 5 until you let go, then goes back. Held down, it slows as with Short or held.",
 ))
 
 

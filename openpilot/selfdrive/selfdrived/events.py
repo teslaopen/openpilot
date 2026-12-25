@@ -455,6 +455,8 @@ def stalk_pushed_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMas
     # ramp
     "ramping": f"MAX {now}, Let Go To Stop",
     # pass
+    "passing": "Passing, Let Go To Go Back",
+    "passOver": "Back To The Speed Before",
   }.get(str(push.shown), "")
   return Alert(text, "", AlertStatus.normal, AlertSize.small, Priority.LOWEST, VisualAlert.none, AudibleAlert.none, .2)
 

@@ -36,6 +36,7 @@ PUSH_CHOICES = (
   # ramp
   7,
   # pass
+  8,
 )
 
 PARK, REVERSE, NEUTRAL, DRIVE = 1, 2, 3, 4
@@ -1009,6 +1010,15 @@ class TestTeslaPreapStalkPush(common.SafetyTestBase):
     self.assertEqual(self._max(), 90)            # a stuck lever ends
 
   # pass
+  def test_pass_moves_no_maximum_up(self):
+    self._start(choice=8)
+    self._push(self.UP5, 3)
+    self.assertEqual(self._max(), 50)
+    self._stalk(0)
+    self._speed(40.2)
+    self._push(self.DOWN5, 1)
+    self._stalk(0)
+    self.assertEqual(self._max(), 41)
 
   def test_never_more_than_the_driver_asked_for(self):
     """Random levers, real and lost frames, speeds and foot. The bound comes from what the lever really did."""

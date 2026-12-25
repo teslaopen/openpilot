@@ -81,6 +81,7 @@ void can_set_checksum(CANPacket_t *packet);
 // ramp
 #define PREAP_PUSH_RAMP                   7
 // pass
+#define PREAP_PUSH_PASS                   8
 // The host decides at 650 ms, see PREAP_PUSH_REPEAT_FIRST_UP_US
 #define PREAP_PUSH_HELD_DOWN_US           680000U
 #define PREAP_PUSH_HELD_UP_US             620000U
@@ -196,6 +197,9 @@ static int preap_push_job(int dir, uint32_t held_us) {
     job = PREAP_JOB_KEEP;
   }
   // pass
+  if ((choice == PREAP_PUSH_PASS) && held_long) {
+    job = (dir < 0) ? PREAP_JOB_SLOW : PREAP_JOB_KEEP;
+  }
   SAFETY_UNUSED(choice);
   SAFETY_UNUSED(slow_or_return);
   SAFETY_UNUSED(held_long);

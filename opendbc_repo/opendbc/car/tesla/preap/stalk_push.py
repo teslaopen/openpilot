@@ -53,6 +53,7 @@ GAP_CLOSER, GAP_FARTHER = "gapCloser", "gapFarther"
 # ramp
 RAMPING = "ramping"
 # pass
+PASSING, PASS_OVER = "passing", "passOver"
 
 # What a full push is about. None: 1 unit
 SLOW, GO = "slow", "go"
@@ -263,6 +264,8 @@ class StalkPush:
     if self.choice == nap_params.STALK_PUSH_GAP:
       return GAP_FARTHER if g.direction < 0 else GAP_CLOSER
     # pass
+    if self.choice == nap_params.STALK_PUSH_PASS and held_ms >= HELD_MS:
+      return SLOW if g.direction < 0 else PASSING
     return None
 
   def _start(self, g, now_ms, units, cap):
@@ -302,6 +305,8 @@ class StalkPush:
       self.show(HOLDING, now_ms)
       return
     # pass
+    if g.job == PASSING:
+      self.show(PASS_OVER, now_ms)
     if g.set_from is not None:
       self.goal_id += 1
       self.goal_from, self.goal_jump = g.set_from, g.full

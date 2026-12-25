@@ -133,6 +133,7 @@ STALK_PUSH_GAP = 6
 # Held: 1 mph after the other, getting faster
 STALK_PUSH_RAMP = 7
 # Held up: faster until released. Held down: full regen
+STALK_PUSH_PASS = 8
 # Without its line here, a choice is gone from the settings and counts as ONE
 STALK_PUSH_CHOICES = STALK_PUSH_FREE + (
   # slow and go
@@ -148,6 +149,7 @@ STALK_PUSH_CHOICES = STALK_PUSH_FREE + (
   # ramp
   STALK_PUSH_RAMP,
   # pass
+  STALK_PUSH_PASS,
 )
 
 

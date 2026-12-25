@@ -201,6 +201,7 @@ WIDER = (
   # calm traffic: the panda does not know that ceiling
   nap_params.STALK_PUSH_CALM,
   # pass
+  nap_params.STALK_PUSH_PASS,
 )
 
 
@@ -489,3 +490,20 @@ def test_ramp(monkeypatch, habits):
 
 
 # --- pass and return ---
+
+
+@SOME_HABITS
+def test_pass_and_return(monkeypatch, habits):
+  c = PushCar(monkeypatch, choice=nap_params.STALK_PUSH_PASS, mph=43, habits=habits)
+  c.engage()
+  c.push(UP5, 2.5)
+  assert c.says in ("passing", "aboveMax") and c.speed > 43.8 and round(c.maximum) == 43
+  c.step(frames=20)
+  assert c.says == "passOver"
+  c.step(frames=900)
+  assert abs(c.set_speed - 43) <= 1 and c.speed == pytest.approx(43, abs=1.3) and round(c.maximum) == 43
+  c.push(DOWN5, 2)
+  assert c.says == "slowing"
+  held = c.speed
+  c.step(frames=1000)
+  assert c.cruise == ENABLED and c.speed < held + 0.6 and round(c.maximum) <= round(held) and c.earlier == 0
