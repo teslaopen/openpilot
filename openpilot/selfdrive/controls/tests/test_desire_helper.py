@@ -13,7 +13,7 @@ from openpilot.cereal import log
 from openpilot.common.params import Params
 from openpilot.common.realtime import DT_MDL
 from openpilot.common.test import OpenpilotTestCase
-from openpilot.selfdrive.controls.lib.desire_helper import DesireHelper, has_signal_start
+from openpilot.selfdrive.controls.lib.desire_helper import DesireHelper, EdgeWatch, has_signal_start
 from openpilot.selfdrive.selfdrived.events import ET, EVENTS, EventName
 
 State, Direction, Desire = log.LaneChangeState, log.LaneChangeDirection, log.Desire
@@ -50,6 +50,50 @@ class Drive:
 
 def flashing(until=1e9, on=0.35, period=0.7):
   return lambda t: t < until and t % period < on
+
+
+def road(left=8.0, right=8.0, std=0.1, far_right=None):
+  """Edges in m from the car. far_right: the right one moves out from 25 m ahead on, as at an exit."""
+  m = log.ModelDataV2.new_message()
+  m.roadEdgeStds = [std, std]
+  xs = [float(x) for x in range(0, 200, 5)]
+  edges = m.init('roadEdges', 2)
+  edges[0].x = edges[1].x = xs
+  edges[0].y = [-left] * len(xs)
+  edges[1].y = [right if far_right is None or x < 25 else far_right for x in xs]
+  return m
+
+
+class TestRoadEdge(OpenpilotTestCase):
+  def drive(self, model, **kwargs):
+    d = Drive(**kwargs).run(1)
+    for _ in range(20):
+      d.dh.edges.update(model, 60 * MPH)
+    return d
+
+  def test_no_lane_on_that_side_waits_for_a_push(self):
+    for side, model in (("left", road(left=3.0)), ("right", road(right=3.8))):
+      d = self.drive(model).run(6, **{side: True})
+      assert d.state == State.preLaneChange and not d.starts and not d.dh.starts_by_itself
+      d.run(1, torque=1.5 if side == "left" else -1.5, **{side: True})
+      assert [s for _, s in d.starts] == [side]  # the driver decides
+      other = "right" if side == "left" else "left"
+      assert [s for _, s in self.drive(model).run(3, **{other: True}).starts] == [other]
+
+  def test_a_lane_that_opens_later_does_not_start_it(self):
+    d = self.drive(road(right=3.0)).run(1, right=True)
+    for _ in range(20):
+      d.dh.edges.update(road(), 60 * MPH)
+    assert not d.run(5, right=True).starts
+
+  def test_when_it_does_not_count(self):
+    for model in (road(), road(right=5.2), road(right=3.0, std=0.8), road(right=3.5, far_right=8.0), log.ModelDataV2.new_message()):
+      assert self.drive(model).run(3, right=True).starts, model
+    watch = EdgeWatch()
+    for i in range(100):  # seen now and then only
+      watch.update(road(right=3.0) if i % 5 else road(), 27.0)
+      assert not watch.no_lane(Direction.right)
+    assert not watch.no_lane(Direction.none)
 
 
 class TestSignalOnly(OpenpilotTestCase):

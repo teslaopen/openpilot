@@ -27,6 +27,12 @@ SLOWING_ACCEL = -0.7       # m/s^2: slowing down for a turn or a stop
 SLOWING_TIME = 0.25        # s
 
 
+# The model sees the road's edge right beside this lane: no lane there to change into by itself
+EDGE_CLOSE = 4.3           # m from the car. Next lane without a shoulder: about 5.2, own lane with a wide one: about 4
+EDGE_SURE = 0.5            # m, the model's own doubt about the edge
+EDGE_TIME = 0.5            # s
+
+
 def has_signal_start(CP) -> bool:
   """Cars with the option to start a lane change on the turn signal, without a push on the wheel."""
   return CP.brand == "tesla" and CP.carFingerprint == "TESLA_MODEL_S_PREAP"
@@ -58,6 +64,27 @@ class SignalPull:
       self.direction = LaneChangeDirection.none
 
 
+class EdgeWatch:
+  """Is there no lane on the left or the right? Only where the edge stays close all along the next seconds of road, so an exit
+  or a lane that opens ahead is not taken for one."""
+  def __init__(self):
+    self.seen = [0, 0]
+
+  def update(self, model, v_ego: float) -> None:
+    reach = max(30.0, 2.5 * v_ego)
+    for side in range(2):
+      close = len(model.roadEdges) > side and len(model.roadEdgeStds) > side and model.roadEdgeStds[side] < EDGE_SURE
+      if close:
+        edge = model.roadEdges[side]
+        near = [abs(y) for x, y in zip(edge.x, edge.y, strict=False) if 5.0 <= x <= reach]
+        close = len(near) > 0 and max(near) < EDGE_CLOSE
+      self.seen[side] = min(self.seen[side] + 1, round(EDGE_TIME / DT_MDL)) if close else 0
+
+  def no_lane(self, direction) -> bool:
+    side = {LaneChangeDirection.left: 0, LaneChangeDirection.right: 1}.get(direction)
+    return side is not None and self.seen[side] >= round(EDGE_TIME / DT_MDL)
+
+
 class DesireHelper:
   """Signal, then a push on the wheel toward the lane, starts a lane change.
 
@@ -66,6 +93,8 @@ class DesireHelper:
   A push on the wheel still starts it sooner. One pull starts one change: a signal that
   was on before steering started, came on during a change or is still on after one only
   waits for a push.
+
+  Where the model sees the edge of the road right there (EdgeWatch), it waits for a push too.
 
   Those cars have no minimum speed. At low speed a push counts when the driver lets go
   again: a longer one is the driver steering a turn. A turn ends the lane change and uses
@@ -77,6 +106,7 @@ class DesireHelper:
     self.start_on_signal = False
     self.start_delay = 1.5
     self.signal = SignalPull()
+    self.edges = EdgeWatch()
     self.starts_by_itself = False  # a pull is waiting for its delay
     self.signal_timer = 0.0
     self.push_time = 0.0
@@ -181,7 +211,7 @@ class DesireHelper:
     self.signal_timer += DT_MDL
     steering_against = self.steering_pressed and ((carstate.steeringTorque < 0 and direction == LaneChangeDirection.left) or
                                                   (carstate.steeringTorque > 0 and direction == LaneChangeDirection.right))
-    if not can_start or not self.start_on_signal or steering_against:
+    if not can_start or not self.start_on_signal or steering_against or self.edges.no_lane(direction):
       self.starts_by_itself = False
     elif new_pull:
       self.starts_by_itself = True
