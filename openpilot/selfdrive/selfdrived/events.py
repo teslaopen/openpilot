@@ -429,6 +429,14 @@ def speed_test_ended_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.Su
                Priority.LOW, VisualAlert.none, AudibleAlert.refuse, .2)
 
 
+def stalk_pushed_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  """What a full push of the cruise stalk did. Any other alert is shown instead."""
+  shown = str(CS.preapStalkPush.shown)
+  maximum = f"MAX {CS.preapDriverMaxSpeed * (CV.MS_TO_KPH if metric else CV.MS_TO_MPH):.0f}"
+  text = {"stepUp": f"One Step Up, {maximum}", "stepDown": f"One Step Down, {maximum}"}.get(shown, "")
+  return Alert(text, "", AlertStatus.normal, AlertSize.small, Priority.LOWEST, VisualAlert.none, AudibleAlert.none, .2)
+
+
 def personality_changed_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
   personality = str(personality).title()
   return NormalPermanentAlert(f"Driving Personality: {personality}", duration=1.5)
@@ -1237,6 +1245,10 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       "",
       AlertStatus.normal, AlertSize.small,
       Priority.MID, VisualAlert.none, AudibleAlert.engage, 3.),
+  },
+
+  EventName.preapStalkPushed: {
+    ET.WARNING: stalk_pushed_alert,
   },
 
   EventName.preapHoodOpen: {

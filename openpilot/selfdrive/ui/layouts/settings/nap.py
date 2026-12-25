@@ -41,6 +41,8 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   SIGNAL_PAUSE_SPEED_DESCRIPTION,
   SIGNAL_PAUSE_WARNING,
   SIGNAL_PAUSE_WARNING_WHY,
+  STALK_PUSH_DESCRIPTION,
+  STALK_PUSH_LABELS,
   STEERING_PAUSE_SPEED_DESCRIPTION,
   STEERING_STAYS_ON_DESCRIPTION,
   STEERING_STAYS_ON_WARNING,
@@ -63,7 +65,7 @@ from opendbc.car.tesla.preap.nap_params import (
   NAPParamKeys, DEFAULTS, LANE_CHANGE_DELAY_MAX, clamp_lane_change_delay, FOLLOW_MAX_SPEED_MAX, FOLLOW_MAX_SPEED_MIN, FOLLOW_MAX_SPEED_STEP,
   SIGNAL_PAUSE_SPEEDS, STEERING_PAUSE_SPEED_MAX, STEERING_PAUSE_SPEED_MIN, clamp_brake_behavior, clamp_follow_max_speed,
   clamp_signal_pause_speed, clamp_steering_pause_speed,
-  follow_max_speed_label, REGEN_ALARM_LOUD, read_regen_alarm, save_regen_alarm,
+  follow_max_speed_label, REGEN_ALARM_LOUD, clamp_stalk_push, read_regen_alarm, save_regen_alarm,
 )
 from openpilot.selfdrive.speedlimit import PARAM_STATUS
 from openpilot.selfdrive.ui.lib.speed_limit import can_request_map, map_status_text, request_map
@@ -198,6 +200,14 @@ class NAPLayout(Widget):
       "Your own set speed still applies when it is lower.",
       self._max_speed_stepper,
     ))
+
+    self._stalk_push_item = multiple_button_item(
+      "Full stalk push", STALK_PUSH_DESCRIPTION, list(STALK_PUSH_LABELS),
+      clamp_stalk_push(self._params.get(NAPParamKeys.STALK_PUSH, return_default=True)),
+      button_width=300,
+      callback=lambda i: self._params.put(NAPParamKeys.STALK_PUSH, i),
+    )
+    self._all_items.append(self._stalk_push_item)
 
     self._regen_alarm_item = multiple_button_item(
       "When regen isn't enough", REGEN_ALARM_DESCRIPTION, list(REGEN_ALARM_LABELS),
@@ -539,6 +549,7 @@ class NAPLayout(Widget):
       clamp_decel_profile(self._params.get(PARAM_DECEL_PROFILE, return_default=True)))
     self._brake_behavior_item.action_item.set_selected_button(
       clamp_brake_behavior(self._params.get(NAPParamKeys.STEERING_BRAKE_BEHAVIOR, return_default=True)))
+    self._stalk_push_item.action_item.set_selected_button(clamp_stalk_push(self._params.get(NAPParamKeys.STALK_PUSH, return_default=True)))
     self._regen_alarm_item.action_item.set_selected_button(read_regen_alarm(self._params))
     self._signal_pause_speed_stepper.set_value(
       clamp_signal_pause_speed(self._params.get(NAPParamKeys.SIGNAL_PAUSE_SPEED, return_default=True)))

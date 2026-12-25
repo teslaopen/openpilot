@@ -40,7 +40,7 @@ NEVER_BACKUP = frozenset({
   "NAPPedalCalibFactor", "NAPPedalCalibZero",
   "NAPRadarOffset", "NAPRadarEnabled", "NAPRadarBehindNosecone",
   "NAPPedalEnabled", "NAPPedalProfile", "NAPPedalCanBus", "NAPiBoosterEnabled",
-  "NAPSpeedTestRequest", "NAPSpeedTestResult", "NAPCruiseTune",
+  "NAPSpeedTestRequest", "NAPSpeedTestResult", "NAPCruiseTune", "NAPStalkPush",
   # Warned features: off until their warning is accepted in person, so a
   # restore must never turn them on. Every new warned option goes here;
   # test_settings_backup fails if a WARNED_KEYS entry is missing.

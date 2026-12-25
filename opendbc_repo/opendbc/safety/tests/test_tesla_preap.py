@@ -6,6 +6,7 @@ stalk cancel echo counter+timing, EPAS 0x370 RX checksum/counter, gear
 init unknown + fresh Drive, pedal TX bus restriction, and GTW radar
 emulation rx_all gating (radar flag + ignition, fixed table only).
 """
+import random
 import unittest
 
 from opendbc.can import CANPacker
@@ -19,6 +20,7 @@ FLAG_RADAR = 2
 FLAG_STALK_ACC = 8
 FLAG_WIPE = 64
 FLAG_BEAM = 128
+FLAG_PUSH = 256  # times the NAPStalkPush choice
 
 PARK, REVERSE, NEUTRAL, DRIVE = 1, 2, 3, 4
 
@@ -710,6 +712,198 @@ class TestTeslaPreapUpwardBound(common.SafetyTestBase):
     self._rx(gear_msg(DRIVE))
     self._rx(stalk_msg(2, 9))
     self.assertFalse(self._up_allowed_at(55, 3_000_000))
+
+
+class TestTeslaPreapStalkPush(common.SafetyTestBase):
+  """NAPStalkPush: a full push no longer moves the latched maximum by 5, a held click moves it by more than 1."""
+  SAFETY_MODEL = CarParams.SafetyModel.tesla
+  SAFETY_PARAM = FLAG_PREAP | FLAG_STALK_ACC | FLAG_PUSH
+  UP, DOWN, UP5, DOWN5 = 16, 32, 4, 8
+
+  def _choose(self, choice):
+    self._reset_safety_hooks()
+    self.safety.init_tests()
+    self.safety.set_safety_hooks(self.SAFETY_MODEL, FLAG_PREAP | FLAG_STALK_ACC | FLAG_PUSH * choice)
+
+  def _start(self, maximum=50, speed=50.0, choice=1, metric=False):
+    self._choose(choice)
+    self.t, self.counter, self.metric = 1_000_000, 0, metric
+    self.safety.set_timer(self.t)
+    self._rx(gear_msg(4))
+    self._speed(maximum)
+    self._di(maximum)
+    self._stalk(0)
+    self._stalk(2)
+    self._stalk(0)
+    self.assertTrue(self.safety.get_controls_allowed())
+    self.assertEqual(self._max(), maximum)
+    self._speed(speed)
+
+  def _max(self):
+    return self.safety.get_tesla_preap_driver_max_set()
+
+  def _speed(self, units):
+    kph = units * (1.0 if self.metric else 1.609344)
+    raw = round(kph * 100)
+    for _ in range(6):
+      self._rx(msg(0x155, 0, [0, 0, 0, 0, 0, raw >> 8, raw & 0xFF, 0]))
+
+  def _di(self, cruise_set, state=2):
+    self._rx(msg(0x368, 0, [0, state << 4, 0, 0x80 if self.metric else 0, 0, 0, cruise_set, 0]))
+
+  def _stalk(self, lever, seconds=0.1, lose=None):
+    """The stalk module sends ten frames a second."""
+    for _ in range(max(1, round(seconds * 10))):
+      self.t += 100_000
+      self.counter = (self.counter + 1) % 16
+      self.safety.set_timer(self.t)
+      self._rx(gear_msg(4))
+      if lose is None or not lose():
+        self._rx(stalk_msg(lever, self.counter))
+
+  def _spoof(self, lever):
+    return self._tx(msg(0x45, 0, [lever] + [0] * 7))
+
+  def test_a_full_push_counts_as_one(self):
+    for first in ((), (self.UP,)):
+      for seconds in (0.1, 0.3, 4):
+        self._start(speed=30.0)
+        for lever in first:
+          self._stalk(lever)
+        self._stalk(self.UP5, seconds)
+        self._stalk(self.UP, seconds)           # easing it back is no new click
+        self._stalk(0)
+        self.assertEqual(self._max(), 51)
+    self._start(speed=30.0)
+    self._stalk(self.DOWN)
+    self._stalk(self.DOWN5, 3)
+    self._stalk(0)
+    self.assertEqual(self._max(), 49)
+
+  def test_what_a_push_down_allows_now(self):
+    """The car jumped from 50 to 45. Cruise may come back up to 49, one step at a time, and no further."""
+    self._start()
+    self._stalk(self.DOWN)
+    self._stalk(self.DOWN5, 0.2)
+    self._stalk(0)
+    for now in range(45, 49):
+      self.t += 1_100_000
+      self.safety.set_timer(self.t)
+      self._rx(gear_msg(4))
+      self._di(now)
+      self.assertTrue(self._spoof(self.UP), now)
+      self.assertFalse(self._spoof(self.UP))
+    self.t += 1_100_000
+    self.safety.set_timer(self.t)
+    self._di(49)
+    self.assertFalse(self._spoof(self.UP))
+    self.assertFalse(self._spoof(self.UP5))
+
+  def test_after_a_push_up_no_step_goes_past_one_more(self):
+    self._start()
+    self._stalk(self.UP)
+    self._stalk(self.UP5, 0.3)
+    self._stalk(0)
+    self._di(55)
+    self.assertFalse(self._spoof(self.UP))
+    self.assertTrue(self._spoof(self.DOWN5))
+    self.t += 1_000_000
+    self.safety.set_timer(self.t)
+    self._di(50)
+    self.assertTrue(self._spoof(self.UP))
+    self.t += 1_100_000
+    self.safety.set_timer(self.t)
+    self._di(51)
+    self.assertFalse(self._spoof(self.UP))
+
+  def test_held_click_counts_by_time_and_only_while_frames_say_so(self):
+    for lever, sign in ((self.UP, 1), (self.DOWN, -1)):
+      self._start()
+      for tenths, clicks in ((1, 1), (4, 1), (1, 2), (2, 2), (1, 3), (3, 4), (3, 5)):
+        self._stalk(lever, tenths / 10)
+        self.assertEqual(self._max(), 50 + sign * clicks)
+      self.t += 3_000_000                       # no frames at all: nothing happens, and that hold is over
+      self.safety.set_timer(self.t)
+      self.assertEqual(self._max(), 50 + sign * 5)
+      self._stalk(lever, 2)
+      self.assertEqual(self._max(), 50 + sign * 5)
+      self._stalk(0)
+      self._stalk(lever)
+      self.assertEqual(self._max(), 50 + sign * 6)
+
+  def test_a_held_click_down_ends_where_cruise_does(self):
+    for metric, lowest in ((False, 18), (True, 29)):
+      self._start(maximum=lowest + 3, metric=metric)
+      self._stalk(self.DOWN, 4)
+      self.assertEqual(self._max(), lowest)
+      self._stalk(0)
+      self._stalk(self.DOWN, 4)
+      self.assertEqual(self._max(), lowest - 1)  # a new click still counts
+
+  def test_a_stuck_lever_ends(self):
+    self._start()
+    self._stalk(self.UP, 30)
+    self.assertEqual(self._max(), 70)
+
+  def test_without_a_maximum_nothing_counts(self):
+    self._choose(1)
+    self.t, self.counter, self.metric = 1_000_000, 0, False
+    self._stalk(0)
+    for lever in (self.UP, self.UP5, self.DOWN, self.DOWN5):
+      self._stalk(lever, 1.5)
+      self._stalk(0)
+      self.assertEqual(self._max(), -1)
+
+  def test_our_own_frame_coming_back_does_not_count(self):
+    self._start()
+    self._di(45)
+    self._stalk(0, 1)
+    self.assertTrue(self._spoof(self.UP))
+    self._stalk(self.UP, 0.2)
+    self._stalk(0)
+    self.assertEqual(self._max(), 50)
+
+  def test_only_with_stalk_following(self):
+    self.safety.set_safety_hooks(self.SAFETY_MODEL, FLAG_PREAP | FLAG_PUSH)
+    self.t, self.counter, self.metric = 1_000_000, 0, False
+    self._speed(50)
+    self._stalk(0)
+    self._stalk(2)
+    self._stalk(0)
+    self._stalk(self.UP5, 0.2)
+    self.assertEqual(self._max(), 55)           # as without the choice; no step is allowed there anyway
+
+  def test_never_more_than_the_driver_asked_for(self):
+    """Random levers, real and lost frames, speeds and foot. The bound comes from what the lever really did."""
+    rng = random.Random(1)
+    for _ in range(240):
+      loss = rng.choice((0, 0, 0.1, 0.3, 0.6))
+      self._start(maximum=rng.randint(25, 70))
+      speed, highest = 50.0, self._max()        # highest: the most the driver ever asked for since the pull
+      for _ in range(60):
+        lever = rng.choice((0, self.UP, self.DOWN, self.UP5, self.DOWN5))
+        seconds = rng.choice((0.1, 0.2, 0.4, 1.0, 2.5))
+        before, asked = self._max(), 0
+        passing = {self.UP5: self.UP, self.DOWN5: self.DOWN}.get(lever)
+        if passing and rng.random() < 0.7:
+          self._stalk(passing, 0.1, lambda: rng.random() < loss)
+        elif not passing and lever and rng.random() < 0.1:
+          self._stalk(lever, 0.1)
+        for _ in range(round(seconds * 10)):
+          speed = max(5.0, min(80.0, speed + rng.uniform(-1, 1)))
+          self._speed(speed)
+          was = self._max()
+          self._stalk(lever, 0.1, lambda: rng.random() < loss)
+          if lever in (self.DOWN, self.DOWN5):
+            self.assertLessEqual(self._max(), max(was, before))
+          self.assertLessEqual(self._max(), highest + 1 + (max(0.0, seconds + 0.2 - 0.45) / 0.3 + 1 if lever == self.UP else 0))
+        if lever in (self.UP, self.UP5):
+          asked = 1 + (int(max(0.0, seconds + 0.2 - 0.45) / 0.3) + 1 if lever == self.UP else 0)
+          self.assertLessEqual(self._max(), max(before + asked, highest))
+        else:
+          self.assertLessEqual(self._max(), before)
+        highest = max(highest, self._max())
+        self._stalk(0, rng.choice((0.3, 0.6)))
 
 
 class TestTeslaPreapBody(common.SafetyTestBase):

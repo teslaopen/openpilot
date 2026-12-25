@@ -57,6 +57,13 @@ void can_set_checksum(CANPacket_t *packet);
 // 32U is TESLA_FLAG_PREAP
 #define PREAP_FLAG_AUTO_WIPE              64U
 #define PREAP_FLAG_AUTO_BEAM              128U
+// Bits 8 to 11 are the NAPStalkPush setting. 0: the maximum moves by 1 or 5 per press, as the car does.
+#define PREAP_STALK_PUSH_SHIFT            8U
+#define PREAP_STALK_PUSH_MASK             15U
+#define PREAP_PUSH_REPEAT_FIRST_US        450000U  // stalk_push.py counts from 0.5 s on: never behind this
+#define PREAP_PUSH_REPEAT_US              300000U
+#define PREAP_PUSH_GAP_US                 250000U  // no real frame for this long: that hold is over
+#define PREAP_PUSH_MAX_CLICKS             20
 
 #define PREAP_STALK_FRESH_US 300000U   // wiper and beam frames need a real stalk frame this recent
 #define PREAP_WIPE_GAP_US    1000000U  // between two single wipes
@@ -112,6 +119,57 @@ static void preap_follow_driver_move(void) {
   if (new_max < 0) { new_max = 0; }
   if (new_max > 200) { new_max = 200; }
   safety.tesla_preap_driver_max_set = new_max;
+}
+
+static int preap_max(int a, int b) {
+  return (a > b) ? a : b;
+}
+
+static int preap_min(int a, int b) {
+  return (a < b) ? a : b;
+}
+
+// NAPStalkPush: what the driver's lever does to the latched maximum, frame by
+// frame, from idle to idle. Same rules as stalk_push.py. A full push counts as one
+// unit: the car jumps by 5 itself and the host takes the rest back. A small click
+// counts one, and one more per 300 ms while real frames say that it is still held.
+// Down never raises the maximum, and a lost frame only makes a hold count less.
+static void preap_push_frame(int lever, uint32_t now_us) {
+  const int dir = ((lever == 16) || (lever == 4)) ? 1 : (((lever == 32) || (lever == 8)) ? -1 : 0);
+  const bool full = (lever == 4) || (lever == 8);
+  const bool lost = safety_get_ts_elapsed(now_us, safety.tesla_preap_push_frame_us) > PREAP_PUSH_GAP_US;
+  safety.tesla_preap_push_frame_us = now_us;
+
+  if ((dir == 0) || (safety.tesla_preap_driver_max_set < 0)) {
+    safety.tesla_preap_push_dir = 0;
+  } else {
+    if (safety.tesla_preap_push_dir != dir) {
+      safety.tesla_preap_push_dir = dir;
+      safety.tesla_preap_push_base = safety.tesla_preap_driver_max_set;
+      safety.tesla_preap_push_count = 1;
+      safety.tesla_preap_push_over = false;
+      safety.tesla_preap_push_from_us = now_us;
+      safety.tesla_preap_push_wait_us = PREAP_PUSH_REPEAT_FIRST_US;
+    } else if (lost) {
+      safety.tesla_preap_push_over = true;  // until the lever has been idle
+    } else {
+      // held
+    }
+    if (full) {
+      safety.tesla_preap_push_over = true;
+    }
+    // A held click down ends where cruise does
+    const int min_set = safety.tesla_preap_speed_units_kph ? PREAP_MIN_SET_KPH : PREAP_MIN_SET_MPH;
+    const bool room = (dir > 0) || ((safety.tesla_preap_push_base - safety.tesla_preap_push_count) > min_set);
+    if (!safety.tesla_preap_push_over && room && (safety.tesla_preap_push_count < PREAP_PUSH_MAX_CLICKS) &&
+        (safety_get_ts_elapsed(now_us, safety.tesla_preap_push_from_us) >= safety.tesla_preap_push_wait_us)) {
+      safety.tesla_preap_push_count += 1;
+      safety.tesla_preap_push_from_us += safety.tesla_preap_push_wait_us;
+      safety.tesla_preap_push_wait_us = PREAP_PUSH_REPEAT_US;
+    }
+    const int new_max = safety.tesla_preap_push_base + (dir * safety.tesla_preap_push_count);
+    safety.tesla_preap_driver_max_set = preap_max(preap_min(new_max, 200), 0);
+  }
 }
 
 // Read 4 bytes little-endian, zero-filling past the actual frame length so
@@ -461,6 +519,7 @@ static void tesla_preap_rx_hook(const CANPacket_t *msg) {
     if (preap_gear_known() && (safety.tesla_preap_gear != PREAP_GEAR_DRIVE)) {
       safety.tesla_preap_driver_max_set = -1;
       safety.tesla_preap_keep_max = false;
+      safety.tesla_preap_push_dir = 0;
     }
   }
 
@@ -489,6 +548,7 @@ static void tesla_preap_rx_hook(const CANPacket_t *msg) {
         const bool gear_fresh = safety.tesla_preap_gear_seen && preap_gear_known() &&
                                 (safety_get_ts_elapsed(now_us, safety.tesla_preap_gear_ts) < PREAP_GEAR_FRESH_US);
         if (gear_fresh) {
+          safety.tesla_preap_push_dir = 0;
           // A fresh pull transition is a new engage request even if a
           // previous exit (heartbeat, rx lag) left cruise_engaged_prev set.
           pcm_cruise_check(false);
@@ -527,11 +587,18 @@ static void tesla_preap_rx_hook(const CANPacket_t *msg) {
           safety.tesla_preap_keep_max = false;
         }
       }
+      if (safety_setup.tesla_preap_stalk_push != 0) {
+        const bool own_echo = (safety.tesla_preap_last_spoof_lever == lever) && (lever != 0) &&
+          (safety_get_ts_elapsed(now_us, safety.tesla_preap_last_spoof_tx_us) < PREAP_SPOOF_ECHO_WINDOW_US);
+        if (!own_echo) {
+          preap_push_frame(lever, now_us);
+        }
+      }
       // Real driver up/down moves the latched maximum by the step the DI
       // applies natively. Our own spoof echo (same lever shortly after
       // our TX) must not: that is exactly the runaway this bound stops.
       if (((lever == 16) || (lever == 4) || (lever == 32) || (lever == 8)) &&
-          (safety.tesla_preap_stalk_lever_prev != lever)) {
+          (safety_setup.tesla_preap_stalk_push == 0) && (safety.tesla_preap_stalk_lever_prev != lever)) {
         const bool own_spoof_echo = (safety.tesla_preap_last_spoof_lever == lever) &&
           (safety_get_ts_elapsed(now_us, safety.tesla_preap_last_spoof_tx_us) < PREAP_SPOOF_ECHO_WINDOW_US);
         if (!own_spoof_echo && (safety.tesla_preap_driver_max_set >= 0)) {
@@ -795,6 +862,8 @@ static safety_config tesla_preap_init(uint16_t param) {
   safety_setup.tesla_preap_stalk_acc = GET_FLAG(param, PREAP_FLAG_STALK_ACC);
   safety_setup.tesla_preap_auto_wipe = GET_FLAG(param, PREAP_FLAG_AUTO_WIPE);
   safety_setup.tesla_preap_auto_beam = GET_FLAG(param, PREAP_FLAG_AUTO_BEAM);
+  // Only for following by stalk steps: nothing else goes by the latched maximum
+  safety_setup.tesla_preap_stalk_push = safety_setup.tesla_preap_stalk_acc ? (int)((param >> PREAP_STALK_PUSH_SHIFT) & PREAP_STALK_PUSH_MASK) : 0;
   safety_setup.tesla_preap_radar_position = safety_setup.tesla_preap_radar_behind_nosecone ? 1 : 0;
   safety_setup.tesla_preap_radar_epas_type = 0;
 
@@ -830,6 +899,13 @@ static safety_config tesla_preap_init(uint16_t param) {
   safety.tesla_preap_move_count = 0;
   safety.tesla_preap_keep_max = false;
   safety.tesla_preap_keep_max_us = 0U;
+  safety.tesla_preap_push_dir = 0;
+  safety.tesla_preap_push_base = 0;
+  safety.tesla_preap_push_count = 0;
+  safety.tesla_preap_push_over = false;
+  safety.tesla_preap_push_frame_us = 0U;
+  safety.tesla_preap_push_from_us = 0U;
+  safety.tesla_preap_push_wait_us = PREAP_PUSH_REPEAT_FIRST_US;
   for (int i = 0; i < 8; i++) {
     safety.tesla_preap_stalk_frame[i] = 0U;
   }

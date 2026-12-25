@@ -211,6 +211,7 @@ struct CarState {
   teslaCCNotArmed @66 :Bool;   # pre-AP: lateral engaged but stock CC not in STANDBY/ENABLED  # car is transiently refusing engagement, used to prevent a fault if engaged
   preapDriverMaxSpeed @67 :Float32;  # pre-AP stalk following: driver-set maximum (m/s, 0=unset); never ratchets with DI_cruiseSet steps
   preapDriverMoved @82 :Float32;  # pre-AP stalk following: the driver's stalk taps added up (m/s, up positive), as far as the car's set speed followed. For the held speed limit
+  preapStalkPush @83 :PreapStalkPush;  # pre-AP stalk following: what a full push of the stalk did (preap/stalk_push.py)
   preapBrakeNow @68 :Bool;  # pre-AP stalk following cannot slow enough; driver must brake
   preapBrakeSoon @81 :Bool;  # pre-AP stalk following: regen will not do the last part, but there is time
   preapCruiseDropped @69 :Bool;  # pre-AP stalk following cancelled stock cruise for full regen; comes back once no more slowing is wanted
@@ -268,6 +269,16 @@ struct CarState {
 
     deprecated :group {
       speedOffset @3 :Float32;
+    }
+  }
+
+  struct PreapStalkPush {
+    shown @0 :Shown;  # for about 2 s after a push
+
+    enum Shown {
+      none @0;
+      stepUp @1;
+      stepDown @2;
     }
   }
 

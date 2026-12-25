@@ -217,6 +217,10 @@ int get_tesla_preap_gtw_tx_count(void){
   return (int)safety.tesla_preap_gtw_tx_count;
 }
 
+int get_tesla_preap_driver_max_set(void){
+  return safety.tesla_preap_driver_max_set;
+}
+
 int get_tesla_preap_gtw_last_addr(void){
   return (int)safety.tesla_preap_gtw_last_addr;
 }

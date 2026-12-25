@@ -3,6 +3,7 @@ from opendbc.car.carlog import carlog
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.tesla.preap.gears import gear_is_known
 from opendbc.car.tesla.values import CruiseButtons
+from opendbc.car.tesla.preap.stalk_push import StalkPush
 from opendbc.car.tesla.preap.nap_params import BRAKE_KEEP_STEERING, BRAKE_PAUSE_BELOW_SPEED, BRAKE_STEERING_OFF, clamp_brake_behavior
 
 ButtonType = structs.CarState.ButtonEvent.Type
@@ -72,6 +73,7 @@ class PreAPEngagement:
     self.prev_set_units = None  # cluster set speed one frame ago, None while cruise is off
     self.kept_max_units = None
     self.kept_max_until_ms = -1
+    self.push = StalkPush()  # off until carstate.py knows the setting
 
   def keep_driver_max(self, curr_time_ms):
     """The next pull resumes the driver's maximum instead of today's lower speed.
@@ -107,7 +109,8 @@ class PreAPEngagement:
                       acc_spoof_ms=0, cancel_spoof_ms=0, di_cruise_set_units=None,
                       gear_shifter=GearShifter.drive, max_cap_units=None,
                       steering_stays_on=True, brake_behavior=BRAKE_KEEP_STEERING,
-                      steering_pause_speed_ms=15 * CV.MPH_TO_MS):
+                      steering_pause_speed_ms=15 * CV.MPH_TO_MS,
+                      stalk_frame_id=None, acc_spoof_button=None):
     button_events = []
     # Speed control works in Drive only. In the other gears a pull gives steering.
     long_control_allowed = long_control_allowed and gear_shifter == GearShifter.drive
@@ -144,6 +147,11 @@ class PreAPEngagement:
     # 75 into 67.
     if self.driver_max_units is not None and curr_time_ms < self.driver_move_until_ms:
       self._follow_driver_move(di_cruise_set_units if di_cruise_state == "ENABLED" else None, speed_units)
+
+    if self.push.on:
+      self._update_push(cruise_buttons, curr_time_ms, speed_units, use_pedal, acc_spoof_ms, acc_spoof_button, cancel_spoof_ms,
+                        di_cruise_set_units if di_cruise_state in ("ENABLED", "OVERRIDE") and di_cruise_set_units else None,
+                        stalk_frame_id if stalk_frame_id is not None else curr_time_ms, max_cap_units)
 
     # MAIN button: rising edge only. The panda ignores a pull while the gear is unknown.
     if (cruise_buttons == CruiseButtons.MAIN and prev_cruise_buttons != CruiseButtons.MAIN and
@@ -215,6 +223,20 @@ class PreAPEngagement:
     self.prev_set_units = float(di_cruise_set_units) if di_cruise_state == "ENABLED" and di_cruise_set_units else None
 
     return button_events
+
+  def _update_push(self, lever, now_ms, speed_units, use_pedal, acc_spoof_ms, acc_spoof_button, cancel_spoof_ms,
+                   set_units, frame_id, cap):
+    """The maximum goes by stalk_push.py instead of counting 5 for a full push."""
+    following = self.cruiseEnabled and self.enableLongControl and not use_pedal
+    sent_ms = cancel_spoof_ms if lever == CruiseButtons.CANCEL else acc_spoof_ms if lever == acc_spoof_button else 0
+    if not following:
+      self.push.reset()
+      return
+    self.driver_max_units = self.push.update(
+      lever=lever, frame_id=frame_id, own_echo=bool(sent_ms) and now_ms - sent_ms < SPOOF_ECHO_WINDOW_MS, now_ms=now_ms,
+      maximum=self.driver_max_units, set_units=float(set_units) if set_units else None, prev_set=self.prev_set_units,
+      units=speed_units, cap=cap)
+    self.driver_moved_ms += self.push.moved * (CV.MPH_TO_MS if speed_units == "MPH" else CV.KPH_TO_MS)
 
   def _drop_longitudinal(self):
     self.longCtrlEvent = "pccDisabled"
@@ -399,7 +421,9 @@ class PreAPEngagement:
         self.last_driver_stalk_ms = curr_time_ms
         # Real driver up/down (our spoof echo returned above) moves the
         # driver maximum by the same step the DI applies natively.
-        if not use_pedal and self.cruiseEnabled and self.enableLongControl:
+        if self.push.on:
+          self.kept_max_units = None  # the maximum itself: see _update_push
+        elif not use_pedal and self.cruiseEnabled and self.enableLongControl:
           step = 5.0 if state in (CruiseButtons.RES_ACCEL_2ND, CruiseButtons.DECEL_2ND) else 1.0
           base = self.driver_max_units
           if base is None:

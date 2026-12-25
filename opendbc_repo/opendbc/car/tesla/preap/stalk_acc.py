@@ -31,6 +31,7 @@ from dataclasses import replace
 from opendbc.car.tesla.preap import handover, regen_stop
 from opendbc.car.tesla.preap.cruise_tune import CruiseTune, ease
 from opendbc.car.tesla.preap.handover import Handover
+from opendbc.car.tesla.preap.push_follow import PushFollow
 from opendbc.car.tesla.preap.regen_stop import RegenStop
 
 # STW_ACTN_RQ SpdCtrlLvr_Stat values (values.py CruiseButtons); duplicated
@@ -290,6 +291,7 @@ class StalkACC:
     self.stop_resume_tries = 0
     self.cruise_on_frame = -10**9
     self.braked_frame = -10**9   # when the driver's brake ended cruise
+    self.push_follow = PushFollow(self)  # takes the car's own 5 mph jump back (NAPStalkPush)
 
   def follow_tune(self, tune):
     """The driver changed the tune, maybe while driving. update() eases over to it."""
@@ -302,8 +304,8 @@ class StalkACC:
     if self.tune.five_down != self.tune_wanted.five_down and self.moving == 0 and self.accel_calm > -CALM_ACCEL:
       self.tune = replace(self.tune, five_down=self.tune_wanted.five_down)  # a size of step: not in the middle of a slowdown
 
-  def note_driver_stalk(self, frame):
-    self.driver_pause_until_frame = frame + DRIVER_STALK_PAUSE_FRAMES
+  def note_driver_stalk(self, frame, pause=DRIVER_STALK_PAUSE_FRAMES):
+    self.driver_pause_until_frame = frame + pause
     self.expected_set = None
     self.unanswered_steps = 0
     self._clear_drop()
@@ -618,7 +620,7 @@ class StalkACC:
   def update(self, *, frame, active, accel, v_ego_units, set_speed_units,
              max_speed_units, speed_units, di_cruise_state,
              gas_pressed, brake_pressed, a_ego=None, cancel_allowed=True, hold_steps=False, stop_ahead=False,
-             stop_targets=(), foot=None, pedal_pos=0.0):
+             stop_targets=(), foot=None, pedal_pos=0.0, push=None):
     """Return a CruiseButtons value to spoof this frame, or None.
 
     Also sets cancel_request (send one stalk cancel this frame),
@@ -635,6 +637,7 @@ class StalkACC:
     stop_ahead: the model plans a stop.
     stop_targets: (gap, speed, acceleration, time constant) of what is ahead, see regen_stop.py.
     foot: the accelerator itself. pedal_pos: how far down, percent.
+    push: the driver's lever (stalk_push.py), None with that setting off.
     """
     self.cancel_request = False
     if self.tune != self.tune_wanted:
@@ -666,6 +669,9 @@ class StalkACC:
     self._update_handover(frame, active and not brake_pressed, gas_pressed if foot is None else foot, pedal_pos, di_cruise_state,
                           v_ego_units, v_ego_ms, a_ego, set_speed_units, max_speed_units, speed_units, stop_ahead, stop_targets,
                           cancel_allowed, accel)
+    if push is not None and self.push_follow.cruise_lost(frame, push, coasting=active and not gas_pressed and not brake_pressed, v=v_ego_units,
+                                                         cruise_off=di_cruise_state == "STANDBY", units=speed_units):
+      self._request_resume(frame, accel if math.isfinite(accel) else 0.0)
     # The accelerator only pauses this: letting go of it brings cruise back.
     if active and gas_pressed and not brake_pressed and self.regen_drop and di_cruise_state != "ENABLED":
       self.drop_seen = True
@@ -740,6 +746,11 @@ class StalkACC:
       if self.regen_drop:
         return None
 
+    if push is not None and not hold_steps:
+      waits, button = self.push_follow.goal(frame, push, accel=accel, v=v_ego_units, set_speed=set_speed_units, max_speed=max_speed_units,
+                                            units=speed_units)
+      if waits:
+        return button
     if hold_steps or frame < self.pause_until_frame or frame < self.driver_pause_until_frame:
       return None
     # Where cruise has to be set, capped at driver max and floored at the

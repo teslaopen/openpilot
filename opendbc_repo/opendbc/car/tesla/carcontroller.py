@@ -24,6 +24,8 @@ import time as _time
 
 # Least time between two spoofed stalk cancels (panda: PREAP_SPOOF_ECHO_REARM_US)
 CANCEL_SPACING_MS = 1100
+# With NAPStalkPush the lever's own rules say when to step again (push_follow.py)
+PUSH_PAUSE_FRAMES = 30
 TUNE_READ_FRAMES = 50  # 0.5 s
 # The panda takes the 5 mph down detent (tesla_preap.h)
 FIVE_DOWN_AVAILABLE = hasattr(_stalk_acc, "DECEL_5")
@@ -206,11 +208,12 @@ class CarController(CarControllerBase):
     if self.CP.openpilotLongitudinalControl and not _nap_conf.use_pedal and _nap_conf.follow_lead_enabled:
       if self.frame % TUNE_READ_FRAMES == 0:
         self._read_tune()
+      push = CS.engagement.push if CS.engagement.push.on else None
       driver_stalk_ms = getattr(CS, "preap_driver_stalk_ms", -10000)
       if driver_stalk_ms != self._last_driver_stalk_ms:
         self._last_driver_stalk_ms = driver_stalk_ms
         if int(_time.time() * 1000) - driver_stalk_ms < 3000:
-          self.stalk_acc.note_driver_stalk(self.frame)
+          self.stalk_acc.note_driver_stalk(self.frame, *((PUSH_PAUSE_FRAMES,) if push is not None else ()))
       units = getattr(CS, "speed_units", "MPH") or "MPH"
       to_units = CV.MS_TO_MPH if units == "MPH" else CV.MS_TO_KPH
       self._update_speed_test(CC, CS, units, to_units)
@@ -240,7 +243,10 @@ class CarController(CarControllerBase):
         stop_targets=_unpack_stop_targets(CC.preapStopTargets),
         foot=bool(CS.out.gasPressed),
         pedal_pos=float(getattr(CS, "preap_pedal_pos", 0.0)),
+        push=push,
       )
+      if push is not None and (CS.real_brake_pressed or not push.lever_idle):
+        self.stock_cc.pending_step_button = None  # decided just before the driver's brake or lever
       if self.stalk_acc.cancel_request:
         CS.preap_cc_cancel_needed = True
       if self.stalk_acc.resume_request:

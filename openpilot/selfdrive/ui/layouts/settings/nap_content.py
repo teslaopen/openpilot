@@ -266,6 +266,14 @@ SIGNAL_PAUSE_DESCRIPTION = " ".join((
   "Hazard lights do not count. No effect while Steer turns is on.",
 ))
 SIGNAL_PAUSE_SPEED_DESCRIPTION = "Steering waits while you signal below this speed."
+# In the order of the STALK_PUSH_* values
+STALK_PUSH_LABELS = ["Car's own 5", "Only 1"]
+STALK_PUSH_DESCRIPTION = " ".join((
+  "What a full push of the cruise stalk does while following. Counts from the next time the car is turned on.",
+  "Only 1: one step up or down, like a small click. The car first jumps to the next 5 by itself, and the comma takes that back within about two seconds.",
+  "To change more, hold the small click: it keeps counting, about three steps a second, and stops when you let go.",
+  "Car's own 5: every full push jumps by 5, and a held click counts once.",
+))
 STEERING_PAUSE_SPEED_DESCRIPTION = "Only counts for Pause low. Brake held at or below this speed turns steering off too."
 
 

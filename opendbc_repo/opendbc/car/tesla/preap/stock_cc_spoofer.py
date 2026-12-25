@@ -132,6 +132,7 @@ class StockCCSpoofer:
       if sent is not None:
         can_sends.append(sent)
         CS.preap_acc_last_spoof_ms = int(time.time() * 1000)
+        CS.preap_acc_last_spoof_button = button
         carlog.warning("StockCC: stalk step TX button=%s di=%s set=%s frame=%d",
                        button, getattr(CS, "di_cruise_state", "?"),
                        getattr(CS, "di_cruise_set_units", "?"), frame)
@@ -166,6 +167,7 @@ class StockCCSpoofer:
         if sent is not None:
           can_sends.append(sent)
           CS.preap_acc_last_spoof_ms = int(time.time() * 1000)  # its echo is not the driver
+          CS.preap_acc_last_spoof_button = CruiseButtons.SET_ACCEL
 
     # --- Edge events for teslaCCEngaged / teslaCCDisengaged ---
     di_cc_engaged = getattr(CS, "di_cruise_state", "OFF") == "ENABLED"

@@ -6,7 +6,7 @@ import tempfile
 
 from opendbc.car.carlog import carlog
 from opendbc.car.tesla.preap.cruise_tune import CruiseTune
-from opendbc.car.tesla.preap.nap_params import (NAPParamKeys, FOLLOW_MAX_SPEED_DEFAULT, clamp_follow_max_speed,
+from opendbc.car.tesla.preap.nap_params import (NAPParamKeys, FOLLOW_MAX_SPEED_DEFAULT, STALK_PUSH_ONE, clamp_follow_max_speed, clamp_stalk_push,
                                                clamp_brake_behavior, clamp_steering_pause_speed)
 
 try:
@@ -36,6 +36,7 @@ DEFAULT_CONFIG = {
   'pedal_calib_factor': 1.0,
   'follow_lead_enabled': True,
   'follow_max_speed': FOLLOW_MAX_SPEED_DEFAULT,
+  'stalk_push': STALK_PUSH_ONE,
   'auto_wipers': False,
   'auto_beams': False,
   'steering_stays_on': True,
@@ -197,6 +198,10 @@ class NAPConf:
   @follow_lead_enabled.setter
   def follow_lead_enabled(self, value):
     self._put_param_bool(NAPParamKeys.FOLLOW_LEAD_ENABLED, 'follow_lead_enabled', value)
+
+  @property
+  def stalk_push(self):
+    return clamp_stalk_push(self._get_param_float(NAPParamKeys.STALK_PUSH, 'stalk_push', STALK_PUSH_ONE))
 
   @property
   def auto_wipers(self):

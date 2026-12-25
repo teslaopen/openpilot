@@ -170,6 +170,7 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     preapCheckTheLight @142;
     preapSignalPaused @143;  # steering waits while the driver signals
     preapSignalPauseOver @144;
+    preapStalkPushed @145;
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;

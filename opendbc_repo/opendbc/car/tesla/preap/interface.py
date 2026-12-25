@@ -16,6 +16,7 @@ PREAP_FLAG_STALK_ACC = 8
 # 16 was the "ignore door sensors" opt-in; do not reuse
 PREAP_FLAG_AUTO_WIPE = 64
 PREAP_FLAG_AUTO_BEAM = 128
+PREAP_STALK_PUSH_SHIFT = 8  # bits 8 to 11: the NAPStalkPush setting
 from opendbc.car.tesla.preap.constants import (
   ACCEL_PREAP_BP, ACCEL_PREAP_PROFILES,
   PEDAL_LONG_K_BP, PEDAL_LONG_KI_V,
@@ -31,6 +32,11 @@ except ImportError:
 def is_stalk_following(CP):
   """Following by stepping stock cruise's set speed (no pedal)."""
   return len(CP.safetyConfigs) > 0 and bool(CP.safetyConfigs[0].safetyParam & PREAP_FLAG_STALK_ACC)
+
+
+def stalk_push_choice(CP):
+  """The setting as the panda has it since the car was turned on."""
+  return (CP.safetyConfigs[0].safetyParam >> PREAP_STALK_PUSH_SHIFT) & 15 if is_stalk_following(CP) else 0
 
 
 def get_preap_accel_limits(current_speed, CP=None):
@@ -68,6 +74,7 @@ def get_preap_params(ret, fingerprint):
     flags |= PREAP_FLAG_RADAR_BEHIND_NOSECONE
   if stalk_acc:
     flags |= PREAP_FLAG_STALK_ACC
+    flags |= nap_conf.stalk_push << PREAP_STALK_PUSH_SHIFT
   if nap_conf.auto_wipers:
     flags |= PREAP_FLAG_AUTO_WIPE
   if nap_conf.auto_beams:

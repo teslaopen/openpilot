@@ -33,6 +33,7 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   REGEN_ALARM_WARNING_WHY,
   SIGNAL_PAUSE_WARNING,
   SIGNAL_PAUSE_WARNING_WHY,
+  STALK_PUSH_LABELS,
   STEERING_BRAKE_BEHAVIOR_LABELS,
   STEERING_STAYS_ON_WARNING,
   STEERING_STAYS_ON_WARNING_WHY,
@@ -459,6 +460,9 @@ class NAPLayoutMici(NavScroller):
       guided_btn,
       follow_btn,
       self._max_speed_btn,
+      BigMultiParamToggle("full\nstalk push", NAPParamKeys.STALK_PUSH, [label.lower() for label in STALK_PUSH_LABELS],
+                          description="Only 1: like a small click. The car jumps\nto the next 5 by itself, the comma takes\n" +
+                                      "it back within about two seconds.\nHold the small click to change more.\nCounts from the next time you turn the car on."),
       RegenAlarmButton(),
       self._lane_change_btn,
       self._lane_change_delay_btn,

@@ -58,7 +58,9 @@ static const CanMsg PREAP_TX_MSGS[] = {
 };
 ```
 
-`0x45` is the stalk-action request message. We spoof it to drive stock Tesla CC when no pedal is installed (see [engagement.md](engagement.md)). Panda bounds it independently: CANCEL always allowed; the SET_ACCEL engage spoof requires controls allowed; one-unit speed steps (stalk ACC) additionally require `PREAP_FLAG_STALK_ACC`, controls allowed, DI cruise ENABLED, and are rate-limited to one per 200 ms; 5-unit detents and MAIN spoofs are always blocked.
+`0x45` is the stalk-action request message. We spoof it to drive stock Tesla CC when no pedal is installed (see [engagement.md](engagement.md)). Panda bounds it independently: CANCEL always allowed; the SET_ACCEL engage spoof requires controls allowed; one-unit speed steps (stalk ACC) additionally require `PREAP_FLAG_STALK_ACC`, controls allowed, DI cruise ENABLED, and are rate-limited to one per 200 ms; the 5-unit detent up and MAIN spoofs are always blocked. Every step up also has to stay at or below the maximum the driver's own lever set (`tesla_preap_driver_max_set`).
+
+Bits 8 to 11 of the safety parameter carry the `NAPStalkPush` choice; 0 leaves everything as it was. With 1 the panda counts the driver's lever itself, from real `0x45` frames with a new counter (`preap_push_frame`): a full push moves the maximum by one unit instead of five, and a small click that is held moves it by one more after 0.45 s and then every 0.3 s, at most 20 in all. What that allows and the car's own 5 mph does not: after a full push down the comma may step cruise back up to one below the old maximum, and after a held click up it may step up by the counted amount. A push down never raises the maximum, a lost frame only makes a hold count less, and a gap of 0.25 s ends it.
 
 Two opt-ins add frames that never touch cruise (see [engagement.md](engagement.md#automatic-wipers-and-dipped-beams)). Both need Drive and a real stalk frame less than 300 ms old:
 

@@ -9,7 +9,7 @@ from opendbc.car.tesla.preap.nap_conf import NAPConf
 from opendbc.car.tesla.values import CAR
 
 
-@pytest.mark.parametrize("follow, pedal, param", [(False, False, 32), (True, False, 40), (False, True, 33), (True, True, 33)])
+@pytest.mark.parametrize("follow, pedal, param", [(False, False, 32), (True, False, 32 + 8 + 256), (False, True, 33), (True, True, 33)])
 def test_car_params_build(monkeypatch, follow, pedal, param):
   monkeypatch.setattr(NAPConf, "follow_lead_enabled", property(lambda self: follow))
   monkeypatch.setattr(NAPConf, "use_pedal", property(lambda self: pedal))

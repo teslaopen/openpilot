@@ -152,6 +152,8 @@ class CarEvents:
           cruise_return = CRUISE_RETURN_EVENTS.get(str(CS.preapCruiseReturn))
           if cruise_return is not None:
             events.add(cruise_return)
+          if str(CS.preapStalkPush.shown) != "none":
+            events.add(EventName.preapStalkPushed)
           speed_test = SPEED_TEST_EVENTS.get(str(CS.preapSpeedTest.state))
           if speed_test is not None:
             events.add(speed_test)

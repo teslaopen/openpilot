@@ -9,6 +9,7 @@ from opendbc.car.tesla.values import DBC, CANBUS, GEAR_MAP, STEER_THRESHOLD
 from opendbc.car.tesla.preap.nap_params import NAPParamKeys, follow_max_speed_units
 from opendbc.car.tesla.preap.body import BodyState
 from opendbc.car.tesla.preap.gears import GearShifter
+from opendbc.car.tesla.preap.interface import stalk_push_choice
 from opendbc.car.tesla.preap.nap_conf import nap_conf, PEDAL_DI_PRESSED
 
 try:
@@ -240,6 +241,7 @@ def update_preap(cs, can_parsers):
         cs.prev_stalk_follow = stalk_follow
 
   curr_time_ms = _current_time_millis()
+  cs.engagement.push.choice = stalk_push_choice(cs.CP)  # as the panda has it: the two count alike
   use_pedal = nap_conf.use_pedal
   pedal_factor = float(nap_conf.pedal_factor)
   pedal_transform_valid = math.isfinite(pedal_factor) and abs(pedal_factor) > 1e-6
@@ -260,7 +262,9 @@ def update_preap(cs, can_parsers):
     gear_shifter=ret.gearShifter, max_cap_units=max_cap_units,
     steering_stays_on=nap_conf.steering_stays_on,
     brake_behavior=nap_conf.steering_brake_behavior,
-    steering_pause_speed_ms=nap_conf.steering_pause_speed * CV.MPH_TO_MS)
+    steering_pause_speed_ms=nap_conf.steering_pause_speed * CV.MPH_TO_MS,
+    stalk_frame_id=cp_chassis.ts_nanos["STW_ACTN_RQ"]["SpdCtrlLvr_Stat"],
+    acc_spoof_button=getattr(cs, "preap_acc_last_spoof_button", None))
   cs.engagement.handle_gear(ret.gearShifter, cs.di_cruise_state)
   # Suppress brakePressed so generic brake-disengage path doesn't kill lateral
   ret.brakePressed = False
@@ -333,6 +337,8 @@ def update_preap(cs, can_parsers):
     if stock_cruise_engaged and nap_conf.follow_lead_enabled:
       driver_max_units = min(driver_max_units, follow_max_speed_units(nap_conf.follow_max_speed, cs.speed_units))
     ret.preapDriverMaxSpeed = driver_max_units * (CV.MPH_TO_MS if cs.speed_units == "MPH" else CV.KPH_TO_MS)
+  if cs.engagement.push.on:
+    ret.preapStalkPush.shown = cs.engagement.push.shown
   ret.preapDriverMoved = getattr(cs.engagement, "driver_moved_ms", 0.0)
   ret.preapBrakeNow = bool(getattr(cs, "preap_brake_now", False))
   ret.preapBrakeSoon = bool(getattr(cs, "preap_brake_soon", False))

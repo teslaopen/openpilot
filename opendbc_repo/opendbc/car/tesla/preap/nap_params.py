@@ -115,6 +115,19 @@ def clamp_signal_pause_speed(value) -> int:
   return value if value in SIGNAL_PAUSE_SPEEDS else SIGNAL_PAUSE_SPEEDS[-1]
 
 
+# What a full push of the cruise stalk does (stalk_push.py). The number goes to the panda as it is.
+STALK_PUSH_OFF = 0  # the car's own 5 mph
+STALK_PUSH_ONE = 1  # default (owner, 2026-12-25): 1 mph, the car's jump is taken back
+
+
+def clamp_stalk_push(value) -> int:
+  try:
+    number = float(value)
+  except (TypeError, ValueError):
+    return STALK_PUSH_ONE
+  return STALK_PUSH_OFF if number == STALK_PUSH_OFF else STALK_PUSH_ONE
+
+
 def clamp_steering_pause_speed(value) -> int:
   try:
     value = float(value)
@@ -132,6 +145,7 @@ class NAPParamKeys:
   FOLLOW_DISTANCE = "NAPFollowGap"  # 1-7 = 2.0-4.0 s, also the stalk dial's seven positions
   FOLLOW_LEAD_ENABLED = "NAPFollowLeadEnabled"  # stalk-emulated ACC, no pedal
   FOLLOW_MAX_SPEED = "NAPFollowMaxSpeed"  # mph, 25-75
+  STALK_PUSH = "NAPStalkPush"  # what a full push of the cruise stalk does. Counts from the next start
   SIGNAL_LANE_CHANGE = "NAPSignalLaneChange"  # lane changes on the turn signal alone, after a crash warning
   SIGNAL_LANE_CHANGE_DELAY = "NAPSignalLaneChangeDelay"  # tenths of a second, 0-50
   TURN_STEERING = "NAPTurnSteering"  # the car steers turns, experimental, after its own warning
@@ -204,6 +218,7 @@ DEFAULTS = {
   NAPParamKeys.FOLLOW_DISTANCE: 5,  # 3.0 s
   NAPParamKeys.FOLLOW_LEAD_ENABLED: True,
   NAPParamKeys.FOLLOW_MAX_SPEED: FOLLOW_MAX_SPEED_DEFAULT,
+  NAPParamKeys.STALK_PUSH: STALK_PUSH_ONE,
   NAPParamKeys.SIGNAL_LANE_CHANGE: False,
   NAPParamKeys.SIGNAL_LANE_CHANGE_DELAY: LANE_CHANGE_DELAY_DEFAULT,
   NAPParamKeys.TURN_STEERING: False,

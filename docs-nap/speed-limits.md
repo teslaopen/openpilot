@@ -17,7 +17,7 @@ Settings, Steering, **Where the limit isn't known**:
   - you tap the box off: then cruise goes up to MAX
   - you put the car in Park, or drive up to MAX with the accelerator
 
-  To go faster or slower, tap the stalk: the held speed moves 1 mph, or 5 for a full push, and the box shows it. MAX moves by the same step, because the car moves its own cruise speed with that tap. Or press the accelerator to the speed you want and let go: that speed is held from then on.
+  To go faster or slower, tap the stalk: the held speed moves 1 mph, more while you hold it, and the box shows it. A full push also moves it 1 mph, or 5 with "Full stalk push" at the car's own 5. MAX moves by the same step, because the car moves its own cruise speed with that tap. Or press the accelerator to the speed you want and let go: that speed is held from then on.
 - **Go to my MAX**: cruise climbs back to your MAX, also on a small street.
 
 Right after you switch it on, or start the car, there is no last limit yet, so it goes by MAX until the first known one.
