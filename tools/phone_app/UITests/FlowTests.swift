@@ -5,7 +5,7 @@ final class FlowTests: XCTestCase {
   let app = XCUIApplication()
 
   override func setUp() {
-    continueAfterFailure = false
+    continueAfterFailure = true  // the later screens are worth a picture too
     app.launchArguments = ["-fresh"]
     app.launchEnvironment["COMMA_HOSTS"] = "127.0.0.1:8080,127.0.0.1:8081"
   }
@@ -17,8 +17,8 @@ final class FlowTests: XCTestCase {
     add(picture)
   }
 
-  private func connect(_ device: String, inside: XCUIElement? = nil) {
-    (inside ?? app).buttons.matching(NSPredicate(format: "label BEGINSWITH %@", device)).firstMatch.waitThenTap(20)
+  private func connect(_ device: String) {
+    app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", device)).firstMatch.waitThenTap(20)
     let code = app.textFields["code"]
     XCTAssertTrue(code.waitForExistence(timeout: 5))
     code.tap()
@@ -43,7 +43,7 @@ final class FlowTests: XCTestCase {
     app.buttons["Commas"].firstMatch.waitThenTap(5)
     XCTAssertTrue(app.staticTexts["Connect again with a new code"].firstMatch.waitForExistence(timeout: 15))
     picture("4 both found")
-    connect("comma 3X", inside: app.collectionViews.firstMatch)
+    connect("comma 3X")
     app.buttons["comma 4"].firstMatch.waitThenTap(10)
 
     let search = app.textFields["search"]
@@ -98,7 +98,7 @@ final class FlowTests: XCTestCase {
 
 extension XCUIElement {
   func waitThenTap(_ timeout: TimeInterval, file: StaticString = #filePath, line: UInt = #line) {
-    XCTAssertTrue(waitForExistence(timeout: timeout), "\(self) isn't there", file: file, line: line)
+    guard waitForExistence(timeout: timeout) else { return XCTFail("\(self) isn't there", file: file, line: line) }
     tap()
   }
 }

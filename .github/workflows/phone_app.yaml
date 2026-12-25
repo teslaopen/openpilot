@@ -80,7 +80,7 @@ jobs:
         run: |
           mkdir -p /tmp/pictures
           xcrun simctl openurl $PHONE "http://127.0.0.1:8080/?code=123456" || true
-          sleep 12
+          sleep 40
           xcrun simctl io $PHONE screenshot "/tmp/pictures/safari page.png" || true
           xcrun xcresulttool export attachments --path /tmp/result.xcresult --output-path /tmp/pictures || true
           python3 - <<'XX' || true
