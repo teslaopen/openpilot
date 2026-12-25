@@ -17,6 +17,8 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * A stop the camera sees by mistake for a second no longer switches cruise off, and after a longer mistake cruise is back sooner
 * Cruise also comes back by itself after a stop the model did not see coming
 * When the car's own cruise has a fault, openpilot says so and stops asking for it
+* With the full push at "Car's own 5", a tap down lowers MAX by the tap alone, also when it lands between our own steps up
+* When the car doesn't change its cruise speed although openpilot asks for it, the screen says so
 * When openpilot loses contact with the car for a moment it says that nobody steers or follows, MAX goes away, and a double pull starts it again
 * The screens show the car's own cruise speed next to MAX when following has set it lower
 * A program of openpilot that crashes starts again by itself instead of ending the drive. You switch openpilot on again

@@ -390,6 +390,7 @@ def update_preap(cs, can_parsers):
   ret.preapDriverMoved = getattr(cs.engagement, "driver_moved_ms", 0.0)
   ret.preapBrakeNow = bool(getattr(cs, "preap_brake_now", False))
   ret.preapBrakeSoon = bool(getattr(cs, "preap_brake_soon", False))
+  ret.preapNotAnswering = bool(getattr(cs, "preap_not_answering", False)) and stock_cruise_engaged
   for name, value in getattr(cs, "preap_speed_test", {}).items():
     setattr(ret.preapSpeedTest, name, value)
 

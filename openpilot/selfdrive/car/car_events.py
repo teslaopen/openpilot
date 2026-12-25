@@ -143,6 +143,8 @@ class CarEvents:
           # Following only works on a running stock cruise: say so when it is off
           if not nap_conf.use_pedal and getattr(CS, 'teslaCCNotArmed', False):
             events.add(EventName.preapCruiseRefused if CS.preapCruiseRefused else EventName.teslaCCNotArmed)
+          if CS.preapNotAnswering:
+            events.add(EventName.preapNotAnswering)
           if getattr(CS, 'preapBrakeNow', False):
             events.add(EventName.preapBrakeNow)
           if CS.preapBrakeSoon:

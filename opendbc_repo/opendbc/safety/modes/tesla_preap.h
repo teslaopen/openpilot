@@ -105,6 +105,8 @@ void can_set_checksum(CANPacket_t *packet);
 #define PREAP_SPOOF_ECHO_REARM_US  1000000U // a host spoof may open the echo window at most once per second
 #define PREAP_UP_STEP_WAIT_US      1000000U // after an up-step, wait for readback to move (or 1 s)
 #define PREAP_DRIVER_MOVE_SYNC_US  3000000U // after a real driver up/down move, follow the set speed for 3 s
+#define PREAP_MOVE_HELD_US         450000U  // lever held down this long: the car repeats, more than was pressed counts
+#define PREAP_MOVE_ANSWER_US       700000U  // and this long after its last frame (MOVE_*_MS in engagement.py)
 // After firm steering, the driver's brake, or our own cancel in a hard slowdown, the
 // next pull may keep the driver's earlier maximum this long (KEEP_MAX_MS in
 // engagement.py). The time runs only while the car is fast enough for cruise.
@@ -134,7 +136,8 @@ static bool preap_steer_gear_ok(void) {
 }
 
 // Move the latched maximum by as much as the cluster's set speed moved since
-// the driver's up or down press: never up by more than was pressed.
+// the driver's up or down press: never by more than was pressed, except down while
+// the lever is held, which the car repeats.
 // Same rule as _follow_driver_move in engagement.py.
 static void preap_follow_driver_move(void) {
   int delta = safety.tesla_preap_move_count;
@@ -143,7 +146,17 @@ static void preap_follow_driver_move(void) {
     if ((moved > 0) && (delta > moved)) {
       delta = moved;
     } else if ((moved < 0) && (delta < 0)) {
-      delta = moved;
+      if (safety.tesla_preap_move_held &&
+          (safety_get_ts_elapsed(microsecond_timer_get(), safety.tesla_preap_move_held_us) < PREAP_MOVE_ANSWER_US)) {
+        if (moved < safety.tesla_preap_move_count) {
+          safety.tesla_preap_move_count = moved;
+        }
+        delta = moved;
+      } else if (moved > delta) {
+        delta = moved;
+      } else {
+        // something else moved it further: go by the presses
+      }
     } else {
       // not moved yet, or not the way that was pressed: go by the presses
     }
@@ -760,6 +773,21 @@ static void tesla_preap_rx_hook(const CANPacket_t *msg) {
           preap_push_reset();
         }
       }
+      if ((lever != 32) && (lever != 8)) {
+        safety.tesla_preap_move_down = false;
+      } else if (!safety.tesla_preap_move_down) {
+        safety.tesla_preap_move_down = true;
+        safety.tesla_preap_move_down_us = now_us;
+      } else if (safety_get_ts_elapsed(now_us, safety.tesla_preap_move_down_us) >= PREAP_MOVE_HELD_US) {
+        safety.tesla_preap_move_held = true;
+        safety.tesla_preap_move_held_us = now_us;
+        if (safety.tesla_preap_driver_moved &&
+            (safety_get_ts_elapsed(now_us, safety.tesla_preap_last_driver_move_us) < PREAP_DRIVER_MOVE_SYNC_US)) {
+          safety.tesla_preap_last_driver_move_us = now_us;
+        }
+      } else {
+        // a tap so far
+      }
       if (safety_setup.tesla_preap_stalk_push != 0) {
         const bool own_echo = (safety.tesla_preap_last_spoof_lever == lever) && (lever != 0) &&
           (safety_get_ts_elapsed(now_us, safety.tesla_preap_last_spoof_tx_us) < PREAP_SPOOF_ECHO_WINDOW_US);
@@ -1070,6 +1098,10 @@ static safety_config tesla_preap_init(uint16_t param) {
   safety.tesla_preap_move_base = 0;
   safety.tesla_preap_move_from = 0;
   safety.tesla_preap_move_count = 0;
+  safety.tesla_preap_move_down = false;
+  safety.tesla_preap_move_down_us = 0U;
+  safety.tesla_preap_move_held = false;
+  safety.tesla_preap_move_held_us = 0U;
   safety.tesla_preap_keep_max = false;
   safety.tesla_preap_keep_max_us = 0U;
   safety.tesla_preap_push_dir = 0;

@@ -28,6 +28,7 @@ class Car:
     self.targets = []
     self.pedal_now = None  # percent, instead of gas
     self.refuses_under_foot = False
+    self.deaf = False  # cruise stays on and takes no step
     self.openpilot, self.silent = True, ()  # selfdrived is on; messages of the car that are missing
     self.refuses, self.esp_kph = False, None  # stock cruise never comes on; ESP_B speed if not the real one
 
@@ -66,7 +67,7 @@ class Car:
           elif x == UP and self.cruise == STANDBY:
             if not self.refuses and not (self.foot_over_cruise() and self.refuses_under_foot) and self.speed * (1.0 if self.units == "MPH" else 0.6214) >= 18:
               self.cruise, self.set_speed = ENABLED, round(self.speed)
-          elif self.cruise == ENABLED:
+          elif self.cruise == ENABLED and not self.deaf:
             self.set_speed += 1 if x == UP else -1
     self.CS = CS
     return CS

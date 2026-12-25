@@ -371,6 +371,10 @@ typedef struct {
   int tesla_preap_move_base;                // driver maximum before that move
   int tesla_preap_move_from;                // DI_cruiseSet before it, 0 = unknown
   int tesla_preap_move_count;               // units pressed since, up positive
+  bool tesla_preap_move_down;               // the lever is down
+  uint32_t tesla_preap_move_down_us;        // since then
+  bool tesla_preap_move_held;               // long enough for the car to repeat
+  uint32_t tesla_preap_move_held_us;        // last frame of that
   // The driver's lever from idle to idle, with a NAPStalkPush choice (preap_push_frame)
   int tesla_preap_push_dir;                 // 1 up, -1 down, 0 idle
   int tesla_preap_push_base;                // driver maximum before it

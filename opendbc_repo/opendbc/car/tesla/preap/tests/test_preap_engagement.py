@@ -479,9 +479,17 @@ class TestClaudeAuditPythonGaps(unittest.TestCase):
   def test_held_down_lowers_max_as_much_as_the_car_did(self):
     eng = self._following(65.0, 65)
     self._tap(eng, 32, 0, 1000, 65)
-    self.assertEqual(self._tap(eng, 0, 32, 1500, 55), 55.0)
-    self.assertEqual(self._tap(eng, 0, 0, 1600, 70), 64.0)  # up on its own: only the press counts
-    self.assertEqual(self._tap(eng, 0, 0, 5000, 40), 64.0)  # over 3 s later: not the driver
+    for t in range(1100, 1600, 100):
+      self._tap(eng, 32, 32, t, 60)
+    self.assertEqual(self._tap(eng, 0, 32, 1600, 55), 55.0)
+    self.assertEqual(self._tap(eng, 0, 0, 1700, 70), 55.0)  # up on its own: what was held counts
+    self.assertEqual(self._tap(eng, 0, 0, 5000, 40), 55.0)  # over 3 s later: not the driver
+
+  def test_a_tap_down_counts_no_more_than_it_is(self):
+    eng = self._following(55.0, 55)
+    self._tap(eng, 32, 0, 1000, 55)
+    self.assertEqual(self._tap(eng, 0, 32, 1100, 54), 54.0)
+    self.assertEqual(self._tap(eng, 0, 0, 1500, 30), 54.0)  # something else moved it
 
   def test_one_tap_down_behind_a_slow_car_lowers_max_by_one(self):
     # highway video, 2026-12-23: MAX fell from 75 to 68, the tapped-down set speed

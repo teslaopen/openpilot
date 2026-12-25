@@ -20,6 +20,13 @@ SPOOF_ECHO_WINDOW_MS = 300
 # really does for this long. Counting presses alone went wrong: a push to the
 # second detent passes the first and counted as 6. Our own steps pause as long.
 DRIVER_MOVE_SYNC_MS = 3000
+# Down it used to follow however far that was: a set speed that something else moved
+# from 54 to 30 within these seconds took MAX along, 55 to 30 for one tap. More than
+# was pressed counts only while the lever is held down, where the car repeats by
+# itself, and until its answer is in. Must match the panda (PREAP_MOVE_HELD_US,
+# PREAP_MOVE_ANSWER_US).
+MOVE_HELD_MS = 450
+MOVE_ANSWER_MS = 700
 # When openpilot or the driver's brake switches cruise off, or firm steering ends
 # control, the next pull keeps the driver's earlier maximum: 55 set, a stop, and a
 # pull at 20 is 55 again, not 20. It is forgotten after this long at speeds that
@@ -70,6 +77,9 @@ class PreAPEngagement:
     self.move_base = 0.0        # maximum before the driver's move
     self.move_from = None       # cluster set speed before it
     self.move_count = 0.0       # units pressed since, up positive
+    self.move_down_since_ms = None  # the lever has been down since
+    self.move_held_until_ms = -1    # until then the car may have gone further down than was pressed
+    self.move_frame_id = None
     self.move_counted = 0.0     # units of this move that driver_moved_ms has already
     self.driver_moved_ms = 0.0  # m/s, all driver moves added up. Only the held speed limit reads it.
     self.pending_driver_step = None
@@ -152,8 +162,9 @@ class PreAPEngagement:
     # 75 into 67.
     if di_cruise_state != "ENABLED":
       self.move_from = None  # a set speed from after cruise was off is not what this press did
+    self._watch_held_down(cruise_buttons, curr_time_ms, stalk_frame_id)
     if self.driver_max_units is not None and curr_time_ms < self.driver_move_until_ms:
-      self._follow_driver_move(di_cruise_set_units if di_cruise_state == "ENABLED" else None, speed_units)
+      self._follow_driver_move(di_cruise_set_units if di_cruise_state == "ENABLED" else None, speed_units, curr_time_ms)
 
     if self.push.on:
       self._update_push(cruise_buttons, curr_time_ms, v_ego, speed_units, use_pedal, acc_spoof_ms, acc_spoof_button, cancel_spoof_ms,
@@ -190,7 +201,7 @@ class PreAPEngagement:
     if cruise_buttons != prev_cruise_buttons:
       be = self._make_button_event(cruise_buttons, prev_cruise_buttons, curr_time_ms,
                                    v_ego, speed_units, use_pedal, acc_spoof_ms, cancel_spoof_ms,
-                                   di_cruise_set_units, max_cap_units, di_cruise_state)
+                                   di_cruise_set_units, max_cap_units, di_cruise_state, acc_spoof_button)
       button_events.append(be)
 
     # Double-pull window expired
@@ -332,12 +343,30 @@ class PreAPEngagement:
     self.driver_max_units = max_units
     self.driver_move_until_ms = -1
 
-  def _follow_driver_move(self, set_units, speed_units):
+  def _watch_held_down(self, lever, now_ms, frame_id):
+    """Is the driver holding the lever down? Goes by the stalk's own frames: with none coming it is not held."""
+    if frame_id is not None and frame_id == self.move_frame_id:
+      return
+    self.move_frame_id = frame_id
+    if not CruiseButtons.is_decel(lever):
+      self.move_down_since_ms = None
+    elif self.move_down_since_ms is None:
+      self.move_down_since_ms = now_ms
+    elif now_ms - self.move_down_since_ms >= MOVE_HELD_MS:
+      self.move_held_until_ms = now_ms + MOVE_ANSWER_MS
+      if now_ms < self.driver_move_until_ms:
+        self.driver_move_until_ms = now_ms + DRIVER_MOVE_SYNC_MS
+
+  def _follow_driver_move(self, set_units, speed_units, now_ms):
     delta = self.move_count
     if self.move_from is not None and set_units:
       moved = float(set_units) - self.move_from
       if moved * delta > 0:
-        delta = min(moved, delta) if delta > 0 else moved  # up: never more than was pressed
+        if delta < 0 and now_ms < self.move_held_until_ms:
+          self.move_count = min(self.move_count, moved)  # the car repeats a held lever
+          delta = moved
+        else:  # never more than was pressed
+          delta = min(moved, delta) if delta > 0 else max(moved, delta)
     self.driver_max_units = min(250.0, max(0.0, self.move_base + delta))
     self.driver_moved_ms += (delta - self.move_counted) * (CV.MPH_TO_MS if speed_units == "MPH" else CV.KPH_TO_MS)
     self.move_counted = delta
@@ -398,7 +427,7 @@ class PreAPEngagement:
 
   def _make_button_event(self, cruise_buttons, prev_cruise_buttons, curr_time_ms,
                          v_ego, speed_units, use_pedal, acc_spoof_ms=0, cancel_spoof_ms=0,
-                         di_cruise_set_units=None, max_cap_units=None, di_cruise_state="ENABLED"):
+                         di_cruise_set_units=None, max_cap_units=None, di_cruise_state="ENABLED", acc_spoof_button=None):
     be = structs.CarState.ButtonEvent()
     be.pressed = cruise_buttons != CruiseButtons.IDLE
     state = cruise_buttons if be.pressed else prev_cruise_buttons
@@ -438,8 +467,10 @@ class PreAPEngagement:
 
     elif CruiseButtons.is_accel(state) or CruiseButtons.is_decel(state):
       # Our own stalk-ACC step echoing back must not look like the driver
-      # changing the maximum speed.
-      if acc_spoof_ms and (curr_time_ms - acc_spoof_ms) < SPOOF_ECHO_WINDOW_MS:
+      # changing the maximum speed. Another lever than ours is the driver at once,
+      # as in the panda: a tap down while following steps up used to be lost.
+      if (acc_spoof_ms and (curr_time_ms - acc_spoof_ms) < SPOOF_ECHO_WINDOW_MS and
+          (acc_spoof_button is None or state == acc_spoof_button)):
         be.type = ButtonType.unknown
         if be.pressed:
           self.pending_driver_step = state
@@ -464,7 +495,7 @@ class PreAPEngagement:
             self.move_count = self.move_counted = 0.0
           self.move_count += -step if CruiseButtons.is_decel(state) else step
           self.driver_move_until_ms = curr_time_ms + DRIVER_MOVE_SYNC_MS
-          self._follow_driver_move(set_units, speed_units)
+          self._follow_driver_move(set_units, speed_units, curr_time_ms)
       if CruiseButtons.is_accel(state):
         be.type = ButtonType.accelCruise
       else:

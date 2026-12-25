@@ -622,6 +622,19 @@ class TestTeslaPreapUpwardBound(common.SafetyTestBase):
     self.assertFalse(self._spoof(16))   # max followed readback down to 55
     self.assertTrue(self._spoof(32))    # down still allowed
 
+  def test_tap_down_lowers_max_by_the_tap_only(self):
+    for lever, readback, driver_max in ((32, 30, 54), (8, 30, 50), (8, 52, 52)):
+      self._reset_safety_hooks()
+      self.safety.init_tests()
+      self._engage_at(55)
+      self.safety.set_timer(1_300_000)
+      self._rx(stalk_msg(lever, 3))
+      self._rx(stalk_msg(0, 4))
+      self.safety.set_timer(1_800_000)
+      self._di_state(readback)  # more than was pressed: something else moved it
+      self.assertTrue(self._up_allowed_at(driver_max - 1, 4_600_000), lever)
+      self.assertFalse(self._up_allowed_at(driver_max, 6_000_000), lever)
+
   def _speed(self, mph):
     raw = round(mph * 1.609344 * 100)
     dat = bytearray(8)

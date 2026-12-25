@@ -14,6 +14,7 @@ BLOCKER_PLAIN = {
   "pcmDisable": "Cruise is off - no speed control",
   "cruiseDisabled": "Cruise is off - no speed control",
   "preapCruiseRefused": "Car refused cruise",
+  "preapNotAnswering": "Car ignores speed taps",
   "preapNoSpeed": "No speed signal from the car",
   "preapCruiseWaiting": "Cruise waits for the stop to clear",
   "preapRegenOnly": "Cruise off, slowing with regen only - you brake to stop",

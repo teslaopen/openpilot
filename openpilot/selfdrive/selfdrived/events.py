@@ -437,6 +437,13 @@ def speed_test_ended_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.Su
                Priority.LOW, VisualAlert.none, AudibleAlert.refuse, .2)
 
 
+def not_answering_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  """Why the speed does not change. Stalk following tries again every few seconds."""
+  speed = f"{CS.cruiseState.speed * (CV.MS_TO_KPH if metric else CV.MS_TO_MPH):.0f}"
+  return Alert(f"The Car Won't Change Its Speed From {speed}", "Set it with the stalk. Still trying",
+               AlertStatus.normal, AlertSize.mid, Priority.LOW, VisualAlert.none, AudibleAlert.none, .2)
+
+
 def stalk_pushed_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
   """What a full push of the cruise stalk did. Any other alert is shown instead."""
   push, unit = CS.preapStalkPush, "km/h" if metric else "mph"
@@ -1303,6 +1310,10 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
 
   EventName.preapPullAnswer: {
     ET.PERMANENT: pull_answer_alert,
+  },
+
+  EventName.preapNotAnswering: {
+    ET.WARNING: not_answering_alert,
   },
 
   EventName.preapStalkPushed: {

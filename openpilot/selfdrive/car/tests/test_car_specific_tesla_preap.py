@@ -113,6 +113,19 @@ def test_refused_cruise_names_a_fault_of_the_car():
   assert "Fault" not in texts[0] + texts[1] and "Fault" in texts[2] and "Fault" in texts[3]
 
 
+def test_a_car_that_ignores_our_steps_is_named():
+  from openpilot.selfdrive.selfdrived.events import EVENTS, ET
+  cs = _make_cs()
+  cs.preapNotAnswering = True
+  cs.cruiseState.speed = 31 * 0.44704
+  with patch(NAP_CONF_PATH, new_callable=PropertyMock, return_value=True), \
+       patch(NAP_USE_PEDAL_PATH, new_callable=PropertyMock, return_value=False):
+    names = CarSpecificEvents(_make_cp()).update(cs, _make_cs(), car.CarControl.new_message()).names
+  assert EventName.preapNotAnswering in names
+  alert = EVENTS[EventName.preapNotAnswering][ET.WARNING](_make_cp(), cs, None, False, 0, None)
+  assert "31" in alert.alert_text_1
+
+
 def test_no_speed_warns_in_every_mode():
   cs = _make_cs()
   cs.preapNoSpeed = True

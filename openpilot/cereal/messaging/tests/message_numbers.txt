@@ -364,6 +364,7 @@ car.CarState.preapPullAnswer 85
 car.CarState.preapSteerStatus 86
 car.CarState.preapSteerError 87
 car.CarState.preapCarCruise 88
+car.CarState.preapNotAnswering 89
 car.CarState.ButtonEvent.pressed 0
 car.CarState.ButtonEvent.type 1
 car.CarState.ButtonEvent.Type.unknown 0
@@ -1831,6 +1832,7 @@ log.OnroadEvent.EventName.preapSignalPauseOver 144
 log.OnroadEvent.EventName.preapStalkPushed 145
 log.OnroadEvent.EventName.preapPullAnswer 146
 log.OnroadEvent.EventName.preapNotSteering 147
+log.OnroadEvent.EventName.preapNotAnswering 148
 log.OperatingSystemLogEntry.id 0
 log.OperatingSystemLogEntry.ts 1
 log.OperatingSystemLogEntry.priority 2

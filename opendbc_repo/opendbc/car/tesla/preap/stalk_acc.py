@@ -134,6 +134,9 @@ CATCH_UP_ACCEL = 0.05
 # If this many steps produce no DI_cruiseSet movement, pause this long.
 UNANSWERED_STEP_LIMIT = 4
 UNANSWERED_PAUSE_FRAMES = 500  # 5 s
+# Say so from then on until the set speed moves. Not for the last unit up to the maximum:
+# there the panda may only see the maximum one lower.
+UNANSWERED_SAY_UP = 2.0
 # Brake-now alert: planner wants harder decel than this and stalk
 # following cannot deliver it (set speed already at the stock-cruise
 # floor, or readback dead/unanswered). Regen only -- driver must brake.
@@ -249,6 +252,7 @@ class StalkACC:
     self.last_five = False
     self.unanswered_steps = 0
     self.pause_until_frame = -1
+    self.not_answering = False   # the car does not take our steps: for the screen
     self.driver_pause_until_frame = -1
     self.expected_set = None  # display units, after our steps
     self.last_seen_set = None
@@ -714,6 +718,7 @@ class StalkACC:
     if not active or gas_pressed or brake_pressed or (di_cruise_state != "ENABLED" and not self.regen_drop):
       self.expected_set = None
       self.unanswered_steps = 0
+      self.not_answering = False
       self.brake_now = False
       self._clear_drop()
       self._hold()
@@ -721,6 +726,7 @@ class StalkACC:
         self.stop_resume_frames = self.stop_resume_tries = 0
       return None
     if self.regen_drop:
+      self.not_answering = False
       if di_cruise_state != "ENABLED":
         self.drop_seen = True
       elif self.drop_seen:
@@ -748,6 +754,7 @@ class StalkACC:
     # Readback tracking: did the set speed move the way we stepped it?
     if self.last_seen_set is not None and set_speed_units != self.last_seen_set:
       self.unanswered_steps = 0
+      self.not_answering = False
       self.expected_set = set_speed_units
     self.last_seen_set = set_speed_units
 
@@ -830,6 +837,7 @@ class StalkACC:
     if self.unanswered_steps >= UNANSWERED_STEP_LIMIT:
       self.pause_until_frame = frame + UNANSWERED_PAUSE_FRAMES
       self.unanswered_steps = 0
+      self.not_answering = direction < 0 or max_speed_units - set_speed_units >= UNANSWERED_SAY_UP
       self.expected_set = None
       return None
 
