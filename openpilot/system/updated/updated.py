@@ -60,6 +60,12 @@ class WaitTimeHelper:
     self.user_request = UserRequest.CHECK
     self.ready_event.set()
 
+  def take_request(self) -> int:
+    """What was asked for since the last round. One that comes during a round is for the next."""
+    self.ready_event.clear()
+    request, self.user_request = self.user_request, UserRequest.NONE
+    return request
+
   def sleep(self, t: float) -> None:
     self.ready_event.wait(timeout=t)
 
@@ -261,11 +267,19 @@ class Updater:
 
   @property
   def update_available(self) -> bool:
-    if os.path.isdir(OVERLAY_MERGED) and len(self.branches) > 0:
-      hash_mismatch = self.get_commit_hash(OVERLAY_MERGED) != self.branches[self.target_branch]
-      branch_mismatch = self.get_branch(OVERLAY_MERGED) != self.target_branch
-      return hash_mismatch or branch_mismatch
-    return False
+    return os.path.isdir(OVERLAY_MERGED) and len(self.branches) > 0 and not self.newest_is_here
+
+  @property
+  def newest_is_here(self) -> bool:
+    """The newest version is installed, or it is downloaded and ready to install. One that was stopped halfway is neither."""
+    newest = (self.target_branch, self.branches[self.target_branch])
+    if self._version_in(OVERLAY_MERGED) != newest:
+      return False
+    ready = os.path.isfile(os.path.join(FINALIZED, ".overlay_consistent"))
+    return self._version_in(FINALIZED if ready else BASEDIR) == newest
+
+  def _version_in(self, path: str) -> tuple[str, str]:
+    return self.get_branch(path), self.get_commit_hash(path)
 
   def get_branch(self, path: str) -> str:
     return run(["git", "rev-parse", "--abbrev-ref", "HEAD"], path).rstrip()
@@ -451,7 +465,7 @@ def main() -> None:
     # Run the update loop
     first_run = True
     while True:
-      wait_helper.ready_event.clear()
+      request = wait_helper.take_request()
 
       # Attempt an update
       exception = None
@@ -462,10 +476,12 @@ def main() -> None:
         # ensure we have some params written soon after startup
         updater.set_params(False, update_failed_count, exception)
 
-        if not system_time_valid() or first_run:
+        if not system_time_valid() or (first_run and request == UserRequest.NONE):
           first_run = False
+          wait_helper.user_request = wait_helper.user_request or request
           wait_helper.sleep(60)
           continue
+        first_run = False
 
         update_failed_count += 1
 
@@ -476,10 +492,15 @@ def main() -> None:
         # download update
         last_fetch = params.get("UpdaterLastFetchTime")
         timed_out = last_fetch is None or (datetime.datetime.now(datetime.UTC).replace(tzinfo=None) - last_fetch > datetime.timedelta(days=3))
-        user_requested_fetch = wait_helper.user_request == UserRequest.FETCH
-        if params.get_bool("NetworkMetered") and not timed_out and not user_requested_fetch:
+        user_requested_fetch = request == UserRequest.FETCH
+        if request == UserRequest.NONE and updater.newest_is_here:
+          # Tesla Open: used to download, copy and clean up the same version again after every drive and every 90 minutes,
+          # with the button for updates grey all that time
+          cloudlog.info("skipping fetch, nothing new")
+          write_time_to_param(params, "UpdaterLastFetchTime")
+        elif params.get_bool("NetworkMetered") and not timed_out and not user_requested_fetch:
           cloudlog.info("skipping fetch, connection metered")
-        elif wait_helper.user_request == UserRequest.CHECK:
+        elif request == UserRequest.CHECK:
           cloudlog.info("skipping fetch, only checking")
         else:
           updater.fetch_update()
@@ -500,14 +521,13 @@ def main() -> None:
         OVERLAY_INIT.unlink(missing_ok=True)
 
       try:
-        params.put("UpdaterState", "idle", block=True)
         update_successful = (update_failed_count == 0)
         updater.set_params(update_successful, update_failed_count, exception)
       except Exception:
         cloudlog.exception("uncaught updated exception while setting params, shouldn't happen")
+      params.put("UpdaterState", "idle", block=True)
 
       # infrequent attempts if we successfully updated recently
-      wait_helper.user_request = UserRequest.NONE
       wait_helper.sleep(5*60 if update_failed_count > 0 else 1.5*60*60)
 
 
