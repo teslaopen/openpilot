@@ -18,7 +18,11 @@ concurrency:
 
 jobs:
   app:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, macos-26-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
       GIT_LFS_SKIP_SMUDGE: 1
@@ -60,7 +64,7 @@ jobs:
           python3 -m venv /tmp/venv && /tmp/venv/bin/pip -q install numpy
           /tmp/venv/bin/python test_server.py 8080 mici > /tmp/comma4.txt 2>&1 &
           /tmp/venv/bin/python test_server.py 8081 tizi > /tmp/comma3x.txt 2>&1 &
-          PHONE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([p["udid"] for r in sorted(d) if "iOS" in r for p in d[r] if p["name"].startswith("iPhone 17")][-1])')
+          PHONE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([p["udid"] for r in sorted(d) if "iOS" in r for p in d[r] if p["name"].startswith(("iPhone 17", "iPhone 16"))][-1])')
           echo "PHONE=$PHONE" >> $GITHUB_ENV
           xcrun simctl bootstatus $PHONE -b > /dev/null
           xcrun simctl status_bar $PHONE override --time 9:41 --batteryState charged --batteryLevel 100 || true
@@ -89,6 +93,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures
+          name: pictures-${{ matrix.os }}
           path: /tmp/pictures
           retention-days: 7
