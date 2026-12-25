@@ -137,6 +137,10 @@ class DeveloperLayoutMici(NavScroller):
 
   def _update_state(self):
     super()._update_state()
+    self.tick()
+
+  def tick(self):
+    """Every frame in which its buttons show, here or in the new menus."""
     self._ssh_fetcher.update()
 
   def show_event(self):

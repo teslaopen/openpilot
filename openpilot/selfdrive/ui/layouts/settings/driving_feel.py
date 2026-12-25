@@ -47,6 +47,9 @@ class StepperAction(ItemAction):
   def value(self) -> int:
     return self._values[self._index]
 
+  def value_label(self, value: int) -> str:
+    return self._format_fn(self._clamp_fn(value))
+
   def refresh(self):
     saved = self._clamp_fn(self._params.get(self._param, return_default=True))
     # Nearest step to the (clamped) saved value.
@@ -87,7 +90,7 @@ class StepperAction(ItemAction):
               color=rl.WHITE if self.enabled else rl.GRAY, font_weight=FontWeight.MEDIUM, alignment=TextAlignment.CENTER)
 
 
-def _format_lane_offset(cm: int) -> str:
+def lane_offset_label(cm: int) -> str:
   if cm == 0:
     return tr("Center")
   return f"{abs(cm)} cm " + (tr("right") if cm > 0 else tr("left"))
@@ -96,7 +99,7 @@ def _format_lane_offset(cm: int) -> str:
 def lane_offset_control() -> StepperAction:
   return StepperAction(
     PARAM_LANE_OFFSET_CM, list(range(-60, 61, 10)), clamp_lane_offset_cm,
-    _format_lane_offset, "<", ">", lane_viz=True)
+    lane_offset_label, "<", ">", lane_viz=True)
 
 
 def follow_distance_control() -> StepperAction:

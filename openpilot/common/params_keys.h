@@ -149,4 +149,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"ChestnutLoading", {CLEAR_ON_MANAGER_START | CLEAR_ON_OFFROAD_TRANSITION | CLEAR_ON_IGNITION_ON, BOOL}},
     {"ChestnutRetry", {CLEAR_ON_MANAGER_START | CLEAR_ON_IGNITION_ON, BOOL}},
     {"Version", {PERSISTENT, STRING}},
+
+    // The options that Tesla Open adds (common/options.py). All of them off as installed, except the menus
+    {"NAPNewMenus", {PERSISTENT, BOOL, "1"}},  // settings in eight groups. Off: the old pages (ui/lib/settings_map.py)
 };

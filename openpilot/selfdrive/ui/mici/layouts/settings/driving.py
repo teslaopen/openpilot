@@ -87,7 +87,10 @@ class DrivingLayoutMici(NavScroller):
 
   def _update_state(self):
     super()._update_state()
+    self.tick()
 
+  def tick(self):
+    """Every frame in which its buttons show, here or in the new menus."""
     if ui_state.sm.updated["selfdriveState"]:
       personality = PERSONALITY_TO_INT[ui_state.sm["selfdriveState"].personality]
       if personality != ui_state.personality and ui_state.started:

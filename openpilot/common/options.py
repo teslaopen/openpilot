@@ -1,0 +1,48 @@
+"""The options that Tesla Open adds, for a Model S with first-generation Autopilot (AP1, hardware 1).
+
+Here are their saved names, their values as installed and their limits, for what drives, what draws and the settings pages.
+What each one does is said where it is used. An option that the pre-AP branch has too keeps its name (NAP...), so that work on
+one branch fits the other. Two do not: they change how the car steers behind a warning, and an answer that was given
+in another car must not count here, also when the same comma moves over (AP1...).
+"""
+import math
+
+from openpilot.common.constants import CV
+
+AP1_CAR = "TESLA_MODEL_S_HW1"
+
+
+def is_ap1(CP) -> bool:
+  return CP is not None and CP.carFingerprint == AP1_CAR
+
+
+class OptionKeys:
+  NEW_MENUS = "NAPNewMenus"  # settings pages of both commas, see ui/lib/settings_map.py
+
+  # Driving screen
+
+  # Sounds and warnings
+
+  # Steering. Each counts only after its warning
+
+
+
+
+K = OptionKeys
+# As installed. The same as in common/params_keys.h
+DEFAULTS = {
+  K.NEW_MENUS: True,
+}
+
+
+def clamp_int(value, low: int, high: int, default: int) -> int:
+  """A saved number may be damaged or come from another version."""
+  try:
+    value = float(value)
+  except (TypeError, ValueError):
+    return default
+  return int(max(low, min(high, round(value)))) if math.isfinite(value) else default
+
+
+def speed_label(mph: int, is_metric: bool) -> str:
+  return f"{round(mph * CV.MPH_TO_KPH)} km/h" if is_metric else f"{mph} mph"

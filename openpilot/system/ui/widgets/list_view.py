@@ -81,6 +81,8 @@ class ToggleAction(ItemAction):
 
 
 class ButtonAction(ItemAction):
+  sentence_case = False  # "Check" instead of "CHECK"
+
   def __init__(self, text: str | Callable[[], str], width: int = BUTTON_WIDTH, enabled: bool | Callable[[], bool] = True):
     super().__init__(width, enabled)
     self._text_source = text
@@ -124,7 +126,8 @@ class ButtonAction(ItemAction):
 
   @property
   def text(self):
-    return _resolve_value(self._text_source, tr("Error"))
+    text = _resolve_value(self._text_source, tr("Error"))
+    return text.capitalize() if self.sentence_case and text.isupper() else text
 
   @property
   def value(self):

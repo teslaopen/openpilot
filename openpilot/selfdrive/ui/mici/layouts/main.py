@@ -73,6 +73,7 @@ class MiciMainLayout(Scroller):
 
   def _setup_callbacks(self):
     self._alerts_layout.set_pairing_callback(self._settings_layout.show_pairing)
+    self._settings_layout.set_alerts(lambda: gui_app.push_widget(self._alerts_layout), self._alerts_layout.active_alerts, self._alerts_layout.urgent)
     self._home_layout.set_callbacks(
       on_settings=lambda: gui_app.push_widget(self._settings_layout),
       on_alerts=lambda: gui_app.push_widget(self._alerts_layout),

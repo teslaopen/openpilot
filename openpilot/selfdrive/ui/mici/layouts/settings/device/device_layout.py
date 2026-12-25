@@ -199,8 +199,7 @@ class DeviceLayoutMici(NavScroller):
     cabin_cam_btn.set_enabled(lambda: ui_state.is_offroad())
 
     review_training_guide_btn = BigButton("review\ntraining guide", "", gui_app.texture("icons_mici/settings/device/info.png", 64, 64))
-    review_training_guide_btn.set_click_callback(lambda: gui_app.push_widget(
-      ReviewTrainingGuide(completed_callback=lambda: gui_app.pop_widgets_to(self, self._update_toggles))))
+    review_training_guide_btn.set_click_callback(self._on_training_guide)
     review_training_guide_btn.set_enabled(lambda: ui_state.is_offroad())
 
     terms_btn = BigButton("terms &\nconditions", "", gui_app.texture("icons_mici/settings/device/info.png", 64, 64))
@@ -222,6 +221,10 @@ class DeviceLayoutMici(NavScroller):
     ])
 
     ui_state.add_engaged_transition_callback(self._update_toggles)
+
+  def _on_training_guide(self):
+    page = gui_app.get_active_widget()  # this page, or the one of the new menus that has the button now
+    gui_app.push_widget(ReviewTrainingGuide(completed_callback=lambda: gui_app.pop_widgets_to(page, self._update_toggles)))
 
   def _on_metric_toggle(self, state: bool):
     ui_state.params.put_bool("IsMetric", state, block=True)

@@ -32,11 +32,12 @@ class ScrollState(Enum):
 class BaseButton(Widget):
   def __init__(self, description: str, title: str, icon: Union[rl.Texture, None] = None):
     super().__init__()
+    self.title = title
     self._shake_start: float | None = None
     if description:
       # Dialogs also use buttons; import lazily to avoid a circular import.
       from openpilot.selfdrive.ui.mici.widgets.dialog import SettingDescriptionDialog
-      self.set_long_press_callback(lambda: gui_app.push_widget(SettingDescriptionDialog(title, description, icon)))
+      self.set_long_press_callback(lambda: gui_app.push_widget(SettingDescriptionDialog(self.title, description, icon)))
     else:
       self.set_long_press_callback(self.trigger_shake)
 
@@ -142,6 +143,9 @@ class BigButton(BaseButton):
 
   """A lightweight stand-in for the Qt BigButton, drawn & updated each frame."""
 
+  menu_font_size: int | None = None                      # the new menus: a name of theirs, in the size that fits
+  menu_marks: Callable[[float], None] | None = None      # the new menus: marks beside the name
+
   def __init__(self, text: str, value: str = "", icon: Union[rl.Texture, None] = None, scroll: bool = False,
                *, description: str = "",
                description_icon: Union[rl.Texture, None] = None):
@@ -199,7 +203,7 @@ class BigButton(BaseButton):
       return 42
 
   def _update_label_layout(self):
-    self._label.set_font_size(self._get_label_font_size())
+    self._label.set_font_size(self.menu_font_size or self._get_label_font_size())
     if self.value:
       self._label.set_alignment_vertical(TextAlignmentVertical.TOP)
     else:
@@ -284,6 +288,8 @@ class BigButton(BaseButton):
     else:
       rl.draw_texture_ex(txt_bg, rl.Vector2(btn_x, btn_y), 0, scale, rl.WHITE)
       self._draw_content(btn_y)
+    if self.menu_marks is not None:
+      self.menu_marks(btn_y)
 
 
 class BigToggle(BigButton):
@@ -323,6 +329,11 @@ class BigToggle(BigButton):
     self._draw_pill(x, y, self._checked)
 
 
+MAX_PILLS = 4
+SCALE_COLOR = rl.Color(255, 255, 255, 70)
+SCALE_CHOSEN = rl.Color(0, 255, 38, 255)
+
+
 class BigMultiToggle(BigToggle):
   def __init__(self, text: str, options: list[str], toggle_callback: Callable | None = None,
                select_callback: Callable | None = None, *, description: str = "", description_icon: Union[rl.Texture, None] = None):
@@ -350,9 +361,18 @@ class BigMultiToggle(BigToggle):
     x = self._rect.x + self._rect.width - self._txt_enabled_toggle.width
     y = btn_y
 
+    if len(self._options) > MAX_PILLS:  # they would run past the card, the chosen one with them
+      return self._draw_scale(x + self._txt_enabled_toggle.width / 2, checked_idx / (len(self._options) - 1))
+
     for i in range(len(self._options)):
       self._draw_pill(x, y, checked_idx == i)
       y += 35
+
+  def _draw_scale(self, x: float, share: float):
+    """Where the choice is between the first and the last"""
+    top, bottom = self._rect.y + 34, self._rect.y + self._rect.height - 34
+    rl.draw_line_ex(rl.Vector2(x, top), rl.Vector2(x, bottom), 10, SCALE_COLOR)
+    rl.draw_circle_v(rl.Vector2(x, top + (bottom - top) * share), 15, SCALE_CHOSEN)
 
 
 class GreyBigButton(BigButton):
@@ -443,7 +463,7 @@ class BigMultiParamToggle(BigMultiToggle):
     self._load_value()
 
   def _load_value(self):
-    idx = self._params.get(self._param) or 0
+    idx = self._params.get(self._param, return_default=True) or 0
     self.set_value(self._options[max(0, min(len(self._options) - 1, idx))])
 
   def _handle_mouse_release(self, mouse_pos: MousePos):
