@@ -74,6 +74,7 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (
   LANE_OFFSET_MAX_CM, LANE_OFFSET_MIN_CM, LANE_OFFSET_STEP_CM,
 )
 from openpilot.selfdrive.ui.widgets.driving_feel import HoldStepperAction, StepperAction, stepper_item
+from openpilot.selfdrive.ui.lib.model_status import model_status_text
 from openpilot.selfdrive.ui.lib.settings_backup import (
   backup_keys,
   BACKUP_PARAM, apply_backup, backup_summary, backup_to_text, make_backup, parse_backup,
@@ -347,6 +348,15 @@ class NAPLayout(Widget):
       callback=lambda i: self._params.put(NAPParamKeys.THEME, i),
     )
     self._all_items.append(self._theme_item)
+    self._model_status_item = button_item(
+      "Driving model files (experimental)", "Check",
+      description="Experimental, not yet tested on a device. Shows whether the stock and big driving "
+      "model files are really on this comma, or only tiny pointer files left by an incomplete download "
+      "(that looks like a broken install). Stock model only in this build: no downloads are offered "
+      "here and nothing switches models from this screen.",
+      callback=self._on_model_status,
+    )
+    self._all_items.append(self._model_status_item)
 
     self._all_items.append(section_header_item("Your settings"))
     self._settings_backup_item = button_item(
@@ -655,6 +665,11 @@ class NAPLayout(Widget):
   def _settings_backup_keys(self):
     return backup_keys(NAPParamKeys, [PARAM_FOLLOW_DISTANCE, PARAM_ACCEL_PROFILE,
                                       PARAM_DECEL_PROFILE, PARAM_LANE_OFFSET_CM])
+
+  def _on_model_status(self):
+    content = ("<h1>Driving model files</h1><br><p>" +
+               model_status_text(BASEDIR).replace("\n", "<br>") + "</p>")
+    gui_app.push_widget(ConfirmDialog(content, "Done", cancel_text="", rich=True))
 
   def _on_save_settings_backup(self):
     backup = make_backup(self._params, self._settings_backup_keys())

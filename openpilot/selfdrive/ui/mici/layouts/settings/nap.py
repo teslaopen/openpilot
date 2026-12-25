@@ -8,6 +8,8 @@ Subsequent phases add the rest.
 import time
 
 from openpilot.common.params import Params
+from openpilot.common.basedir import BASEDIR
+from openpilot.selfdrive.ui.lib.model_status import model_status_text
 import raylib_nb as rl
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
 from openpilot.system.ui.widgets.label import UnifiedLabel
@@ -432,6 +434,9 @@ class NAPLayoutMici(NavScroller):
                                     description="Experimental, not device-tested.\nRecolors only the driving path.\nLane lines, lead car and warnings\nkeep normal colors. No steering\nor speed change. Note: normal\npath turns green to red slowing;\nfixed color hides that cue.\nRainbow wins. Stock unchanged.")
     rainbow_btn = BigParamControl("rainbow path", NAPParamKeys.RAINBOW_PATH,
                                   description="Experimental, not device-tested.\nDisplay only: fixed rainbow path\ninstead of green. No change to\nsteering or speed. Warnings keep\ntheir normal colors. Note: the\nnormal path turns green to red\nas the car slows; rainbow hides\nthat cue. Off by default.")
+    model_status_btn = BigButton("driving model files", "experimental, check")
+    model_status_btn.set_click_callback(
+      lambda: gui_app.push_widget(BigDialog("driving model files", model_status_text(BASEDIR))))
     save_settings_btn = BigButton("save settings copy", "experimental")
     save_settings_btn.set_click_callback(_save_settings)
     restore_settings_btn = BigButton("put settings back", "parked only")
@@ -472,6 +477,7 @@ class NAPLayoutMici(NavScroller):
       routine_volume_btn,
       screen_dim_btn,
       theme_btn,
+      model_status_btn,
       save_settings_btn,
       restore_settings_btn,
       backup_epas_btn,
