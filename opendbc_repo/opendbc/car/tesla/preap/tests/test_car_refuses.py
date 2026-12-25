@@ -63,3 +63,12 @@ def test_no_speed_from_the_car(monkeypatch, units):
 def test_standing_still_is_not_missing_speed(monkeypatch):
   c = Car(monkeypatch, mph=0)
   assert not c.step(frames=400).preapNoSpeed
+
+
+def test_the_foot_over_cruise_is_not_cruise_off(monkeypatch):
+  c = Car(monkeypatch)
+  c.double_pull()
+  c.pedal_now = 30.0  # the car says OVERRIDE: its cruise stays on
+  for _ in range(50):
+    CS = c.step()
+    assert CS.gasPressed and not CS.teslaCCNotArmed

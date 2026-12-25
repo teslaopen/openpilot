@@ -69,9 +69,10 @@ def following_without_cruise(cs, engaged, v_ego, curr_time_ms):
   Following can only move the set speed of a running stock cruise. On the car
   a double pull left cruise off and nothing told the driver, who then waited
   for a slowdown that could not come. Quiet for 1.5 s (engage hand-over) and
-  below the speed stock cruise can be set at.
+  below the speed stock cruise can be set at. OVERRIDE is cruise on, with the
+  driver's foot on the accelerator.
   """
-  if not engaged or cs.di_cruise_state == "ENABLED" or v_ego < FOLLOW_MIN_CRUISE_SPEED:
+  if not engaged or cs.di_cruise_state in ("ENABLED", "OVERRIDE") or v_ego < FOLLOW_MIN_CRUISE_SPEED:
     cs.preap_cruise_missing_since_ms = curr_time_ms
     return False
   since = getattr(cs, "preap_cruise_missing_since_ms", curr_time_ms)
@@ -324,7 +325,7 @@ def update_preap(cs, can_parsers):
       ret.preapCruiseReturn = "waiting"
   cruise_returns = ret.preapCruiseDropped or str(ret.preapCruiseReturn) != "none"
   ret.teslaCCNotArmed = (stock_cruise_engaged and not cruise_returns and
-                         (cs.di_cruise_state not in ("STANDBY", "ENABLED") or cruise_missing))
+                         (cs.di_cruise_state not in ("STANDBY", "ENABLED", "OVERRIDE") or cruise_missing))
   ret.preapCruiseRefused = (update_cruise_refused(cs, cs.preap_cc_engage_needed and stock_cruise_engaged, ret.vEgo, real_brake_pressed)
                             and ret.teslaCCNotArmed)
   ret.preapNoSpeed = speed_missing(cs, ret.vEgoRaw, cp_chassis.vl["DI_torque2"]["DI_vehicleSpeed"],
