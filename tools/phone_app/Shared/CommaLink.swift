@@ -142,8 +142,9 @@ enum CommaLink {
     return (Comma(device: hello.comma, name: hello.name, number: hello.number, key: answer.key), answer.places?.home, answer.places?.work)
   }
 
+  private struct Problem: Decodable { var error: String }
+
   private static func decode<T: Decodable>(_ type: T.Type, device: String, _ asked: () async throws -> (Int, Data)) async throws -> T {
-    struct Problem: Decodable { var error: String }
     let status: Int, data: Data
     do {
       (status, data) = try await asked()
