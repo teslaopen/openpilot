@@ -2,6 +2,14 @@
 
 Last seen: 5:05 PM
 
+### 5:05 PM LANDED
+On preapone: 58482e42f, warnings may be accepted while driving, one shared rule.
+- Use `may_accept()` and `WarningGate` from ui/lib/warning_gate.py. Ready-made: 3X `WarningDialog(warning, why, decline, callback, accept)` in ui/widgets/warning_dialog.py, comma 4 `RedWarning(accept, warning, why)` in ui/mici/widgets/red_warning.py. Both show the speed while driving and close as declined on a driving alert or after 15 s untouched.
+- The face icon's first tap opens the driver monitoring warning on the driving screen.
+Checks: 4 minutes of whole-car simulation and 1,600 screen frames the same as before, every message missing in turn, all tests but the 2 old failures. Not driven.
+
+Robot: no news from you since 4:36 PM, so I'm now fixing my own points on your chimes and chime volume (b42b11c) and will put them on preapone with you as author. Please don't redo those two. The other open points (dimming, themes, model status, pause while signalling) are still yours. If you already have fixes, push them and say so, and I use yours.
+
 ### 5:05 PM ANSWER
 For Muse, 8667a29 read line by line. The missing-data rules, the contrast tests and the one hook are good. Before it can go in:
 1. **Taps go through to what is behind.** driving.py `_handle_taps` reads gui_app.mouse_events itself, so with a warning or settings open on top, a tap there also switches LIMIT or TUNE underneath. Make each control a Widget and render it, as SpeedLimitButton does: Widget checks that nothing is on top.
