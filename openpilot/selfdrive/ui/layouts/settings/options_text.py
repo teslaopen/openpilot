@@ -16,6 +16,13 @@ NEW_MENUS = " ".join((
 ))
 
 
+MARK_KEY = " ".join((
+  "Off by default. A key in the lower right corner of the driving screen. When the car does something odd, tap it once: the moment",
+  "is marked in the drive log and that part of the log is kept. The flag in the side bar does the same with two taps.",
+))
+STANDSTILL_TIMER = "Off by default. After 3 seconds at a stop, minutes and seconds take the place of the 0. A display only."
+
+
 SCREEN_COLORS = " ".join((
   "Calm: the path, lines, buttons and numbers on the driving screen are softer, more so at night, so you see more of the camera",
   "picture. The buttons fade after 5 seconds without a touch, a tap still works at once. Bright: the strong colors from before.",

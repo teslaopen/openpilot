@@ -124,6 +124,9 @@ class UIState:
     self.night_dim: int = 0
     self.theme: int = 0
     self.rainbow_path: bool = False
+    self.own_speed: bool = False
+    self.standstill_timer: bool = False
+    self.mark_key: bool = False
     self.light_sensor: float = -1.0
 
     self._params_thread: threading.Thread | None = None
@@ -278,6 +281,9 @@ class UIState:
     self.night_dim = clamp_night_dim(self.params.get(K.SCREEN_NIGHT_DIM, return_default=True))
     self.theme = clamp_theme_index(self.params.get(K.THEME, return_default=True))
     self.rainbow_path = self.params.get_bool(K.RAINBOW_PATH)
+    self.own_speed = self.params.get_bool(K.OWN_SPEED)
+    self.standstill_timer = self.params.get_bool(K.STANDSTILL_TIMER)
+    self.mark_key = self.params.get_bool(K.MARK_KEY)
     self.nav_destination_set = self.params.get("NavDestination") is not None
     self.chestnut_active = self.params.get("ChestnutActive")
     self.chestnut_loading = self.params.get_bool("ChestnutLoading")

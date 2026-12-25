@@ -25,6 +25,10 @@ class OptionsLayoutMici(NavScroller):
     super().__init__()
     self._scroller.add_widgets([
       BigParamControl("new menus", K.NEW_MENUS, description="On by default. All settings\nin eight groups.\nOff: the old settings pages."),
+      BigParamControl("show your speed", K.OWN_SPEED,
+                      description="Off by default. Your speed in the\nupper right corner while driving.\nAn alert comes instead of it."),
+      BigParamControl("how long you've\nbeen standing", K.STANDSTILL_TIMER,
+                      description="Off by default. Minutes and seconds,\nafter 3 seconds at a stop.\nA display only."),
       BigMultiParamToggle("screen\ncolors", K.SCREEN_COLORS, [label.lower() for label in SCREEN_COLOR_LABELS],
                           description="Calm: softer path, lines and\nnumbers, more so at night, so you\nsee more of the camera picture.\n" +
                                       "Bright: the strong colors from before.\nWarnings that need you always come\nat full strength."),

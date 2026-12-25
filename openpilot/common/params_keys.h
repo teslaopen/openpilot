@@ -158,4 +158,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPScreenNightDim", {PERSISTENT, INT, "0"}},  // darker screen at night: 0 off, 1 darker, 2 darkest (ui/lib/screen_dim.py)
     {"NAPTheme", {PERSISTENT, INT, "0"}},  // color of the driving path (ui/lib/theme_path.py)
     {"NAPRainbowPath", {PERSISTENT, BOOL}},  // rainbow driving path
+    {"NAPOwnSpeed", {PERSISTENT, BOOL}},  // comma 4 driving screen: the car's speed (ui/mici/onroad/own_speed.py)
+    {"NAPStandstillTimer", {PERSISTENT, BOOL}},  // how long the car has been standing (ui/lib/standstill.py)
+    {"NAPMarkKey", {PERSISTENT, BOOL}},  // comma 3X driving screen: one tap saves a bookmark in the drive log (ui/onroad/mark_key.py)
 };

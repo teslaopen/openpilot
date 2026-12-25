@@ -1,7 +1,10 @@
+import time
 import raylib_nb as rl
 from dataclasses import dataclass
 from openpilot.common.constants import CV
 from openpilot.selfdrive.ui.lib.calm import ACCENT, HEADER, LINE, PLATE, SOFT, TEXT, Palette, calm
+from openpilot.selfdrive.ui.lib.side_view import CAR_MAX_AGE_S, fresh, speed_text
+from openpilot.selfdrive.ui.lib.standstill import StandstillTimer
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.multilang import tr
@@ -66,6 +69,9 @@ class HudRenderer(Widget):
     self.is_cruise_available: bool = True
     self.set_speed: float = SET_SPEED_NA
     self.speed: float = 0.0
+    self.speed_known: bool = True  # the car's messages are fresh
+    self.standing: str | None = None  # how long, when that is chosen
+    self._standstill = StandstillTimer()
     self.v_ego_cluster_seen: bool = False
 
     self.header_rect: rl.Rectangle | None = None  # where the picture is larger than the area for the numbers
@@ -81,12 +87,15 @@ class HudRenderer(Widget):
       self.is_cruise_set = False
       self.set_speed = SET_SPEED_NA
       self.speed = 0.0
+      self.speed_known, self.standing = True, None  # not heard yet: 0, as always
       return
 
     car_state = sm['carState']
 
     self.set_speed = car_state.vCruiseCluster
-    self.is_cruise_set = 0 < self.set_speed < SET_SPEED_NA
+    now = time.monotonic()
+    self.speed_known = fresh(now, sm.recv_time['carState'], CAR_MAX_AGE_S)
+    self.is_cruise_set = self.speed_known and 0 < self.set_speed < SET_SPEED_NA  # an old number is not what is set now
     self.is_cruise_available = self.set_speed != -1
 
     if self.is_cruise_set and not ui_state.is_metric:
@@ -98,11 +107,15 @@ class HudRenderer(Widget):
     v_ego = v_ego_cluster if self.v_ego_cluster_seen else car_state.vEgo
     speed_conversion = CV.MS_TO_KPH if ui_state.is_metric else CV.MS_TO_MPH
     self.speed = max(0.0, v_ego * speed_conversion)
+    self._standstill.update(now, self.speed_known, car_state.vEgo, car_state.standstill)
+    self.standing = self._standstill.text(now) if ui_state.standstill_timer else None
 
   def speed_lines(self) -> tuple[str, str]:
     """The big number and the word under it."""
     unit = tr("km/h") if ui_state.is_metric else tr("mph")
-    return str(round(self.speed)), unit
+    if self.standing is not None:
+      return self.standing, tr("standing")
+    return speed_text(self.speed_known, self.speed), unit
 
   def _render(self, rect: rl.Rectangle) -> None:
     """Render HUD elements to the screen."""

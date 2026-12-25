@@ -65,6 +65,7 @@ class MainLayout(Widget):
     for layout in (self._layouts[MainState.ONROAD], self._home_body_layout):
       layout.set_click_callback(self._on_onroad_clicked)
 
+    self._layouts[MainState.ONROAD].mark_key.set_callback(self._on_bookmark_clicked)
     device.add_interactive_timeout_callback(self._set_mode_for_state)
     ui_state.add_on_body_changed_callbacks(self._on_body_changed)
 

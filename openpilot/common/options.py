@@ -25,6 +25,9 @@ class OptionKeys:
   SCREEN_NIGHT_DIM = "NAPScreenNightDim"  # 0-2, see ui/lib/screen_dim.py
   THEME = "NAPTheme"  # color of the path, see ui/lib/theme_path.py
   RAINBOW_PATH = "NAPRainbowPath"
+  OWN_SPEED = "NAPOwnSpeed"  # comma 4, see ui/mici/onroad/own_speed.py
+  STANDSTILL_TIMER = "NAPStandstillTimer"  # see ui/lib/standstill.py
+  MARK_KEY = "NAPMarkKey"  # comma 3X, see ui/onroad/mark_key.py
 
   # Sounds and warnings
 
@@ -41,6 +44,9 @@ DEFAULTS = {
   K.SCREEN_NIGHT_DIM: 0,
   K.THEME: 0,
   K.RAINBOW_PATH: False,
+  K.OWN_SPEED: False,
+  K.STANDSTILL_TIMER: False,
+  K.MARK_KEY: False,
 }
 
 

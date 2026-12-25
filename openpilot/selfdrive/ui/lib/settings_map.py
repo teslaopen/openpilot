@@ -87,6 +87,13 @@ WARNINGS = Group("Warnings", "alarms, sounds", (
 ))
 
 SCREEN = Group("Screen", "view, colors, units", (
+  Part("Driving view", (
+    Setting("Show your speed", "In the upper right corner. An alert comes instead of it.", "", "show your speed", K.OWN_SPEED, words="mph km/h"),
+    Setting("How long you have been standing", "Minutes and seconds, after 3 seconds at a stop.", "How long you have been standing",
+            "how long you've been standing", K.STANDSTILL_TIMER, words="timer standstill stop"),
+    Setting("MARK key for the drive log", "One tap marks a moment in the drive log.", "MARK key for the drive log", "", K.MARK_KEY,
+            words="bookmark flag"),
+  )),
   Part("Directions", (
     Setting("Navigation", "Directions to a place set in comma connect.", "", "navigation", "NavigationEnabled",
             experimental=True, words="map route directions"),

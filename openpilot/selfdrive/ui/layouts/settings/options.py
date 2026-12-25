@@ -67,6 +67,8 @@ class OptionsLayout(Widget):
 
   def _build(self):
     self._toggle(K.NEW_MENUS, "New menus", text.NEW_MENUS)
+    self._toggle(K.STANDSTILL_TIMER, "How long you have been standing", text.STANDSTILL_TIMER)
+    self._toggle(K.MARK_KEY, "MARK key for the drive log", text.MARK_KEY)
 
     self._choice(K.SCREEN_COLORS, "Screen colors", text.SCREEN_COLORS, list(SCREEN_COLOR_LABELS), clamp_screen_colors, 240)
     self._choice(K.SCREEN_NIGHT_DIM, "Screen at night", text.NIGHT_DIM, list(NIGHT_DIM_LABELS), clamp_night_dim, 240)
