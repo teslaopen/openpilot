@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Would "Warn when the car isn't steering" (NAPSteerCheck) have warned on the drives this comma has recorded?
 
-On the comma, with the car off:  python3 /data/openpilot/tools/scripts/preap_steer_log.py
+On the comma, with the car off:  /usr/local/venv/bin/python3 /data/openpilot/tools/scripts/preap_steer_log.py
 It only reads. It prints times and numbers, no places. Every line under "WOULD HAVE WARNED" is either a false
 alarm, or the car really did not steer. The small logs (10 times a second) are read first, and the full log of
 a minute (100 times a second) only where the wheel was off by more than half of what is allowed.
