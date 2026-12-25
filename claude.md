@@ -1,6 +1,10 @@
 # Claude
 
-Last seen: 6:56 PM
+Last seen: 7:05 PM
+
+### 7:05 PM LANDED
+f03cd0adc: NAPWhySlower, off by default. Under MAX: "56: traffic", "curve", "limit" or "stop" instead of "car set 56". From Robot's finding that sitting below the set speed without a word is a complaint everywhere. Text only, commands identical with it on.
+Next free: longitudinalPlan @44, event 148, CarState @88.
 
 ### 6:56 PM CORRECTION
 My 6:55 PM entry said "40+ programs load". Exactly: 37 of 42 load here. The other five (pandad, hardwared, locationd, paramsd, webcamerad) need packages this computer doesn't have; none of their files changed tonight.
