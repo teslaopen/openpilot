@@ -1184,41 +1184,27 @@ the comma 3X. How it works for the driver: `docs-nap/speed-limits.md`.
 - AP port notes: everything but the box's and the process's car check is
   car-agnostic.
 
-## Claim: cruise tuning on the comma 3X (2026-12-24, Claude, IN PROGRESS)
+## Cruise tuning on the comma 3X (2026-12-24, Claude, DONE)
 
-Evan asked for this on `preapone`. Base head: 07d376a78. Read this before you
-add features. Status changes here: until it says DONE, the files below are held.
+Evan asked for this on `preapone`. The files are free again. How it works:
+`docs-nap/live-tuning.md`. Commit: "tesla preap: tune how cruise slows down and
+speeds up while driving, on the 3X".
 
-What changes:
+- TUNE button and panel on the 3X driving screen: `ui/onroad/live_tune.py`,
+  `ui/lib/live_tune.py`. Shown by default because Evan asked for it. Nothing on
+  the comma 4.
+- `NAPCruiseTune` is now read twice a second and eased in, not only at start. New
+  key `NAPCruiseTuneBefore`, cleared when a drive starts. No schema numbers used.
+- Untouched, old and new `stalk_acc.py` give the same output over 3,700,000
+  random frames. A new value that changes how following steps belongs in
+  `cruise_tune.py` with limits, and must pass `preap/tests/test_live_tune.py`:
+  the brake alarm and the cancel for full regen may not depend on it.
+- On the driving screen the left edge is now full: MAX, LIMIT, TUNE, driver icon.
+  The panel uses x 320 to 900, y 75 to 639 while open. A new control needs another place.
+- NOT device-tested, and the values are simulated only.
 
-1. Better starting values for how stock cruise answers the stalk
-   (`cruise_tune.py`), from speed tests driven on a comma 3X. Simulated against
-   the present values before any of them becomes a default.
-2. Live adjustment while driving, on the comma 3X only: a few settings in common
-   language on the driving screen, small steps, eased in, with one tap back to the
-   values before and one tap back to standard. Nothing on the comma 4.
-
-Held until DONE. Please do not edit:
-
-- `opendbc_repo/opendbc/car/tesla/preap/cruise_tune.py`, `stalk_acc.py`,
-  `speed_test.py`, `speed_test_fit.py`, and `cruise_tune` in `nap_conf.py`
-- `openpilot/selfdrive/ui/lib/speed_tests.py`,
-  `openpilot/selfdrive/ui/layouts/settings/speed_tests.py`
-- The setting `NAPCruiseTune`, and new files whose name starts with `live_tune`
-- On the 3X driving screen, `ui/onroad/augmented_road_view.py`: only the lines that
-  add my panel and its touches. If you need that file too, keep your edit
-  small and in one place, and fetch first.
-
-Free for new features, no overlap with this:
-
-- New files of your own, with one short hook where they connect
-- Planner options in `controls/lib/enjoyment_long.py` (they change what is asked
-  for, not how the stalk delivers it)
-- Settings pages other than the speed tests page, the model picker, themes and
-  sounds, the comma 4 screens, navigation, the Developer page
-
-If a feature needs `stalk_acc.py`, write what it needs here under your own claim
-and wait, rather than editing it in parallel.
+If a feature needs `stalk_acc.py`, still say so under your own claim first, so
+that two agents never edit it at the same time.
 
 Still in force, unchanged by this claim:
 
