@@ -61,6 +61,7 @@ Interface flags for this mode: `openpilotLongitudinalControl=False`, `pcmCruise=
    Held down (2, 3 and 8): stock cruise is cancelled, which gives the regen of lifting off, and is set again at the speed the car has after the release. The maximum is then that speed. The brake alarm goes on watching. "Little Regen, Use The Brake" comes after 1 s with less than 0.35 m/s². Released below 18 mph, cruise stays off and the screen says so. If this car takes the still held lever for a new push and switches cruise on again, that is remembered until the next start and cruise is stepped down instead, which slows less.
 
    <!-- 2: slow and go -->
+   - 2 Short or held: a push shorter than 0.7 s is one unit. Longer down: as above. Longer up: back to the maximum from before.
    <!-- 3: by speed -->
    <!-- 4: match traffic -->
    <!-- 5: calm traffic -->

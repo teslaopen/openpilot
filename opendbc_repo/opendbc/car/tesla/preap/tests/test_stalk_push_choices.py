@@ -195,6 +195,7 @@ def test_random_drives(monkeypatch, choice, seed):
 
 WIDER = (
   # slow and go
+  nap_params.STALK_PUSH_HELD,
   # by speed
   # calm traffic: the panda does not know that ceiling
   # pass
@@ -202,6 +203,137 @@ WIDER = (
 
 
 # --- slow and go ---
+
+
+@SOME_HABITS
+def test_held_push_down_slows_and_then_holds(monkeypatch, habits):
+  c = PushCar(monkeypatch, choice=nap_params.STALK_PUSH_HELD, mph=45, habits=habits)
+  c.engage(60)
+  c.push(DOWN5, 2.5)
+  released, fastest_brake = c.speed, min(r[4] - q[4] for q, r in zip(c.log, c.log[1:], strict=False)) * 44.7
+  assert released < 44
+  assert c.says == "slowing"
+  if habits.needs_idle:
+    assert fastest_brake < -1.0 and c.cruise == STANDBY
+  c.clear()
+  c.accel = 0.6                                       # the planner would love to go back to 60
+  c.step(frames=20)
+  assert c.says == "holding"
+  c.step(frames=1500)
+  assert c.cruise == ENABLED and c.CS.cruiseState.enabled
+  assert max(speeds(c)) < released + 0.6
+  assert max(r[3] for r in c.log[300:]) <= round(released)
+  assert round(c.maximum) <= round(released) and round(c.earlier) == 60
+  # and back
+  c.accel = None
+  c.clear()
+  c.push(UP5, 1.0)
+  assert round(c.maximum) == 60 and c.earlier == 0 and c.says == "toMax"
+  c.step(frames=3500)
+  assert c.speed == pytest.approx(60, abs=1.5) and max(r[3] for r in c.log) <= 60
+
+
+def test_the_car_that_sets_cruise_again_is_remembered(monkeypatch):
+  c = PushCar(monkeypatch, choice=nap_params.STALK_PUSH_HELD, mph=50, habits=Habits(needs_idle=False))
+  c.engage()
+  c.push(DOWN5, 3)
+  c.step(frames=300)
+  assert c.CI.CC.stalk_acc.push_follow.fight
+  c.clear()
+  c.push(DOWN5, 3)
+  assert CANCEL not in [x for _, x in c.sent]
+  assert min(r[3] for r in c.log) <= 40 or STANDBY in [r[2] for r in c.log]
+  released = c.speed
+  c.step(frames=1000)
+  assert c.cruise == ENABLED and c.speed < released + 0.6
+
+
+def test_lever_still_down_after_the_brake_does_not_bring_cruise_back(monkeypatch):
+  c = PushCar(monkeypatch, choice=nap_params.STALK_PUSH_HELD, mph=50, habits=SIMPLE)
+  c.engage()
+  c.push(DOWN5, 1.5)
+  c.brake = True
+  c.step(DOWN5, 50)
+  c.brake = False
+  c.clear()
+  c.step(DOWN5, 100)
+  c.step(frames=500)
+  assert not c.sent and c.cruise == STANDBY
+
+
+def test_released_too_slow_for_cruise(monkeypatch):
+  for units, speed in (("MPH", 24), ("KPH", 38)):
+    c = PushCar(monkeypatch, choice=nap_params.STALK_PUSH_HELD, mph=speed, units=units, habits=SIMPLE)
+    c.engage()
+    c.push(DOWN5, 3.5)
+    assert c.speed < c.lowest and c.says == "tooSlow"
+    c.accel = 0.5
+    c.clear()
+    c.step(frames=300)
+    assert c.cruise == STANDBY and UP not in [x for _, x in c.sent] and c.says == "tooSlow"
+    assert speeds(c)[-1] < speeds(c)[0]                 # it does not speed up
+    c.accel = None                                      # the driver's foot takes it on, cruise takes over there
+    c.pedal = 20.0
+    while c.speed < speed - 2:
+      c.step()
+    c.pedal = 0.0
+    c.step(frames=500)
+    assert c.cruise == ENABLED and c.speed == pytest.approx(speed - 2, abs=1.5) and c.says == "none"
+
+
+def test_the_foot_takes_the_held_speed_with_it(monkeypatch):
+  c = PushCar(monkeypatch, choice=nap_params.STALK_PUSH_HELD, mph=45, habits=SIMPLE)
+  c.engage(60)
+  c.push(DOWN5, 2.5)
+  c.step(frames=200)
+  for speed, expected, back in ((50, 50, 60), (66, 60, 0)):
+    c.pedal = 20.0
+    while c.speed < speed:
+      c.step()
+    c.pedal = 0.0
+    c.step(frames=300)
+    assert round(c.maximum) == pytest.approx(expected, abs=1) and round(c.earlier) == back
+    assert c.cruise == ENABLED
+
+
+def test_weak_regen_is_said_and_the_brake_alarm_still_comes(monkeypatch):
+  weak = Habits(needs_idle=True, same_counter=True, regen=0.1)
+  c = PushCar(monkeypatch, choice=nap_params.STALK_PUSH_HELD, mph=50, habits=weak)
+  c.engage()
+  c.push(DOWN5, 1.5)
+  assert c.says == "slowing"
+  c.step(DOWN5, 100)
+  assert c.says == "weak" and not c.CS.preapBrakeNow
+  c.accel = -2.5                                        # now something is ahead
+  c.step(DOWN5, 100)
+  assert c.CS.preapBrakeNow
+  c.step(frames=300)
+  assert c.CS.preapBrakeNow and c.cruise == STANDBY     # released: no cruise while more slowing is wanted
+
+
+def test_a_car_ahead_keeps_cruise_off_or_low_after_the_push(monkeypatch):
+  c = PushCar(monkeypatch, choice=nap_params.STALK_PUSH_HELD, mph=50, habits=SIMPLE)
+  c.engage()
+  c.push(DOWN5, 1.5)
+  c.accel = -0.9
+  c.step(frames=200)
+  assert c.cruise == STANDBY and UP not in [x for _, x in c.sent]
+  c.accel = 0.0
+  c.step(frames=200)
+  assert c.cruise == ENABLED
+  c.clear()
+  c.push(UP5, 1.0)                                      # back to the maximum, but the planner says no
+  c.accel = -0.4
+  c.step(frames=300)
+  assert UP not in [x for _, x in c.sent] and round(c.maximum) == 50
+
+
+def test_a_short_push_is_one_mph(monkeypatch):
+  c = PushCar(monkeypatch, choice=nap_params.STALK_PUSH_HELD, mph=43)
+  c.engage()
+  c.push(DOWN5, 0.4)
+  c.step(frames=300)
+  assert round(c.maximum) == 42 and abs(c.set_speed - 42) <= 1 and c.earlier == 0
 
 
 # --- by speed ---

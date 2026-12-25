@@ -121,6 +121,7 @@ STALK_PUSH_ONE = 1  # default (owner, 2026-12-25): 1 mph, the car's jump is take
 STALK_PUSH_FREE = (STALK_PUSH_OFF, STALK_PUSH_ONE)
 # Experimental: each counts only after its warning was accepted, else it is ONE
 # Slow and go, for a push that is held
+STALK_PUSH_HELD = 2
 # The same at once, above 35 mph only
 # Down: the present speed is the maximum. Up: the earlier one again
 # Calm traffic on and off
@@ -130,6 +131,7 @@ STALK_PUSH_FREE = (STALK_PUSH_OFF, STALK_PUSH_ONE)
 # Without its line here, a choice is gone from the settings and counts as ONE
 STALK_PUSH_CHOICES = STALK_PUSH_FREE + (
   # slow and go
+  STALK_PUSH_HELD,
   # by speed
   # match traffic
   # calm traffic

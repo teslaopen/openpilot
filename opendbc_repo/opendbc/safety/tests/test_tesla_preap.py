@@ -24,6 +24,7 @@ FLAG_PUSH = 256  # times the NAPStalkPush choice
 PUSH_CHOICES = (
   1,
   # slow and go
+  2,
   # by speed
   # match traffic
   # calm traffic
@@ -889,6 +890,51 @@ class TestTeslaPreapStalkPush(common.SafetyTestBase):
     self._stalk(lever, seconds)
 
   # slow and go
+  def test_held_push_down_follows_the_speed_and_up_goes_back(self):
+    self._start(choice=2)
+    self._push(self.DOWN5, 0.5)
+    self.assertEqual(self._max(), 49)            # still a click
+    self._speed(47.4)
+    self._stalk(self.DOWN5, 0.3)
+    self.assertEqual(self._max(), 48)
+    for speed in (45.4, 41.2, 46.7, 39.9):
+      self._speed(speed)
+      self._stalk(self.DOWN5)
+      self.assertEqual(self._max(), {45.4: 46, 41.2: 42, 46.7: 42, 39.9: 40}[speed])  # never up again
+    self._stalk(self.DOWN)
+    self._speed(30.0)
+    self._stalk(0, 0.5)
+    self.assertEqual(self._max(), 40)
+    self._push(self.UP5, 0.4)
+    self.assertEqual(self._max(), 41)
+    self._stalk(self.UP5, 0.4)
+    self.assertEqual(self._max(), 50)            # the driver's own, and no further
+    self._stalk(self.UP5, 3)
+    self._stalk(0)
+    self._push(self.UP5, 3)
+    self.assertEqual(self._max(), 50)
+
+  def test_the_foot_takes_a_held_speed_up_and_cruise_does_not(self):
+    self._start(choice=2)
+    self._speed(40.2)
+    self._push(self.DOWN5, 1)
+    self._stalk(0)
+    self.assertEqual(self._max(), 41)
+    for state, pedal, speed, expected in ((2, 50, 48.0, 41), (4, 0, 48.0, 41), (4, 50, 44.0, 44), (4, 50, 60.0, 50)):
+      self._di(41, state)
+      self._speed(speed)
+      self._rx(msg(0x108, 0, [0, 0, 0, 0, 0, 0, pedal, 0]))
+      self.assertEqual(self._max(), expected)
+    self._rx(msg(0x108, 0, [0] * 8))
+
+  def test_a_lost_frame_ends_the_slowing(self):
+    self._start(choice=2)
+    self._speed(45.2)
+    self._push(self.DOWN5, 1)
+    self.t += 200_000
+    self._speed(40.2)
+    self._stalk(self.DOWN5, 1)
+    self.assertEqual(self._max(), 46)
 
   # by speed
 

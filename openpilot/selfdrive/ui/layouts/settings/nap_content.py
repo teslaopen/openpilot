@@ -272,6 +272,7 @@ SIGNAL_PAUSE_SPEED_DESCRIPTION = "Steering waits while you signal below this spe
 STALK_PUSH_TEXT = {
   STALK_PUSH_ONE: ("Only 1 mph", "like a small click", ""),
   # slow and go
+  nap_params.STALK_PUSH_HELD: ("Short or held", "down slows, up goes to MAX", "Experimental. Held down, it slows until you let go."),
   # by speed
   # match traffic
   # calm traffic
@@ -287,6 +288,7 @@ STALK_PUSH_DESCRIPTION = " ".join((
   "Small clicks are the same with every choice: held, they keep counting, about three steps a second, until you let go. With the car's own 5 they count once.",
   "All but the first and the last are experimental and ask for a warning.",
   # slow and go
+  "Short or held: a short push is 1 mph. Held down, the car slows with full regen until you let go, then keeps that speed. Held up, it goes back to your MAX.",
   # by speed
   # match traffic
   # calm traffic

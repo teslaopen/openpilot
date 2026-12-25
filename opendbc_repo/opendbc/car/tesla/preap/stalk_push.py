@@ -224,6 +224,8 @@ class StalkPush:
   def _job(self, g, held_ms, units):
     """What the full push is about from now on, None while it is a click."""
     # slow and go
+    if self.choice == nap_params.STALK_PUSH_HELD and held_ms >= HELD_MS:
+      return SLOW if g.direction < 0 else GO
     # by speed
     # match traffic
     # calm traffic
@@ -275,5 +277,6 @@ KEEPS_JUMP = {
 # The held speed goes up with the driver's foot, and a push up ends it
 SLOW_AND_GO = (
   # slow and go
+  nap_params.STALK_PUSH_HELD,
   # by speed
 )

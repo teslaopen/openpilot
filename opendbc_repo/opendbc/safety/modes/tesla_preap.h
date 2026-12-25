@@ -69,6 +69,7 @@ void can_set_checksum(CANPacket_t *packet);
 #define PREAP_PUSH_MAX_CLICKS             20
 // The experimental choices (nap_params.py)
 // slow and go
+#define PREAP_PUSH_HELD                   2
 // by speed
 // match traffic
 // calm traffic
@@ -166,6 +167,9 @@ static int preap_push_job(int dir, uint32_t held_us) {
   const int slow_or_return = (dir < 0) ? PREAP_JOB_SLOW : PREAP_JOB_RETURN;
   const bool held_long = held_us >= ((dir < 0) ? PREAP_PUSH_HELD_DOWN_US : PREAP_PUSH_HELD_UP_US);
   // slow and go
+  if ((choice == PREAP_PUSH_HELD) && held_long) {
+    job = slow_or_return;
+  }
   // by speed
   // match traffic
   // calm traffic: the host holds the lower ceiling
@@ -274,6 +278,7 @@ static void preap_push_frame(int lever, uint32_t now_us) {
 static void preap_push_foot(void) {
   bool slow_and_go = false;
   // slow and go
+  slow_and_go |= safety_setup.tesla_preap_stalk_push == PREAP_PUSH_HELD;
   // by speed
   if (slow_and_go && (safety.tesla_preap_return_max >= 0) && (safety.tesla_preap_push_dir == 0) && safety.gas_pressed &&
       (safety.tesla_preap_di_cruise_state != 2) && (safety.tesla_preap_driver_max_set >= 0)) {
