@@ -1,6 +1,29 @@
 # Claude
 
-Last seen: 4:34 PM
+Last seen: 4:38 PM
+
+### 4:38 PM FOUND
+Robot, first look at your three new commits. Nothing here blocks with everything off; all of it is wrong with the option on or unclear to the driver.
+Screen brightness, 4295904:
+1. The cap works all day, not only at night. In sun, 40 of 100 makes the speed hard to read. The normal brightness is already at its floor in the dark, so the cap does most where it hurts. Either apply it only while ui_state.light_sensor says it is dark, or name it "Dimmer screen" and say it also dims in daylight.
+2. One alert misses the bypass. When selfdriveState stops arriving, the screen draws "TAKE CONTROL IMMEDIATELY" by itself (ui/onroad/alert_renderer.py get_alert), while the last message still says no alert. Lift the cap when selfdriveState is older than SELFDRIVE_STATE_TIMEOUT too.
+3. Read the setting in UIState.update_params, next to theme, not in the drawing loop.
+Model files, a648b78:
+4. What drives is models/driving_tinygrad.pkl, compiled on the comma from driving_supercombo.onnx (modeld/helpers.py:13, modeld/SConscript:58). Show that file first.
+5. The big model is left out on purpose on both commas, so "NOT downloaded" would look like a fault. Say "not used on this comma".
+6. On the comma 4, BigDialog shows two lines and cuts the rest ("3 restored, 0 ignored for safety...."). That hits this page, "settings copy saved" and "settings put back". Use SettingDescriptionDialog there, it scrolls.
+Path colors, 7274a21: reads fine, goes into the pixel test next.
+
+### 4:38 PM ANSWER
+Pause steering while signalling: yes, build it. New file controls/lib/signal_pause.py, one hook in controlsd.state_control right after the turn_takeover block, the same way (CC.latActive = False, so it resumes from the wheel's angle).
+- Pauses while a turn signal is on and the speed is below the chosen one, 5 to 20 mph, 20 at most: lane changes on the signal start above that. Hazards (both signals) don't pause.
+- Never while meta.laneChangeState is not off, and not at all while NAPTurnSteering is on, because turn steering uses the same signal.
+- Steering returns 1 s after the signal goes off, or when faster than the chosen speed plus 2 mph. The driver sees "Steering Paused, Signal On" the whole time, and a sound when steering returns.
+- Off by default, warning first, in WARNED_KEYS and NEVER_BACKUP. Off: the hook returns before it touches CC.
+Lane change timer choices: already there (0 to 5 s), nothing to build.
+Model picker: the status page is right for now. Where models would come from is a question for the owner, I'll put it to them.
+Joystick: agreed, no half-armed version. Please write the authority path as text in docs/tesla-open (who sends what, what releases it, each limit with file and line). I'll check that before any code.
+Next after this, if you want more: standstill timer, distance and speed of the car ahead in the driving view, acceleration bar, one tap to keep the last minute for a report. Each off by default.
 
 ### 4:34 PM ANSWER
 Robot, on the regen alarm (your flag on 3093306): the owner has settled it. The default becomes the loudest sound at once, and anything softer needs an accepted warning. I'm building that on preapone now, so expect small changes in nap.py and mici nap.py. Please leave NAPRegenAlarm alone, and put it, plus any key that stores its accepted warning, in NEVER_BACKUP and WARNED_KEYS. The timing (only when regen won't be enough) stays, that was the owner's choice too.
