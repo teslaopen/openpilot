@@ -17,8 +17,8 @@ final class FlowTests: XCTestCase {
     add(picture)
   }
 
-  private func connect(_ device: String) {
-    app.buttons[device].firstMatch.waitThenTap(20)
+  private func connect(_ device: String, inside: XCUIElement? = nil) {
+    (inside ?? app).buttons.matching(NSPredicate(format: "label BEGINSWITH %@", device)).firstMatch.waitThenTap(20)
     let code = app.textFields["code"]
     XCTAssertTrue(code.waitForExistence(timeout: 5))
     code.tap()
@@ -41,24 +41,25 @@ final class FlowTests: XCTestCase {
     picture("3 connected")
 
     app.buttons["Commas"].firstMatch.waitThenTap(5)
-    app.buttons["Connect another comma"].firstMatch.waitThenTap(5)
-    connect("comma 3X")
+    XCTAssertTrue(app.staticTexts["Connect again with a new code"].firstMatch.waitForExistence(timeout: 15))
+    picture("4 both found")
+    connect("comma 3X", inside: app.collectionViews.firstMatch)
     app.buttons["comma 4"].firstMatch.waitThenTap(10)
 
     let search = app.textFields["search"]
     search.waitThenTap(10)
     search.typeText("Ferry Building San Francisco")
     Thread.sleep(forTimeInterval: 4)
-    picture("4 search")
+    picture("5 search")
     search.typeText("\n")
     let first = app.buttons.containing(NSPredicate(format: "label CONTAINS[c] 'Ferry Building'")).firstMatch
     XCTAssertTrue(first.waitForExistence(timeout: 20))
-    picture("5 results")
+    picture("6 results")
     first.press(forDuration: 1.2)
     app.buttons["Save as Home"].firstMatch.waitThenTap(5)
     first.tap()
     wait(sign, says: "Oak Street", 15)
-    picture("6 going")
+    picture("7 going")
 
     app.buttons["comma 3X"].firstMatch.tap()
     wait(sign, says: "Where to?", 15)
@@ -68,22 +69,22 @@ final class FlowTests: XCTestCase {
 
     app.buttons["test share"].firstMatch.waitThenTap(5)
     Thread.sleep(forTimeInterval: 3)
-    picture("7 share sheet")
+    picture("8 share sheet")
     let sheet = app.cells.matching(NSPredicate(format: "label CONTAINS[c] 'To comma'")).firstMatch
     if !sheet.waitForExistence(timeout: 5) { print(app.debugDescription) }
     sheet.waitThenTap(5)
     let send = app.buttons["Send to comma 3X"].firstMatch
     XCTAssertTrue(send.waitForExistence(timeout: 15))
     Thread.sleep(forTimeInterval: 1.5)
-    picture("8 share")
+    picture("9 share")
     send.tap()
     XCTAssertTrue(app.staticTexts["The Met is on the comma 3X"].firstMatch.waitForExistence(timeout: 15))
-    picture("9 shared")
+    picture("10 shared")
     app.terminate()
     app.launchArguments = []
     app.launch()
     wait(app.descendants(matching: .any)["sign"].firstMatch, says: "The Met", 20)
-    picture("10 after sharing")
+    picture("11 after sharing")
   }
 
   private func wait(_ element: XCUIElement, says text: String, _ timeout: TimeInterval = 10) {

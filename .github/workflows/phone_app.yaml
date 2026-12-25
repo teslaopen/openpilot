@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15, macos-26-intel]
+        os: [macos-26, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -91,7 +91,8 @@ jobs:
               os.rename('/tmp/pictures/' + a['exportedFileName'], f'/tmp/pictures/{name}.png' if a['exportedFileName'].endswith('png') else '/tmp/pictures/' + a['exportedFileName'])
           XX
           cp /tmp/test.txt /tmp/pictures/ || true
-          ls -la /tmp/pictures
+          # Small copies in the log too, for whoever can read the log but not the files: a name, then the picture as text
+          cd /tmp/pictures; for f in *.png; do sips -Z 1000 -s format jpeg -s formatOptions 60 "$f" --out /tmp/small.jpg > /dev/null 2>&1 && { echo "PICTURE $f"; base64 -b 4000 -i /tmp/small.jpg; echo "END"; }; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

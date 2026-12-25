@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Looks for commas and connects one with the six numbers on its screen.
+/// The connected commas, and the ones that answer: one is connected with the six numbers on its screen.
 struct ConnectView: View {
   let model: Model
   @Environment(\.dismiss) private var dismiss
@@ -9,6 +9,7 @@ struct ConnectView: View {
   @State private var looking = true
   @State private var code = ""
   @State private var said: String?
+  @State private var leaving: Comma?
   @FocusState private var typing: Bool
 
   var body: some View {
@@ -30,9 +31,25 @@ struct ConnectView: View {
             if let said { Text(said).foregroundStyle(.red) } else { Text("On the comma: Settings, Screen, Connect a phone.") }
           }
         } else {
+          if !model.commas.isEmpty {
+            Section("Connected") {
+              ForEach(model.commas) { comma in
+                HStack {
+                  Text(comma.device).font(.title3.weight(.semibold))
+                  Spacer()
+                  Button("Disconnect", role: .destructive) { leaving = comma }.buttonStyle(.borderless)
+                }
+              }
+            }
+          }
           Section {
             ForEach(found) { comma in
-              Button(comma.comma) { chosen = comma; typing = true }.font(.title3.weight(.semibold))
+              Button { chosen = comma; typing = true } label: {
+                VStack(alignment: .leading) {
+                  Text(comma.comma).font(.title3.weight(.semibold))
+                  if model.commas.contains(where: { $0.name == comma.name }) { Text("Connect again with a new code").font(.subheadline).foregroundStyle(.secondary) }
+                }
+              }
             }
             if looking { HStack(spacing: 12) { ProgressView(); Text(found.isEmpty ? "Looking for your commas" : "Looking for more") }.foregroundStyle(.secondary) }
             if !looking { Button("Look again") { Task { await look() } } }
@@ -41,9 +58,13 @@ struct ConnectView: View {
           }
         }
       }
-      .navigationTitle("Connect a comma")
+      .navigationTitle(model.commas.isEmpty || chosen != nil ? "Connect a comma" : "Commas")
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+      .toolbar { ToolbarItem(placement: .cancellationAction) { Button(model.commas.isEmpty ? "Cancel" : "Done") { dismiss() } } }
+      .confirmationDialog("Disconnect the \(leaving?.device ?? "comma")?", isPresented: Binding { leaving != nil } set: { if !$0 { leaving = nil } },
+                          titleVisibility: .visible, presenting: leaving) { comma in
+        Button("Disconnect", role: .destructive) { model.disconnect(comma) }
+      } message: { _ in Text("It needs a new code to connect again. Your places stay on this phone.") }
     }
     .task { await look() }
   }
@@ -54,7 +75,6 @@ struct ConnectView: View {
     for _ in 0..<4 where !Task.isCancelled {
       let answers = await CommaLink.find(everywhere: true)
       if !answers.isEmpty { found = answers }
-      if found.count > 1 { break }
       if !found.isEmpty { break }
       try? await Task.sleep(for: .seconds(1))
     }

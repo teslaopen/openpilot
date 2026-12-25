@@ -5,7 +5,6 @@ struct HomeView: View {
   @State private var search = Search()
   @State private var saving: Model.Slot?     // Home or Work waits for the next place that is tapped
   @State private var connecting = false
-  @State private var leaving: Comma?
   @FocusState private var typing: Bool
 
   private var searching: Bool { typing || !search.text.isEmpty }
@@ -44,10 +43,6 @@ struct HomeView: View {
     .background(Color.road)
     .tint(.sign)
     .sheet(isPresented: $connecting) { ConnectView(model: model) }
-    .confirmationDialog("Disconnect the \(leaving?.device ?? "comma")?", isPresented: Binding { leaving != nil } set: { if !$0 { leaving = nil } }, titleVisibility: .visible, presenting: leaving) { comma in
-      Button("Disconnect", role: .destructive) { model.disconnect(comma); leaving = nil }
-      Button("Cancel", role: .cancel) { leaving = nil }
-    } message: { _ in Text("It needs a new code to connect again. Your places stay on this phone.") }
   }
 
   private var field: some View {
@@ -106,13 +101,11 @@ struct HomeView: View {
     }
     #endif
 
-    Menu("Commas") {
-      ForEach(model.commas) { comma in Button("Disconnect the \(comma.device)", role: .destructive) { leaving = comma } }
-      Button("Connect another comma") { connecting = true }
-    }
-    .foregroundStyle(.secondary)
-    .padding(.top, 14)
-    .listRowBackground(Color.clear).listRowSeparator(.hidden)
+    Button("Commas") { connecting = true }
+      .buttonStyle(.borderless)
+      .foregroundStyle(.secondary)
+      .padding(.top, 14)
+      .listRowBackground(Color.clear).listRowSeparator(.hidden)
   }
 
   private func tile(_ slot: Model.Slot) -> some View {
