@@ -6,6 +6,7 @@ from openpilot.cereal import log
 from openpilot.selfdrive.ui.lib.calm import LINE, RAIL, RAIL_ALPHA, Palette, calm, with_alpha
 from openpilot.selfdrive.ui.lib.side_view import (CAR_MAX_AGE_S, OFF, ON, RADAR_MAX_AGE_S, UNKNOWN, car_ahead, following_state, fresh,
                                                   speed_text, steering_state)
+from openpilot.selfdrive.ui.lib.status_line import StatusLine
 from openpilot.selfdrive.ui.onroad.dev_hud import LEFT_CLEARANCE as DEV_HUD_LEFT
 from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer, LIVE_COLORS as COLORS, UI_CONFIG
 from openpilot.selfdrive.ui.onroad.lane_position import MARGIN_RIGHT, WIDTH
@@ -72,6 +73,7 @@ class SideViewHud(HudRenderer):
 
   def __init__(self):
     super().__init__()
+    self._status = StatusLine()
     self.picture_ends = (0.0, 0.0)  # x of the camera picture's left and right end
 
   def _render(self, rect: rl.Rectangle) -> None:
@@ -130,8 +132,12 @@ class SideViewHud(HudRenderer):
       self._fit(self._font_semi_bold, line, 28, 100, r.x + 66, r.y + 38 + 32 * i, COLORS.WHITE_TRANSLUCENT)
     dim = gap in ("none", UNKNOWN)
     self._fit(self._font_bold, tr(gap) if dim else gap, 46 if dim else 62, 170, r.x + 208, r.y + r.height / 2, COLORS.GREY if dim else COLORS.WHITE)
+    chosen = self._status.parts()[3] if ui_state.status_line else ""  # "Say what is on": the gap that was chosen too
+    middle = r.y + r.height / 2
     if speed:
-      self._fit(self._font_semi_bold, speed, 38, 130, r.x + 362, r.y + r.height / 2, COLORS.WHITE_TRANSLUCENT)
+      self._fit(self._font_semi_bold, speed, 38, 130, r.x + 362, middle - (18 if chosen else 0), COLORS.WHITE_TRANSLUCENT)
+    if chosen:
+      self._fit(self._font_semi_bold, f"{tr('set')} {chosen}", 30, 130, r.x + 362, middle + (20 if speed else 0), COLORS.WHITE_TRANSLUCENT)
 
   def _draw_state(self, r: rl.Rectangle, label: str, state: str) -> None:
     rl.draw_rectangle_rounded(r, 0.3, 10, COLORS.BLACK_TRANSLUCENT)

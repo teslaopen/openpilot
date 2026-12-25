@@ -8,6 +8,7 @@ from openpilot.selfdrive.ui.lib.calm_screen import CalmScreen
 from openpilot.selfdrive.ui.mici.onroad import SIDE_PANEL_WIDTH
 from openpilot.selfdrive.ui.mici.onroad.alert_renderer import AlertRenderer, is_banner
 from openpilot.selfdrive.ui.mici.onroad.dev_hud import DeveloperHud
+from openpilot.selfdrive.ui.mici.onroad.status_line import MiciStatusLineView
 from openpilot.selfdrive.ui.mici.onroad.driver_state import DriverStateRenderer
 from openpilot.selfdrive.ui.mici.onroad.status import StatusFade
 from openpilot.selfdrive.ui.mici.onroad.hud_renderer import HudRenderer
@@ -185,6 +186,7 @@ class AugmentedRoadView(CameraView):
     self._alert_renderer = AlertRenderer()
     self._driver_state_renderer = DriverStateRenderer(background=False, tap_to_toggle=True)
     self._dev_hud = DeveloperHud()
+    self._status_line = MiciStatusLineView()
     self._status = StatusFade(0.1)
     self._confidence_ball = ConfidenceBall()
     self._offroad_label = UnifiedLabel("start the car", 46, FontWeight.DISPLAY,
@@ -287,6 +289,7 @@ class AugmentedRoadView(CameraView):
     self._hud_renderer.set_wheel_critical_icon(warning and event not in DM_ALERTS)
     self._driver_state_renderer.set_warning(warning and event in DM_ALERTS and (ui_state.status != UIStatus.DISENGAGED or ui_state.always_on_dm))
     self._dev_hud.render(self._content_rect)
+    self._status_line.render(self._content_rect)
     self._alert_renderer.render(self._content_rect)
     self._hud_renderer.render(self._content_rect)
 
