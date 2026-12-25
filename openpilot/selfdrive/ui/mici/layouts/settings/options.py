@@ -1,8 +1,10 @@
 """The comma 4's page for the options that Tesla Open adds (common/options.py). The 3X's: layouts/settings/options.py."""
+import time
 
 from openpilot.common.options import (
   OptionKeys as K,
   LANE_CHANGE_DELAY_MAX, clamp_lane_change_delay,
+  clamp_int,
 )
 from openpilot.selfdrive.ui.layouts.settings import options_text as text
 from openpilot.selfdrive.ui.lib.alert_volumes import ROUTINE_VOLUMES
@@ -12,10 +14,12 @@ from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS
 from openpilot.selfdrive.ui.lib.settings_backup import (
   apply_backup, backup_summary, copy_path, make_backup, option_keys, saved_copy, share_text, store_copy,
 )
+from openpilot.selfdrive.ui.lib.speed_limit import can_request_map, map_status_text, read_map_status, request_map
 from openpilot.selfdrive.ui.lib.theme_path import THEME_LABELS
 from openpilot.selfdrive.ui.mici.layouts.settings.initial_cruise_speed import SpeedPicker
 from openpilot.selfdrive.ui.mici.widgets.button import BigButton
 from openpilot.selfdrive.ui.mici.widgets.button import BigMultiParamToggle
+from openpilot.selfdrive.ui.mici.widgets.button import BigMultiToggle
 from openpilot.selfdrive.ui.mici.widgets.button import BigParamControl
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog
 from openpilot.selfdrive.ui.mici.widgets.dialog import SettingDescriptionDialog
@@ -41,6 +45,22 @@ class WarnedParamControl(BigParamControl):
   def _accept(self):
     self.params.put_bool(self.param, True, block=True)
     self.set_checked(True)
+
+
+class StepsButton(BigMultiToggle):
+  """A saved number that has its own words. A tap takes the next one."""
+  def __init__(self, title: str, key: str, values: tuple[int, ...], label, clamp, description: str):
+    self._key, self._values, self._words, self._clamp = key, values, label, clamp
+    super().__init__(title, [label(v) for v in values], select_callback=self._select, description=description)
+    self.refresh()
+
+  def _select(self, label: str):
+    ui_state.params.put(self._key, self._values[self._options.index(label)])
+
+  def refresh(self):
+    saved = self._clamp(ui_state.params.get(self._key, return_default=True))
+    self._options = [self._words(v) for v in self._values]  # km/h or mph
+    self.set_value(self._words(min(self._values, key=lambda v: abs(v - saved))))
 
 
 class LaneChangeDelayPicker(SpeedPicker):
@@ -73,6 +93,23 @@ class LaneChangeDelayButton(BigButton):
     self.set_value(text.lane_change_delay_label(self._saved()))
 
 
+class SpeedLimitMapButton(BigButton):
+  """The speed limit map on the comma. A tap gets it now, also over a phone's hotspot."""
+  def __init__(self):
+    super().__init__("speed limit map", " ", description="Speed limits around you, up to\n10 MB. Comes by itself, also over\na phone's hotspot. " +
+                                                          "Outside the US,\na whole state, while parked.\nMap data: OpenStreetMap contributors")
+    self._status: dict | None = None
+    self._read_at = 0.0
+    self.set_click_callback(lambda: request_map(ui_state.params))
+    self.set_enabled(lambda: can_request_map(self._status, ui_state.started))
+
+  def _update_state(self):
+    super()._update_state()
+    if time.monotonic() - self._read_at > 0.5:
+      self._status, self._read_at = read_map_status(ui_state.params), time.monotonic()
+      self.set_value(map_status_text(self._status, ui_state.speed_limit_assist, ui_state.started, small=True))
+
+
 class OptionsLayoutMici(NavScroller):
   def __init__(self):
     super().__init__()
@@ -87,6 +124,15 @@ class OptionsLayoutMici(NavScroller):
       BigParamControl("warn when the\ncar isn't steering", K.STEER_CHECK,
                       description="Off by default. Experimental.\n\"Take control\" when the wheel stays\naway from where it was sent for\n" +
                                   "about a second. It can be wrong."),
+      BigParamControl("speed limit assist", K.SPEED_LIMIT_ASSIST,
+                      description="Off by default. The road's limit from a\nmap on the comma. The car follows it\nonly while openpilot controls the\n" +
+                                  "speed, never above your MAX.\nLimits can be wrong."),
+      StepsButton("speed limit offset", K.SPEED_LIMIT_OFFSET, tuple(range(text.SPEED_LIMIT_OFFSETS[0], text.SPEED_LIMIT_OFFSETS[1] + 1, 5)),
+                  lambda v: text.speed_limit_offset_label(v, ui_state.is_metric), lambda v: clamp_int(v, *text.SPEED_LIMIT_OFFSETS, 0),
+                  "Added to the road's limit.\nNever above your MAX."),
+      BigMultiParamToggle("if the limit\nisn't known", K.SPEED_LIMIT_UNKNOWN, ["hold last limit", "go to my max"],
+                          description="Hold: never speeds up by itself.\nMax: climbs back to your set maximum,\nalso on a small street."),
+      SpeedLimitMapButton(),
       BigParamControl("car ahead\nmoved chime", K.LEAD_DEPARTED_ALERT,
                       description="Off by default. Experimental.\nStanding behind a car, engaged:\na soft chime when it drives off.\n" +
                                   "Your car does nothing by itself.\nLook, then go. It can be late\nor stay silent."),

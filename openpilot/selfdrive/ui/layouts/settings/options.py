@@ -2,6 +2,7 @@
 from openpilot.common.options import (
   OptionKeys as K,
   LANE_CHANGE_DELAY_MAX, clamp_lane_change_delay,
+  clamp_int,
 )
 from openpilot.common.params import Params
 from openpilot.selfdrive.controls.lib.driving_prefs import PARAM_ACCEL_PROFILE, PARAM_DECEL_PROFILE, PARAM_FOLLOW_DISTANCE, PARAM_LANE_OFFSET_CM
@@ -13,6 +14,7 @@ from openpilot.selfdrive.ui.lib.model_status import model_status
 from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS, clamp_night_dim
 from openpilot.selfdrive.ui.lib.settings_backup import BACKUP_PARAM, apply_backup, backup_summary, copy_path, make_backup, parse_backup, saved_copy
 from openpilot.selfdrive.ui.lib.settings_backup import option_keys, share_text, store_copy
+from openpilot.selfdrive.ui.lib.speed_limit import can_request_map, map_status_text, read_map_status, request_map
 from openpilot.selfdrive.ui.lib.theme_path import THEME_LABELS, clamp_theme_index
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.widgets.code_page import CodePage
@@ -103,6 +105,17 @@ class OptionsLayout(Widget):
                   0, LANE_CHANGE_DELAY_MAX, action=HoldStepperAction)
 
     self._toggle(K.STEER_CHECK, "Warn when the car isn't steering", text.STEER_CHECK)
+
+    self._toggle(K.SPEED_LIMIT_ASSIST, "Speed limit assist", text.SPEED_LIMIT)
+    low, high = text.SPEED_LIMIT_OFFSETS
+    self._stepper(K.SPEED_LIMIT_OFFSET, "Speed limit offset", text.SPEED_LIMIT_OFFSET, lambda v: clamp_int(v, low, high, 0),
+                  lambda v: text.speed_limit_offset_label(v, ui_state.is_metric), low, high)
+    self._choice(K.SPEED_LIMIT_UNKNOWN, "Where the limit isn't known", text.SPEED_LIMIT_UNKNOWN, list(text.SPEED_LIMIT_UNKNOWN_LABELS),
+                 lambda v: clamp_int(v, 0, 1, 0), 380)
+    speed_limit_map = button_item("Speed limit map", "Get now", text.SPEED_LIMIT_MAP, callback=lambda: request_map(self._params),
+                                  enabled=lambda: can_request_map(read_map_status(self._params), ui_state.started))
+    speed_limit_map.action_item.set_value(lambda: map_status_text(read_map_status(self._params), ui_state.speed_limit_assist, ui_state.started))
+    self._items.append(speed_limit_map)
 
     self._toggle(K.LEAD_DEPARTED_ALERT, "Chime when the car ahead drives off", text.LEAD_DEPARTED)
     self._toggle(K.GREEN_LIGHT_ALERT, "Chime to check the light", text.GREEN_LIGHT)

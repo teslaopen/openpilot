@@ -19,6 +19,8 @@ from openpilot.selfdrive.ui.onroad.cameraview import CameraView
 from openpilot.selfdrive.ui.onroad.side_view import SideViewHud, on_a_rail, road_rect, side_view_on
 from openpilot.selfdrive.ui.onroad.side_view import QUICK_BOTTOM
 from openpilot.selfdrive.ui.onroad.side_view import dev_hud_rect
+from openpilot.selfdrive.ui.onroad.side_view import below_speed
+from openpilot.selfdrive.ui.onroad.speed_limit import SpeedLimitButton
 from openpilot.selfdrive.ui.onroad.status_line import StatusLineView
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.transformations.camera import DEVICE_CAMERAS, DeviceCameraConfig, view_frame_from_device_frame
@@ -67,6 +69,7 @@ class AugmentedRoadView(CameraView):
     self._dev_hud = self._child(DeveloperHud())
     self._status_line = self._child(StatusLineView())
     self._navigation = NavigationPanel()
+    self._speed_limit = self._child(SpeedLimitButton())
     self.mark_key = self._child(MarkKey())
     self._quick_controls = self._child(QuickControlsPanel())
 
@@ -124,6 +127,7 @@ class AugmentedRoadView(CameraView):
       self._lane_position.render(self._lane_position.place(self._content_rect))
       below = navigation_rect if self._navigation.is_visible else None
       self._quick_controls.render(self._quick_controls.place(self._content_rect, below, QUICK_BOTTOM if self._side_view else BOTTOM))
+    self._speed_limit.render(self._speed_limit.place(below_speed(self._content_rect) if self._side_view else self._content_rect))
 
     # Custom UI extension point - add custom overlays here
     # Use self._content_rect for positioning within camera bounds
@@ -139,6 +143,7 @@ class AugmentedRoadView(CameraView):
       self.mark_key,
       self._lane_position,
       self._quick_controls,
+      self._speed_limit,
     )
     if any(control.owns_touch(mouse_pos) for control in controls):
       return  # their tap: the side bar stays closed

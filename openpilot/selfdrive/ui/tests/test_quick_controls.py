@@ -48,6 +48,7 @@ class TestQuickControls(OpenpilotTestCase):
     super().setUp()
     self.params, self.asked = Settings(), []
     names = ("night_dim", "screen_colors", "theme")
+    names += ("speed_limit_offset", "speed_limit_assist")
     ui_state.has_longitudinal_control = True
     self.addCleanup(setattr, ui_state, "has_longitudinal_control", False)
     for name in names:
@@ -88,6 +89,16 @@ class TestQuickControls(OpenpilotTestCase):
     assert up.value() == "Standard"
     up.step(1)
     assert up.value() == "Brisk" and not up.can_step(1) and self.params.get(PARAM_ACCEL_PROFILE) == 2
+
+    offset = self.item(c, "LIMIT OFFSET")
+    for saved, less, more in ((0, -5, 5), (7, 5, 10), (-3, -5, 0), (15, 10, None), (-10, None, -5)):
+      for way, new in ((-1, less), (1, more)):
+        self.params.put(K.SPEED_LIMIT_OFFSET, saved)
+        c.settings._read.clear()
+        assert offset.can_step(way) == (new is not None), (saved, way)
+        if new is not None:
+          offset.step(way)
+          assert self.params.get(K.SPEED_LIMIT_OFFSET) == new == ui_state.speed_limit_offset
 
   def test_warnings_come_first(self):
     c = self.controls()

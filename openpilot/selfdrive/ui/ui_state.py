@@ -7,6 +7,7 @@ from openpilot.cereal import messaging, log
 from opendbc.car.structs import car
 from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.common.options import OptionKeys as K
+from openpilot.common.options import clamp_int
 from openpilot.common.params import Params
 from openpilot.common.realtime import drop_realtime
 from openpilot.common.swaglog import cloudlog
@@ -75,6 +76,7 @@ class UIState:
         "gpsLocationExternal",
         "gpsLocation",
         "navInstruction",
+        "speedLimitMap",
         "carOutput",
         "carControl",
         "vehicleParameters",
@@ -131,6 +133,8 @@ class UIState:
     self.quick_controls: bool = False
     self.status_line: bool = False
     self.developer_hud: bool = False
+    self.speed_limit_assist: bool = False
+    self.speed_limit_offset: int = 0
     self.light_sensor: float = -1.0
 
     self._params_thread: threading.Thread | None = None
@@ -292,6 +296,8 @@ class UIState:
     self.quick_controls = self.params.get_bool(K.QUICK_CONTROLS)
     self.status_line = self.params.get_bool(K.STATUS_LINE)
     self.developer_hud = self.params.get_bool(K.DEVELOPER_HUD)
+    self.speed_limit_assist = self.params.get_bool(K.SPEED_LIMIT_ASSIST)
+    self.speed_limit_offset = clamp_int(self.params.get(K.SPEED_LIMIT_OFFSET, return_default=True), -10, 15, 0)
     self.nav_destination_set = self.params.get("NavDestination") is not None
     self.chestnut_active = self.params.get("ChestnutActive")
     self.chestnut_loading = self.params.get_bool("ChestnutLoading")

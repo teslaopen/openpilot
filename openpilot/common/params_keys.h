@@ -177,4 +177,10 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPRoutineAlertVolume", {PERSISTENT, INT, "3"}},  // 0-3: 25, 50, 75, 100% (ui/lib/alert_volumes.py), warnings keep their volume
     {"AP1SignalLaneChange", {PERSISTENT, BOOL}},  // lane changes without a push on the wheel: off until the crash warning is accepted
     {"NAPSignalLaneChangeDelay", {PERSISTENT, INT, "15"}},  // tenths of a second after the turn signal, 0-50
+    {"NAPSpeedLimitAssist", {PERSISTENT, BOOL}},  // the map's speed limit + offset, never above the set maximum. Sets a speed only with openpilot longitudinal
+    {"NAPSpeedLimitOffset", {PERSISTENT, INT, "0"}},  // mph, -10..15
+    {"NAPSpeedLimitUnknown", {PERSISTENT, INT, "0"}},  // where the map has no limit: 0 hold the last one, 1 go by the maximum
+    {"SpeedLimitMapPosition", {PERSISTENT | DONT_LOG, JSON}},  // which part of the map to get (selfdrive/speedlimit)
+    {"SpeedLimitMapRequest", {PERSISTENT, BOOL}},  // tapped: get the map now, also over a phone's hotspot
+    {"SpeedLimitMapStatus", {CLEAR_ON_MANAGER_START, JSON}},
 };

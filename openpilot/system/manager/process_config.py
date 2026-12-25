@@ -5,6 +5,8 @@ import platform
 from opendbc.car.structs import car
 from openpilot.common.params import Params
 from openpilot.common.hardware import PC, COMMA_HARDWARE, HARDWARE
+from openpilot.common.options import OptionKeys, is_ap1
+from openpilot.selfdrive.speedlimit import maps_folder
 from openpilot.system.manager.process import PythonProcess, NativeProcess, DaemonProcess
 
 WEBCAM = os.getenv("USE_WEBCAM") is not None
@@ -66,6 +68,14 @@ def phone_page(started: bool, params: Params, CP: car.CarParams) -> bool:
   # Tesla Open: also while the car is off, to send a place before the drive
   return params.get_bool("NavigationEnabled") and params.get_bool("NavPhonePage")
 
+def speed_limit(started: bool, params: Params, CP: car.CarParams) -> bool:
+  # Tesla Open: the limit from the map, for speed limit assist and its box. Nothing to do without a map unless the assist is on
+  return started and is_ap1(CP) and (params.get_bool(OptionKeys.SPEED_LIMIT_ASSIST) or (CP.openpilotLongitudinalControl and os.path.isdir(maps_folder())))
+
+def speed_limit_map(started: bool, params: Params, CP: car.CarParams) -> bool:
+  # also in a drive: that is when a phone's hotspot is there. A whole state's map waits until the car is parked (map_download.py)
+  return params.get_bool(OptionKeys.SPEED_LIMIT_ASSIST) or params.get_bool("SpeedLimitMapRequest")
+
 def only_offroad(started: bool, params: Params, CP: car.CarParams) -> bool:
   return not started
 
@@ -104,6 +114,8 @@ procs = [
   PythonProcess("navd", "openpilot.selfdrive.navigation.navd", navigation, restart_if_crash=True),
   PythonProcess("mapsd", "openpilot.selfdrive.navigation.mapsd", map_picture, restart_if_crash=True),
   PythonProcess("phone_page", "openpilot.selfdrive.navigation.phone_page", phone_page, restart_if_crash=True),
+  PythonProcess("speedlimitd", "openpilot.selfdrive.speedlimit.speedlimitd", speed_limit, restart_if_crash=True),
+  PythonProcess("speed_limit_map", "openpilot.selfdrive.speedlimit.map_download", speed_limit_map, restart_if_crash=True),
   PythonProcess("dmonitoringmodeld", "openpilot.selfdrive.modeld.dmonitoringmodeld", driverview, enabled=(WEBCAM or not PC), restart_if_crash=True),
 
   PythonProcess("sensord", "openpilot.system.sensord.sensord", only_onroad, enabled=not PC, restart_if_crash=True),

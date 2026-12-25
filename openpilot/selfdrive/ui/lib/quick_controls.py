@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from openpilot.common.options import OptionKeys as K
+from openpilot.common.options import clamp_int
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.controls.lib.driving_prefs import (
   FOLLOW_MAX, FOLLOW_MIN, LANE_OFFSET_MAX_CM, LANE_OFFSET_STEP_CM, PARAM_ACCEL_PROFILE, PARAM_FOLLOW_DISTANCE, PARAM_LANE_OFFSET_CM,
@@ -19,6 +20,7 @@ from openpilot.selfdrive.ui.ui_state import ui_state
 
 READ_EVERY_S = 1.0
 ACCEL_LABELS = ("Gentle", "Standard", "Brisk")
+LIMIT_OFFSET_STEP = 5  # mph
 
 
 @dataclass
@@ -71,6 +73,11 @@ class QuickControls:
            can_step=lambda way: FOLLOW_MIN <= self.follow + way <= FOLLOW_MAX, counts=_with_openpilot_speed),
       Item("SPEEDING UP", lambda: ACCEL_LABELS[self.speed_up], step=lambda way: self.settings.put(PARAM_ACCEL_PROFILE, self.speed_up + way),
            can_step=lambda way: 0 <= self.speed_up + way < len(ACCEL_LABELS), counts=_with_openpilot_speed),
+      Item("SPEED\nLIMIT", lambda: "ON" if self.settings.get(K.SPEED_LIMIT_ASSIST) else "OFF", tap=self._toggle_limit,
+           on=lambda: bool(self.settings.get(K.SPEED_LIMIT_ASSIST))),
+      Item("LIMIT OFFSET", lambda: text.speed_limit_offset_label(self.limit_offset, ui_state.is_metric), step=self._step_limit_offset,
+           can_step=lambda way: text.SPEED_LIMIT_OFFSETS[0] <= self.limit_offset + way * LIMIT_OFFSET_STEP <= text.SPEED_LIMIT_OFFSETS[1],
+           counts=_with_openpilot_speed),
       self._switch("LANE CHANGE\nON SIGNAL", K.SIGNAL_LANE_CHANGE, (text.LANE_CHANGE_WARNING, text.LANE_CHANGE_WARNING_WHY)),
       Item("SCREEN\nAT NIGHT", lambda: NIGHT_DIM_LABELS[self.night_dim], tap=self._next_night_dim),
       Item("SCREEN\nCOLORS", lambda: SCREEN_COLOR_LABELS[self.screen_colors], tap=self._next_screen_colors),
@@ -119,6 +126,22 @@ class QuickControls:
 
   def _step_lane_offset(self, way: int) -> None:
     self.settings.put(PARAM_LANE_OFFSET_CM, clamp_lane_offset_cm(self.lane_offset + way * LANE_OFFSET_STEP_CM))
+
+  # speed limits
+
+  def _toggle_limit(self) -> None:
+    ui_state.speed_limit_assist = not self.settings.get(K.SPEED_LIMIT_ASSIST)
+    self.settings.put(K.SPEED_LIMIT_ASSIST, ui_state.speed_limit_assist)
+
+  @property
+  def limit_offset(self) -> int:
+    return clamp_int(self.settings.get(K.SPEED_LIMIT_OFFSET), *text.SPEED_LIMIT_OFFSETS, 0)
+
+  def _step_limit_offset(self, way: int) -> None:
+    step = LIMIT_OFFSET_STEP
+    new = (self.limit_offset // step + 1) * step if way > 0 else -(-self.limit_offset // step + 1) * step
+    ui_state.speed_limit_offset = clamp_int(new, *text.SPEED_LIMIT_OFFSETS, 0)
+    self.settings.put(K.SPEED_LIMIT_OFFSET, ui_state.speed_limit_offset)
 
   # screen and sound
 

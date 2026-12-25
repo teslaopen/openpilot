@@ -67,6 +67,7 @@ class TestWhereItIs(OpenpilotTestCase):
     return {
       "speed": rl.Rectangle(content.x, content.y, side_view.LEFT, side_view.SPEED_HEIGHT),
       "max": rl.Rectangle(below.x + 60, below.y + 45, 172, 204), "face": face,
+      "limit": v._speed_limit.place(below),
       "lane": v._lane_position.place(content),
       "quick": v._quick_controls.place(content, navigation, QUICK_BOTTOM),
       "ahead": rl.Rectangle(right, content.y + AHEAD_Y, side_view.WIDTH, AHEAD_HEIGHT),

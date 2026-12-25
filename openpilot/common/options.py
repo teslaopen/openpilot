@@ -43,6 +43,10 @@ class OptionKeys:
   SIGNAL_LANE_CHANGE = "AP1SignalLaneChange"  # lane changes on the turn signal alone, see controls/lib/desire_helper.py
   SIGNAL_LANE_CHANGE_DELAY = "NAPSignalLaneChangeDelay"  # tenths of a second, 0-50
 
+  # Speed limits (selfdrive/speedlimit)
+  SPEED_LIMIT_ASSIST = "NAPSpeedLimitAssist"  # only sets a speed while openpilot controls it
+  SPEED_LIMIT_OFFSET = "NAPSpeedLimitOffset"  # mph
+  SPEED_LIMIT_UNKNOWN = "NAPSpeedLimitUnknown"  # 0 hold the last one, 1 go by the maximum
 
 
 # Wait between the turn signal and a lane change on the signal alone, in tenths of a second
@@ -70,6 +74,9 @@ DEFAULTS = {
   K.STEER_CHECK: False,
   K.SIGNAL_LANE_CHANGE: False,
   K.SIGNAL_LANE_CHANGE_DELAY: LANE_CHANGE_DELAY_DEFAULT,
+  K.SPEED_LIMIT_ASSIST: False,
+  K.SPEED_LIMIT_OFFSET: 0,
+  K.SPEED_LIMIT_UNKNOWN: 0,
 }
 
 

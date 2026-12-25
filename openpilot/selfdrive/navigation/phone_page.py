@@ -231,7 +231,10 @@ class Navigation:
     with self._messages:
       self._update()
       if self._position is None:
-        if data := self.params.get('LastGPSPosition'):
+        last = self.params.get('SpeedLimitMapPosition')
+        if last:
+          self._position = (last['longitude'], last['latitude'])
+        elif data := self.params.get('LastGPSPosition'):
           gps = messaging.log_from_bytes(data).gpsLocationExternal
           self._position = (gps.longitude, gps.latitude)
       return self._position

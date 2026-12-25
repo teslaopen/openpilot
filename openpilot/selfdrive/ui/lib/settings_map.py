@@ -66,6 +66,15 @@ SPEED = Group("Speed", "gap, limits", (
     Setting("Driving personality", "How close and how firm, in one step.", "Driving Personality", "driving personality", "LongitudinalPersonality",
             needs="Speed control with gas and brake", words="aggressive relaxed standard"),
   )),
+  Part("Speed limits", (
+    Setting("Speed limit map", "For the area around you.", "Speed limit map", "speed limit map", words="download openstreetmap"),
+    Setting("Speed limit assist", "openpilot slows to the road's limit. Not with Tesla's own cruise.", "Speed limit assist", "speed limit assist",
+            K.SPEED_LIMIT_ASSIST, words="sign map"),
+    Setting("Speed limit offset", "Added to the road's limit.", "Speed limit offset", "speed limit offset", K.SPEED_LIMIT_OFFSET,
+            needs="Speed limit assist", words="over under plus"),
+    Setting("Where the limit isn't known", "Keep the last limit, or go by your MAX.", "Where the limit isn't known", "if the limit isn't known",
+            K.SPEED_LIMIT_UNKNOWN, needs="Speed limit assist", words="hold held"),
+  )),
 ))
 
 STEERING = Group("Steering", "lane, signal", (
@@ -225,6 +234,7 @@ MOST_USED_NAMES = (
   "Lane changes on the signal alone",
   "Quick controls",
   "Screen at night",
+  "Speed limit map",
   "Wi-Fi and network", "Check for updates", "Speed control with gas and brake", "Following gap",
 )
 

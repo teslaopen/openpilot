@@ -376,8 +376,8 @@ class SelfdriveD:
     if self.big_model_active and big_failed:
       self.events.add(EventName.bigModelFailed)
 
-    # Tesla Open: phone_page only takes a destination. It must never end steering
-    not_running = {p.name for p in self.sm['managerState'].processes if not p.running and p.shouldBeRunning and p.name != 'phone_page'}
+    # Tesla Open: phone_page only takes a destination, without speedlimitd there is no limit. They must never end steering
+    not_running = {p.name for p in self.sm['managerState'].processes if not p.running and p.shouldBeRunning and p.name not in ('phone_page', 'speedlimitd')}
     if self.sm.recv_frame['managerState'] and len(not_running):
       if not_running != self.not_running_prev:
         cloudlog.event("process_not_running", not_running=not_running, error=True)

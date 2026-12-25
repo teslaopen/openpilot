@@ -259,9 +259,7 @@ class TestPhonePage(OpenpilotTestCase):
 
   def test_search(self):
     phone = self.connected()
-    gps = messaging.new_message('gpsLocationExternal')
-    gps.gpsLocationExternal.latitude, gps.gpsLocationExternal.longitude = 37.77, -122.42
-    self.params.put('LastGPSPosition', gps.to_bytes(), block=True)
+    self.params.put('SpeedLimitMapPosition', {'latitude': 37.77, 'longitude': -122.42}, block=True)
     started = time.monotonic()
     found = self.ask('POST', '/api/search', {'text': ' ferry  building '}, phone | {'Accept-Language': 'en-US,en;q=0.9'})[1]['results']
     self.assertEqual((found[0]['name'], found[0]['distance']), ('Ferry Building', '2.3 mi'))

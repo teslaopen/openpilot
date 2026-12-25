@@ -42,6 +42,32 @@ STEER_CHECK = " ".join((
 ))
 
 
+SPEED_LIMIT = " ".join((
+  "Off by default. The LIMIT box on the driving screen shows the road's limit. While openpilot controls the speed (Speed control with",
+  "gas and brake), the car also follows it, plus your offset, down and back up, never above your MAX. With Tesla's own cruise",
+  "nothing changes: you set the speed. The limits come from a free map kept on the comma, so it needs no internet while driving.",
+  "The map can be wrong or out of date, and it doesn't know school zones, road works or signs that change.",
+  "It starts to slow at the sign, not before it.",
+))
+SPEED_LIMIT_OFFSET = "Added to the road's speed limit. Never above your MAX."
+SPEED_LIMIT_UNKNOWN_LABELS = ["Hold last limit", "Go to my MAX"]
+SPEED_LIMIT_UNKNOWN = " ".join((
+  "Hold last limit: the car keeps the last limit until the map knows one again, and never speeds up by itself. The LIMIT box says HELD.",
+  "To go by MAX, switch the assist off. Go to my MAX: the car climbs back up to your MAX, also on a small street the map has no limit for.",
+))
+SPEED_LIMIT_MAP = " ".join((
+  "The speed limits around you, in small parts. They come by themselves once Speed limit assist is on, also while driving, over Wi-Fi",
+  "or your phone's hotspot. Around a big city that is up to 10 MB, elsewhere mostly under 2 MB, and a little more as you drive on.",
+  "Outside the US, or if the small parts can't be reached, it gets the whole state while parked: 20 MB to 1.2 GB, on Wi-Fi by itself,",
+  "over a hotspot after your tap. Map data: OpenStreetMap contributors (openstreetmap.org/copyright), extracts by Geofabrik.",
+))
+SPEED_LIMIT_OFFSETS = (-10, 15)  # mph
+
+
+def speed_limit_offset_label(mph: int, is_metric: bool) -> str:
+  return f"{round(mph * 1.609344):+d} km/h" if is_metric else f"{mph:+d} mph"
+
+
 LEAD_DEPARTED = " ".join((
   "Off by default. When you stand behind a car while openpilot steers, a soft chime and \"Car Ahead Moved\" tell you",
   "that it drove off. Your car does nothing by itself: look, then go. It can be late or stay silent.",

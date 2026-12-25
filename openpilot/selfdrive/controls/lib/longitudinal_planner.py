@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
+import time
+
 import numpy as np
 
 import openpilot.cereal.messaging as messaging
 from opendbc.car.interfaces import ACCEL_MIN, ACCEL_MAX
 from openpilot.common.constants import CV
 from openpilot.common.filter_simple import FirstOrderFilter
+from openpilot.common.options import OptionKeys
 from openpilot.common.realtime import DT_MDL
 from openpilot.selfdrive.modeld.constants import ModelConstants
 from openpilot.selfdrive.controls.lib.accel_boost import AccelBoost
@@ -15,6 +18,7 @@ from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDX
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, should_stop
 from openpilot.selfdrive.controls.lib.driving_prefs import (DrivingPrefs, FullAuthorityLatch, apply_longitudinal_caps,
                                                             is_emergency_braking, needs_full_braking_authority, read_driving_prefs)
+from openpilot.selfdrive.controls.lib.speed_limit import clamp_speed_limit_offset_mph, speed_limit_cap_ms
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
 from openpilot.common.swaglog import cloudlog
 
@@ -41,6 +45,8 @@ class LongitudinalPlanner:
     self._params = params
     self._prefs = DrivingPrefs()
     self._prefs_read_counter = 0
+    self.speed_limit_enabled = False
+    self.speed_limit_offset = 0
     self._full_authority_latch = FullAuthorityLatch()
     self.mpc = LongitudinalMpc(dt=dt)
     self.fcw = False
@@ -61,6 +67,8 @@ class LongitudinalPlanner:
     # Re-read prefs at ~1 s cadence (planner runs at DT_MDL), not every cycle.
     if self._params is not None and self._prefs_read_counter % max(1, round(1.0 / self.dt)) == 0:
       self._prefs = read_driving_prefs(self._params)
+      self.speed_limit_enabled = self._params.get_bool(OptionKeys.SPEED_LIMIT_ASSIST)
+      self.speed_limit_offset = clamp_speed_limit_offset_mph(self._params.get(OptionKeys.SPEED_LIMIT_OFFSET, return_default=True))
     self._prefs_read_counter += 1
     # First-generation Autopilot honesty: stock Tesla Traffic-Aware Cruise
     # Control (TACC) normally controls speed and openpilot only steers.
@@ -132,7 +140,8 @@ class LongitudinalPlanner:
     output_a_target_e2e = sm['modelV2'].action.desiredAcceleration + curve_offset
     output_should_stop_e2e = sm['modelV2'].action.shouldStop
 
-    self.a_cruise = get_cruise_accel(v_cruise, self.v_desired_filter.x, self.a_cruise, self.output_a_target, self.dt, a_cruise_min)
+    v_target = self._speed_limit_cruise(sm, v_cruise)
+    self.a_cruise = get_cruise_accel(v_target, self.v_desired_filter.x, self.a_cruise, self.output_a_target, self.dt, a_cruise_min)
     cruise_should_stop = should_stop(v_ego, self.a_cruise)
 
     output_a_target_e2e = self.accel_boost.update(sm, output_a_target_e2e, curve_offset)
@@ -166,6 +175,17 @@ class LongitudinalPlanner:
       self.output_a_target = np.clip(output_a_target, ACCEL_MIN, ACCEL_MAX)
 
     self.v_desired_filter.x = self.v_desired_filter.x + self.dt * (self.output_a_target + a_prev) / 2.0
+
+  def _speed_limit_cruise(self, sm, v_cruise):
+    """The speed cruise aims for: the driver's, or the road's limit plus the offset where that is lower.
+
+    One target for both, so that slowing down for a limit and going back to the driver's speed can't work against each
+    other. Cruise asks for A_CRUISE_MIN at most, so a mere speed limit never brakes hard. With Tesla's own cruise, which
+    sets the speed by itself, this does nothing."""
+    if not self.speed_limit_enabled or not self.CP.openpilotLongitudinalControl:
+      return v_cruise
+    return speed_limit_cap_ms(sm['speedLimitMap'].speedLimit, self.speed_limit_offset, v_cruise,
+                              valid=bool(sm.valid['speedLimitMap']), age_s=time.monotonic() - sm.recv_time['speedLimitMap'])
 
   def publish(self, sm, pm):
     plan_send = messaging.new_message('longitudinalPlan')
