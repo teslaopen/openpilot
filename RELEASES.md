@@ -14,6 +14,7 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * At a red light or another stop the model plans, cruise goes off, steering stays on, and cruise comes back by itself above 18 mph once the accelerator is released, up to the speed from before
 * A double pull takes the present speed as the maximum, not the car's old set speed. After a lane change by hand it keeps the earlier maximum
 * The screens show the car's own cruise speed next to MAX when following has set it lower
+* TUNE on the comma 3X driving screen: change while driving how strongly and how gently cruise slows down and speeds up, with one tap back to the values before this drive or to standard. Untouched, nothing changes. Hard slowdowns and the brake alarm do not depend on it (docs-nap/live-tuning.md)
 * Stalk following holds a steady speed on the highway instead of surging; it speeds up more gently
 * Top speed setting for stalk following: 25 to 75 mph, 75 by default
 * Speed limit assist (off by default) now has a source: a free OpenStreetMap map of your state on the comma. Cruise follows the limit plus your offset, down and back up, never above MAX. Where the map has no limit it holds the last one, or goes by MAX if you choose that. The LIMIT box on the comma 3X driving screen switches it (docs-nap/speed-limits.md)

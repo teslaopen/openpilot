@@ -159,6 +159,7 @@ class NAPParamKeys:
   # Speed tests (speed_test.py)
   SPEED_TEST_REQUEST = "NAPSpeedTestRequest"
   CRUISE_TUNE = "NAPCruiseTune"
+  CRUISE_TUNE_BEFORE = "NAPCruiseTuneBefore"  # what it was before this drive's first change
   SPEED_TEST_RESULT = "NAPSpeedTestResult"
 
   # Advanced

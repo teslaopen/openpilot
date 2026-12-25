@@ -24,6 +24,7 @@ import time as _time
 
 # Least time between two spoofed stalk cancels (panda: PREAP_SPOOF_ECHO_REARM_US)
 CANCEL_SPACING_MS = 1100
+TUNE_READ_FRAMES = 50  # 0.5 s
 # The panda takes the 5 mph down detent (tesla_preap.h)
 FIVE_DOWN_AVAILABLE = hasattr(_stalk_acc, "DECEL_5")
 
@@ -137,6 +138,13 @@ class CarController(CarControllerBase):
       CS.preap_beams_not_dipping = False
       return []
 
+  def _read_tune(self):
+    """The driver may change how following feels while driving (live_tune.py on the comma 3X)."""
+    tune = _nap_conf.read_cruise_tune()
+    if tune is not None and tune != self.stalk_acc.tune_wanted:
+      carlog.warning("cruise tune changed: %s", tune)  # in the log next to what the car then did
+      self.stalk_acc.follow_tune(tune)
+
   def _update_speed_test(self, CC, CS, units, to_units):
     """Open road speed test, armed from the settings page. Uses following's state of the last frame."""
     if self._speed_test_failed:
@@ -196,6 +204,8 @@ class CarController(CarControllerBase):
     # Stalk-emulated ACC (no pedal, follow-lead opt-in)
     CS.preap_acc_step_button = None
     if self.CP.openpilotLongitudinalControl and not _nap_conf.use_pedal and _nap_conf.follow_lead_enabled:
+      if self.frame % TUNE_READ_FRAMES == 0:
+        self._read_tune()
       driver_stalk_ms = getattr(CS, "preap_driver_stalk_ms", -10000)
       if driver_stalk_ms != self._last_driver_stalk_ms:
         self._last_driver_stalk_ms = driver_stalk_ms

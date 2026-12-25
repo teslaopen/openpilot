@@ -8,6 +8,7 @@ from openpilot.selfdrive.ui.onroad.alert_renderer import AlertRenderer
 from openpilot.selfdrive.ui.onroad.driver_state import DriverStateRenderer
 from openpilot.selfdrive.ui.onroad.dev_hud import DeveloperHud
 from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer
+from openpilot.selfdrive.ui.onroad.live_tune import LiveTuneButton, LiveTunePanel
 from openpilot.selfdrive.ui.onroad.lane_position import LanePositionControl
 from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer
 from openpilot.selfdrive.ui.onroad.navigation import NavigationPanel
@@ -55,6 +56,8 @@ class AugmentedRoadView(CameraView):
     self._dev_hud = self._child(DeveloperHud())
     self._navigation = NavigationPanel()
     self._speed_limit = self._child(SpeedLimitButton())
+    self._live_tune = self._child(LiveTunePanel())
+    self._live_tune_button = self._child(LiveTuneButton(self._live_tune))
 
   def _render(self, rect):
     # Only render when system is started to avoid invalid data access
@@ -95,6 +98,8 @@ class AugmentedRoadView(CameraView):
     self.driver_state_renderer.render(self._content_rect)
     self._lane_position.render(self._lane_position.place(self._content_rect))
     self._speed_limit.render(self._speed_limit.place(self._content_rect))
+    self._live_tune.render(self._live_tune.place(self._content_rect))
+    self._live_tune_button.render(self._live_tune_button.place(self._content_rect))
 
     # Custom UI extension point - add custom overlays here
     # Use self._content_rect for positioning within camera bounds
@@ -106,8 +111,8 @@ class AugmentedRoadView(CameraView):
     self._draw_border(rect)
 
   def _handle_mouse_press(self, mouse_pos):
-    if any(w.owns_touch(mouse_pos) for w in (self._lane_position, self._speed_limit, self.driver_state_renderer)):
-      return  # lane control / speed limit button / driver face icon own this tap; do not open the sidebar
+    if any(w.owns_touch(mouse_pos) for w in (self._lane_position, self._speed_limit, self._live_tune, self._live_tune_button, self.driver_state_renderer)):
+      return  # lane control / speed limit button / tuning / driver face icon own this tap; do not open the sidebar
     if self._click_callback is not None:
       self._click_callback()
 

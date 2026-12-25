@@ -26,9 +26,10 @@ Safety shape:
   RESUME_*), unless the driver braked or used the stalk in the meantime.
 """
 import math
+from dataclasses import replace
 
 from opendbc.car.tesla.preap import handover, regen_stop
-from opendbc.car.tesla.preap.cruise_tune import CruiseTune
+from opendbc.car.tesla.preap.cruise_tune import CruiseTune, ease
 from opendbc.car.tesla.preap.handover import Handover
 from opendbc.car.tesla.preap.regen_stop import RegenStop
 
@@ -65,6 +66,11 @@ FIRM_LAST = (-0.17, -0.3)
 # Only while the car slows by less than asked for: once it does, aiming ahead
 # overshoots (72 to 61 mph behind a 67 mph truck in the video). m/s^2 more than asked
 FIRM_DELIVERED = (0.25, 0.05)
+# These seconds are for a cruise that slows by 0.30 m/s^2 per mph. One that slows by less
+# needs a set speed further down for the same slowdown.
+REF_GAIN_DOWN = 0.30
+REF_JERK_DOWN = 0.40
+STRENGTH_LIMITS = (0.75, 2.0)
 # The set speed never runs further than this ahead of the car.
 MAX_LEAD_UP = {"MPH": 4.0, "KPH": 6.5}
 # Deadband in display units before a step is worth sending. Wider while little
@@ -82,6 +88,12 @@ DOWN_FAST_INTERVAL_FRAMES = 30  # 0.3 s
 # Up steps gain about 1 mph per second: speeding up can wait, and a lead the
 # camera loses for a moment must not make the car surge.
 UP_INTERVAL_FRAMES = 50
+# The tune (cruise_tune.py) may make an ordinary slowdown softer, or start it gentler or
+# quicker. The more the planner asks for the less that counts, and from the second number
+# on (m/s^2) not at all: a real slowdown is never softer than standard, and nothing
+# here goes into when the brake alarm comes.
+REAL_DECEL = (-0.25, -0.45)
+START_LIMITS = (0.65, 1.6)  # 77 to 31 frames between steps
 UP_UNANSWERED_FRAMES = 100  # the panda waits this long too when the set speed has not moved
 # Ordinary speed changes: hold, or change the speed smoothly, nothing in between.
 # One tap pulls about 0.3 m/s^2 and that fades in 1.5 s, so taps 2 to 5 s apart
@@ -113,6 +125,9 @@ MOVE_UP_MAX_MPH = (35.0, 55.0)
 CORRECT = 0.25          # share of the measured acceleration error to correct
 AHEAD_LAG = 0.5         # share of lag_s to act ahead of
 STEP_MARGIN = 0.6
+# m/s^2 per mph. With more than this the pull of an ordinary change is less than one
+# step away, and the car would never get back up to speed.
+GAIN_UP_MOST = 0.36
 FIRM_TAKES_OVER = 0.1
 CATCH_UP_ACCEL = 0.05
 # If this many steps produce no DI_cruiseSet movement, pause this long.
@@ -208,6 +223,7 @@ RESUME_STOP_FRAMES = 30        # 0.3 s after the accelerator is released
 # ends slowing nobody wants any more, it does not speed the car up.
 CATCH_UP_BELOW = {"MPH": 1.5, "KPH": 2.5}
 UP_CATCH_UP_FRAMES = 30        # 0.3 s
+TUNE_EASE_FRAMES = 10
 # Driver stalk input wins: no stepping for this long after a real press.
 DRIVER_STALK_PAUSE_FRAMES = 300  # 3 s
 
@@ -217,6 +233,7 @@ class StalkACC:
 
   def __init__(self, tune=None):
     self.tune = tune or CruiseTune()
+    self.tune_wanted = self.tune  # see follow_tune
     self.last_step_frame = -10**9
     self.last_direction = 0
     self.last_five = False
@@ -273,6 +290,17 @@ class StalkACC:
     self.stop_resume_tries = 0
     self.cruise_on_frame = -10**9
     self.braked_frame = -10**9   # when the driver's brake ended cruise
+
+  def follow_tune(self, tune):
+    """The driver changed the tune, maybe while driving. update() eases over to it."""
+    self.tune_wanted = tune
+
+  def _ease_tune(self, frame):
+    if frame % TUNE_EASE_FRAMES:
+      return
+    self.tune = ease(self.tune, self.tune_wanted, TUNE_EASE_FRAMES * DT)
+    if self.tune.five_down != self.tune_wanted.five_down and self.moving == 0 and self.accel_calm > -CALM_ACCEL:
+      self.tune = replace(self.tune, five_down=self.tune_wanted.five_down)  # a size of step: not in the middle of a slowdown
 
   def note_driver_stalk(self, frame):
     self.driver_pause_until_frame = frame + DRIVER_STALK_PAUSE_FRAMES
@@ -455,7 +483,7 @@ class StalkACC:
       left = 0.0
     self.accel_left = left if abs(left) < abs(self.accel_calm) else self.accel_calm
     share = min(1.0, max(0.0, (v_ego_units * to_mph - MOVE_UP_MAX_MPH[0]) / (MOVE_UP_MAX_MPH[1] - MOVE_UP_MAX_MPH[0])))
-    up_max = min(t.max_up, MOVE_UP_MAX[0] + share * (MOVE_UP_MAX[1] - MOVE_UP_MAX[0]))
+    up_max = min(t.max_up, (MOVE_UP_MAX[0] + share * (MOVE_UP_MAX[1] - MOVE_UP_MAX[0])) * t.up_strength)
     if self.accel_calm >= up_max:
       self.accel_left = self.accel_calm  # a free road asks for more than there is: keep going
 
@@ -466,7 +494,7 @@ class StalkACC:
       if over * self.debt < 0:
         self.debt = 0.0
       self.debt = self.debt + over * DT if over else self.debt * (1 - DT / START_FORGET_S)
-      if abs(self.debt) >= START_DEBT:
+      if abs(self.debt) >= (START_DEBT / t.up_soon if self.debt > 0 else START_DEBT):
         self.moving = 1 if self.debt > 0 else -1
         self.debt = 0.0
     elif self.accel_left * self.moving < MOVE_END and min(self.accel_calm * self.moving, self.accel_lasting * self.moving) < MOVE_KEEP:
@@ -493,7 +521,7 @@ class StalkACC:
     a_ego = self.a_ego_filtered if self.a_ego_filtered is not None else a
     if self.a_ego_filtered is not None:
       a += CORRECT * (self.a_ref_late - self.a_ego_filtered)
-    offset = a / (t.gain_up if a > 0 else t.gain_down)
+    offset = a / (min(t.gain_up, GAIN_UP_MOST) if a > 0 else t.gain_down)
     ahead = a_ego * (t.delay_s + AHEAD_LAG * t.lag_s) / MPH_TO_MS
     return v_ego_units + (offset + ahead) / to_mph
 
@@ -504,12 +532,29 @@ class StalkACC:
     if self.a_ego_filtered is not None:
       offset += (accel - self.a_ego_filtered) * ACCEL_ERROR_S
     if accel < 0:
+      strength = self._strength(accel)
+      offset *= strength
       firm = self._firm(accel)
       if self.a_ego_filtered is not None:
         over = accel - self.a_ego_filtered
         firm *= min(1.0, max(0.0, (FIRM_DELIVERED[0] - over) / (FIRM_DELIVERED[0] - FIRM_DELIVERED[1])))
-      offset = min(offset, offset * (1 - firm) + accel * ACCEL_PROJECTION_FIRM_S * firm)
+      offset = min(offset, offset * (1 - firm) + accel * ACCEL_PROJECTION_FIRM_S * strength * firm)
     return v_ego_units + min(offset * to_units, MAX_LEAD_UP.get(speed_units, MAX_LEAD_UP["MPH"]))
+
+  @staticmethod
+  def _ordinary(accel):
+    """1 for a gentle request, 0 for a real slowdown: how much the tune counts."""
+    return min(1.0, max(0.0, (accel - REAL_DECEL[1]) / (REAL_DECEL[0] - REAL_DECEL[1])))
+
+  def _strength(self, accel):
+    """How far down to set cruise, next to the standard. Softer than standard only for an ordinary slowdown."""
+    share = min(STRENGTH_LIMITS[1], max(STRENGTH_LIMITS[0], REF_GAIN_DOWN / self.tune.gain_down))
+    return share if share >= 1.0 else 1.0 + (share - 1.0) * self._ordinary(accel)
+
+  def _down_interval(self, accel):
+    """Frames between steps down: further apart is a gentler start, but a real slowdown keeps the standard."""
+    share = min(START_LIMITS[1], max(START_LIMITS[0], self.tune.jerk_down / REF_JERK_DOWN))
+    return round(DOWN_INTERVAL_FRAMES / (1.0 + (share - 1.0) * self._ordinary(accel)))
 
   def _firm(self, accel):
     now = (accel - FIRM_START) / (FIRM_DECEL - FIRM_START)
@@ -567,7 +612,7 @@ class StalkACC:
 
   def reset(self):
     regen_scale, refused = self.regen_stop.scale, self.handover.refused  # still the same car
-    self.__init__(self.tune)
+    self.__init__(self.tune_wanted)  # nothing is being driven with it now
     self.regen_stop.scale, self.handover.refused = regen_scale, refused
 
   def update(self, *, frame, active, accel, v_ego_units, set_speed_units,
@@ -592,6 +637,8 @@ class StalkACC:
     foot: the accelerator itself. pedal_pos: how far down, percent.
     """
     self.cancel_request = False
+    if self.tune != self.tune_wanted:
+      self._ease_tune(frame)
     cruise_on = di_cruise_state in ("ENABLED", "OVERRIDE")
     self.resumed = cruise_on and frame - self.resume_frame <= RESUMED_WITHIN_FRAMES
     if self.resumed:
@@ -719,7 +766,7 @@ class StalkACC:
     if desired <= set_speed_units - step and set_speed_units > min_set:
       direction = -1
       # step fast as well while the car is not slowing as much as wanted
-      interval = DOWN_FAST_INTERVAL_FRAMES if accel < -1.0 or self.brake_gap_frames > 0 else DOWN_INTERVAL_FRAMES
+      interval = DOWN_FAST_INTERVAL_FRAMES if accel < -1.0 or self.brake_gap_frames > 0 else self._down_interval(accel)
     elif desired >= set_speed_units + step and set_speed_units < max_speed_units:
       direction = 1
       interval = UP_CATCH_UP_FRAMES if catch_up else UP_INTERVAL_FRAMES
