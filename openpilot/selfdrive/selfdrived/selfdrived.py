@@ -442,13 +442,11 @@ class SelfdriveD:
       self.cruise_mismatch_counter = self.cruise_mismatch_counter + 1 if cruise_mismatch else 0
       # If the car still thinks cruise is engaged for over a second while
       # openpilot is not steering (for example the steering process
-      # restarted), warn once in plain words and reset the engagement
-      # tracking below, so pushing cancel and then pulling the stalk is a
-      # fresh engage instead of a pull the car ignores as already on.
+      # restarted), warn once in plain words. The counter is left alone: it
+      # clears by itself when cruise goes off or openpilot engages, and
+      # clearing it here re-arms the alert, which then sounds every second.
       if self._reengage_alert.update(disabled_but_engaged and self.cruise_mismatch_counter > int(1. / DT_CTRL)):
         self.events.add(EventName.cruiseMismatch)
-        self.cruise_mismatch_counter = 0
-        self.mismatch_counter = 0
 
     # Send a "steering required alert" if saturation count has reached the limit
     if CS.steeringPressed:
