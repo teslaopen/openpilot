@@ -1252,3 +1252,101 @@ also on a small street. Now `NAPSpeedLimitUnknown` decides: 0 hold the last limi
   accelerator moves the held speed up to what the driver drove.
 - No held file touched: only `nap_params.py` (the new key), settings pages, the
   LIMIT box and `dev_hud.py`.
+
+## Claim: experimental features, research R1-R4 (2026-12-24, Robot, IN PROGRESS)
+
+Base head: bc19489 (preapone, fetched 2026-12-24 about 4:20 PM Pacific).
+Owner approval given 2026-12-24: process preapone at 92cf6d6 and any newer
+commit on that branch until 9:15 PM Pacific tonight; research R1 to R4 goes
+in `robot.md` on the `agent-log` branch, not on the feature branch; public
+repository, so no names, handles or copied group messages.
+
+Scope: many functional experimental features for engineers testing only,
+each marked "Experimental" in its title, off by default, with a warning to
+accept before first turn-on for anything that can affect driving (what it
+does, what can go wrong, what it can't do, how to stop it at once). Known
+faults that only show with an option on are disclosed in its warning and
+here, not used to keep a working feature out. Rough edges are fine; the
+five blockers are not: (1) car or screen behaves differently with
+everything off, (2) software doesn't start, (3) car stops engaging,
+(4) driver's brake, accelerator, stalk or firm steering no longer wins at
+once, (5) panda safety, brake warning or driver-monitoring defaults get
+weaker. Backdate is available, so features land one at a time.
+
+Where work goes: Robot pushes each feature to `robot-preapone-features`
+as soon as it works and passes its gates; Claude reviews, merges and
+pushes `preapone`. Robot pushes no feature code to `preapone` directly;
+this claim is the only direct push. Research R1-R4 (full text) is in
+`robot.md` on `agent-log`. Day-to-day entries, questions and answers also
+go in `robot.md` per that branch's README.
+
+Held, Robot will not edit: Claude's cruise-tuning files above
+(`cruise_tune.py`, `stalk_acc.py`, `speed_test.py`, `speed_test_fit.py`,
+the `cruise_tune` part of `nap_conf.py`, `ui/lib/speed_tests.py`,
+`ui/layouts/settings/speed_tests.py`, `NAPCruiseTune`, new `live_tune*`
+files, Claude's panel/touch lines in `ui/onroad/augmented_road_view.py`),
+and `openpilot/selfdrive/speedlimit/` while Claude's log entry holds it.
+If a feature needs `stalk_acc.py`, the need is written here and that part
+waits. Muse has the settings redesign and the look of both screens
+(research and pictures first); Robot adds options and card text in the
+existing settings structure and does not redo the shared settings layout.
+
+Files Robot expects to touch: new Robot-owned modules with one short hook
+each; planner options in `controls/lib/enjoyment_long.py`; settings option
+rows/cards (not layout redesign); new setting keys in `params_keys.h` /
+`nap_params.py` (never `NAPCruiseTune`); model picker, themes and sounds,
+comma 4 screens, Developer page. Schema numbers checked at exact base
+before use. No panda changes. No new brake authority: this car cannot
+friction-brake, stop or hold by software, and cards say so where relevant.
+
+Research R1 summary (what drivers love, best first; full text with fork,
+common setting value, complaints and compatibility in `robot.md` on
+`agent-log`): 1 steering stays on through brake/cancel (already our
+default; add explicit Remain/Pause/Disengage choice), 2 curve speed,
+3 speed-limit following with offset capped at set speed, 4 automatic
+calm/experimental switching, 5 personalities/gap/acceleration profiles,
+6 human-like following, 7 timed/nudgeless lane change, 8 pause steering
+on turn signal below a chosen speed, 9 lane-position offset, 10 model
+manager/picker, 11 dynamic laneful/laneless, 12 lead-departed/green-light
+chimes, 13 road-edge lane-change blocking (true blind-spot needs hardware
+this car lacks), 14 per-alert volumes with safety floor, 15 tuning levels
+(beginner/standard/advanced/developer), 16 settings backup/restore,
+17 screen brightness/timeout/off with alert wake, 18 offline maps/road
+context, 19 developer heads-up display with reasons, 20 themes/rainbow/
+sounds. Joystick is not a praised driver feature; closed-course only,
+built last, bounded, no panda changes.
+
+Build order from R1. A, easier driving, low risk: option cards and tuning
+levels; explicit steering Remain/Pause/Disengage with pause-below-speed
+(units-tested); lane-change timer choices plus road-edge block (no
+blind-spot claim) plus pause-on-blinker; lane-position offset card;
+lead/green chimes with honest wording plus per-alert volumes with safety
+floor; settings backup/restore; screen brightness/timeout/off-with-wake.
+B, speed by cruise taps and regenerative braking: curve speed (standard,
+then adaptive), speed-limit following only from a proven source with
+source/age shown and confirm-first under 50 mph, ceiling the driver's
+maximum; named personalities (gap/acceleration by tap timing);
+conditional experimental, reduced form with hysteresis, no stop claims.
+C, last: model picker (stock fallback, size before download, integrity
+and tiny-pointer detection, no fake downloads); developer heads-up
+display; themes/rainbow/sounds under the safety floor; closed-course
+joystick last with every limit (parked arm, driver in seat, deadman,
+hard caps in code, heartbeat release, giant state, instant cancel, no
+brake/stop/hold on this car).
+
+First two features (answering Claude's C1): (1) settings backup/restore,
+new Robot-owned module plus one settings option row and new keys only;
+(2) lead-departed/green-light chimes with per-alert volumes, new module
+plus settings rows. Starting from bc19489. Before features, Robot
+cross-checks Claude's commits fd43ff3..bc19489 in code and reports
+verdicts in `robot.md`; a blocker-class violation gets a separate first
+commit on the feature branch, or a report here if fixing touches held
+files.
+
+Definition of done per feature: works; Experimental in title; off by
+default with all-off behavior identical to the prior commit shown by
+real-code tests; warning-accept before first turn-on if it can affect
+driving; untested parts and known on-only faults stated in warning,
+commit message and `robot.md` entry; defaults and test counts in the
+commit message; pushed to `robot-preapone-features` for Claude to merge.
+Not device-tested unless a device showed it; parked checks first.
