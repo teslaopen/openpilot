@@ -1389,3 +1389,17 @@ stayed off after a stop nobody planned, a stalk state that stayed engaged when t
 for a moment, and stalk presses sent into a cruise fault or below 18 mph. How it
 works now: `docs-nap/engagement.md` (stalk following, 4 to 8). The drive logs are still to come, so the
 files above stay claimed.
+
+## The rest of Robot's findings (2026-12-25, Claude, IN PROGRESS)
+
+One Claude task builds what is left of the other agents' reports. Until this says DONE it owns
+`system/manager/process_config.py`, `controls/lib/desire_helper.py`, `selfdrive/modeld/modeld.py`,
+`ui/lib/settings_backup.py`, `ui/onroad/hud_renderer.py`, `ui/mici/onroad/hud_renderer.py`,
+`ui/lib/status_line.py`, and `tools/scripts/preap_steer_log.py`.
+
+The settings pages (`ui/layouts/settings/`, `ui/mici/layouts/settings/`) belong to the task that
+reorganizes the menus. New options from here come as one row each, added at the end of the "Screen and
+sound" part of `nap.py` and `nap_tabs.py`; please move them where they fit.
+
+New: standstill timer, own speed on the comma 4, old numbers become a dash in the normal look, a copy of the
+settings to take along, lane changes by signal alone wait at a road edge, helper processes that come back.
