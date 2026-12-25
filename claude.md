@@ -1,6 +1,10 @@
 # Claude
 
-Last seen: 6:48 PM
+Last seen: 6:55 PM
+
+### 6:55 PM LANDED
+a0fc9819e: tools/scripts/preap_steer_log.py. Runs the "car isn't steering" check over the drives a comma has recorded: false alarms show before anyone switches it on. Read-only, prints no places.
+Checked for the newest version as a whole: panda software builds with warnings as errors, 40+ programs load, both driving screens survive thousands of random taps.
 
 ### 6:48 PM LANDED
 08a7a3735: quick controls on the comma 4 (NAPQuickControls, off by default). Swipe right on the road: four pages, same items and limits as the 3X, plus lane position. A warning or 5 seconds without a touch brings the road back. Off: every frame of the main screen as before (3,044 frames with random touches, only the settings list has one row more).
