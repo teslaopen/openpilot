@@ -9,6 +9,7 @@ import traceback
 from openpilot.cereal import log
 import openpilot.cereal.messaging as messaging
 from openpilot.common.utils import atomic_write
+from openpilot.common.kept_settings import SettingsKeeper
 from openpilot.common.params import Params, ParamKeyFlag
 from openpilot.common.text_window import TextWindow
 from openpilot.common.diag_state import append_log, diag_screen_running, write_diag_state
@@ -55,6 +56,8 @@ def manager_init() -> None:
 
   if params.get_bool("AlwaysOnDMLock"):
     params.put_bool("AlwaysOnDM", True, block=True)
+
+  SettingsKeeper(params).start()  # after an older version ran
 
   # set unset params to their default value
   for k in params.all_keys():
@@ -135,6 +138,7 @@ def manager_thread() -> None:
   cloudlog.info({"environ": os.environ})
 
   params = Params()
+  keeper = SettingsKeeper(params)
 
   ignore: list[str] = []
   if params.get("DongleId") in (None, UNREGISTERED_DONGLE_ID):
@@ -222,6 +226,8 @@ def manager_thread() -> None:
     except Exception:
       pass
 
+    keeper.update(time.monotonic())
+
     # Exit main loop when uninstall/shutdown/reboot is needed
     shutdown = False
     for param in ("DoUninstall", "DoShutdown", "DoReboot"):
@@ -231,6 +237,7 @@ def manager_thread() -> None:
         cloudlog.warning(f"Shutting down manager - {param} set")
 
     if shutdown:
+      keeper.save()
       break
 
 
