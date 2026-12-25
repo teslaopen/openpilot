@@ -394,6 +394,15 @@ def invalid_lkas_setting_alert(CP: car.CarParams, CS: car.CarState, sm: messagin
 
 
 
+def pre_lane_change_alert(text_1: str, text_2: str, by_itself_text_1: str, by_itself_text_2: str) -> AlertCallbackType:
+  """A change that starts by itself must not read as if it waits for a push on the wheel."""
+  def func(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+    text = (by_itself_text_1, by_itself_text_2) if sm['modelV2'].meta.laneChangeStartsByItself else (text_1, text_2)
+    return Alert(*text, AlertStatus.normal, AlertSize.mid if text[1] else AlertSize.small,
+                 Priority.LOW, VisualAlert.none, AudibleAlert.none, .1)
+  return func
+
+
 EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
   # ********** events with no alerts **********
 
@@ -620,19 +629,13 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
   },
 
   EventName.preLaneChangeLeft: {
-    ET.WARNING: Alert(
-      "Steer Left to Start Lane Change Once Safe",
-      "",
-      AlertStatus.normal, AlertSize.small,
-      Priority.LOW, VisualAlert.none, AudibleAlert.none, .1),
+    ET.WARNING: pre_lane_change_alert("Steer Left to Start Lane Change Once Safe", "",
+                                      "Moving Left Soon, Check Your Blind Spot", ""),
   },
 
   EventName.preLaneChangeRight: {
-    ET.WARNING: Alert(
-      "Steer Right to Start Lane Change Once Safe",
-      "",
-      AlertStatus.normal, AlertSize.small,
-      Priority.LOW, VisualAlert.none, AudibleAlert.none, .1),
+    ET.WARNING: pre_lane_change_alert("Steer Right to Start Lane Change Once Safe", "",
+                                      "Moving Right Soon, Check Your Blind Spot", ""),
   },
 
   EventName.laneChangeBlocked: {
@@ -1092,18 +1095,12 @@ if HARDWARE.get_device_type() == 'mici':
         Priority.LOW, VisualAlert.none, AudibleAlert.none, .2),
     },
     EventName.preLaneChangeLeft: {
-      ET.WARNING: Alert(
-        "Steer Left",
-        "Confirm Lane Change",
-        AlertStatus.normal, AlertSize.mid,
-        Priority.LOW, VisualAlert.none, AudibleAlert.none, .1),
+      ET.WARNING: pre_lane_change_alert("Steer Left", "Confirm Lane Change",
+                                        "Moving Left", "Check Blind Spot"),
     },
     EventName.preLaneChangeRight: {
-      ET.WARNING: Alert(
-        "Steer Right",
-        "Confirm Lane Change",
-        AlertStatus.normal, AlertSize.mid,
-        Priority.LOW, VisualAlert.none, AudibleAlert.none, .1),
+      ET.WARNING: pre_lane_change_alert("Steer Right", "Confirm Lane Change",
+                                        "Moving Right", "Check Blind Spot"),
     },
     EventName.laneChangeBlocked: {
       ET.WARNING: Alert(

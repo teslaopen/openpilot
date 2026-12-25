@@ -1,6 +1,7 @@
 """The 3X's page for the options that Tesla Open adds (common/options.py). The comma 4's: mici/layouts/settings/options.py."""
 from openpilot.common.options import (
   OptionKeys as K,
+  LANE_CHANGE_DELAY_MAX, clamp_lane_change_delay,
 )
 from openpilot.common.params import Params
 from openpilot.selfdrive.controls.lib.driving_prefs import PARAM_ACCEL_PROFILE, PARAM_DECEL_PROFILE, PARAM_FOLLOW_DISTANCE, PARAM_LANE_OFFSET_CM
@@ -14,6 +15,9 @@ from openpilot.selfdrive.ui.lib.settings_backup import option_keys, share_text, 
 from openpilot.selfdrive.ui.lib.theme_path import THEME_LABELS, clamp_theme_index
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.widgets.code_page import CodePage
+from openpilot.selfdrive.ui.widgets.driving_feel import HoldStepperAction
+from openpilot.selfdrive.ui.widgets.driving_feel import StepperAction, stepper_item
+from openpilot.selfdrive.ui.widgets.warning_dialog import WarningDialog
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.widgets import DialogResult, Widget
 from openpilot.system.ui.widgets.confirm_dialog import ConfirmDialog
@@ -50,7 +54,16 @@ class OptionsLayout(Widget):
   def _toggle(self, key: str, title: str, description: str, warning: tuple[str, str] | None = None, enabled=True):
     """With a warning: off is one tap, on counts only after it is accepted."""
     def changed(on: bool):
+      if warning is None or not on:
         self._params.put_bool(key, on)
+        return
+      item.action_item.set_state(False)
+      gui_app.push_widget(WarningDialog(*warning, "Keep it off", accepted))
+
+    def accepted(result: DialogResult):
+      if result == DialogResult.CONFIRM:
+        self._params.put_bool(key, True, block=True)
+      refresh()
 
     def refresh():
       item.action_item.set_state(self._params.get_bool(key))
@@ -66,9 +79,21 @@ class OptionsLayout(Widget):
     self._refreshers.append(lambda: item.action_item.set_selected_button(saved()))
     self._items.append(item)
 
+  def _stepper(self, key: str, title: str, description: str, clamp, label, low: int, high: int, step: int = 1, action=None):
+    def saved() -> int:
+      return clamp(self._params.get(key, return_default=True))
+    stepper = (action or StepperAction)(value=saved(), min_value=low, max_value=high, step=step, label_fn=label, center_width=240,
+                                        callback=lambda v: self._params.put(key, v))
+    self._refreshers.append(lambda: stepper.set_value(saved()))
+    self._items.append(stepper_item(title, description, stepper))
+
 
   def _build(self):
     self._toggle(K.NEW_MENUS, "New menus", text.NEW_MENUS)
+
+    self._toggle(K.SIGNAL_LANE_CHANGE, "Lane changes on the signal alone", text.LANE_CHANGE, (text.LANE_CHANGE_WARNING, text.LANE_CHANGE_WARNING_WHY))
+    self._stepper(K.SIGNAL_LANE_CHANGE_DELAY, "Wait after the signal", text.LANE_CHANGE_DELAY, clamp_lane_change_delay, text.lane_change_delay_label,
+                  0, LANE_CHANGE_DELAY_MAX, action=HoldStepperAction)
 
     self._toggle(K.STEER_CHECK, "Warn when the car isn't steering", text.STEER_CHECK)
 

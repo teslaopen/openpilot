@@ -2,6 +2,7 @@
 
 from openpilot.common.options import (
   OptionKeys as K,
+  LANE_CHANGE_DELAY_MAX, clamp_lane_change_delay,
 )
 from openpilot.selfdrive.ui.layouts.settings import options_text as text
 from openpilot.selfdrive.ui.lib.alert_volumes import ROUTINE_VOLUMES
@@ -12,15 +13,64 @@ from openpilot.selfdrive.ui.lib.settings_backup import (
   apply_backup, backup_summary, copy_path, make_backup, option_keys, saved_copy, share_text, store_copy,
 )
 from openpilot.selfdrive.ui.lib.theme_path import THEME_LABELS
+from openpilot.selfdrive.ui.mici.layouts.settings.initial_cruise_speed import SpeedPicker
 from openpilot.selfdrive.ui.mici.widgets.button import BigButton
 from openpilot.selfdrive.ui.mici.widgets.button import BigMultiParamToggle
 from openpilot.selfdrive.ui.mici.widgets.button import BigParamControl
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog
 from openpilot.selfdrive.ui.mici.widgets.dialog import SettingDescriptionDialog
 from openpilot.selfdrive.ui.mici.widgets.qr import CodeDialog
+from openpilot.selfdrive.ui.mici.widgets.red_warning import RedWarning
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.widgets.scroller import NavScroller
+
+
+class WarnedParamControl(BigParamControl):
+  """Off is one tap. On only after its warning is accepted."""
+  def __init__(self, title: str, key: str, warning: tuple[str, str], description: str):
+    super().__init__(title, key, description=description)
+    self._warning = warning
+
+  def _handle_mouse_release(self, mouse_pos):
+    if self._checked:
+      super()._handle_mouse_release(mouse_pos)
+    else:
+      gui_app.push_widget(RedWarning(self._accept, *self._warning))
+
+  def _accept(self):
+    self.params.put_bool(self.param, True, block=True)
+    self.set_checked(True)
+
+
+class LaneChangeDelayPicker(SpeedPicker):
+  def show_event(self):
+    super().show_event()
+    self._unit_label.set_text("seconds after the signal")
+
+
+class LaneChangeDelayButton(BigButton):
+  """Wait between the turn signal and a lane change by itself, in tenths of a second."""
+  def __init__(self):
+    super().__init__("wait after signal", " ", description="How long the signal is on before the car changes lanes by itself.\n" +
+                                                           "Turn the signal off within that time to cancel. At 0 there is no time to.\n" +
+                                                           "Light taps flash about 2 seconds. For a longer wait, use the full lever.")
+    self._picker = LaneChangeDelayPicker(self.refresh, self._get_options, self._set_delay)
+    self.set_click_callback(lambda: gui_app.push_widget(self._picker))
+    self.refresh()
+
+  @staticmethod
+  def _saved() -> int:
+    return clamp_lane_change_delay(ui_state.params.get(K.SIGNAL_LANE_CHANGE_DELAY, return_default=True))
+
+  def _get_options(self) -> tuple[list[float], int]:
+    return [tenths / 10 for tenths in range(LANE_CHANGE_DELAY_MAX + 1)], self._saved()
+
+  def _set_delay(self, seconds: float):
+    ui_state.params.put(K.SIGNAL_LANE_CHANGE_DELAY, round(seconds * 10), block=True)
+
+  def refresh(self):
+    self.set_value(text.lane_change_delay_label(self._saved()))
 
 
 class OptionsLayoutMici(NavScroller):
@@ -28,6 +78,12 @@ class OptionsLayoutMici(NavScroller):
     super().__init__()
     self._scroller.add_widgets([
       BigParamControl("new menus", K.NEW_MENUS, description="On by default. All settings\nin eight groups.\nOff: the old settings pages."),
+      WarnedParamControl("lane change on\nsignal alone", K.SIGNAL_LANE_CHANGE, (text.LANE_CHANGE_WARNING, text.LANE_CHANGE_WARNING_WHY),
+                         "Off: signal, then push the wheel gently toward the lane.\n" +
+                         "On: above 20 mph the car also changes lanes by itself after you signal, even for an exit or a turn.\n" +
+                         "A push on the wheel starts it sooner. At the edge of the road it waits for one.\n" +
+                         "Nothing checks your blind spot."),
+      LaneChangeDelayButton(),
       BigParamControl("warn when the\ncar isn't steering", K.STEER_CHECK,
                       description="Off by default. Experimental.\n\"Take control\" when the wheel stays\naway from where it was sent for\n" +
                                   "about a second. It can be wrong."),

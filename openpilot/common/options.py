@@ -40,9 +40,14 @@ class OptionKeys:
   STEER_CHECK = "NAPSteerCheck"  # warn when the wheel doesn't follow, see selfdrived/steer_check.py
 
   # Steering. Each counts only after its warning
+  SIGNAL_LANE_CHANGE = "AP1SignalLaneChange"  # lane changes on the turn signal alone, see controls/lib/desire_helper.py
+  SIGNAL_LANE_CHANGE_DELAY = "NAPSignalLaneChangeDelay"  # tenths of a second, 0-50
 
 
 
+# Wait between the turn signal and a lane change on the signal alone, in tenths of a second
+LANE_CHANGE_DELAY_MAX = 50
+LANE_CHANGE_DELAY_DEFAULT = 15
 
 K = OptionKeys
 # As installed. The same as in common/params_keys.h
@@ -63,6 +68,8 @@ DEFAULTS = {
   K.GREEN_LIGHT_ALERT: False,
   K.ROUTINE_ALERT_VOLUME: 3,
   K.STEER_CHECK: False,
+  K.SIGNAL_LANE_CHANGE: False,
+  K.SIGNAL_LANE_CHANGE_DELAY: LANE_CHANGE_DELAY_DEFAULT,
 }
 
 
@@ -77,6 +84,10 @@ def clamp_int(value, low: int, high: int, default: int) -> int:
 
 def speed_label(mph: int, is_metric: bool) -> str:
   return f"{round(mph * CV.MPH_TO_KPH)} km/h" if is_metric else f"{mph} mph"
+
+
+def clamp_lane_change_delay(value) -> int:
+  return clamp_int(value, 0, LANE_CHANGE_DELAY_MAX, LANE_CHANGE_DELAY_DEFAULT)
 
 
 # Settings of the car's own pages that belong to how the driver likes it

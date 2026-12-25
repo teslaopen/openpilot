@@ -5,6 +5,7 @@ import raylib_nb as rl
 
 from opendbc.car.structs import car
 from openpilot.common.options import AP1_CAR
+from openpilot.common.options import OptionKeys as K
 from openpilot.common.params import Params
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.cereal import log
@@ -87,6 +88,23 @@ class TestQuickControls(OpenpilotTestCase):
     assert up.value() == "Standard"
     up.step(1)
     assert up.value() == "Brisk" and not up.can_step(1) and self.params.get(PARAM_ACCEL_PROFILE) == 2
+
+  def test_warnings_come_first(self):
+    c = self.controls()
+    warned = (
+      ("LANE CHANGE", K.SIGNAL_LANE_CHANGE),
+    )
+    for label, key in warned:
+      with self.subTest(label):
+        item = self.item(c, label)
+        if item.on():
+          item.tap()  # off is one tap
+        assert not item.on() and not self.asked
+        item.tap()
+        warning, why, accept = self.asked.pop()
+        assert warning and why and not item.on() and not self.params.get(key)
+        accept()
+        assert item.on() and self.params.get(key)
 
   def test_only_what_counts(self):
     """With Tesla's own cruise the gap and speeding up would do nothing."""

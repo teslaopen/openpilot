@@ -10,6 +10,7 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (
   FOLLOW_MAX, FOLLOW_MIN, LANE_OFFSET_MAX_CM, LANE_OFFSET_STEP_CM, PARAM_ACCEL_PROFILE, PARAM_FOLLOW_DISTANCE, PARAM_LANE_OFFSET_CM,
   clamp_follow_distance, clamp_lane_offset_cm, clamp_profile, follow_seconds,
 )
+from openpilot.selfdrive.ui.layouts.settings import options_text as text
 from openpilot.selfdrive.ui.layouts.settings.driving_feel import lane_offset_label
 from openpilot.selfdrive.ui.lib.calm import LABELS as SCREEN_COLOR_LABELS, clamp_screen_colors
 from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS, clamp_night_dim
@@ -70,6 +71,7 @@ class QuickControls:
            can_step=lambda way: FOLLOW_MIN <= self.follow + way <= FOLLOW_MAX, counts=_with_openpilot_speed),
       Item("SPEEDING UP", lambda: ACCEL_LABELS[self.speed_up], step=lambda way: self.settings.put(PARAM_ACCEL_PROFILE, self.speed_up + way),
            can_step=lambda way: 0 <= self.speed_up + way < len(ACCEL_LABELS), counts=_with_openpilot_speed),
+      self._switch("LANE CHANGE\nON SIGNAL", K.SIGNAL_LANE_CHANGE, (text.LANE_CHANGE_WARNING, text.LANE_CHANGE_WARNING_WHY)),
       Item("SCREEN\nAT NIGHT", lambda: NIGHT_DIM_LABELS[self.night_dim], tap=self._next_night_dim),
       Item("SCREEN\nCOLORS", lambda: SCREEN_COLOR_LABELS[self.screen_colors], tap=self._next_screen_colors),
       Item("PATH\nCOLOR", lambda: THEME_LABELS[self.theme], tap=self._next_theme),
@@ -86,6 +88,15 @@ class QuickControls:
   @property
   def items(self) -> tuple[Item, ...]:
     return tuple(item for item in self._all if item.counts())
+
+  def _switch(self, label: str, key: str, warning: tuple[str, str]) -> Item:
+    """Off is one tap. On only after its warning is accepted."""
+    def tap():
+      if self.settings.get(key):
+        self.settings.put(key, False)
+      else:
+        self._ask(*warning, lambda: self.settings.put(key, True))
+    return Item(label, lambda: "ON" if self.settings.get(key) else "OFF", tap=tap, on=lambda: bool(self.settings.get(key)))
 
   # following distance and speeding up, while openpilot controls the speed
 

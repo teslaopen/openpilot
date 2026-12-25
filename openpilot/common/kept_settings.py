@@ -21,6 +21,7 @@ MAX_BYTES = 256 * 1024
 PUT_BACK = (*(key for key in DEFAULTS if not behind_a_warning(key)), *DRIVING_FEEL, K.SETTINGS_BACKUP)
 # Not put back, with the name the settings give it
 ASK_AGAIN: dict[str, str] = {
+  K.SIGNAL_LANE_CHANGE: "Lane changes on the signal alone",
 }
 ALERT = "Offroad_SettingsPutBack"
 

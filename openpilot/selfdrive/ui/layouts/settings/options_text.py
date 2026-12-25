@@ -16,6 +16,25 @@ NEW_MENUS = " ".join((
 ))
 
 
+# Both screens show the warning, and the switch goes on only once the driver has accepted it. Signal, then a push on the
+# wheel, always works
+LANE_CHANGE_WARNING = "You will crash if you do not ensure a clear lane."
+LANE_CHANGE_WARNING_WHY = "Nothing checks your blind spot."
+LANE_CHANGE = " ".join((
+  "Off: signal, then push the wheel gently toward the lane. On: above 20 mph the car also changes lanes by itself after you signal,",
+  "even for an exit or a turn. A push on the wheel starts it sooner. Where the camera sees the edge of the road right beside you,",
+  "it waits for that push. Nothing checks your blind spot.",
+))
+LANE_CHANGE_DELAY = " ".join((
+  "How long the signal is on before the car changes lanes by itself. Turn the signal off within that time to cancel.",
+  "At 0 there is no time to cancel. Light taps flash three times, about 2 seconds: for a longer wait, use the full lever.",
+))
+
+
+def lane_change_delay_label(tenths: int) -> str:
+  return f"{tenths / 10:.1f} s"
+
+
 STEER_CHECK = " ".join((
   "Off by default. The car's steering can stop obeying without telling the comma, and then nothing warns you. With this on,",
   "\"Take control immediately\" comes when the wheel stays away from where it was sent for about a second while you don't hold it.",

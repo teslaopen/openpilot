@@ -75,6 +75,12 @@ STEERING = Group("Steering", "lane, signal", (
     Setting("Disengage on accelerator", "Pressing the accelerator switches openpilot off.", "Disengage on Accelerator Pedal", "",
             "DisengageOnAccelerator", words="gas pedal cancel"),
   )),
+  Part("Turn signal", (
+    Setting("Lane changes on the signal alone", "Changes lanes by itself. Nothing checks the blind spot.", "Lane changes on the signal alone",
+            "lane change on signal alone", K.SIGNAL_LANE_CHANGE, asks=True, words="blinker nudgeless automatic"),
+    Setting("Wait after the signal", "Your time to cancel before it changes lanes.", "Wait after the signal", "wait after signal",
+            K.SIGNAL_LANE_CHANGE_DELAY, needs="Lane changes on the signal alone", words="delay blinker seconds"),
+  )),
 ))
 
 WARNINGS = Group("Warnings", "alarms, sounds", (
@@ -212,6 +218,7 @@ DEVELOPERS = Group(DEVELOPER, "access, tests, logs", (
 # The things people change most, first what counts with Tesla's own cruise too. In a fixed order, so that a finger learns where they are.
 MOST_USED_NAMES = (
   "Lane position",
+  "Lane changes on the signal alone",
   "Quick controls",
   "Screen at night",
   "Wi-Fi and network", "Check for updates", "Speed control with gas and brake", "Following gap",

@@ -169,4 +169,6 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPLeadDepartedAlert", {PERSISTENT, BOOL}},  // chime when the car ahead drives off (selfdrived/chimes.py)
     {"NAPGreenLightAlert", {PERSISTENT, BOOL}},  // chime to check the light
     {"NAPRoutineAlertVolume", {PERSISTENT, INT, "3"}},  // 0-3: 25, 50, 75, 100% (ui/lib/alert_volumes.py), warnings keep their volume
+    {"AP1SignalLaneChange", {PERSISTENT, BOOL}},  // lane changes without a push on the wheel: off until the crash warning is accepted
+    {"NAPSignalLaneChangeDelay", {PERSISTENT, INT, "15"}},  // tenths of a second after the turn signal, 0-50
 };

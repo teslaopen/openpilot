@@ -53,6 +53,7 @@ class TestCopy(OpenpilotTestCase):
   def test_the_code_holds_what_was_changed_and_no_warning(self):
     self.params.put("DrivingAccelProfile", 2, block=True)
     self.params.put("DrivingDecelProfile", 1, block=True)  # as installed
+    self.params.put_bool("AP1SignalLaneChange", True, block=True)
     self.params.put_bool("TeslaStockAebEnabled", False, block=True)
     text = sb.share_text(self.params, KEYS, default_of(self.params))
     assert json.loads(text)["settings"] == {"DrivingAccelProfile": 2}
