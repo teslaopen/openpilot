@@ -174,6 +174,11 @@ class NAPLayout(Widget):
     self._toggle_map = {}  # param_key -> ListItem (for refresh)
 
     self._all_items.append(section_header_item("Start here"))
+    self._add_toggle(
+      NAPParamKeys.NEW_MENUS, "New menus",
+      "On by default. All settings in eight groups, with the ten that people change most on the first page and a search. "
+      "Off: the old settings pages. The settings themselves are the same in both, and so are their warnings.",
+    )
     self._all_items.append(button_item(
       SETUP_NAME, "Start",
       description=" ".join((

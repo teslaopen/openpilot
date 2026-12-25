@@ -53,7 +53,7 @@ class TestGroups(OpenpilotTestCase):
     long_row = list(page._scroller.items)
     self.group_switch(page)._handle_mouse_release(MousePos(0, 0))
     page._update_state()
-    assert self.params.get_bool(K.NEW_LOOK) and len(page._scroller.items) == 2 + len(TABS) + 1 + 1
+    assert self.params.get_bool(K.NEW_LOOK) and len(page._scroller.items) == 3 + len(TABS) + 1 + 1
     assert title_of(page._scroller.items[-1]) == "emergency disable"  # never inside a group
     with mock.patch.object(gui_app, "push_widget") as push:
       page._group_buttons["Speed"]._click_callback()

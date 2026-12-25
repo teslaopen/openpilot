@@ -45,7 +45,7 @@ TABS: dict[str, dict[str, str | None]] = {
     "Chime to check the light": K.GREEN_LIGHT_ALERT,
   },
   REST: {
-    "Pre-autopilot software flash": None, "Automatic wipers": K.AUTO_WIPERS, "Dip high beams for other cars": K.AUTO_BEAMS,
+    "New menus": K.NEW_MENUS, "Pre-autopilot software flash": None, "Automatic wipers": K.AUTO_WIPERS, "Dip high beams for other cars": K.AUTO_BEAMS,
     "Save a copy of my settings": None, "Put my saved settings back": None, "Reset to Defaults": None, "Emergency Disable": None,
     "Extra cameras": None, "Driving model files": None, "Save steering copy (EPAS)": None, "Update steering software (EPAS)": None,
     "Put the original software back": None,

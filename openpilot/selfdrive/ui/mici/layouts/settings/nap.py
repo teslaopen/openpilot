@@ -502,6 +502,9 @@ class NAPLayoutMici(NavScroller):
 
     self._first = [
       guided_btn,
+      BigParamControl("new menus", NAPParamKeys.NEW_MENUS,
+                      description="On by default. All settings in\neight groups, what people change\nmost first. Off: the old pages.\n" +
+                                  "The settings and their warnings are\nthe same in both."),
       BigParamControl("settings\nin groups", NAPParamKeys.NEW_LOOK, toggle_callback=self._use_groups,
                       description="Off by default. Speed, steering,\nscreen and sound, car and setup, and\nwhat you changed, instead of one\nlong row."),
     ]
@@ -566,6 +569,9 @@ class NAPLayoutMici(NavScroller):
     self._group_buttons = {name: self._group_button(name) for name in (*sort_buttons([]), CHANGED)}
     self._in_groups = self._want_groups = self._params.get_bool(NAPParamKeys.NEW_LOOK)
     self._lay_out()
+
+  def all_buttons(self) -> list:
+    return [*self._first, *self._buttons, *self._last]
 
   def _use_groups(self, on: bool) -> None:
     self._want_groups = on  # laid out before the next frame, not while the row passes on the tap

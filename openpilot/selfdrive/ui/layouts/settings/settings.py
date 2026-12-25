@@ -2,12 +2,16 @@ import raylib_nb as rl
 from dataclasses import dataclass, field
 from enum import IntEnum
 from collections.abc import Callable
+from functools import partial
 from openpilot.selfdrive.ui.layouts.settings.developer import DeveloperLayout
 from openpilot.selfdrive.ui.layouts.settings.device import DeviceLayout
 from openpilot.selfdrive.ui.layouts.settings.firehose import FirehoseLayout
+from openpilot.selfdrive.ui.layouts.settings.menu import SettingsMenu
 from openpilot.selfdrive.ui.layouts.settings.nap import NAPLayout
 from openpilot.selfdrive.ui.layouts.settings.software import SoftwareLayout
 from openpilot.selfdrive.ui.layouts.settings.toggles import TogglesLayout
+from openpilot.selfdrive.ui.lib.settings_map import CAR, DEVELOPERS, DEVICE, STEERING
+from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.lib.text_measure import measure_text_cached
@@ -39,6 +43,21 @@ class PanelType(IntEnum):
   NAP = 4
   FIREHOSE = 5
   DEVELOPER = 6
+
+
+# Where a button elsewhere leads to in the new menus. The settings button itself opens them where they were
+MENU_PLACES: dict[PanelType, tuple[str, str, str | None]] = {
+  PanelType.NETWORK: (DEVICE.name, "", "Wi-Fi and network"),
+  PanelType.TOGGLES: (DEVICE.name, "Recording", None),  # the microphone in the side bar
+  PanelType.SOFTWARE: (CAR.name, "", None),
+  PanelType.NAP: (STEERING.name, "", None),
+  PanelType.FIREHOSE: (DEVICE.name, "", "Share drives for training"),
+  PanelType.DEVELOPER: (DEVELOPERS.name, "", None),
+}
+
+
+def settings_rows(panel: Widget) -> list[Widget]:
+  return panel._all_items if isinstance(panel, NAPLayout) else panel._scroller._items
 
 
 @dataclass
@@ -73,10 +92,54 @@ class SettingsLayout(Widget):
     # Callbacks
     self._close_callback: Callable | None = None
 
+    # The same rows in eight groups (NAPNewMenus, on by default), instead of the panels above
+    rows = (PanelType.NAP, PanelType.TOGGLES, PanelType.DEVICE, PanelType.SOFTWARE, PanelType.DEVELOPER)
+    self._row_panels = [self._panels[panel].instance for panel in rows]
+    self._menu = SettingsMenu(ui_state.params, [(p, partial(settings_rows, p)) for p in self._row_panels], self._panels[PanelType.NETWORK].instance,
+                              lambda: wifi_manager.connected_ssid or tr("Not connected"), self._panels[PanelType.FIREHOSE].instance,
+                              lambda: self._close_callback() if self._close_callback else None)
+    self._in_menu = False
+    self._visible = False
+
   def set_callbacks(self, on_close: Callable):
     self._close_callback = on_close
 
+  def _use_menu(self, menu: bool):
+    """Between the new menus and the panels. Only one of them has the rows."""
+    if menu == self._in_menu:
+      return
+    if self._visible:
+      self._hide_shown()
+    self._in_menu = menu
+    if menu:
+      self._menu.adopt()
+    else:
+      self._menu.release()
+    if self._visible:
+      self._show_shown()
+
+  def _show_shown(self):
+    if self._in_menu:
+      for panel in self._row_panels:
+        panel.show_event()
+      self._menu.show_event()
+    else:
+      self._panels[self._current_panel].instance.show_event()
+
+  def _hide_shown(self):
+    if self._in_menu:
+      self._menu.hide_event()
+      for panel in self._row_panels:
+        panel.hide_event()
+    else:
+      self._panels[self._current_panel].instance.hide_event()
+
   def _render(self, rect: rl.Rectangle):
+    self._use_menu(ui_state.new_menus)
+    if self._in_menu:
+      self._menu.render(rect)
+      return
+
     # Calculate layout
     sidebar_rect = rl.Rectangle(rect.x, rect.y, SIDEBAR_WIDTH, rect.height)
     panel_rect = rl.Rectangle(rect.x + SIDEBAR_WIDTH, rect.y, rect.width - SIDEBAR_WIDTH, rect.height)
@@ -149,6 +212,9 @@ class SettingsLayout(Widget):
       panel.instance.render(content_rect)
 
   def _handle_mouse_release(self, mouse_pos: MousePos) -> None:
+    if self._in_menu:  # listens for itself
+      return
+
     # Check close button
     if rl.check_collision_point_rec(rl.Vector2(mouse_pos.x, mouse_pos.y), self._close_btn_rect):
       if self._close_callback:
@@ -162,6 +228,10 @@ class SettingsLayout(Widget):
         return
 
   def set_current_panel(self, panel_type: PanelType):
+    if self._in_menu:
+      if panel_type in MENU_PLACES:
+        self._menu.open(*MENU_PLACES[panel_type])
+      return
     if panel_type != self._current_panel:
       self._panels[self._current_panel].instance.hide_event()
       self._current_panel = panel_type
@@ -169,8 +239,11 @@ class SettingsLayout(Widget):
 
   def show_event(self):
     super().show_event()
-    self._panels[self._current_panel].instance.show_event()
+    self._use_menu(ui_state.new_menus)
+    self._visible = True
+    self._show_shown()
 
   def hide_event(self):
     super().hide_event()
-    self._panels[self._current_panel].instance.hide_event()
+    self._hide_shown()
+    self._visible = False

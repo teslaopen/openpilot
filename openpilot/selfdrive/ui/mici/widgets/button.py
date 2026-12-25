@@ -32,11 +32,12 @@ class ScrollState(Enum):
 class BaseButton(Widget):
   def __init__(self, description: str, title: str, icon: Union[rl.Texture, None] = None):
     super().__init__()
+    self.title = title
     self._shake_start: float | None = None
     if description:
       # Dialogs also use buttons; import lazily to avoid a circular import.
       from openpilot.selfdrive.ui.mici.widgets.dialog import SettingDescriptionDialog
-      self.set_long_press_callback(lambda: gui_app.push_widget(SettingDescriptionDialog(title, description, icon)))
+      self.set_long_press_callback(lambda: gui_app.push_widget(SettingDescriptionDialog(self.title, description, icon)))
     else:
       self.set_long_press_callback(self.trigger_shake)
 
@@ -142,6 +143,9 @@ class BigButton(BaseButton):
 
   """A lightweight stand-in for the Qt BigButton, drawn & updated each frame."""
 
+  menu_font_size: int | None = None                      # the new menus: a name of theirs, in the size that fits
+  menu_marks: Callable[[float], None] | None = None      # the new menus: marks beside the name
+
   def __init__(self, text: str, value: str = "", icon: Union[rl.Texture, None] = None, scroll: bool = False,
                *, description: str = "",
                description_icon: Union[rl.Texture, None] = None):
@@ -199,7 +203,7 @@ class BigButton(BaseButton):
       return 42
 
   def _update_label_layout(self):
-    self._label.set_font_size(self._get_label_font_size())
+    self._label.set_font_size(self.menu_font_size or self._get_label_font_size())
     if self.value:
       self._label.set_alignment_vertical(TextAlignmentVertical.TOP)
     else:
@@ -284,6 +288,8 @@ class BigButton(BaseButton):
     else:
       rl.draw_texture_ex(txt_bg, rl.Vector2(btn_x, btn_y), 0, scale, rl.WHITE)
       self._draw_content(btn_y)
+    if self.menu_marks is not None:
+      self.menu_marks(btn_y)
 
 
 class BigToggle(BigButton):

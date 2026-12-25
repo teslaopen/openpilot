@@ -200,6 +200,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPScreenNightDim", {PERSISTENT, INT, "0"}},  // darker screen at night: 0 off, 1 darker, 2 darkest (ui/lib/screen_dim.py)
     {"NAPQuickControls", {PERSISTENT, BOOL}},  // comma 3X: one-tap settings on the driving screen, off by default
     {"NAPNewLook", {PERSISTENT, BOOL}},  // comma 3X: driving view with the numbers at the sides, off by default (ui/onroad/side_view.py)
+    {"NAPNewMenus", {PERSISTENT, BOOL, "1"}},  // settings in eight groups on both commas, on by default. Off: the old pages (ui/lib/settings_map.py)
     {"NAPStatusLine", {PERSISTENT, BOOL}},  // driving screen: steering, following, real and chosen gap in words, off by default (ui/lib/status_line.py)
     {"NAPMarkKey", {PERSISTENT, BOOL}},  // comma 3X driving screen: one tap saves a bookmark in the drive log, off by default (ui/onroad/mark_key.py)
     {"NAPTrafficBefore", {PERSISTENT, JSON}},  // what TRAFFIC replaced, to put back when it ends (ui/lib/quick_controls.py)

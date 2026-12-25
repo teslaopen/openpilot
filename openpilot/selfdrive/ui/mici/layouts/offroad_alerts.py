@@ -318,6 +318,10 @@ class MiciOffroadAlerts(NavScroller):
   def active_alerts(self) -> int:
     return sum(alert.visible for alert in self.sorted_alerts) + len(self._notification_items)
 
+  def urgent(self) -> bool:
+    """More than an update that is ready."""
+    return any(alert.visible and alert.key != "UpdateAvailable" for alert in self.sorted_alerts)
+
   def highest_severity_icon(self) -> rl.Texture | None:
     item = max((item for item in self._notification_items + self.alert_items if item.alert_data.visible),
                key=lambda item: (item.alert_data.severity, bool(item.alert_data.icon)), default=None)

@@ -74,6 +74,7 @@ class SshKeyActionState(Enum):
 
 
 class SshKeyAction(ItemAction):
+  sentence_case = False  # as in ButtonAction
   MAX_WIDTH = 500
 
   def __init__(self):
@@ -116,7 +117,8 @@ class SshKeyAction(ItemAction):
     # Draw button
     button_rect = rl.Rectangle(rect.x + rect.width - BUTTON_WIDTH, rect.y + (rect.height - BUTTON_HEIGHT) / 2, BUTTON_WIDTH, BUTTON_HEIGHT)
     self._button.set_rect(button_rect)
-    self._button.set_text(tr(self._state.value))
+    text = tr(self._state.value)
+    self._button.set_text(text.capitalize() if self.sentence_case else text)
     self._button.set_enabled(self._state != SshKeyActionState.LOADING)
     self._button.render(button_rect)
     return False

@@ -129,6 +129,7 @@ class UIState:
     self.night_dim: int = 0
     self.quick_controls: bool = False
     self.new_look: bool = False
+    self.new_menus: bool = True
     self.status_line: bool = False
     self.mark_key: bool = False
     self.screen_colors: int = 0  # lib/calm.py
@@ -309,6 +310,7 @@ class UIState:
     self.theme = self.params.get("NAPTheme", return_default=True) or 0
     self.quick_controls = self.params.get_bool("NAPQuickControls")
     self.new_look = self.params.get_bool("NAPNewLook")
+    self.new_menus = self.params.get("NAPNewMenus", return_default=True) is not False
     self.status_line = self.params.get_bool("NAPStatusLine")
     self.mark_key = self.params.get_bool("NAPMarkKey")
     self.screen_colors = clamp_screen_colors(self.params.get("NAPScreenColors", return_default=True))
