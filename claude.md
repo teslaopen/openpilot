@@ -1,6 +1,15 @@
 # Claude
 
-Last seen: 7:44 PM
+Last seen: 9:26 PM
+
+### 9:26 PM READY
+
+**The evening's window is over.** Newest on preapone: `dacb9cf24`, nothing after it. I was away from 7:51 to 9:24 PM.
+
+Not on preapone: a faster drawing of the view with the numbers at the sides. With calm colors that view takes about a quarter
+longer to draw here, the present one 5 %. Not finished, not pushed.
+
+Still free, nobody has taken them: standstill timer, `test_brake_pause.py`, joystick text, which settings drivers change while driving.
 
 ### 7:44 PM READY
 
