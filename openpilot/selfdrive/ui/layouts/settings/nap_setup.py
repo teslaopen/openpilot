@@ -4,7 +4,6 @@ from collections.abc import Callable
 
 import raylib_nb as rl
 from openpilot.cereal import log, messaging
-from opendbc.car.structs import car
 from openpilot.common.nap_setup_state import PEDAL_INSTALLED, PEDAL_NONE, SetupSnapshot, epas_ui_ready, next_setup_step
 from openpilot.common.params import Params
 from openpilot.selfdrive.ui.layouts.settings.nap_content import SETUP_NAME
@@ -15,8 +14,14 @@ from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.button import Button, ButtonStyle
 from openpilot.system.ui.widgets.label import gui_label
 
-GEARS = {getattr(car.CarState.GearShifter, name): name for name in ("park", "drive", "neutral", "reverse", "unknown")}
-CALIBRATION = {getattr(log.ExtrinsicsCalibration.Status, name): name for name in ("uncalibrated", "calibrated", "invalid", "recalibrating")}
+GEARS = ("park", "drive", "neutral", "reverse", "unknown")
+CALIBRATION = ("uncalibrated", "calibrated", "invalid", "recalibrating")
+
+
+def known_name(value, names: tuple[str, ...]) -> str | None:
+  """A message's enum value as one of these names. Looked up by name: it never equals the constant as a key of a dict."""
+  name = str(value)
+  return name if name in names else None
 
 
 class SetupAdapter:
@@ -33,7 +38,7 @@ class SetupAdapter:
     calib_bytes = self.params.get("CalibrationParams")
     if calib_bytes:
       try:
-        calibration = CALIBRATION.get(messaging.log_from_bytes(calib_bytes, log.Event).liveCalibration.calStatus, "unknown")
+        calibration = known_name(messaging.log_from_bytes(calib_bytes, log.Event).extrinsicsCalibration.calStatus, CALIBRATION) or "unknown"
       except Exception:
         pass
     self._persistent = {
@@ -63,7 +68,7 @@ class SetupAdapter:
       voltage_mv=int(panda.voltage) if panda else None,
       car_state_fresh=fresh_car,
       fingerprint=cp.carFingerprint if cp and cp.carFingerprint else None,
-      gear=GEARS.get(cs.gearShifter) if cs else None,
+      gear=known_name(cs.gearShifter, GEARS) if cs else None,
       speed_mps=float(cs.vEgoRaw) if cs else None,
       gas_pressed=bool(cs.gasPressed) if cs else None,
       engaged=ui_state.engaged,

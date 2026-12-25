@@ -56,9 +56,8 @@ class TestAlerts(OpenpilotTestCase):
         if a.alert_size == AlertSize.none:
           assert len(a.alert_text_1) == 0
           assert len(a.alert_text_2) == 0
-        elif a.alert_size == AlertSize.small:
+        elif a.alert_size == AlertSize.small:  # a second line is drawn under it, on both screens
           assert len(a.alert_text_1) > 0
-          assert len(a.alert_text_2) == 0
         elif a.alert_size == AlertSize.mid:
           assert len(a.alert_text_1) > 0
           assert len(a.alert_text_2) > 0

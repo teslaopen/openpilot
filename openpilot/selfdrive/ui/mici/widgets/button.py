@@ -323,6 +323,11 @@ class BigToggle(BigButton):
     self._draw_pill(x, y, self._checked)
 
 
+MAX_PILLS = 4
+SCALE_COLOR = rl.Color(255, 255, 255, 70)
+SCALE_CHOSEN = rl.Color(0, 255, 38, 255)
+
+
 class BigMultiToggle(BigToggle):
   def __init__(self, text: str, options: list[str], toggle_callback: Callable | None = None,
                select_callback: Callable | None = None, *, description: str = "", description_icon: Union[rl.Texture, None] = None):
@@ -350,9 +355,18 @@ class BigMultiToggle(BigToggle):
     x = self._rect.x + self._rect.width - self._txt_enabled_toggle.width
     y = btn_y
 
+    if len(self._options) > MAX_PILLS:  # they would run past the card, the chosen one with them
+      return self._draw_scale(x + self._txt_enabled_toggle.width / 2, checked_idx / (len(self._options) - 1))
+
     for i in range(len(self._options)):
       self._draw_pill(x, y, checked_idx == i)
       y += 35
+
+  def _draw_scale(self, x: float, share: float):
+    """Where the choice is between the first and the last"""
+    top, bottom = self._rect.y + 34, self._rect.y + self._rect.height - 34
+    rl.draw_line_ex(rl.Vector2(x, top), rl.Vector2(x, bottom), 10, SCALE_COLOR)
+    rl.draw_circle_v(rl.Vector2(x, top + (bottom - top) * share), 15, SCALE_CHOSEN)
 
 
 class GreyBigButton(BigButton):
