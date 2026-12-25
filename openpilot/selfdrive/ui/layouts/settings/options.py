@@ -69,6 +69,8 @@ class OptionsLayout(Widget):
   def _build(self):
     self._toggle(K.NEW_MENUS, "New menus", text.NEW_MENUS)
 
+    self._toggle(K.STEER_CHECK, "Warn when the car isn't steering", text.STEER_CHECK)
+
     self._toggle(K.NEW_LOOK, "New driving screen, numbers at the sides", text.NEW_LOOK)
     self._toggle(K.QUICK_CONTROLS, "Quick controls on the driving screen", text.QUICK_CONTROLS)
     self._toggle(K.STATUS_LINE, "Say what is on", text.STATUS_LINE)

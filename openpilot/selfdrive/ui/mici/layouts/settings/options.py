@@ -27,6 +27,9 @@ class OptionsLayoutMici(NavScroller):
     super().__init__()
     self._scroller.add_widgets([
       BigParamControl("new menus", K.NEW_MENUS, description="On by default. All settings\nin eight groups.\nOff: the old settings pages."),
+      BigParamControl("warn when the\ncar isn't steering", K.STEER_CHECK,
+                      description="Off by default. Experimental.\n\"Take control\" when the wheel stays\naway from where it was sent for\n" +
+                                  "about a second. It can be wrong."),
       BigParamControl("quick controls\nbeside the road", K.QUICK_CONTROLS,
                       description="Off by default. On the driving\nscreen, swipe right: big keys for\nlane position, colors, sounds and\nmore. " +
                                   "They change the same settings\nas here. An alert, or 5 seconds\nwithout a touch, brings the road back."),

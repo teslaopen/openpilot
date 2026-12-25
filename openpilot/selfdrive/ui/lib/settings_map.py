@@ -79,6 +79,8 @@ STEERING = Group("Steering", "lane, signal", (
 
 WARNINGS = Group("Warnings", "alarms, sounds", (
   Part("Alarms", (
+    Setting("Warn when the car isn't steering", "\"Take control\" when the wheel doesn't go where it was sent.",
+            "Warn when the car isn't steering", "warn when the car isn't steering", K.STEER_CHECK, experimental=True, words="alarm fault"),
     Setting("Lane departure warnings", "When you drift over a line without signalling.", "Enable Lane Departure Warnings",
             "lane departure warnings", "IsLdwEnabled", words="ldw drift"),
     Setting("Always-on driver monitoring", "It also watches while openpilot is off.", "Always-On Driver Monitoring", "always-on driver monitor",

@@ -165,4 +165,5 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPQuickControls", {PERSISTENT, BOOL}},  // one-tap settings on the driving screen (ui/lib/quick_controls.py)
     {"NAPStatusLine", {PERSISTENT, BOOL}},  // driving screen: steering, cruise and the real gap in words (ui/lib/status_line.py)
     {"NAPDeveloperHud", {PERSISTENT, BOOL}},  // driving screen: more numbers and what is wrong, in words (ui/lib/dev_hud.py)
+    {"NAPSteerCheck", {PERSISTENT, BOOL}},  // warn when the car stops steering without reporting a fault (selfdrived/steer_check.py)
 };

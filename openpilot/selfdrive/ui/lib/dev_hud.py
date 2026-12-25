@@ -19,6 +19,7 @@ BLOCKER_PLAIN = {
   "belowEngageSpeed": "Too slow to engage",
   "belowSteerSpeed": "Too slow to steer",
   "laneOffsetUnavailable": "Lane position off, driving in the middle",
+  "preapNotSteering": "The wheel doesn't go where it was sent",
   "calibrationIncomplete": "Camera calibration not finished",
   "steerSaturated": "Steering at its limit",
   "steerTimeLimit": "Steering time limit - take over",

@@ -16,6 +16,13 @@ NEW_MENUS = " ".join((
 ))
 
 
+STEER_CHECK = " ".join((
+  "Off by default. The car's steering can stop obeying without telling the comma, and then nothing warns you. With this on,",
+  "\"Take control immediately\" comes when the wheel stays away from where it was sent for about a second while you don't hold it.",
+  "It can be wrong: say so if it comes while the car steers well.",
+))
+
+
 QUICK_CONTROLS = " ".join((
   "Off by default. One-tap keys on the right side while driving: colors, sounds, speed limits and more. They change the same",
   "settings as here, and what needs a safety warning asks for it first.",

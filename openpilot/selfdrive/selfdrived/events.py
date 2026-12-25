@@ -659,6 +659,11 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       Priority.LOW, VisualAlert.steerRequired, AudibleAlert.promptRepeat, 2.),
   },
 
+  # The wheel doesn't go where it was sent, and the car reports no fault (steer_check.py), off by default
+  EventName.preapNotSteering: {
+    ET.SOFT_DISABLE: soft_disable_alert("The Car Isn't Steering"),
+  },
+
   # Thrown when the fan is driven at >50% but is not rotating
   EventName.fanMalfunction: {
     ET.PERMANENT: NormalPermanentAlert("Fan Malfunction", "Contact comma.ai/support"),

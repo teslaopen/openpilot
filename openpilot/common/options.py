@@ -34,6 +34,7 @@ class OptionKeys:
   DEVELOPER_HUD = "NAPDeveloperHud"  # see ui/lib/dev_hud.py
 
   # Sounds and warnings
+  STEER_CHECK = "NAPSteerCheck"  # warn when the wheel doesn't follow, see selfdrived/steer_check.py
 
   # Steering. Each counts only after its warning
 
@@ -55,6 +56,7 @@ DEFAULTS = {
   K.QUICK_CONTROLS: False,
   K.STATUS_LINE: False,
   K.DEVELOPER_HUD: False,
+  K.STEER_CHECK: False,
 }
 
 
