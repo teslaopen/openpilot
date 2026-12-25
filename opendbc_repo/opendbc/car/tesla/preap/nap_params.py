@@ -129,6 +129,7 @@ STALK_PUSH_MATCH = 4
 # Calm traffic on and off
 STALK_PUSH_CALM = 5
 # Following distance
+STALK_PUSH_GAP = 6
 # Held: 1 mph after the other, getting faster
 # Held up: faster until released. Held down: full regen
 # Without its line here, a choice is gone from the settings and counts as ONE
@@ -142,6 +143,7 @@ STALK_PUSH_CHOICES = STALK_PUSH_FREE + (
   # calm traffic
   STALK_PUSH_CALM,
   # gap
+  STALK_PUSH_GAP,
   # ramp
   # pass
 )
@@ -169,6 +171,17 @@ def save_stalk_push(params, choice: int):
   """Only for the settings pages, and for an experimental choice only once its warning is accepted."""
   params.put(NAPParamKeys.STALK_PUSH_ACCEPTED, choice, block=True)
   params.put(NAPParamKeys.STALK_PUSH, choice, block=True)
+
+
+# As in openpilot's driving_prefs.py: 1 is 2.0 s, the shortest without brakes
+FOLLOW_GAP_MIN, FOLLOW_GAP_MAX, FOLLOW_GAP_DEFAULT = 1, 7, 5
+
+
+def clamp_follow_gap(value) -> int:
+  try:
+    return max(FOLLOW_GAP_MIN, min(FOLLOW_GAP_MAX, int(value)))
+  except (TypeError, ValueError, OverflowError):
+    return FOLLOW_GAP_DEFAULT
 
 
 def clamp_steering_pause_speed(value) -> int:

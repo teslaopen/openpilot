@@ -447,6 +447,25 @@ def test_calm_traffic_outlasts_a_stop_and_ends_in_park_or_with_the_other_one(mon
 # --- gap ---
 
 
+def test_following_distance(monkeypatch):
+  from opendbc.car.tesla.preap.nap_conf import NAPConf
+  gap = [5]
+
+  def step(self, by):
+    gap[0] = nap_params.clamp_follow_gap(gap[0] + by)
+    return gap[0]
+  monkeypatch.setattr(NAPConf, "step_follow_gap", step)
+  c = PushCar(monkeypatch, choice=nap_params.STALK_PUSH_GAP, mph=42)
+  c.engage()
+  for lever, seconds, expected, says in ((UP5, 0.3, 4, "gapCloser"), (UP5, 2, 3, "gapCloser"), (UP5, 0.3, 2, "gapCloser"), (UP5, 0.3, 1, "gapCloser"),
+                                         (UP5, 0.3, 1, "gapCloser"), (DOWN5, 0.3, 2, "gapFarther")):
+    c.push(lever, seconds)
+    assert gap[0] == expected == c.CS.preapStalkPush.gap and c.says == (says if seconds < 1 else "aboveMax")
+    c.step(frames=300)
+    assert round(c.maximum) == 42 and abs(c.set_speed - 42) <= 1
+  assert [nap_params.clamp_follow_gap(x) for x in (0, 1, 7, 8, None, "x", float("inf"))] == [1, 1, 7, 7, 5, 5, 5]
+
+
 # --- ramp ---
 
 

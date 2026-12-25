@@ -280,6 +280,7 @@ STALK_PUSH_TEXT = {
   # calm traffic
   nap_params.STALK_PUSH_CALM: ("Calm traffic", "35 mph at most, down on, up off", "Experimental. A push down slows you to 35 mph."),
   # gap
+  nap_params.STALK_PUSH_GAP: ("Following gap", "up is closer, down is farther", "Experimental. A push up takes you closer to a car."),
   # ramp
   # pass
   STALK_PUSH_OFF: ("Car's own 5", "every full push jumps by 5", ""),
@@ -299,6 +300,7 @@ STALK_PUSH_DESCRIPTION = " ".join((
   # calm traffic
   "Calm traffic: a push down means 35 mph at most, one step more distance and gentle starts, until a push up or Park. TRAFFIC of the quick controls goes off.",
   # gap
+  "Following gap: a push up is one step closer, a push down one step farther. The screen shows it.",
   # ramp
   # pass
 ))

@@ -77,6 +77,7 @@ void can_set_checksum(CANPacket_t *packet);
 // calm traffic
 #define PREAP_PUSH_CALM                   5
 // gap
+#define PREAP_PUSH_GAP                    6
 // ramp
 // pass
 // The host decides at 650 ms, see PREAP_PUSH_REPEAT_FIRST_UP_US
@@ -186,6 +187,9 @@ static int preap_push_job(int dir, uint32_t held_us) {
     job = (dir < 0) ? PREAP_JOB_KEEP : PREAP_JOB_RETURN;
   }
   // gap
+  if (choice == PREAP_PUSH_GAP) {
+    job = PREAP_JOB_KEEP;
+  }
   // pass
   SAFETY_UNUSED(choice);
   SAFETY_UNUSED(slow_or_return);

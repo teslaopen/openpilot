@@ -6,6 +6,7 @@ import tempfile
 
 from opendbc.car.carlog import carlog
 from opendbc.car.tesla.preap.cruise_tune import CruiseTune
+from opendbc.car.tesla.preap.nap_params import FOLLOW_GAP_DEFAULT, clamp_follow_gap
 from opendbc.car.tesla.preap.nap_params import (NAPParamKeys, FOLLOW_MAX_SPEED_DEFAULT, STALK_PUSH_ONE, clamp_follow_max_speed, stalk_push_in_force,
                                                clamp_brake_behavior, clamp_steering_pause_speed)
 
@@ -205,6 +206,14 @@ class NAPConf:
   def stalk_push(self):
     return stalk_push_in_force(self._get_param_float(NAPParamKeys.STALK_PUSH, 'stalk_push', STALK_PUSH_ONE),
                                self._get_param_float(NAPParamKeys.STALK_PUSH_ACCEPTED, 'stalk_push_accepted', STALK_PUSH_ONE))
+
+  def step_follow_gap(self, step):
+    """One step more (1) or less (-1) following distance. Returns the new one."""
+    gap = clamp_follow_gap(self._get_param_float(NAPParamKeys.FOLLOW_DISTANCE, 'follow_distance', FOLLOW_GAP_DEFAULT))
+    new = clamp_follow_gap(gap + step)
+    if new != gap and _PARAMS_AVAILABLE:
+      _params.put(NAPParamKeys.FOLLOW_DISTANCE, new)
+    return new
 
   @property
   def traffic(self):

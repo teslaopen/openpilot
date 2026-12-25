@@ -11,6 +11,7 @@ import openpilot.cereal.messaging as messaging
 from openpilot.common.constants import CV
 from openpilot.common.git import get_short_branch
 from openpilot.common.realtime import DT_CTRL
+from openpilot.selfdrive.controls.lib.driving_prefs import preap_follow_seconds
 from openpilot.selfdrive.locationd.calibrationd import MIN_SPEED_FILTER
 from openpilot.selfdrive.selfdrived.steer_check import REASONS as STEER_REASONS
 from openpilot.common.hardware import HARDWARE
@@ -449,6 +450,8 @@ def stalk_pushed_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMas
     "calmOn": f"Calm Traffic On, {now} {unit} At Most",
     "calmOff": f"Calm Traffic Off, MAX {now}",
     # gap
+    "gapCloser": f"Closer, {preap_follow_seconds(push.gap):.1f} s Gap",
+    "gapFarther": f"Farther, {preap_follow_seconds(push.gap):.1f} s Gap",
     # ramp
     # pass
   }.get(str(push.shown), "")

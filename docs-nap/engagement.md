@@ -69,6 +69,7 @@ Interface flags for this mode: `openpilotLongitudinalControl=False`, `pcmCruise=
    <!-- 5: calm traffic -->
    - 5 Calm traffic: down switches on 35 mph (56 km/h) at most, one step more following distance and gentle speeding up; up switches it off and everything is as it was. It outlasts a stop and ends in Park. TRAFFIC of the quick controls is its opposite: switching one on switches the other off.
    <!-- 6: gap -->
+   - 6 Following gap: up is one step closer, down one farther, in `NAPFollowGap`, never below 2.0 s.
    <!-- 7: ramp -->
    <!-- 8: pass -->
 5. Red lights and stop signs: the planner adds the driving model's own request while the model plans to stop (`model_stop.py`: planned speed within 10 s below 40% of the current speed, at most 10 m/s, for about 0.5 s). It can only slow the car. For its first second it is limited to -1.4 m/s², so a short false stop taps the set speed down but does not cancel cruise. The model's curve slowdown and accel boost are not used here. The model can miss a light and can see one that is not there.

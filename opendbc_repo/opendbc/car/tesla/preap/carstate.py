@@ -161,6 +161,9 @@ def _report_push(cs, ret):
     push.calm = False
   ret.preapStalkPush.calm = push.calm
   # following gap
+  if push.gap_step:
+    cs.preap_gap = nap_conf.step_follow_gap(push.gap_step)
+  ret.preapStalkPush.gap = getattr(cs, "preap_gap", 0)
 
 
 def update_preap(cs, can_parsers):

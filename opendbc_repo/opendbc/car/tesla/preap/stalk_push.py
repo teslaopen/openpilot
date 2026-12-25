@@ -48,6 +48,7 @@ MATCHED = "matched"
 # calm traffic
 CALM_ON, CALM_OFF = "calmOn", "calmOff"
 # gap
+GAP_CLOSER, GAP_FARTHER = "gapCloser", "gapFarther"
 # ramp
 # pass
 
@@ -100,6 +101,7 @@ class StalkPush:
     self.goal_jump = False     # a full push: the car jumps by itself first
     self.settle_until_ms = -1
     self.cruise_was_off = False
+    self.gap_step = 0          # this frame: 1 one step more distance, -1 one less
 
   def __eq__(self, other):
     return isinstance(other, StalkPush) and vars(self) == vars(other)
@@ -134,6 +136,7 @@ class StalkPush:
     foot: the driver's foot is on the accelerator. cap: the top speed setting.
     """
     self.moved = 0.0
+    self.gap_step = 0
     if now_ms >= self.shown_until_ms:
       self.shown = NOTHING
     if maximum is None:
@@ -243,6 +246,8 @@ class StalkPush:
     if self.choice == nap_params.STALK_PUSH_CALM:
       return CALM_ON if g.direction < 0 else CALM_OFF
     # gap
+    if self.choice == nap_params.STALK_PUSH_GAP:
+      return GAP_FARTHER if g.direction < 0 else GAP_CLOSER
     # pass
     return None
 
@@ -273,6 +278,8 @@ class StalkPush:
       self.calm, self.return_max = False, None
       return own
     # gap
+    if g.job in (GAP_CLOSER, GAP_FARTHER):
+      self.gap_step = 1 if g.job == GAP_FARTHER else -1
     return g.base
 
   def _end(self, g, now_ms, units):
