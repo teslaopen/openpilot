@@ -105,8 +105,9 @@ void can_set_checksum(CANPacket_t *packet);
 #define PREAP_SPOOF_ECHO_REARM_US  1000000U // a host spoof may open the echo window at most once per second
 #define PREAP_UP_STEP_WAIT_US      1000000U // after an up-step, wait for readback to move (or 1 s)
 #define PREAP_DRIVER_MOVE_SYNC_US  3000000U // after a real driver up/down move, follow the set speed for 3 s
-// After firm steering, or our own cancel in a hard slowdown, the next pull may
-// keep the driver's earlier maximum this long (KEEP_MAX_MS in engagement.py).
+// After firm steering, the driver's brake, or our own cancel in a hard slowdown, the
+// next pull may keep the driver's earlier maximum this long (KEEP_MAX_MS in
+// engagement.py). The time runs only while the car is fast enough for cruise.
 #define PREAP_KEEP_MAX_US          90000000U
 // 5-unit down steps (lever 8): longer spacing before and after one, and never
 // under the speed stock cruise holds. 5-unit up steps are never allowed.
@@ -163,6 +164,26 @@ static int preap_min(int a, int b) {
 
 static float preap_speed_units(void) {
   return vehicle_speed_ms(safety.vehicle_speed.values[0]) * (safety.tesla_preap_speed_units_kph ? 3.6f : 2.23694f);
+}
+
+// The brake keeps the maximum for the next pull while openpilot is engaged, and slower
+// than cruise can go the time for that does not run: a red light may take longer.
+static void preap_keep_max_waits(bool brake) {
+  const uint32_t now_us = microsecond_timer_get();
+  if (brake && safety.controls_allowed && (safety.tesla_preap_driver_max_set >= 0)) {
+    safety.tesla_preap_keep_max = true;
+    safety.tesla_preap_keep_max_us = now_us;
+  }
+  const float slow = safety.tesla_preap_speed_units_kph ? (float)PREAP_MIN_SET_KPH : (float)PREAP_MIN_SET_MPH;
+  if (safety.tesla_preap_keep_max) {
+    if (safety_get_ts_elapsed(now_us, safety.tesla_preap_keep_max_us) >= PREAP_KEEP_MAX_US) {
+      safety.tesla_preap_keep_max = false;
+    } else if (brake || (preap_speed_units() < slow)) {
+      safety.tesla_preap_keep_max_us = now_us;
+    } else {
+      // the time runs
+    }
+  }
 }
 
 static void preap_push_reset(void) {
@@ -630,6 +651,7 @@ static void tesla_preap_rx_hook(const CANPacket_t *msg) {
   // false so generic_rx_checks does not exit controls on brake alone.
   if (msg->addr == 0x20AU) {
     safety.brake_pressed = false;
+    preap_keep_max_waits(((msg->data[0] >> 2) & 0x03U) == 2U);  // driverBrakeStatus
   }
 
   // DI_state (0x368): cruise state for stalk-ACC TX gating + standstill.
@@ -643,6 +665,9 @@ static void tesla_preap_rx_hook(const CANPacket_t *msg) {
     safety.tesla_preap_di_cruise_set = (int)msg->data[6];
     safety.tesla_preap_speed_units_kph = (msg->data[3] & 0x80U) != 0U;
     safety.tesla_preap_di_state_seen = true;
+    if (cruise_state != 2) {
+      safety.tesla_preap_move_from = 0;  // a set speed from after cruise was off is not what the last press did
+    }
     // After a real driver move the maximum follows what the DI made of it
     // (held stalk, 2nd detent). Without one, readback never changes the latch.
     if ((safety.tesla_preap_driver_max_set >= 0) && safety.tesla_preap_driver_moved &&

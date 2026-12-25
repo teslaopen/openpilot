@@ -39,6 +39,12 @@ CANCEL_SPACING_FRAMES = 110
 # A cancel needs this long to show in DI_state: "on" before that is old news.
 CANCEL_LAND_FRAMES = 30
 CRUISE_ON = ("ENABLED", "OVERRIDE")
+# The drive unit has given up on cruise ("Cruise control disabled" on the cluster).
+# It stays so until the car is restarted, and pressing on at it can't help.
+CRUISE_FAULT = ("FAULT", "PRE_FAULT")
+# The car takes no set below 18 mph. A double pull at 10 mph used to send five of
+# them in half a second all the same.
+SET_FROM = {"MPH": 17.5, "KPH": 28.5}
 
 
 class StockCCSpoofer:
@@ -73,6 +79,11 @@ class StockCCSpoofer:
     if not set_units or v_units is None:
       return False
     return abs(set_units - v_units) > WRONG_SPEED_UNITS.get(getattr(CS, "speed_units", "MPH"), 3.0)
+
+  @staticmethod
+  def _too_slow(CS):
+    v_units = getattr(CS, "preap_v_units", None)
+    return v_units is not None and v_units < SET_FROM.get(getattr(CS, "speed_units", "MPH"), SET_FROM["MPH"])
 
   def update(self, CS, frame, tesla_can, can_bus_party):
     can_sends = []
@@ -110,6 +121,11 @@ class StockCCSpoofer:
     # Brake, cancel or firm steering while switching cruise on: leave it off
     if getattr(CS, "real_brake_pressed", False) or not getattr(CS, "enableLongControl", True):
       self.cc_engage_phase = _PHASE_IDLE
+    if getattr(CS, "di_cruise_state", "OFF") in CRUISE_FAULT:
+      if self.engaging:
+        carlog.warning("StockCC: the car's cruise has a fault, not asking for it")
+      self.cc_engage_phase = _PHASE_IDLE
+      self.pending_step_button = None
     if self.engaging:
       self.pending_step_button = None
 
@@ -162,7 +178,7 @@ class StockCCSpoofer:
         carlog.warning("StockCC: engage timeout after %d frames",
                        frame - self.cc_engage_start_frame)
         self.cc_engage_phase = _PHASE_IDLE
-      else:
+      elif not self._too_slow(CS):
         sent = self._send(CS, tesla_can, can_bus_party, CruiseButtons.SET_ACCEL)
         if sent is not None:
           can_sends.append(sent)

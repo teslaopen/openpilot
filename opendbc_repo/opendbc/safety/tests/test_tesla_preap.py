@@ -80,6 +80,10 @@ def stalk_msg(lever, counter, wiper=0):
   return msg(0x45, 0, dat)
 
 
+def brake_msg(pressed):
+  return msg(0x20A, 0, bytes([0x08 if pressed else 0x04, 0, 0, 0, 0, 0, 0, 0]))  # driverBrakeStatus
+
+
 def steer_msg(enabled, deg=0):
   angle_can = 16384 + round(deg * 10)
   return msg(0x488, 0, [(angle_can >> 8) & 0x7F, angle_can & 0xFF, (1 if enabled else 0) << 6, 0])
@@ -716,6 +720,50 @@ class TestTeslaPreapUpwardBound(common.SafetyTestBase):
       self._rx(stalk_msg(0, 10))
       self.assertTrue(self._up_allowed_at(driver_max - 1, t + 2_000_000), how)
       self.assertFalse(self._up_allowed_at(driver_max, t + 4_000_000), how)
+
+  def test_next_pull_keeps_max_after_the_brake(self):
+    cases = (("light", 0, 200, 70),         # a long red light doesn't count
+             ("short drive", 40, 60, 70),
+             ("long drive", 40, 95, 40),    # fast enough for cruise all that time
+             ("not engaged", 0, 5, 40), ("driver cancel", 0, 5, 40))
+    for how, mph, seconds, driver_max in cases:
+      self._reset_safety_hooks()
+      self.safety.init_tests()
+      self._speed(70)
+      self._engage_at(70)
+      t = 5_000_000
+      self.safety.set_timer(t)
+      if how == "not engaged":
+        self.safety.set_controls_allowed(False)
+      self._rx(brake_msg(True))
+      self._di_state(70, state=1)
+      self._rx(brake_msg(False))
+      if how == "driver cancel":
+        self._rx(stalk_msg(1, 3))
+      for _ in range(seconds):
+        t += 1_000_000
+        self.safety.set_timer(t)
+        self._speed(mph)
+        self._rx(brake_msg(False))
+        self._rx(gear_msg(DRIVE))
+      self._speed(40)
+      self._rx(stalk_msg(0, 8))
+      self._rx(stalk_msg(2, 9))
+      self.assertTrue(self.safety.get_controls_allowed(), how)
+      self._rx(stalk_msg(0, 10))
+      self.assertTrue(self._up_allowed_at(driver_max - 1, t + 2_000_000), how)
+      self.assertFalse(self._up_allowed_at(driver_max, t + 4_000_000), how)
+
+  def test_set_speed_after_cruise_went_off_is_not_the_maximum(self):
+    self._speed(55)
+    self._engage_at(55)
+    self.safety.set_timer(5_000_000)
+    self._rx(stalk_msg(32, 3))
+    self._rx(stalk_msg(0, 4))
+    self._di_state(54, state=1)
+    self._di_state(20, state=2)
+    self.assertTrue(self._up_allowed_at(53, 7_000_000))
+    self.assertFalse(self._up_allowed_at(54, 9_000_000))
 
   def test_cancel_that_follows_the_first_pull_keeps_nothing(self):
     self._speed(70)

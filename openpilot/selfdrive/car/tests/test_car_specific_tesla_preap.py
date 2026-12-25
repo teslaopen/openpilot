@@ -102,6 +102,17 @@ def test_refused_cruise_replaces_the_pull_twice_advice():
   assert EventName.preapCruiseRefused in names and EventName.teslaCCNotArmed not in names
 
 
+def test_refused_cruise_names_a_fault_of_the_car():
+  from openpilot.selfdrive.selfdrived.events import EVENTS, ET
+  alert = EVENTS[EventName.preapCruiseRefused][ET.PERMANENT]
+  cs = _make_cs()
+  texts = []
+  for state in (0, 1, 5, 6):  # DI_cruiseState
+    cs.preapCarCruise = state
+    texts.append(alert(_make_cp(), cs, None, False, 0, None).alert_text_1)
+  assert "Fault" not in texts[0] + texts[1] and "Fault" in texts[2] and "Fault" in texts[3]
+
+
 def test_no_speed_warns_in_every_mode():
   cs = _make_cs()
   cs.preapNoSpeed = True

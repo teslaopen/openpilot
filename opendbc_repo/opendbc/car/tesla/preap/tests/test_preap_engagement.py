@@ -79,7 +79,8 @@ class TestPreAPBrakeDisengage(unittest.TestCase):
         self._engage(eng, t, use_pedal=False)
       self.assertTrue(eng.cruiseEnabled and eng.enableLongControl)
       self._brake(eng, use_pedal=False, pressed=pressed, steering_stays_on=True, brake_behavior=0)
-      states.append({k: v for k, v in vars(eng).items() if k != "preap_brake_pressed_prev"})
+      states.append({k: v for k, v in vars(eng).items() if k not in ("preap_brake_pressed_prev", "kept_max_units", "kept_max_until_ms")})
+      self.assertEqual(eng.kept_max_units, eng.driver_max_units if pressed else None)  # for a pull after the brake
     self.assertEqual(*states)
 
   def test_steering_stays_on_brake_behavior_off(self):

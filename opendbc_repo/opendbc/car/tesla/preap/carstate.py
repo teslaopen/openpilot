@@ -12,6 +12,7 @@ from opendbc.car.tesla.preap.gears import GearShifter
 from opendbc.car.tesla.preap.interface import stalk_push_choice
 from opendbc.car.tesla.preap.nap_conf import nap_conf, PEDAL_DI_PRESSED
 from opendbc.car.tesla.preap.pull_answer import PullAnswer
+from opendbc.car.tesla.preap.stock_cc_spoofer import CRUISE_FAULT
 
 try:
   from openpilot.common.params import Params as _NAPParams
@@ -216,6 +217,7 @@ def update_preap(cs, can_parsers):
   # Cruise state
   cruise_state = cs.can_defines["DI_state"]["DI_cruiseState"].get(int(cp_chassis.vl["DI_state"]["DI_cruiseState"]), None)
   cs.di_cruise_state = cruise_state or "OFF"
+  ret.preapCarCruise = int(cp_chassis.vl["DI_state"]["DI_cruiseState"])
   speed_units = cs.can_defines["DI_state"]["DI_speedUnits"].get(int(cp_chassis.vl["DI_state"]["DI_speedUnits"]), None)
 
   ret.cruiseState.available = True
@@ -346,10 +348,13 @@ def update_preap(cs, can_parsers):
   ret.teslaCCDisengaged = cs.pccEvent == "teslaCCDisengaged"
   stock_cruise_engaged = not nap_conf.use_pedal and cs.cruiseEnabled and cs.enableLongControl
   cruise_missing = following_without_cruise(cs, stock_cruise_engaged, ret.vEgo, curr_time_ms)
+  # After a fault of the car's cruise nothing comes back by itself: don't say so.
+  cruise_fault = cs.di_cruise_state in CRUISE_FAULT
+  returns = stock_cruise_engaged and not cruise_fault and not getattr(cs, "preap_cruise_failed", False)
   # We cancelled cruise ourselves for full regen: that alert says so already.
-  ret.preapCruiseDropped = bool(getattr(cs, "preap_cruise_dropped", False)) and stock_cruise_engaged
+  ret.preapCruiseDropped = bool(getattr(cs, "preap_cruise_dropped", False)) and returns
   # Cruise is off for a stop and comes back by itself (stalk_acc.py)
-  if stock_cruise_engaged:
+  if returns:
     if getattr(cs, "preap_cruise_resumed", False):
       ret.preapCruiseReturn = "back"
     elif slowing_for := getattr(cs, "preap_slowing_for", 0):
@@ -361,8 +366,8 @@ def update_preap(cs, can_parsers):
   cruise_returns = ret.preapCruiseDropped or str(ret.preapCruiseReturn) != "none"
   ret.teslaCCNotArmed = (stock_cruise_engaged and not cruise_returns and
                          (cs.di_cruise_state not in ("STANDBY", "ENABLED", "OVERRIDE") or cruise_missing))
-  ret.preapCruiseRefused = (update_cruise_refused(cs, cs.preap_cc_engage_needed and stock_cruise_engaged, ret.vEgo, real_brake_pressed)
-                            and ret.teslaCCNotArmed)
+  refused = update_cruise_refused(cs, cs.preap_cc_engage_needed and stock_cruise_engaged, ret.vEgo, real_brake_pressed)
+  ret.preapCruiseRefused = (refused or cruise_fault) and ret.teslaCCNotArmed
   ret.preapNoSpeed = speed_missing(cs, ret.vEgoRaw, cp_chassis.vl["DI_torque2"]["DI_vehicleSpeed"],
                                    cp_chassis.vl["DI_state"]["DI_digitalSpeed"], curr_time_ms)
   ret.pedalLongActive = cs.enableLongControl and nap_conf.use_pedal

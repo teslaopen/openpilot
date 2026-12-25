@@ -404,6 +404,12 @@ def longitudinal_maneuver_alert(CP: car.CarParams, CS: car.CarState, sm: messagi
                Priority.LOW, VisualAlert.none, audible_alert, 0.2)
 
 
+def cruise_refused_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  if CS.preapCarCruise in (5, 6):  # DI_cruiseState FAULT, PRE_FAULT
+    return NormalPermanentAlert("The Car's Own Cruise Has a Fault", "No speed control. Park and restart the car")
+  return NormalPermanentAlert("Car Refused Cruise", "Check Service Mode and dash warnings")
+
+
 def speed_test_ready_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
   return Alert(f"Speed Test {CS.preapSpeedTest.test} Ready: Tap Stalk Up", "",
                AlertStatus.normal, AlertSize.small,
@@ -1412,7 +1418,7 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
   # A double pull asked for cruise and the car never switched it on. Seen on
   # the car on 2026-12-24: Service Mode Plus was on, so its own cruise stayed off.
   EventName.preapCruiseRefused: {
-    ET.PERMANENT: NormalPermanentAlert("Car Refused Cruise", "Check Service Mode and dash warnings"),
+    ET.PERMANENT: cruise_refused_alert,
   },
 
   # Steering limits depend on this speed, so the driver has to know at once.

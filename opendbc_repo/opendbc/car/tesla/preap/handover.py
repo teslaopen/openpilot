@@ -46,7 +46,7 @@ NOTHING, STOP, LEAD = range(3)
 class Handover:
   def __init__(self):
     self.refused = 0               # sets the car did not take with the pedal down
-    self.road = regen_stop.RegenStop()
+    self.road = regen_stop.RegenStop(remember_plan=False)
     self.reset()
 
   def reset(self):
@@ -54,6 +54,7 @@ class Handover:
     self.disarm = False            # one frame: cancel it, the foot is on the pedal
     self.ready = False             # say so: let go and cruise takes over
     self.slowing_for = NOTHING
+    self.clear = True              # nothing to slow for right now, without waiting whether it comes back
     self.stop_score = 0.0
     self.foot_frames = 0
     self.lift_frame = -10**9
@@ -79,6 +80,12 @@ class Handover:
     level = self.road.update(v_ms, a_ego, targets, False, True)
     lead = level >= regen_stop.REGEN_LATER or self.road.late or self.road.tight
     self.slowing_for = STOP if stop else LEAD if lead else NOTHING
+    self.clear = not stop_ahead and not lead
+
+  @property
+  def foot_was_down(self):
+    """Down now, or until a moment ago: then what this says about slowing counts."""
+    return self.foot_frames >= FOOT_FRAMES
 
   def _releasing(self, pedal):
     self.pedal = (self.pedal + [pedal])[-PEDAL_WINDOW:]

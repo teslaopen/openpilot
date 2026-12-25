@@ -20,10 +20,13 @@ SPOOF_ECHO_WINDOW_MS = 300
 # really does for this long. Counting presses alone went wrong: a push to the
 # second detent passes the first and counted as 6. Our own steps pause as long.
 DRIVER_MOVE_SYNC_MS = 3000
-# When openpilot switches cruise off, or firm steering ends control, the next
-# pull keeps the driver's earlier maximum this long. Must match the panda
-# (PREAP_KEEP_MAX_US).
+# When openpilot or the driver's brake switches cruise off, or firm steering ends
+# control, the next pull keeps the driver's earlier maximum: 55 set, a stop, and a
+# pull at 20 is 55 again, not 20. It is forgotten after this long at speeds that
+# cruise could hold: a red light doesn't count, a drive through town after the
+# highway does. Must match the panda (PREAP_KEEP_MAX_US, preap_keep_max_waits).
 KEEP_MAX_MS = 90000
+KEEP_MAX_BELOW = {"MPH": 18.0, "KPH": 29.0}
 
 
 class PreAPEngagement:
@@ -85,6 +88,14 @@ class PreAPEngagement:
       self.kept_max_units = self.driver_max_units
       self.kept_max_until_ms = curr_time_ms + KEEP_MAX_MS
 
+  def _keep_max_waits(self, curr_time_ms, v_ego, speed_units, brake):
+    """The time runs only while the car drives fast enough for cruise."""
+    if brake and self.cruiseEnabled and self.enableLongControl:
+      self.keep_driver_max(curr_time_ms)
+    slow = v_ego * (CV.MS_TO_MPH if speed_units == "MPH" else CV.MS_TO_KPH) < KEEP_MAX_BELOW.get(speed_units, KEEP_MAX_BELOW["MPH"])
+    if self.kept_max_units is not None and curr_time_ms <= self.kept_max_until_ms and (slow or brake):
+      self.kept_max_until_ms = curr_time_ms + KEEP_MAX_MS
+
   def handle_steering_disengage(self, steering_disengage, curr_time_ms=0):
     """Reset engagement on steering disengage rising edge."""
     if steering_disengage and not self.prev_steering_disengage:
@@ -122,6 +133,8 @@ class PreAPEngagement:
     self.preap_cc_cancel_needed = False
     self.preap_cc_engage_needed = False
 
+    self._keep_max_waits(curr_time_ms, v_ego, speed_units, real_brake_pressed)
+
     # Held driver cancel that landed inside our spoof echo window: honor
     # it as soon as the window passes while still held (audit 1b).
     if self.pending_driver_cancel:
@@ -145,6 +158,8 @@ class PreAPEngagement:
     # The maximum moves by as much as the set speed did, not to the set speed:
     # behind a slower car that is far below the maximum, and one tap down made
     # 75 into 67.
+    if di_cruise_state != "ENABLED":
+      self.move_from = None  # a set speed from after cruise was off is not what this press did
     if self.driver_max_units is not None and curr_time_ms < self.driver_move_until_ms:
       self._follow_driver_move(di_cruise_set_units if di_cruise_state == "ENABLED" else None, speed_units)
 

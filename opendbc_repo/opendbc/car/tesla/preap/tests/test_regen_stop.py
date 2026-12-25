@@ -16,6 +16,7 @@ class Drive:
     self.acc, self.v, self.gap, self.vl, self.al = StalkACC(), mph * MPH, gap, lead_mph * MPH, lead_accel
     self.regen, self.fades_at, self.cruise, self.accel, self.seen = regen, fades_at, cruise, accel, seen
     self.t, self.a, self.brake, self.loud, self.soon = 0.0, 0.0, 0.0, [], []
+    self.planned = False  # the model plans a stop and there is no car ahead
     self.acc.update(**self._args(cruise=True, accel=0.0))  # following was on
     if not cruise:  # and has cancelled cruise
       self.acc.regen_drop, self.acc.drop_seen, self.acc.cancel_frame = True, True, 0
@@ -24,7 +25,8 @@ class Drive:
     return dict(frame=round(self.t * 100), active=True, accel=accel, v_ego_units=self.v / MPH,
                 set_speed_units=max(18.0, round(self.v / MPH)), max_speed_units=65.0, speed_units="MPH",
                 di_cruise_state="ENABLED" if cruise else "STANDBY", gas_pressed=False, brake_pressed=self.brake > 0,
-                a_ego=self.a, stop_targets=((self.gap, self.vl, self.al, 0.0),) if self.seen(self.t) else ())
+                a_ego=self.a, stop_ahead=self.planned,
+                stop_targets=((self.gap, self.vl, self.al, 0.0 if self.planned else 1e-3),) if self.seen(self.t) else ())
 
   def run(self, seconds, brakes_after=None):
     for _ in range(round(seconds * 100)):
@@ -127,6 +129,16 @@ def test_car_ends_cruise_by_itself():
 def test_regen_comes_before_the_alarm():
   # a stop that cruise can not do and regen can: cruise goes off at once, nobody has to brake
   d = Drive(35, 130, cruise=True, accel=-0.9).run(1.0)
+  assert not d.cruise and d.acc.regen_drop and not d.loud
+
+
+def test_a_stop_only_the_model_sees_waits_a_moment():
+  # it may be a mistake: 1.5 s more on cruise, tapping down, and regen still does it without the alarm
+  d = Drive(35, 130, cruise=True, accel=-0.9)
+  d.planned = True
+  d.run(1.4)
+  assert d.cruise and not d.acc.cancel_request
+  d.run(0.6)
   assert not d.cruise and d.acc.regen_drop and not d.loud
 
 

@@ -86,13 +86,21 @@ def regen_accel(v):
   return min(peak, REGEN_W_PER_KG / max(v, 1.0)) + 0.06 + 0.00025 * v * v
 
 
+def is_planned_stop(target):
+  """A stop that only the model plans, as stop_targets.py writes it. A car ahead always has a time constant."""
+  _, speed, accel, tau = target
+  return speed == 0.0 and accel == 0.0 and tau == 0.0
+
+
 class RegenStop:
-  def __init__(self):
+  def __init__(self, remember_plan=True):
+    self.remember_plan = remember_plan  # False: a stop that the model no longer plans is gone at once
     self.scale = SCALE_UNKNOWN
     self.reset()
 
   def reset(self):
     self.level = UNKNOWN
+    self.only_planned = False  # nothing but a stop that the model plans asks for more than cruise gives
     self.late_frame = -10**9
     self.late = False        # even the driver's brake is only just enough
     self.trying = False      # regen is being measured, and there is time for that
@@ -159,11 +167,11 @@ class RegenStop:
     dv = max(0.0, v - vl)
     return dv * reaction + dv * dv / (2 * DRIVER_BRAKE) > gap - LATE_GAP - 0.2 * vl
 
-  def _assess(self, v, a_ego, cruise_works):
+  def _assess(self, v, a_ego, cruise_works, targets):
     def all_in_time(slowing, lag=LAG_S):
-      return all(self._in_time(v, a_ego, t, slowing, lag) for t in self.targets)
+      return all(self._in_time(v, a_ego, t, slowing, lag) for t in targets)
 
-    if not self.targets:
+    if not targets:
       return UNKNOWN
     if not all_in_time(lambda speed: self.scale * regen_accel(speed)):
       return BRAKE
@@ -194,7 +202,7 @@ class RegenStop:
       self.targets = [(gap * DISTANCE_TRUST, max(vl, 0.0), al, 0.0 if goes_on and al < KEEPS_BRAKING else tau)
                       for gap, vl, al, tau in targets]
       self.seen_frame = self.frame
-    elif self.frame - self.seen_frame > MEMORY_FRAMES:
+    elif self.frame - self.seen_frame > MEMORY_FRAMES or not self.remember_plan and all(map(is_planned_stop, self.targets)):
       self.targets = []
       self.speeds = []
     else:  # not seen just now: it goes on as it was
@@ -204,7 +212,9 @@ class RegenStop:
     if self.frame % EVERY_FRAMES and not first:
       return self.level
 
-    level = self._assess(v, a_ego, cruise_works)
+    level = self._assess(v, a_ego, cruise_works, self.targets)
+    cars = [t for t in self.targets if not is_planned_stop(t)]
+    self.only_planned = level >= REGEN and len(cars) < len(self.targets) and self._assess(v, a_ego, cruise_works, cars) < REGEN
     if level != self.new_level:
       self.new_level, self.new_frames = level, 0
     self.new_frames += EVERY_FRAMES

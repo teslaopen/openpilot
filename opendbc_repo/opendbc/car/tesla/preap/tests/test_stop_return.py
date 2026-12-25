@@ -166,3 +166,50 @@ def test_brake_first_and_the_light_seen_later(monkeypatch):
   drive_off(c)
   c.step(accel=0.5, frames=60)
   assert c.cruise == ENABLED
+
+
+def test_two_short_false_stops_near_regen_distance_keep_cruise(monkeypatch):
+  # a stop where regen would be needed soon: 1.2 s of it, twice, took the car from 54 to 24 mph
+  c = Car(monkeypatch, mph=54)
+  c.double_pull()
+  for _ in range(2):
+    c.stop_ahead, c.targets = True, [220.0, 0.0, 0.0, 0.0]
+    c.step(accel=-1.0, frames=120)
+    c.stop_ahead, c.targets = False, []
+    c.step(accel=0.3, frames=600)
+  assert CANCEL not in c.sent and c.cruise == ENABLED and c.set_speed >= 52
+
+
+def test_a_real_stop_still_ends_cruise_soon(monkeypatch):
+  c = Car(monkeypatch, mph=54)
+  c.double_pull()
+  c.stop_ahead, c.targets = True, [220.0, 0.0, 0.0, 0.0]
+  c.step(accel=-1.0, frames=220)
+  assert CANCEL in c.sent and c.cruise == STANDBY
+
+
+def test_cruise_is_back_soon_after_a_false_stop(monkeypatch):
+  c = Car(monkeypatch, mph=54)
+  c.double_pull()
+  c.stop_ahead, c.targets = True, [220.0, 0.0, 0.0, 0.0]
+  c.step(accel=-1.0, frames=300)
+  assert c.cruise == STANDBY
+  c.speed = 50
+  c.stop_ahead, c.targets = False, []
+  c.step(accel=0.3, frames=120)
+  assert c.cruise == ENABLED
+
+
+def test_a_stop_the_model_never_planned(monkeypatch):
+  # the driver brakes to a stand behind something the model did not see: cruise comes back after it all the same
+  c = Car(monkeypatch, mph=45)
+  c.double_pull()
+  c.brake = True
+  while c.speed > 0:
+    c.speed = max(0, c.speed - 0.05)
+    c.step(accel=0.0)
+  c.step(frames=1000)
+  drive_off(c)
+  c.step(accel=0.5, frames=100)
+  assert c.cruise == ENABLED and round(c.set_speed) == 30
+  assert round(c.CS.preapDriverMaxSpeed / 0.44704) == 45

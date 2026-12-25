@@ -276,6 +276,7 @@ class CarController(CarControllerBase):
     CS.preap_brake_now = self.stalk_acc.brake_now
     CS.preap_brake_soon = self.stalk_acc.brake_soon
     CS.preap_cruise_dropped = self.stalk_acc.regen_drop
+    CS.preap_cruise_failed = self.stalk_acc.cruise_failed
     CS.preap_stop_wait = self.stalk_acc.stop_wait
     CS.preap_cruise_ready = self.stalk_acc.handover.ready
     CS.preap_slowing_for = self.stalk_acc.slowing_for

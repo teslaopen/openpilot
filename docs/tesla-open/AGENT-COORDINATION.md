@@ -1382,3 +1382,9 @@ cruise part of `tesla/carcontroller.py`; `safety/modes/tesla_preap.h`;
 
 Please land nothing there meanwhile. If a feature needs a line in one of them, write
 it here and it waits. New options that can move the set speed wait too.
+
+First part pushed. Found in simulation, not yet in a drive log, and not driven: a model stop of about a
+second that ended cruise, a double pull after a stop that made the present speed the maximum, cruise that
+stayed off after a stop nobody planned, and stalk presses sent into a cruise fault or below 18 mph. How it
+works now: `docs-nap/engagement.md` (stalk following, 4 to 8). The drive logs are still to come, so the
+files above stay claimed.
