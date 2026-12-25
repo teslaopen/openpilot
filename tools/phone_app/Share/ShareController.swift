@@ -50,7 +50,7 @@ struct ShareView: View {
           Text("Connect a comma in the app first").font(.title2.weight(.bold))
           Text("Open \"To comma\" once and type the code from the comma's screen.").foregroundStyle(.secondary)
         } else if let sent {
-          Label(sent, systemImage: "checkmark.circle.fill").font(.title2.weight(.bold)).foregroundStyle(.sign)
+          Label(sent, systemImage: "checkmark.circle.fill").font(.title2.weight(.bold)).foregroundStyle(Color.sign)
         } else {
           VStack(alignment: .leading, spacing: 4) {
             Text(place?.name ?? (ready ? "Shared place" : "Reading the place")).font(.title2.weight(.bold))
@@ -96,7 +96,7 @@ struct ShareView: View {
         status = try await CommaLink.share(comma, text)
       }
       store.chosen = comma.id
-      sent = "\(status.going?.name ?? "Sent") is on the \(comma.device)"
+      sent = "\(status.going?.name ?? place?.name ?? "The place") is on the \(comma.device)"
       try? await Task.sleep(for: .seconds(1.6))
       done()
     } catch { problem = error.localizedDescription }

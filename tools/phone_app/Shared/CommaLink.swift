@@ -48,9 +48,9 @@ enum CommaLink {
   /// For the tests: commas at these addresses instead of the real ones.
   static var testHosts: [String]? {
     #if DEBUG
-    ProcessInfo.processInfo.environment["COMMA_HOSTS"]?.split(separator: ",").map(String.init)
+    return ProcessInfo.processInfo.environment["COMMA_HOSTS"]?.split(separator: ",").map(String.init)
     #else
-    nil
+    return nil
     #endif
   }
 
@@ -109,10 +109,10 @@ enum CommaLink {
   /// The other addresses on the phone's Wi-Fi and hotspot. Only small networks: an iPhone's hotspot has 13 of them, a home 253.
   static func neighbors() -> [String] {
     var first: UnsafeMutablePointer<ifaddrs>?
-    guard getifaddrs(&first) == 0 else { return [] }
+    guard getifaddrs(&first) == 0, let first else { return [] }
     defer { freeifaddrs(first) }
     var hosts: [String] = []
-    for item in sequence(first: first, next: { $0?.pointee.ifa_next }).compactMap({ $0?.pointee }) {
+    for item in sequence(first: first, next: { $0.pointee.ifa_next }).map(\.pointee) {
       guard let address = item.ifa_addr, address.pointee.sa_family == UInt8(AF_INET), let mask = item.ifa_netmask,
             item.ifa_flags & UInt32(IFF_BROADCAST) != 0, item.ifa_flags & UInt32(IFF_UP) != 0 else { continue }
       func value(_ pointer: UnsafeMutablePointer<sockaddr>) -> UInt32 {
@@ -145,7 +145,15 @@ enum CommaLink {
   private static func decode<T: Decodable>(_ type: T.Type, device: String, _ asked: () async throws -> (Int, Data)) async throws -> T {
     struct Problem: Decodable { var error: String }
     let status: Int, data: Data
-    do { (status, data) = try await asked() } catch is CancellationError { throw CancellationError() } catch { throw CommaError.silent(device) }
+    do {
+      (status, data) = try await asked()
+    } catch is CancellationError {
+      throw CancellationError()
+    } catch let error as URLError where error.code == .cancelled {
+      throw CancellationError()
+    } catch {
+      throw CommaError.silent(device)
+    }
     if status == 401 { throw CommaError.forgotten(device) }
     guard status == 200 else { throw CommaError.said((try? JSONDecoder().decode(Problem.self, from: data))?.error ?? "The \(device) refused that.") }
     do { return try JSONDecoder().decode(type, from: data) } catch { throw CommaError.said("The \(device) runs an older version of its phone page.") }
@@ -175,11 +183,11 @@ enum CommaLink {
     /// By the fixed name and by the address from last time, whichever is faster. If neither works, by asking around, at most twice a minute.
     func host(of comma: Comma, timeout: TimeInterval) async -> String? {
       if let host = known[comma.name] { return host }
-      let hosts = testHosts ?? Array(Set([comma.name, comma.number].compactMap { $0 }))
+      let hosts = CommaLink.testHosts ?? Array(Set([comma.name, comma.number].compactMap { $0 }))
       var found = await Self.first(hosts, comma.name, timeout)
-      if found == nil, testHosts == nil, Date().timeIntervalSince(searched[comma.name] ?? .distantPast) > 30 {
+      if found == nil, CommaLink.testHosts == nil, Date().timeIntervalSince(searched[comma.name] ?? .distantPast) > 30 {
         searched[comma.name] = Date()
-        found = await find(everywhere: true).first { $0.name == comma.name }?.number
+        found = await CommaLink.find(everywhere: true).first { $0.name == comma.name }?.number
       }
       known[comma.name] = found
       return found
@@ -188,7 +196,7 @@ enum CommaLink {
     /// Asks for the comma's name first, because another device may have its old address by now, and that one must not get the key.
     private static func first(_ hosts: [String], _ name: String, _ timeout: TimeInterval) async -> String? {
       await withTaskGroup(of: String?.self) { group in
-        for host in hosts { group.addTask { await hello(host, timeout: timeout)?.name == name ? host : nil } }
+        for host in hosts { group.addTask { await CommaLink.hello(host, timeout: timeout)?.name == name ? host : nil } }
         for await host in group { if let host { group.cancelAll(); return host } }
         return nil
       }

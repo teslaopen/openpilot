@@ -14,7 +14,7 @@ struct HomeView: View {
     List {
       Group {
         if !searching {
-          SignView(model: model) { connecting = true }.padding(.top, 4)
+          SignView(model: model).padding(.top, 4)
           if model.going != nil {
             Button("End directions", role: .destructive) { Task { await model.stop() } }
               .font(.body.weight(.semibold))
@@ -44,7 +44,7 @@ struct HomeView: View {
     .background(Color.road)
     .tint(.sign)
     .sheet(isPresented: $connecting) { ConnectView(model: model) }
-    .confirmationDialog("Disconnect the \(leaving?.device ?? "comma")?", isPresented: .constant(leaving != nil), titleVisibility: .visible, presenting: leaving) { comma in
+    .confirmationDialog("Disconnect the \(leaving?.device ?? "comma")?", isPresented: Binding { leaving != nil } set: { if !$0 { leaving = nil } }, titleVisibility: .visible, presenting: leaving) { comma in
       Button("Disconnect", role: .destructive) { model.disconnect(comma); leaving = nil }
       Button("Cancel", role: .cancel) { leaving = nil }
     } message: { _ in Text("It needs a new code to connect again. Your places stay on this phone.") }

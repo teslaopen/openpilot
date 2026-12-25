@@ -1,15 +1,8 @@
 import SwiftUI
 
-extension Color {
-  static let sign = Color("Sign")
-  static let signQuiet = Color("SignQuiet")
-  static let road = Color("Road")
-}
-
 /// The road sign: where the comma is going. Its tabs say which comma this is.
 struct SignView: View {
   let model: Model
-  var onConnect: () -> Void
 
   private var quiet: Bool { model.going == nil }
   private var paint: Color { quiet ? .signQuiet : .sign }
