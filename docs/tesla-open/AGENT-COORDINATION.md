@@ -1403,3 +1403,14 @@ sound" part of `nap.py` and `nap_tabs.py`; please move them where they fit.
 
 New: standstill timer, own speed on the comma 4, old numbers become a dash in the normal look, a copy of the
 settings to take along, lane changes by signal alone wait at a road edge, helper processes that come back.
+
+## Settings menus and their layout (2026-12-25, Claude, IN PROGRESS)
+
+One structure for both commas: eight groups in the driver's words, what is changed most on the first page, the present
+value and one short line under every name. On by default, with one switch back to the old pages. Titles and places only:
+no default, stored key, behavior or warning changes.
+
+Until this says DONE it owns `ui/layouts/settings/` and `ui/mici/layouts/settings/` (all files but `nap_setup.py`,
+`speed_tests.py`, `abs_sniff.py`), `ui/layouts/main.py`, and the new files `ui/lib/settings_map.py` and
+`ui/layouts/settings/menu/`. A new option may still be added as one row in `nap.py`: a row without a place shows
+up under "Developer" until it gets one in `settings_map.py`, and a test says so.
