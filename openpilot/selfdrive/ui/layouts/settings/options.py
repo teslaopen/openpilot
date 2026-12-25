@@ -5,7 +5,10 @@ from openpilot.common.options import (
 from openpilot.common.params import Params
 from openpilot.selfdrive.controls.lib.driving_prefs import PARAM_ACCEL_PROFILE, PARAM_DECEL_PROFILE, PARAM_FOLLOW_DISTANCE, PARAM_LANE_OFFSET_CM
 from openpilot.selfdrive.ui.layouts.settings import options_text as text
+from openpilot.selfdrive.ui.lib.settings_backup import BACKUP_PARAM, apply_backup, backup_summary, copy_path, make_backup, parse_backup, saved_copy
+from openpilot.selfdrive.ui.lib.settings_backup import option_keys, share_text, store_copy
 from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot.selfdrive.ui.widgets.code_page import CodePage
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.widgets import DialogResult, Widget
 from openpilot.system.ui.widgets.confirm_dialog import ConfirmDialog
@@ -61,7 +64,47 @@ class OptionsLayout(Widget):
 
   def _build(self):
     self._toggle(K.NEW_MENUS, "New menus", text.NEW_MENUS)
+
+    save = button_item("Save a copy of my settings", "Save a copy", text.SAVE_COPY, callback=self._save_copy)
+    save.action_item.set_value(lambda: backup_summary(parse_backup(self._params.get(BACKUP_PARAM))[0]))
+    self._items += [
+      save,
+      button_item("Put my saved settings back", "Put back", text.PUT_BACK, callback=self._put_back, enabled=ui_state.is_offroad),
+      button_item("Show my settings as a code", "Show", text.SHOW_CODE, callback=self._show_code),
+    ]
     self._items.append(button_item("Reset to Defaults", "Reset", text.RESET_WARNING, callback=self._reset, enabled=ui_state.is_offroad))
+
+  # a copy of the settings
+
+  def _save_copy(self):
+    backup = make_backup(self._params, option_keys())
+    as_file = f" Also as a file, to copy to a computer: {copy_path()}." if store_copy(self._params, backup) else ""
+    tell("Settings copy saved", f"<p>{backup_summary(backup)}{as_file} Accepted warnings, driver monitoring and calibration were not copied.</p>")
+
+  def _show_code(self):
+    gui_app.push_widget(CodePage("My settings", list(text.CODE_PAGE_LINES), share_text(self._params, option_keys(), text.default_of(self._params))))
+
+  def _put_back(self):
+    backup, errors, from_file = saved_copy(self._params)
+    if backup is None:
+      tell("Nothing to put back", f"<p>{'; '.join(errors)}.</p>")
+      return
+
+    def confirmed(result: DialogResult):
+      if result != DialogResult.CONFIRM:
+        return
+      if not ui_state.is_offroad():  # the car started while the question was open
+        tell("Park first", "<p>Settings are only put back while parked.</p>")
+        return
+      outcome = apply_backup(self._params, backup, option_keys())
+      self.refresh()
+      tell("Settings put back", f"<p>{len(outcome['applied'])} settings restored, {len(outcome['ignored'])} left out for safety. " +
+                                "Check every option before driving.</p>")
+
+    content = (f"<h1>Put saved settings back?</h1><br><p>{backup_summary(backup)}{' From the file you put here.' if from_file else ''} " +
+               "Experimental options that were on will be on again. What stands behind a safety warning stays as it is now. " +
+               "Only do this parked, then check every option.</p>")
+    gui_app.push_widget(ConfirmDialog(content, "Put back", cancel_text="Keep current settings", rich=True, callback=confirmed))
 
   def _reset(self):
     def confirmed(result: DialogResult):

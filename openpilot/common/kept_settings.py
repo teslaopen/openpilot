@@ -1,0 +1,123 @@
+"""Settings that come back after going to an older version and returning.
+
+At every start the software deletes all saved settings it doesn't know (Params::clearAll). An older version doesn't know the
+newer ones, so one start with it and they were gone, the saved copy of the settings too. This keeps them in a file beside them
+that no version deletes. It changes nothing unless a setting that was there is missing at the start.
+
+What needs its safety warning accepted first is never put back: it stays off, or as installed, and the home screen says which.
+The warning is about today's car and road, and going back a version often means that something was wrong with it.
+"""
+import json
+import os
+
+from openpilot.common.options import DEFAULTS, DRIVING_FEEL, OptionKeys as K, behind_a_warning
+from openpilot.common.swaglog import cloudlog
+from openpilot.common.utils import atomic_write
+
+SAVE_EVERY_S = 20.0
+MAX_BYTES = 256 * 1024
+
+# What the driver chooses in the settings and may simply have back
+PUT_BACK = (*(key for key in DEFAULTS if not behind_a_warning(key)), *DRIVING_FEEL, K.SETTINGS_BACKUP)
+# Not put back, with the name the settings give it
+ASK_AGAIN: dict[str, str] = {
+}
+ALERT = "Offroad_SettingsPutBack"
+
+
+def _path(params) -> str:
+  """Its own file: a comma that moves here from the pre-AP car brings that one's along."""
+  folder = params.get_param_path().rstrip("/")
+  return os.path.join(os.path.dirname(folder), f"kept_settings_ap1_{os.path.basename(folder)}.json")
+
+
+def _load(params) -> dict:
+  try:
+    with open(_path(params), "rb") as f:
+      kept = json.loads(f.read(MAX_BYTES))
+    return kept if isinstance(kept, dict) else {}
+  except (OSError, ValueError):
+    return {}
+
+
+def save(params, previous: dict | None = None) -> dict:
+  """Write what is set now, if it changed. What only another version knows stays in the file. Returns what the file holds."""
+  before = _load(params) if previous is None else previous
+  now = dict(before)
+  for key in (*PUT_BACK, *ASK_AGAIN):
+    value = params.get(key)
+    if value is None:
+      now.pop(key, None)
+    else:
+      now[key] = value
+  if now != before:
+    with atomic_write(_path(params), "w", overwrite=True) as f:
+      f.write(json.dumps(now, sort_keys=True))
+  return now
+
+
+def _is_changed(params, key: str, value) -> bool:
+  return value != (DEFAULTS[key] if key in DEFAULTS else params.get_default_value(key))
+
+
+def put_back(params) -> tuple[list[str], list[str]]:
+  """At the start, before missing settings get their defaults. Returns what came back and what has to be chosen again,
+  both without what was as installed anyway."""
+  kept = _load(params)
+  back, again = [], []
+  for key in (*PUT_BACK, *ASK_AGAIN):
+    if key not in kept or params.get(key) is not None:
+      continue
+    changed = _is_changed(params, key, kept[key])
+    if key in ASK_AGAIN:
+      if changed:
+        again.append(key)
+      continue
+    try:
+      params.put(key, kept[key], block=True)
+    except TypeError:  # this version keeps it in another form
+      again.append(key)
+      continue
+    if changed:
+      back.append(key)
+  return back, again
+
+
+def alert_text(back: list[str], again: list[str]) -> str:
+  parts = []
+  if back:
+    parts.append(f"{len(back)} of your settings came back." if len(back) > 1 else "One of your settings came back.")
+  if again:
+    parts.append("As installed again, choose anew: " + ", ".join(ASK_AGAIN.get(key, key) for key in again) + ".")
+  return " ".join(parts)
+
+
+class SettingsKeeper:
+  """For the manager. Nothing here may stop it."""
+
+  def __init__(self, params):
+    self._params = params
+    self._kept: dict | None = None
+    self._next = 0.0
+
+  def start(self) -> None:
+    try:
+      back, again = put_back(self._params)
+      if back or again:
+        cloudlog.warning(f"settings put back: {back}, to choose again: {again}")
+        from openpilot.selfdrive.selfdrived.alertmanager import set_offroad_alert
+        set_offroad_alert(ALERT, True, extra_text=alert_text(back, again))
+    except Exception:
+      cloudlog.exception("could not put settings back")
+
+  def update(self, now: float) -> None:
+    if now < self._next:
+      return
+    self._next = now + SAVE_EVERY_S
+    self.save()
+
+  def save(self) -> None:
+    try:
+      self._kept = save(self._params, self._kept)
+    except Exception:
+      cloudlog.exception("could not keep settings")

@@ -111,6 +111,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"Offroad_ExcessiveActuation", {PERSISTENT, JSON}},
     {"Offroad_Pairing", {CLEAR_ON_MANAGER_START, JSON}},
     {"Offroad_Recalibration", {CLEAR_ON_MANAGER_START | CLEAR_ON_ONROAD_TRANSITION, JSON}},
+    {"Offroad_SettingsPutBack", {CLEAR_ON_MANAGER_START | CLEAR_ON_ONROAD_TRANSITION, JSON}},  // common/kept_settings.py
     {"Offroad_TemperatureTooHigh", {CLEAR_ON_MANAGER_START, JSON}},
     {"Offroad_UnregisteredHardware", {CLEAR_ON_MANAGER_START, JSON}},
     {"Offroad_UploadsIgnored", {CLEAR_ON_MANAGER_START, JSON}},
@@ -152,4 +153,5 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
 
     // The options that Tesla Open adds (common/options.py). All of them off as installed, except the menus
     {"NAPNewMenus", {PERSISTENT, BOOL, "1"}},  // settings in eight groups. Off: the old pages (ui/lib/settings_map.py)
+    {"NAPSettingsBackup", {PERSISTENT, STRING}},  // one JSON copy of the options (ui/lib/settings_backup.py)
 };

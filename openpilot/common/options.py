@@ -18,6 +18,7 @@ def is_ap1(CP) -> bool:
 
 class OptionKeys:
   NEW_MENUS = "NAPNewMenus"  # settings pages of both commas, see ui/lib/settings_map.py
+  SETTINGS_BACKUP = "NAPSettingsBackup"  # a JSON copy of the options, see ui/lib/settings_backup.py
 
   # Driving screen
 
@@ -46,3 +47,12 @@ def clamp_int(value, low: int, high: int, default: int) -> int:
 
 def speed_label(mph: int, is_metric: bool) -> str:
   return f"{round(mph * CV.MPH_TO_KPH)} km/h" if is_metric else f"{mph} mph"
+
+
+# Settings of the car's own pages that belong to how the driver likes it
+DRIVING_FEEL = ("DrivingLaneOffsetCm", "NAPFollowDistance", "DrivingAccelProfile", "DrivingDecelProfile")
+
+
+def behind_a_warning(key: str) -> bool:
+  """Counts only after its safety warning was accepted, in this car."""
+  return key.startswith("AP1")

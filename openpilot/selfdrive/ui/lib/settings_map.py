@@ -134,6 +134,12 @@ DEVICE = Group("Wi-Fi and device", "network, recording, power", (
             words="firehose data upload"),
   )),
   Part("My settings", (
+    Setting("Save a copy of my settings", "One copy, kept on this comma.", "Save a copy of my settings", "save settings copy",
+            experimental=True, words="backup export"),
+    Setting("Put my saved settings back", "Parked only. Warnings are asked again.", "Put my saved settings back", "put settings back",
+            experimental=True, words="restore import"),
+    Setting("Show my settings as a code", "For a phone. Nothing about you or your car is in it.", "Show my settings as a code",
+            "show settings as a code", words="qr share scan"),
     Setting("Reset to defaults", "Driving and screen settings as installed.", "Reset to Defaults", "", words="factory standard"),
   )),
   Part("Power", (

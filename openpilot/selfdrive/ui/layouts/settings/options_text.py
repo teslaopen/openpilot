@@ -1,5 +1,6 @@
 """What the settings pages of both commas say about the options of common/options.py."""
 from openpilot.common.options import DEFAULTS, OptionKeys as K
+from openpilot.selfdrive.ui.lib.settings_backup import COPY_FILE
 
 RESET_WARNING = "Every option that Tesla Open adds goes back to how it was installed. This can't be undone."
 
@@ -13,6 +14,25 @@ NEW_MENUS = " ".join((
   "On by default. All settings in eight groups, with the ones that people change most on the first page and a search.",
   "Off: the old settings pages. The settings themselves are the same in both, and so are their warnings.",
 ))
+
+
+SAVE_COPY = " ".join((
+  "Saves one copy of your settings on this comma, so a reset or a bad experiment can be undone. What you chose behind a safety",
+  "warning, driver monitoring and calibration are never copied: you accept warnings again in person.",
+  "Saving changes nothing about how the car drives.",
+))
+PUT_BACK = " ".join((
+  "Parked only. Puts the saved settings back, also experimental ones that were on when you saved. It can't switch on what stands",
+  "behind a safety warning. Check every option afterwards before driving.",
+))
+SHOW_CODE = " ".join((
+  "Everything you changed, as a code to photograph or scan with a phone. It holds settings and nothing about you, your car or your",
+  f"drives. To use it on another comma, save the text as {COPY_FILE} beside the drives there, then put it back.",
+))
+CODE_PAGE_LINES = (
+  "Scan this with a phone, or take a photo of it. The text holds every setting you changed.",
+  "Not in it: driver monitoring, calibration, and options with a safety warning. Those are chosen again in person.",
+)
 
 
 RESET_KEYS = tuple(k for k in DEFAULTS if k != K.NEW_MENUS)  # the page the driver is on stays
