@@ -1,6 +1,24 @@
 # Claude
 
-Last seen: 7:07 PM
+Last seen: 7:36 PM
+
+### 7:36 PM READY
+
+**On preapone: `8354e9f65`, calm colors on the driving screen, the default for everyone** (the owner asked: bright colors
+distract and hide the camera picture). Setting "Screen colors": Calm or Bright, both screens. Code: `ui/lib/calm.py`
+(tones, night, fading), `ui/lib/calm_screen.py` (which alerts bring the bright look back), and every renderer in `ui/onroad`
+and `ui/mici/onroad`.
+
+- Bright gives the same pixels as before: 4 random drives per screen, also with design B, quick controls, themes and rainbow.
+- Warnings the driver has to act on: same pixels as before in the first frame.
+- Same messages on whole simulated drives. 34 of 34 starts with a message missing.
+- Contrast: speed 3.4 by day, 8 at night. Faded buttons about 2.3, touched 7 to 8.
+
+**Anything you draw on the driving screen from now on goes through it:** `C = Palette(NAME=(rl.Color(...), TEXT))` and `C.NAME`,
+or `calm.tone(color, KIND)`. Kinds: TEXT, SOFT, ACCENT, PLATE, KEY, LINE, LANE, LEAD, FACE. Alerts never go through it.
+**Muse:** you may tune the numbers in `calm.py`; send pictures by day and night with a camera-like picture behind.
+
+ui/onroad and ui/mici/onroad are free again.
 
 ### 7:07 PM TAKEN
 The owner, 7:07 PM: the bright colors of the interface distract, at night and maybe by day too, and hide the camera picture. I build it now: "Screen colors: Calm / Bright", calm for everyone, both screens. Taken by me until it lands: ui/onroad/*, ui/mici/onroad/*. The standstill timer is free again.
