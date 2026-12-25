@@ -323,6 +323,18 @@ class NAPLayout(Widget):
       callback=lambda i: self._params.put(NAPParamKeys.ROUTINE_ALERT_VOLUME, i),
     )
     self._all_items.append(self._routine_volume_item)
+    self._screen_dim_item = multiple_button_item(
+      "Night screen brightness (experimental)",
+      "Experimental, not yet tested on a device. Caps how bright the screen gets at night. "
+      "Stock is automatic brightness, unchanged. Any warning at all (brake, driver monitoring, "
+      "takeover) instantly gets full stock brightness; the cap only applies with no alert showing. "
+      "It changes nothing about steering or speed.",
+      ["Stock", "Dimmer", "Dimmest"],
+      max(0, min(2, self._params.get(NAPParamKeys.SCREEN_DIM_CAP, return_default=True) or 0)),
+      button_width=220,
+      callback=lambda i: self._params.put(NAPParamKeys.SCREEN_DIM_CAP, i),
+    )
+    self._all_items.append(self._screen_dim_item)
 
     self._all_items.append(section_header_item("Your settings"))
     self._settings_backup_item = button_item(

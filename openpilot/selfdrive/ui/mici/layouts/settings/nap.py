@@ -424,6 +424,9 @@ class NAPLayoutMici(NavScroller):
     routine_volume_btn = BigMultiParamToggle("routine sound\nvolume", NAPParamKeys.ROUTINE_ALERT_VOLUME,
                                              ["25%", "50%", "75%", "100%"],
                                              description="Experimental, not device-tested.\nRoutine sounds only: engage,\ndisengage, refused, chimes.\nBrake, driver-monitoring and\ntakeover warnings always stay\nfull stock volume. 100% is stock.")
+    screen_dim_btn = BigMultiParamToggle("night screen\nbrightness", NAPParamKeys.SCREEN_DIM_CAP,
+                                         ["stock", "dimmer", "dimmest"],
+                                         description="Experimental, not device-tested.\nCaps screen brightness at night.\nStock is automatic, unchanged.\nAny warning instantly gets full\nstock brightness. No change to\nsteering or speed.")
     rainbow_btn = BigParamControl("rainbow path", NAPParamKeys.RAINBOW_PATH,
                                   description="Experimental, not device-tested.\nDisplay only: fixed rainbow path\ninstead of green. No change to\nsteering or speed. Warnings keep\ntheir normal colors. Note: the\nnormal path turns green to red\nas the car slows; rainbow hides\nthat cue. Off by default.")
     save_settings_btn = BigButton("save settings copy", "experimental")
@@ -464,6 +467,7 @@ class NAPLayoutMici(NavScroller):
       lead_chime_btn,
       light_chime_btn,
       routine_volume_btn,
+      screen_dim_btn,
       save_settings_btn,
       restore_settings_btn,
       backup_epas_btn,

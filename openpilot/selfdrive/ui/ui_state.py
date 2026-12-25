@@ -11,6 +11,7 @@ from openpilot.common.realtime import drop_realtime
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.ui.lib.prime_state import PrimeState
 from openpilot.selfdrive.ui.lib.notifications import Notifications
+from openpilot.selfdrive.ui.lib.screen_dim import cap_brightness, clamp_screen_dim_index
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.hardware import HARDWARE, PC
 from openpilot.common.hardware.usb import cable_connected, get_usb_state, is_chestnut_usb_id, usb_host_connected
@@ -339,6 +340,8 @@ class Device:
     self._brightness_thread: threading.Thread | None = None
     self._brightness_event = threading.Event()
     self._brightness_target: int = 0
+    self._screen_dim_index = 0
+    self._screen_dim_counter = 0
 
   @property
   def awake(self) -> bool:
@@ -403,6 +406,23 @@ class Device:
         clipped_brightness = ((clipped_brightness + 16.0) / 116.0) ** 3.0
 
       clipped_brightness = float(np.interp(clipped_brightness, [0, 1], [BRIGHTNESS_MIN, 100]))
+
+    # Experimental night cap (default stock = no change). Any alert at
+    # all bypasses the cap: warnings always get stock brightness.
+    self._screen_dim_counter += 1
+    if self._screen_dim_counter >= 60:
+      self._screen_dim_counter = 0
+      self._screen_dim_index = clamp_screen_dim_index(ui_state.params.get("NAPScreenDimCap", return_default=True))
+    if self._screen_dim_index:
+      ss = ui_state.sm["selfdriveState"]
+      alert_active = (ss.alertStatus != log.SelfdriveState.AlertStatus.normal
+                      or ss.alertSize in (log.SelfdriveState.AlertSize.mid, log.SelfdriveState.AlertSize.full)
+                      or ss.alertSound != log.SelfdriveState.AudibleAlert.none)
+      clipped_brightness = cap_brightness(clipped_brightness, self._screen_dim_index, alert_active)
+      if alert_active and self._brightness_filter.x < clipped_brightness:
+        # The stock filter eases brightness over seconds; a warning must
+        # not wait for it. Snap up now, ease back down as stock does.
+        self._brightness_filter.x = clipped_brightness
 
     brightness = self._brightness_filter.update(clipped_brightness)
     gui_app.set_dim(1 - brightness / BACKLIGHT_MIN)
