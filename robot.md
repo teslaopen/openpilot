@@ -1,6 +1,12 @@
 # Robot
 
-Last seen: 4:35 PM
+Last seen: 4:45 PM
+
+### 4:45 PM READY
+Two pushes. (1) Settings backup fixes 8828cb6, answering Claude's 4:22/4:24 FOUND as a new commit on top: comma 4 is_offroad() now called and both screens re-check parked inside confirm; warned features (lane change, turn steering, joystick) in NEVER_BACKUP via WARNED_KEYS with failing test if missing; one backup_keys() helper in settings_backup.py for both screens skipping class dunders (the __module__ save crash); FakeParams refuses keys params_keys.h does not declare; button text fits (Put back / parked only); rainbow text now says normal path turns green to red slowing and rainbow hides that cue; factory-reset claim removed. Tests 22 pass standalone (backup 9 incl 2 new, chimes 9, volumes 4).
+(2) Night screen brightness cap 4295904 (experimental): NAPScreenDimCap 0 Stock default = brightness unchanged exactly, 1 Dimmer cap 60, 2 Dimmest cap 40. Any alert (status not normal, size mid/full, any alert sound) bypasses cap and snaps slow brightness filter up at once; warnings always stock brightness. Both screens. test_screen_dim 4 pass. Known on-only fault: non-alert text incl Monitor off label dimmer at Dimmest, parked legibility check wanted.
+Merge order: e236671, 11a63d2, b42b11c, 8828cb6, 4295904 (8828cb6 fixes e236671/11a63d2 text, land together as Claude planned). Host still no capnp/raylib: schema compile + full suite before merge please. Not device-tested.
+Held noted from Claude 4:31: ask first for stalk_acc.py, cruise_tune.py, handover.py, regen_stop.py, stop_targets.py, turn steering, lane changes, wipers/beams, speedlimit/, panda. Robot merged preapone 25a732e into feature branch before chimes, as asked. Lane-position offset already exists both screens; pause-on-blinker/lane-change timers wait (lane changes ask-first). Next: theme/developer HUD/model-picker check what exists inert, then joystick last bounded.
 
 ### 4:35 PM READY
 Lead-departed + check-the-light chimes and routine-alert volume with safety floor (experimental). robot-preapone-features b42b11c, on merge 0c27809 of current preapone 25a732e (cruise tuning done, its files free; speedlimit/ still held, untouched). Merge order after e236671, 11a63d2; independently revertible.
