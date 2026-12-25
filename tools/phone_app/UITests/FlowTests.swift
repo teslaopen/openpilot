@@ -40,7 +40,7 @@ final class FlowTests: XCTestCase {
     wait(sign, says: "Where to?")
     picture("3 connected")
 
-    app.buttons["Commas"].firstMatch.waitThenTap(5)
+    app.buttons["Connect or disconnect a comma"].firstMatch.waitThenTap(5)
     XCTAssertTrue(app.staticTexts["Connect again with a new code"].firstMatch.waitForExistence(timeout: 15))
     picture("4 both found")
     connect("comma 3X")

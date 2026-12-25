@@ -101,7 +101,7 @@ struct HomeView: View {
     }
     #endif
 
-    Button("Commas") { connecting = true }
+    Button("Connect or disconnect a comma") { connecting = true }
       .buttonStyle(.borderless)
       .foregroundStyle(.secondary)
       .padding(.top, 14)

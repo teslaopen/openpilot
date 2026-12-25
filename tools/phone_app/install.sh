@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the iPhone app on this Mac and puts it on your iPhone, with a free Apple account. Run it again any time.
 #   install.sh           build and install now, and renew it every few days from then on
-#   install.sh --renew   what the Mac runs by itself once a day: installs again when the app is 5 days old
+#   install.sh --renew   what the Mac runs by itself: installs again when the app has 2 days left
 #   install.sh --stop    end the renewing
 # A free account's apps stop opening after 7 days. Installing again gives another 7 and keeps your places.
 set -u
@@ -25,7 +25,7 @@ if [ "${1:-}" = --stop ]; then
   launchctl bootout "gui/$(id -u)" "$AGENT" 2>/dev/null; rm -f "$AGENT"
   echo "It no longer renews by itself."; exit 0
 fi
-# Younger than 5 days: nothing to do today
+# More than 2 days left: nothing to do yet
 [ -n "$RENEW" ] && [ -z "$(find "$KEEP/installed" -mtime +4 2>/dev/null)" ] && exit 0
 
 xcodebuild -version >/dev/null 2>&1 || {
@@ -113,14 +113,17 @@ if ! xcrun devicectl device install app --device "$UDID" "$APP" > "$LOG.install"
   [ "$MODE" = disabled ] && stop "On the iPhone: Settings, Privacy & Security, Developer Mode, on. It restarts. Then run this again."
   stop "The iPhone didn't take it. Unlock it and run this again."
 fi
-echo "$TEAM" > "$KEEP/team"; touch "$KEEP/installed"
-echo "INSTALLED: \"To comma\" is on $NAME until $(date -v+7d '+%A, %B %d')."
+# The permission file in the app says when it runs out. The renewing goes by that: 7 days before it counts as the day of the install
+END=$(security cms -D -i "$APP/embedded.mobileprovision" 2>/dev/null | plutil -extract ExpirationDate raw -o - - 2>/dev/null)
+END=$(date -juf '%Y-%m-%dT%H:%M:%SZ' "$END" +%s 2>/dev/null || date -v+7d +%s)
+echo "$TEAM" > "$KEEP/team"; touch -t "$(date -r $((END - 7 * 86400)) +%Y%m%d%H%M)" "$KEEP/installed"
+echo "INSTALLED: \"To comma\" is on $NAME until $(date -r "$END" '+%A, %B %d')."
 [ -n "$RENEW" ] && exit 0
 
 [ "$MODE" = enabled ] || echo "If it doesn't open: Settings, Privacy & Security, Developer Mode, on."
 echo "The first time, also: Settings, General, VPN & Device Management, your Apple account, Trust."
 
-# --- Renew by itself: once a day, and at the next chance when the Mac was asleep
+# --- Renew by itself: a look every 4 hours, and at the next chance when the Mac was asleep
 mkdir -p "$(dirname "$AGENT")"
 cat > "$AGENT" <<XX
 <?xml version="1.0" encoding="UTF-8"?>
