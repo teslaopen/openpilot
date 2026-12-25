@@ -179,6 +179,10 @@ class DriverStateRenderer(Widget):
     if not self.owns_touch(mouse_pos):
       return
     self._consumed_touch = True
+    self.toggle()
+
+  def toggle(self):
+    """What a tap on the face icon does: driver monitoring on, off, or its warning first."""
     ss = ui_state.sm["selfdriveState"]
     critical = ss.alertStatus == AlertStatus.critical or ss.alertSize == AlertSize.full
     outcome = toggle_from_icon(ui_state.params, critical_alert=critical)

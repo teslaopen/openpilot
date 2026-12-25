@@ -110,6 +110,11 @@ class LiveTune:
       self._after = None
       self._write({**self.saved, control.name: control.levels[level]})
 
+  def change(self, values: dict) -> None:
+    """Some of the values, the others stay."""
+    self._after = None
+    self._write({**self.saved, **values})
+
   # one tap back
 
   @property

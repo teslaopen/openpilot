@@ -12,6 +12,7 @@ from openpilot.selfdrive.ui.onroad.live_tune import LiveTuneButton, LiveTunePane
 from openpilot.selfdrive.ui.onroad.lane_position import LanePositionControl
 from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer
 from openpilot.selfdrive.ui.onroad.navigation import NavigationPanel
+from openpilot.selfdrive.ui.onroad.quick_controls import QuickControlsPanel
 from openpilot.selfdrive.ui.onroad.cameraview import CameraView
 from openpilot.selfdrive.ui.onroad.speed_limit import SpeedLimitButton
 from openpilot.system.ui.lib.application import gui_app
@@ -58,6 +59,7 @@ class AugmentedRoadView(CameraView):
     self._speed_limit = self._child(SpeedLimitButton())
     self._live_tune = self._child(LiveTunePanel())
     self._live_tune_button = self._child(LiveTuneButton(self._live_tune))
+    self._quick_controls = self._child(QuickControlsPanel(self._live_tune.tune, self.driver_state_renderer.toggle))
 
   def _render(self, rect):
     # Only render when system is started to avoid invalid data access
@@ -93,10 +95,12 @@ class AugmentedRoadView(CameraView):
     self.model_renderer.render(self._content_rect)
     self._hud_renderer.render(self._content_rect)
     self._dev_hud.render(self._content_rect)
-    self._navigation.render(self._navigation.place(self._content_rect, below_lane_position=self._lane_position.is_visible))
+    navigation_rect = self._navigation.place(self._content_rect, below_lane_position=self._lane_position.is_visible)
+    self._navigation.render(navigation_rect)
     self.alert_renderer.render(self._content_rect)
     self.driver_state_renderer.render(self._content_rect)
     self._lane_position.render(self._lane_position.place(self._content_rect))
+    self._quick_controls.render(self._quick_controls.place(self._content_rect, navigation_rect if self._navigation.is_visible else None))
     self._speed_limit.render(self._speed_limit.place(self._content_rect))
     self._live_tune.render(self._live_tune.place(self._content_rect))
     self._live_tune_button.render(self._live_tune_button.place(self._content_rect))
@@ -111,8 +115,8 @@ class AugmentedRoadView(CameraView):
     self._draw_border(rect)
 
   def _handle_mouse_press(self, mouse_pos):
-    if any(w.owns_touch(mouse_pos) for w in (self._lane_position, self._speed_limit, self._live_tune, self._live_tune_button, self.driver_state_renderer)):
-      return  # lane control / speed limit button / tuning / driver face icon own this tap; do not open the sidebar
+    if any(w.owns_touch(mouse_pos) for w in (self._lane_position, self._quick_controls, self._speed_limit, self._live_tune, self._live_tune_button, self.driver_state_renderer)):
+      return  # lane control / quick controls / speed limit button / tuning / driver face icon own this tap; do not open the sidebar
     if self._click_callback is not None:
       self._click_callback()
 

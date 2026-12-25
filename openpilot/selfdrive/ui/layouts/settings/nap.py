@@ -344,6 +344,12 @@ class NAPLayout(Widget):
       callback=lambda i: self._params.put(NAPParamKeys.ROUTINE_ALERT_VOLUME, i),
     )
     self._all_items.append(self._routine_volume_item)
+    self._add_toggle(
+      NAPParamKeys.QUICK_CONTROLS, "Quick controls on the driving screen",
+      "Off by default. One-tap keys on the right side while driving: following distance, speeding up, driver monitoring, "
+      "speed limit offset, traffic (shortest gap and quick to speed up) and more. They change the same settings as here, "
+      "and what needs a safety warning asks for it first.",
+    )
     self._night_dim_item = multiple_button_item(
       "Screen at night",
       "Makes the driving screen darker than normal when it is dark outside. While an alert shows, it is as bright as normal. "

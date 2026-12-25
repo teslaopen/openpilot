@@ -1,0 +1,193 @@
+"""What the quick controls on the comma 3X driving screen show and change. Every one of them is an
+existing setting with its own limits, steps and warning, nothing here steers or drives."""
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from opendbc.car.tesla.preap.nap_params import NAPParamKeys
+from openpilot.common.swaglog import cloudlog
+from openpilot.selfdrive.controls.lib.driving_prefs import (
+  FOLLOW_DISTANCE_MAX, FOLLOW_DISTANCE_MIN, PARAM_FOLLOW_DISTANCE, clamp_follow_distance, preap_follow_seconds,
+)
+from openpilot.selfdrive.ui.layouts.settings.nap_content import (
+  LANE_CHANGE_WARNING, LANE_CHANGE_WARNING_WHY, SIGNAL_PAUSE_WARNING, SIGNAL_PAUSE_WARNING_WHY, STEERING_STAYS_ON_WARNING,
+  STEERING_STAYS_ON_WARNING_WHY, speed_limit_offset_label,
+)
+from openpilot.selfdrive.ui.lib.live_tune import LiveTune
+from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS, clamp_night_dim
+from openpilot.selfdrive.ui.lib.theme_path import THEME_LABELS, clamp_theme_index
+from openpilot.selfdrive.ui.ui_state import ui_state
+
+READ_EVERY_S = 1.0
+LIMIT_OFFSETS = (-10, 15, 5)  # least, most, step in mph, as in the settings
+
+# How it speeds up, from the values of the TUNE panel. The slowing down values stay as they are.
+SPEED_UP = (
+  ("Gentle", {"up_strength": 0.8, "jerk_up": 0.20, "up_soon": 0.7}),
+  ("Standard", {"up_strength": 1.0, "jerk_up": 0.30, "up_soon": 1.0}),
+  ("Quick", {"up_strength": 1.2, "jerk_up": 0.42, "up_soon": 1.4}),
+)
+QUICK = SPEED_UP[-1][1]
+PARAM_TRAFFIC_BEFORE = "NAPTrafficBefore"
+
+
+@dataclass
+class Item:
+  label: str
+  value: Callable[[], str]
+  step: Callable[[int], None] | None = None   # with less and more, takes a whole row
+  can_step: Callable[[int], bool] = lambda way: True
+  tap: Callable[[], None] | None = None       # one key, takes half a row
+  on: Callable[[], bool | None] = lambda: None  # None: neither on nor off
+  alarming: Callable[[], bool] = lambda: False  # must stand out
+
+
+@dataclass
+class QuickSettings:
+  """The saved settings, read once a second. A change shows at once."""
+  params: object
+  _read: dict = field(default_factory=dict)
+
+  def get(self, key: str):
+    now = time.monotonic()
+    if key not in self._read or now - self._read[key][0] > READ_EVERY_S:
+      try:
+        value = self.params.get(key, return_default=True)
+      except Exception:
+        cloudlog.exception(f"could not read {key}")
+        value = None
+      self._read[key] = (now, value)
+    return self._read[key][1]
+
+  def put(self, key: str, value) -> None:
+    if value is None:
+      self.params.remove(key)
+    elif isinstance(value, bool):
+      self.params.put_bool(key, value)
+    else:
+      self.params.put(key, value)
+    self._read[key] = (time.monotonic(), value)
+
+
+class QuickControls:
+  def __init__(self, params, tune: LiveTune, tap_face_icon: Callable[[], None], ask: Callable[[str, str, Callable[[], None]], None]):
+    self.settings = QuickSettings(params)
+    self.tune = tune
+    self._ask = ask
+    if self.traffic:  # it does not outlast a restart
+      self.set_traffic(False)
+    elif self.settings.get(PARAM_TRAFFIC_BEFORE) is not None:
+      self.settings.put(PARAM_TRAFFIC_BEFORE, None)
+    self.items = (
+      Item("FOLLOWING", lambda: f"{preap_follow_seconds(self.follow):.1f} s", step=self._step_follow,
+           can_step=lambda way: FOLLOW_DISTANCE_MIN <= self.follow + way <= FOLLOW_DISTANCE_MAX),
+      Item("SPEEDING UP", self.speed_up_name, step=self._step_speed_up, can_step=lambda way: self._next_speed_up(way) is not None),
+      Item("DRIVER\nMONITOR", lambda: "ON" if ui_state.driver_monitoring_enabled else "OFF", tap=tap_face_icon,
+           on=lambda: ui_state.driver_monitoring_enabled, alarming=lambda: not ui_state.driver_monitoring_enabled),
+      Item("LIMIT OFFSET", lambda: speed_limit_offset_label(self.limit_offset, ui_state.is_metric), step=self._step_limit_offset,
+           can_step=lambda way: LIMIT_OFFSETS[0] <= self.limit_offset + way * LIMIT_OFFSETS[2] <= LIMIT_OFFSETS[1]),
+      Item("TRAFFIC", lambda: "ON" if self.traffic else "OFF", tap=lambda: self.set_traffic(not self.traffic), on=lambda: self.traffic),
+      self._switch("LANE CHANGE\nON SIGNAL", NAPParamKeys.SIGNAL_LANE_CHANGE, (LANE_CHANGE_WARNING, LANE_CHANGE_WARNING_WHY)),
+      self._switch("PAUSE WHILE\nSIGNALLING", NAPParamKeys.SIGNAL_PAUSE, (SIGNAL_PAUSE_WARNING, SIGNAL_PAUSE_WARNING_WHY)),
+      self._switch("STEER WHILE\nBRAKING", NAPParamKeys.STEERING_STAYS_ON, (STEERING_STAYS_ON_WARNING, STEERING_STAYS_ON_WARNING_WHY)),
+      Item("SCREEN\nAT NIGHT", lambda: NIGHT_DIM_LABELS[self.night_dim], tap=self._next_night_dim),
+      Item("PATH\nCOLOR", lambda: THEME_LABELS[self.theme], tap=self._next_theme),
+      Item("CHIMES", lambda: "ON" if self.chimes else "OFF", tap=self._toggle_chimes, on=lambda: self.chimes),
+    )
+
+  def _switch(self, label: str, key: str, warning: tuple[str, str]) -> Item:
+    """Off is one tap. On only after its warning is accepted."""
+    def tap():
+      if self.settings.get(key):
+        self.settings.put(key, False)
+      else:
+        self._ask(*warning, lambda: self.settings.put(key, True))
+    return Item(label, lambda: "ON" if self.settings.get(key) else "OFF", tap=tap, on=lambda: bool(self.settings.get(key)))
+
+  # following distance
+
+  @property
+  def follow(self) -> int:
+    return clamp_follow_distance(self.settings.get(PARAM_FOLLOW_DISTANCE))
+
+  def _step_follow(self, way: int) -> None:
+    self.settings.put(PARAM_FOLLOW_DISTANCE, clamp_follow_distance(self.follow + way))
+
+  # speeding up
+
+  @property
+  def speed_up(self) -> int | None:
+    tune = self.tune.tune
+    return next((i for i, (_, values) in enumerate(SPEED_UP) if all(getattr(tune, k) == v for k, v in values.items())), None)
+
+  def speed_up_name(self) -> str:
+    return "Own" if self.speed_up is None else SPEED_UP[self.speed_up][0]
+
+  def _next_speed_up(self, way: int) -> int | None:
+    if self.speed_up is None:
+      return 1  # from own values to the standard ones
+    new = self.speed_up + way
+    return new if 0 <= new < len(SPEED_UP) else None
+
+  def _step_speed_up(self, way: int) -> None:
+    if (new := self._next_speed_up(way)) is not None:
+      self.tune.change(SPEED_UP[new][1])
+
+  # speed limit offset
+
+  @property
+  def limit_offset(self) -> int:
+    value = self.settings.get(NAPParamKeys.SPEED_LIMIT_OFFSET)
+    return max(LIMIT_OFFSETS[0], min(LIMIT_OFFSETS[1], value if isinstance(value, int) else 0))
+
+  def _step_limit_offset(self, way: int) -> None:
+    step = LIMIT_OFFSETS[2]
+    new = (self.limit_offset // step + 1) * step if way > 0 else -(-self.limit_offset // step + 1) * step
+    ui_state.speed_limit_offset = max(LIMIT_OFFSETS[0], min(LIMIT_OFFSETS[1], new))
+    self.settings.put(NAPParamKeys.SPEED_LIMIT_OFFSET, ui_state.speed_limit_offset)
+
+  # traffic: the shortest gap and quick to speed up, until it is switched off, changed by hand or restarted
+
+  @property
+  def traffic(self) -> bool:
+    return isinstance(self.settings.get(PARAM_TRAFFIC_BEFORE), dict) and self.follow == FOLLOW_DISTANCE_MIN and self.speed_up == len(SPEED_UP) - 1
+
+  def set_traffic(self, on: bool) -> None:
+    if on:
+      saved = self.tune.saved
+      self.settings.put(PARAM_TRAFFIC_BEFORE, {"follow": self.follow, "up": {k: saved[k] for k in QUICK if k in saved}})
+      self.settings.put(PARAM_FOLLOW_DISTANCE, FOLLOW_DISTANCE_MIN)
+      self.tune.change(QUICK)
+    else:
+      before = self.settings.get(PARAM_TRAFFIC_BEFORE)
+      up = before.get("up")
+      self.settings.put(PARAM_FOLLOW_DISTANCE, clamp_follow_distance(before.get("follow")))
+      self.tune.change({**SPEED_UP[1][1], **({k: v for k, v in up.items() if k in QUICK and isinstance(v, int | float)} if isinstance(up, dict) else {})})
+      self.settings.put(PARAM_TRAFFIC_BEFORE, None)
+
+  # screen and sound
+
+  @property
+  def night_dim(self) -> int:
+    return clamp_night_dim(self.settings.get(NAPParamKeys.SCREEN_NIGHT_DIM))
+
+  def _next_night_dim(self) -> None:
+    ui_state.night_dim = (self.night_dim + 1) % len(NIGHT_DIM_LABELS)
+    self.settings.put(NAPParamKeys.SCREEN_NIGHT_DIM, ui_state.night_dim)
+
+  @property
+  def theme(self) -> int:
+    return clamp_theme_index(self.settings.get(NAPParamKeys.THEME))
+
+  def _next_theme(self) -> None:
+    ui_state.theme = (self.theme + 1) % len(THEME_LABELS)
+    self.settings.put(NAPParamKeys.THEME, ui_state.theme)
+
+  @property
+  def chimes(self) -> bool:
+    return bool(self.settings.get(NAPParamKeys.LEAD_DEPARTED_ALERT)) and bool(self.settings.get(NAPParamKeys.GREEN_LIGHT_ALERT))
+
+  def _toggle_chimes(self) -> None:
+    on = not self.chimes
+    self.settings.put(NAPParamKeys.LEAD_DEPARTED_ALERT, on)
+    self.settings.put(NAPParamKeys.GREEN_LIGHT_ALERT, on)

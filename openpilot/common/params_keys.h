@@ -191,6 +191,8 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPRainbowPath", {PERSISTENT, BOOL}},  // fun: rainbow driving path
     {"NAPRoutineAlertVolume", {PERSISTENT, INT, "3"}},  // 0-3: 25, 50, 75, 100% (ui/lib/alert_volumes.py), warnings keep their volume
     {"NAPScreenNightDim", {PERSISTENT, INT, "0"}},  // darker screen at night: 0 off, 1 darker, 2 darkest (ui/lib/screen_dim.py)
+    {"NAPQuickControls", {PERSISTENT, BOOL}},  // comma 3X: one-tap settings on the driving screen, off by default
+    {"NAPTrafficBefore", {PERSISTENT, JSON}},  // what TRAFFIC replaced, to put back when it ends (ui/lib/quick_controls.py)
     {"NAPTheme", {PERSISTENT, INT, "0"}},  // 0 stock, 1 frog, 2 tesla, 3 holiday
     {"NAPClosedCourseJoystick", {PERSISTENT, BOOL}},  // closed-course joystick, parked-arm only: off by default, see coordination doc spec
     {"NAPSettingsBackup", {PERSISTENT, STRING}},  // experimental settings backup: one JSON copy of option settings, safety state never included (ui/lib/settings_backup.py)
