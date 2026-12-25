@@ -115,7 +115,7 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     dashcamMode @76;
     selfdriveInitializing @77;
     cruiseMismatch @79;
-    laneOffsetUnavailable @107;
+    laneOffsetUnavailable @115;
     canBusMissing @80;
     selfdrivedLagging @81;
     resumeBlocked @82;
@@ -132,6 +132,49 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     excessiveActuation @96;
     bigModelLoading @100;
     bigModelFailed @102;
+    # The pre-AP branch's events, with its numbers, so that a log from either car reads the same with the tools of both.
+    # In use here: preapLeadDeparted, preapCheckTheLight, preapNotSteering
+    audioFeedback @107;
+    pedalCruiseEnabled @108;
+    pedalCruiseDisabled @109;
+    pedalMaxRegen @110;
+    teslaCCEngaged @111;
+    teslaCCDisengaged @112;
+    teslaCCNotArmed @113;
+    pedalNotCalibrated @114;
+    preapBrakeNow @116;
+    preapRegenOnly @117;
+    preapHoodOpen @118;
+    preapDoorOpen @119;
+    preapHoodOpened @120;
+    preapDoorOpened @121;
+    preapReverse @122;
+    preapGearUnknown @123;
+    preapSpeedTestReady @124;
+    preapSpeedTestRunning @125;
+    preapSpeedTestDone @126;
+    preapSpeedTestEnded @127;
+    preapCruiseWaiting @128;
+    preapCruiseReady @129;
+    preapCruiseBack @130;
+    preapCruiseRefused @131;
+    preapNoSpeed @132;
+    preapBeamsNotDipping @133;
+    preapTurnReady @134;
+    preapTurning @135;
+    preapTurnPaused @136;
+    preapSteeringStaysOn @137;  # brake dropped speed control, steering stayed
+    preapBrakeSoon @138;
+    preapSlowingForStop @139;
+    preapSlowingForCar @140;
+    preapLeadDeparted @141;
+    preapCheckTheLight @142;
+    preapSignalPaused @143;  # steering waits while the driver signals
+    preapSignalPauseOver @144;
+    preapStalkPushed @145;
+    preapPullAnswer @146;  # why a stalk pull gave steering alone, or nothing
+    preapNotSteering @147;  # the wheel doesn't go where it was sent
+    preapNotAnswering @148;  # the car's cruise doesn't take the steps of stalk following
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;
@@ -399,6 +442,12 @@ enum LaneChangeState {
   preLaneChange @1;
   laneChangeStarting @2;
   laneChangeFinishing @3;
+}
+
+enum TurnState {
+  off @0;
+  waiting @1;  # for a push on the wheel
+  turning @2;
 }
 
 enum LaneChangeDirection {
@@ -1130,7 +1179,9 @@ struct ModelDataV2 {
     hardBrakePredicted @7 :Bool;
     laneChangeState @8 :LaneChangeState;
     laneChangeDirection @9 :LaneChangeDirection;
-
+    laneChangeStartsByItself @10 :Bool;  # preLaneChange: on the turn signal alone, without a push on the wheel
+    turnState @11 :TurnState;  # pre-AP branch only
+    turnDirection @12 :LaneChangeDirection;
 
     deprecated :group {
       brakeDisengageProb @2 :Float32;
@@ -1249,6 +1300,18 @@ struct LongitudinalPlan @0xe00b5b3eba12876c {
   shouldStop @37: Bool;
   allowThrottle @38: Bool;
   allowBrake @39: Bool;
+  preapStopTargets @42 :List(Float32);  # pre-AP branch only, like the next one
+  preapStopAhead @41 :Bool;
+  preapSlower @43 :PreapSlower;  # why the car goes slower than the driver's maximum (slower_reason.py)
+
+  enum PreapSlower {
+    none @0;
+    traffic @1;
+    curve @2;
+    limit @3;
+    stop @4;
+    model @5;
+  }
 
 
   solverExecutionTime @35 :Float32;
@@ -2657,7 +2720,7 @@ struct Event {
     # DON'T change the ID (e.g. @107)
     # DON'T change which struct it points to
     customReserved0 @107 :Custom.CustomReserved0;
-    customReserved1 @108 :Custom.CustomReserved1;
+    speedLimitMap @108 :Custom.SpeedLimitMap;
     customReserved2 @109 :Custom.CustomReserved2;
     customReserved3 @110 :Custom.CustomReserved3;
     customReserved4 @111 :Custom.CustomReserved4;

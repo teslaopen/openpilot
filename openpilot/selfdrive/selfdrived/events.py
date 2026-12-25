@@ -1114,6 +1114,9 @@ if HARDWARE.get_device_type() == 'mici':
     EventName.personalityChanged: {},
   })
 
+# The pre-AP branch's own events (log.capnp): this car never sends them
+EVENTS.update({number: {} for number in EventName.schema.enumerants.values() if number >= EventName.audioFeedback and number not in EVENTS})
+
 
 if __name__ == '__main__':
   # print all alerts by type and priority
