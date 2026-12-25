@@ -1,0 +1,16 @@
+name: probe
+on:
+  push:
+    paths: ['.github/workflows/probe.yaml']
+permissions:
+  contents: read
+jobs:
+  look:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-latest, macos-14, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 3
+    steps:
+      - run: uname -a; ls -d /Applications/Xcode*.app || true
