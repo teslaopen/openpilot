@@ -44,3 +44,9 @@ def test_the_gap_stays(monkeypatch, choice, lever, held):
   assert min(gaps) > 1.6, min(gaps)
   assert max(speeds) < 47
   assert not c.CS.preapBrakeNow
+
+
+def test_calm_traffic_is_one_step_more_distance_and_gentle(monkeypatch):
+  c, planner, speeds, _ = follow(monkeypatch, nap_params.STALK_PUSH_CALM, DOWN5, 0.3, lead_mph=30.0)
+  assert c.CS.preapStalkPush.calm and planner.nap_follow_dist == 6 and planner.driving_accel_profile == 0
+  assert max(speeds) < 36

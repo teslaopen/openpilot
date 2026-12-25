@@ -37,6 +37,7 @@ SHOW_MS = 2000
 # by speed: from here on a push does not have to be held
 FAST_SPEED = {"MPH": 35.0, "KPH": 56.0}
 # calm traffic: the most it drives
+CALM_MAX = {"MPH": 35.0, "KPH": 56.0}
 # ramp: ms between two units, for the first few, then faster, up to this many
 
 # carState.preapStalkPush.shown
@@ -45,6 +46,7 @@ SLOWING, HOLDING, TO_MAX = "slowing", "holding", "toMax"
 # match traffic
 MATCHED = "matched"
 # calm traffic
+CALM_ON, CALM_OFF = "calmOn", "calmOff"
 # gap
 # ramp
 # pass
@@ -83,6 +85,7 @@ class StalkPush:
     self.choice = choice       # 0 off: the maximum moves by 1 or 5 per push, as the car does (engagement.py)
     self.goal_id = 0
     self.shown, self.shown_until_ms = NOTHING, -1
+    self.calm = False          # stays through a stop, until a push up or Park
     self.reset()
 
   def reset(self):
@@ -119,6 +122,8 @@ class StalkPush:
 
   def ceiling(self, cap, units):
     """The most that counts now: the top speed setting, or less."""
+    if self.calm:
+      cap = min(cap or MAX_UNITS, CALM_MAX.get(units, CALM_MAX["MPH"]))
     return cap
 
   def update(self, *, lever, frame_id, own_echo, now_ms, maximum, set_units, prev_set, units, v_units=0.0, foot=False, cap=None):
@@ -235,6 +240,8 @@ class StalkPush:
     if self.choice == nap_params.STALK_PUSH_MATCH:
       return MATCHED if g.direction < 0 else GO
     # calm traffic
+    if self.choice == nap_params.STALK_PUSH_CALM:
+      return CALM_ON if g.direction < 0 else CALM_OFF
     # gap
     # pass
     return None
@@ -258,6 +265,13 @@ class StalkPush:
       self.return_max = own if new < own else None
       return new
     # calm traffic
+    if g.job == CALM_ON:
+      self.calm = True
+      self.return_max = own  # clicks change the lower one from here on
+      return g.base
+    if g.job == CALM_OFF:
+      self.calm, self.return_max = False, None
+      return own
     # gap
     return g.base
 
@@ -283,6 +297,8 @@ class StalkPush:
 KEEPS_JUMP = {
   GO: math.inf,
   # calm traffic
+  CALM_ON: -math.inf,
+  CALM_OFF: math.inf,
 }
 # The held speed goes up with the driver's foot, and a push up ends it
 SLOW_AND_GO = (

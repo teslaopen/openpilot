@@ -199,6 +199,7 @@ WIDER = (
   # by speed
   nap_params.STALK_PUSH_FAST,
   # calm traffic: the panda does not know that ceiling
+  nap_params.STALK_PUSH_CALM,
   # pass
 )
 
@@ -396,6 +397,51 @@ def test_match_traffic_twice_and_at_the_maximum(monkeypatch):
 
 
 # --- calm traffic ---
+
+
+@SOME_HABITS
+def test_calm_traffic(monkeypatch, habits):
+  c = PushCar(monkeypatch, choice=nap_params.STALK_PUSH_CALM, mph=45, habits=habits)
+  c.engage()
+  c.push(DOWN5, 0.3)
+  assert c.CS.preapStalkPush.calm and c.says == "calmOn" and round(c.maximum) == 35 and round(c.earlier) == 45
+  c.step(frames=2000)
+  assert c.speed == pytest.approx(35, abs=1.5) and c.cruise == ENABLED
+  c.push(DOWN, 0.2)                                     # clicks go on from there
+  assert round(c.maximum) == 34
+  c.step(frames=200)
+  c.push(UP5, 0.3)
+  assert not c.CS.preapStalkPush.calm and c.says == "calmOff" and round(c.maximum) == 45 and c.earlier == 0
+  c.step(frames=2500)
+  assert c.speed == pytest.approx(45, abs=1.5)
+
+
+def test_calm_traffic_outlasts_a_stop_and_ends_in_park_or_with_the_other_one(monkeypatch):
+  from opendbc.car.tesla.preap.nap_conf import NAPConf
+  other = [False]
+  monkeypatch.setattr(NAPConf, "traffic", property(lambda s: other[0]))
+  c = PushCar(monkeypatch, choice=nap_params.STALK_PUSH_CALM, mph=30, habits=SIMPLE)
+  c.engage()
+  c.push(DOWN5, 0.3)
+  c.step(frames=100)
+  tune = c.CI.CC.stalk_acc.tune_wanted
+  assert tune.up_strength == 0.8 and tune.jerk_up == 0.2 and tune.up_soon == 0.7
+  c.brake = True
+  c.step(frames=300)
+  c.brake = False
+  c.step(CANCEL, 20)
+  c.v = 25 * c.unit
+  c.engage()
+  assert c.CS.preapStalkPush.calm
+  other[0] = True
+  c.step(frames=120)
+  assert not c.CS.preapStalkPush.calm and c.CI.CC.stalk_acc.tune_wanted.up_strength == 1.0
+  c.push(DOWN5, 0.3)                                    # and the other way round it is on again, the screen switches TRAFFIC off
+  c.step(frames=120)
+  assert c.CS.preapStalkPush.calm
+  c.gear = 1
+  c.step(frames=10)
+  assert not c.CS.preapStalkPush.calm
 
 
 # --- gap ---

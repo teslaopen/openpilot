@@ -87,3 +87,8 @@ def ease(now, wanted, seconds):
     if a != b:
       values[f.name] = b if abs(b - a) <= most else a + math.copysign(most, b - a)
   return replace(now, **values)
+
+
+def calm(tune):
+  """For calm traffic: speeds up no more eagerly than this. Slowing stays as it is."""
+  return replace(tune, jerk_up=min(tune.jerk_up, 0.20), up_strength=min(tune.up_strength, 0.8), up_soon=min(tune.up_soon, 0.7))

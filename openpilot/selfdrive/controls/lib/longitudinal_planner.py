@@ -22,6 +22,7 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (accel_clip_bound, cl
                                                              clamp_follow_distance, comfort_decel_cap, e2e_autospeed_allowed,
                                                              jerk_cost_factor, preap_follow_seconds, DECEL_SMOOTH, DEFAULT_ACCEL_PROFILE,
                                                              DEFAULT_DECEL_PROFILE, PARAM_FOLLOW_DISTANCE)
+from openpilot.selfdrive.controls.lib.driving_prefs import ACCEL_GENTLE
 from openpilot.selfdrive.controls.lib.enjoyment_long import (bound_experimental_accel, clamp_curve_strength,
                                                               clamp_speed_limit_offset_mph,
                                                               conditional_experimental_active, curve_accel_cap,
@@ -132,6 +133,9 @@ class LongitudinalPlanner:
       self.driving_accel_profile = clamp_accel_profile(self._params.get("DrivingAccelProfile", return_default=True))
       self.driving_decel_profile = clamp_decel_profile(self._params.get("DrivingDecelProfile", return_default=True))
 
+      if sm['carState'].preapStalkPush.calm:  # calm traffic, see preap/stalk_push.py
+        self.nap_follow_dist = clamp_follow_distance(self.nap_follow_dist + 1)
+        self.driving_accel_profile = ACCEL_GENTLE
 
     v_ego = sm['carState'].vEgo
     personality = sm['selfdriveState'].personality

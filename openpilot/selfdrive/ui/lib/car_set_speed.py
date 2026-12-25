@@ -42,6 +42,8 @@ def stalk_push_note(CP, car_state, is_metric: bool) -> str | None:
   """What an experimental full stalk push left on: shown in place of the car's set speed. None as long as there is nothing."""
   if CP is None or CP.carFingerprint != "TESLA_MODEL_S_PREAP" or car_state.preapDriverMaxSpeed <= 0:
     return None
+  if car_state.preapStalkPush.calm:
+    return "calm traffic"
   if car_state.preapStalkPush.earlierMax > 0:
     return f"was {car_state.preapStalkPush.earlierMax * (CV.MS_TO_KPH if is_metric else CV.MS_TO_MPH):.0f}"
   return None

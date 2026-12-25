@@ -127,6 +127,7 @@ STALK_PUSH_FAST = 3
 # Down: the present speed is the maximum. Up: the earlier one again
 STALK_PUSH_MATCH = 4
 # Calm traffic on and off
+STALK_PUSH_CALM = 5
 # Following distance
 # Held: 1 mph after the other, getting faster
 # Held up: faster until released. Held down: full regen
@@ -139,6 +140,7 @@ STALK_PUSH_CHOICES = STALK_PUSH_FREE + (
   # match traffic
   STALK_PUSH_MATCH,
   # calm traffic
+  STALK_PUSH_CALM,
   # gap
   # ramp
   # pass
@@ -189,6 +191,7 @@ class NAPParamKeys:
   PULL_ANSWER = "NAPPullAnswer"  # say why a pull gave steering alone, and a pull works again after a refusal
   STALK_PUSH = "NAPStalkPush"  # what a full push of the cruise stalk does. Counts from the next start
   STALK_PUSH_ACCEPTED = "NAPStalkPushAccepted"  # the choice whose warning was accepted. Never back up or restore
+  TRAFFIC_BEFORE = "NAPTrafficBefore"  # there while TRAFFIC of the quick controls is on
   SIGNAL_LANE_CHANGE = "NAPSignalLaneChange"  # lane changes on the turn signal alone, after a crash warning
   SIGNAL_LANE_CHANGE_DELAY = "NAPSignalLaneChangeDelay"  # tenths of a second, 0-50
   TURN_STEERING = "NAPTurnSteering"  # the car steers turns, experimental, after its own warning

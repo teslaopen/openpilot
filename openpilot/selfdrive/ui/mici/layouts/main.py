@@ -115,6 +115,7 @@ class MiciMainLayout(Scroller):
         layout.set_position(self._home_layout.rect.width, layout.rect.y)
 
   def _handle_transitions(self):
+    self._quick_pages.controls.see_calm_traffic()
     self._update_quick_pages()
 
     # greet when getting in the car after it's been off for a while

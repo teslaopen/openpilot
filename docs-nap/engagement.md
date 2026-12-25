@@ -67,6 +67,7 @@ Interface flags for this mode: `openpilotLongitudinalControl=False`, `pcmCruise=
    <!-- 4: match traffic -->
    - 4 Match traffic: down makes the present speed the maximum, up brings the earlier one back.
    <!-- 5: calm traffic -->
+   - 5 Calm traffic: down switches on 35 mph (56 km/h) at most, one step more following distance and gentle speeding up; up switches it off and everything is as it was. It outlasts a stop and ends in Park. TRAFFIC of the quick controls is its opposite: switching one on switches the other off.
    <!-- 6: gap -->
    <!-- 7: ramp -->
    <!-- 8: pass -->

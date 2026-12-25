@@ -157,6 +157,9 @@ def _report_push(cs, ret):
   if push.return_max:
     ret.preapStalkPush.earlierMax = push.return_max * (CV.MPH_TO_MS if cs.speed_units == "MPH" else CV.KPH_TO_MS)
   # calm traffic
+  if ret.gearShifter == GearShifter.park:
+    push.calm = False
+  ret.preapStalkPush.calm = push.calm
   # following gap
 
 

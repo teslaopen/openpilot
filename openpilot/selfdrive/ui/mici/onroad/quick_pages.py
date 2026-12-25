@@ -132,6 +132,7 @@ class QuickPages:
   def __init__(self, tap_face_icon: Callable[[], None]):
     controls = QuickControls(ui_state.params, LiveTune(ui_state.params), tap_face_icon,
                              lambda warning, why, accept: gui_app.push_widget(RedWarning(accept, warning, why)))
+    self.controls = controls
     rows = pages((controls.items[0], controls.lane_position, *controls.items[1:]))
     # the road is to the right of them, so the first page is the last one
     self.pages: list[Widget] = [QuickPage(row, i, len(rows)) for i, row in enumerate(rows)][::-1]

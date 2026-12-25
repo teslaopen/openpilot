@@ -93,6 +93,10 @@ class QuickControlsPanel(Widget):
     ss = ui_state.sm['selfdriveState']
     return ss.alertSize in (AlertSize.none, AlertSize.small) and not is_banner(ss.alertType)  # the larger ones cover it
 
+  def _update_state(self):
+    super()._update_state()
+    self._controls.see_calm_traffic()
+
   def show_event(self):
     super().show_event()
     self._page = 0

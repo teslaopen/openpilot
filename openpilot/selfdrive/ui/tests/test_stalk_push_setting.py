@@ -115,9 +115,31 @@ class TestStalkPushSetting(OpenpilotTestCase):
     assert stalk_push_note(CP, cs, False) is None
     cs.preapStalkPush.earlierMax = 60 * CV.MPH_TO_MS
     assert stalk_push_note(CP, cs, False) == "was 60" and stalk_push_note(CP, cs, True) == "was 97"
+    cs.preapStalkPush.calm = True
+    assert stalk_push_note(CP, cs, False) == "calm traffic"
     cs.preapDriverMaxSpeed = 0
     assert stalk_push_note(CP, cs, False) is None and stalk_push_note(None, cs, False) is None
 
+  def test_calm_traffic_switches_the_other_one_off(self):
+    from openpilot.selfdrive.ui.lib.live_tune import LiveTune
+    from openpilot.selfdrive.ui.mici.onroad.quick_pages import QuickPages
+    from openpilot.selfdrive.ui.onroad.quick_controls import QuickControlsPanel
+    params = Params()
+    for big in (True, False):
+      cs = car.CarState.new_message()
+      with mock.patch.object(ui_state, "params", params), mock.patch.dict(ui_state.sm.data, {"carState": cs}):
+        panel = QuickControlsPanel(LiveTune(params), lambda: None) if big else QuickPages(lambda: None)
+        controls, frame = (panel._controls, panel._update_state) if big else (panel.controls, panel.controls.see_calm_traffic)
+        controls.set_traffic(True)
+        frame()
+        assert controls.traffic
+        cs.preapStalkPush.calm = True
+        frame()
+        assert not controls.traffic
+        controls.set_traffic(True)
+        frame()
+        assert controls.traffic                                 # switched on again by hand, and then calm traffic ends
+        controls.set_traffic(False)
 
 
 if __name__ == "__main__":

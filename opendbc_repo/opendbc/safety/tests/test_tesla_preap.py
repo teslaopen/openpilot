@@ -30,6 +30,7 @@ PUSH_CHOICES = (
   # match traffic
   4,
   # calm traffic
+  5,
   # gap
   # ramp
   # pass
@@ -968,6 +969,17 @@ class TestTeslaPreapStalkPush(common.SafetyTestBase):
     self.assertEqual(self._max(), 50)
 
   # calm traffic
+  def test_calm_traffic(self):
+    self._start(choice=5, speed=33.4)
+    self._push(self.DOWN5, 1)
+    self._stalk(0)
+    self.assertEqual(self._max(), 50)            # the lower ceiling is the host's
+    for _ in range(3):
+      self._stalk(self.DOWN)
+      self._stalk(0)
+    self.assertEqual(self._max(), 47)
+    self._push(self.UP5, 1)
+    self.assertEqual(self._max(), 50)
 
   # gap
 

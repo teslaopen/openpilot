@@ -75,6 +75,7 @@ class QuickControls:
     self.settings = QuickSettings(params)
     self.tune = tune
     self._ask = ask
+    self._calm = False
     if self.traffic:  # it does not outlast a restart
       self.set_traffic(False)
     elif self.settings.get(PARAM_TRAFFIC_BEFORE) is not None:
@@ -177,6 +178,13 @@ class QuickControls:
       self.settings.put(PARAM_FOLLOW_DISTANCE, clamp_follow_distance(before.get("follow")))
       self.tune.change({**SPEED_UP[1][1], **({k: v for k, v in up.items() if k in QUICK and isinstance(v, int | float)} if isinstance(up, dict) else {})})
       self.settings.put(PARAM_TRAFFIC_BEFORE, None)
+
+  def see_calm_traffic(self) -> None:
+    """Calm traffic of the full stalk push came on: only one of the two at a time. Each frame."""
+    calm = ui_state.sm['carState'].preapStalkPush.calm
+    if calm and not self._calm and self.traffic:
+      self.set_traffic(False)
+    self._calm = calm
 
   # screen and sound
 

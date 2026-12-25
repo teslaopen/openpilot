@@ -446,6 +446,8 @@ def stalk_pushed_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMas
     # match traffic
     "matched": f"Not Above {now}" + (f", Push Up For {earlier}" if push.earlierMax > 0 else ""),
     # calm traffic
+    "calmOn": f"Calm Traffic On, {now} {unit} At Most",
+    "calmOff": f"Calm Traffic Off, MAX {now}",
     # gap
     # ramp
     # pass

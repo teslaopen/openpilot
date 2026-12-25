@@ -207,6 +207,16 @@ class NAPConf:
                                self._get_param_float(NAPParamKeys.STALK_PUSH_ACCEPTED, 'stalk_push_accepted', STALK_PUSH_ONE))
 
   @property
+  def traffic(self):
+    """TRAFFIC of the quick controls: the shortest gap and quick starts."""
+    if _PARAMS_AVAILABLE:
+      try:
+        return _params.get(NAPParamKeys.TRAFFIC_BEFORE) is not None
+      except Exception as exc:
+        self._params_unavailable(NAPParamKeys.TRAFFIC_BEFORE, exc)
+    return False
+
+  @property
   def pull_answer(self):
     return self._get_param_bool(NAPParamKeys.PULL_ANSWER, 'pull_answer')
 

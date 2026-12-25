@@ -13,6 +13,8 @@ from opendbc.car.tesla.preap.carcontroller import PreAPLongController, init_prea
 from opendbc.car.tesla.preap.stock_cc_spoofer import StockCCSpoofer
 from opendbc.car.tesla.preap import stalk_acc as _stalk_acc
 from opendbc.car.tesla.preap.stalk_acc import StalkACC
+from opendbc.car.tesla.preap.cruise_tune import calm
+from opendbc.car.tesla.preap.nap_params import STALK_PUSH_CALM
 from opendbc.car.tesla.preap.speed_test import SpeedTest
 from opendbc.car.tesla.preap.body import BodyControls
 from opendbc.car.tesla.preap.interface import PREAP_FLAG_AUTO_BEAM, PREAP_FLAG_AUTO_WIPE
@@ -70,6 +72,7 @@ class CarController(CarControllerBase):
       self._speed_test_request = None
       self._speed_test_failed = False
       self._last_driver_stalk_ms = -10000
+      self._traffic = False      # TRAFFIC of the quick controls
       self.tesla_can = init_preap_can(dbc_names, self.packers)
       # Limiter vehicle model must match the safety VM params
       # (wheelbase 2.960, steer ratio 15.0 from the pre-AP platform specs).
@@ -143,6 +146,14 @@ class CarController(CarControllerBase):
   def _read_tune(self, CS):
     """The driver may change how following feels while driving (live_tune.py on the comma 3X)."""
     tune = _nap_conf.read_cruise_tune()
+    push = CS.engagement.push
+    if push.choice == STALK_PUSH_CALM:
+      traffic, self._traffic = self._traffic, _nap_conf.traffic
+      if self._traffic and not traffic and push.calm:
+        push.calm, push.return_max = False, None  # only one of the two is on at a time, and that one came last
+        carlog.warning("calm traffic off: TRAFFIC was switched on")
+      if tune is not None and push.calm:
+        tune = calm(tune)
     if tune is not None and tune != self.stalk_acc.tune_wanted:
       carlog.warning("cruise tune changed: %s", tune)  # in the log next to what the car then did
       self.stalk_acc.follow_tune(tune)
