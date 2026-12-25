@@ -9,6 +9,7 @@ from openpilot.selfdrive.ui.lib.calm_screen import CalmScreen
 from openpilot.selfdrive.ui.onroad.alert_renderer import AlertRenderer
 from openpilot.selfdrive.ui.onroad.driver_state import DriverStateRenderer
 from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer
+from openpilot.selfdrive.ui.onroad.lane_position import LanePositionControl
 from openpilot.selfdrive.ui.onroad.mark_key import MarkKey
 from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer
 from openpilot.selfdrive.ui.onroad.cameraview import CameraView
@@ -52,6 +53,7 @@ class AugmentedRoadView(CameraView):
     self._hud_renderer = HudRenderer()
     self.alert_renderer = AlertRenderer()
     self.driver_state_renderer = DriverStateRenderer()
+    self._lane_position = self._child(LanePositionControl())
     self.mark_key = self._child(MarkKey())
 
   def _render(self, rect):
@@ -90,6 +92,7 @@ class AugmentedRoadView(CameraView):
     self.driver_state_renderer.render(self._content_rect)
     with calm.fading(calm.controls):
       self.mark_key.render(self.mark_key.place(self._content_rect, self.driver_state_renderer.is_rhd))
+      self._lane_position.render(self._lane_position.place(self._content_rect))
 
     # Custom UI extension point - add custom overlays here
     # Use self._content_rect for positioning within camera bounds
@@ -103,6 +106,7 @@ class AugmentedRoadView(CameraView):
   def _handle_mouse_press(self, mouse_pos):
     controls = (
       self.mark_key,
+      self._lane_position,
     )
     if any(control.owns_touch(mouse_pos) for control in controls):
       return  # their tap: the side bar stays closed
