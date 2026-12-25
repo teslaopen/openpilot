@@ -12,6 +12,7 @@ from openpilot.selfdrive.ui.onroad.dev_hud import DeveloperHud
 from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer
 from openpilot.selfdrive.ui.onroad.live_tune import LiveTuneButton, LiveTunePanel
 from openpilot.selfdrive.ui.onroad.lane_position import LanePositionControl
+from openpilot.selfdrive.ui.onroad.mark_key import MarkKey
 from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer
 from openpilot.selfdrive.ui.onroad.navigation import NavigationPanel
 from openpilot.selfdrive.ui.onroad.quick_controls import BOTTOM, QuickControlsPanel
@@ -70,6 +71,7 @@ class AugmentedRoadView(CameraView):
     self._speed_limit = self._child(SpeedLimitButton())
     self._live_tune = self._child(LiveTunePanel())
     self._live_tune_button = self._child(LiveTuneButton(self._live_tune))
+    self.mark_key = self._child(MarkKey())
     self._quick_controls = self._child(QuickControlsPanel(self._live_tune.tune, self.driver_state_renderer.toggle))
 
   def _render(self, rect):
@@ -116,6 +118,7 @@ class AugmentedRoadView(CameraView):
     self.alert_renderer.render(self._content_rect)
     self.driver_state_renderer.render(self._content_rect)
     with calm.fading(calm.controls):
+      self.mark_key.render(self.mark_key.place(self._road_rect, self.driver_state_renderer.is_rhd))
       self._lane_position.render(self._lane_position.place(self._content_rect))
       self._quick_controls.render(self._quick_controls.place(self._content_rect, navigation_rect if self._navigation.is_visible else None,
                                                              QUICK_BOTTOM if self._side_view else BOTTOM))
@@ -134,7 +137,8 @@ class AugmentedRoadView(CameraView):
     self._draw_border(rect)
 
   def _handle_mouse_press(self, mouse_pos):
-    if any(w.owns_touch(mouse_pos) for w in (self._lane_position, self._quick_controls, self._speed_limit, self._live_tune, self._live_tune_button, self.driver_state_renderer)):
+    if any(w.owns_touch(mouse_pos) for w in (self._lane_position, self._quick_controls, self._speed_limit, self._live_tune, self._live_tune_button, self.driver_state_renderer,
+                                             self.mark_key)):
       return  # lane control / quick controls / speed limit button / tuning / driver face icon own this tap; do not open the sidebar
     if self._side_view and on_a_rail(self._content_rect, mouse_pos):
       return

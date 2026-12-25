@@ -240,6 +240,7 @@ class NAPParamKeys:
   QUICK_CONTROLS = "NAPQuickControls"  # comma 3X driving screen, see ui/onroad/quick_controls.py
   NEW_LOOK = "NAPNewLook"  # comma 3X driving screen, see ui/onroad/side_view.py
   STATUS_LINE = "NAPStatusLine"  # both driving screens, see ui/lib/status_line.py
+  MARK_KEY = "NAPMarkKey"  # comma 3X driving screen, see ui/onroad/mark_key.py
   SCREEN_COLORS = "NAPScreenColors"  # 0 calm, 1 bright, see ui/lib/calm.py
   SCREEN_NIGHT_DIM = "NAPScreenNightDim"  # 0-2, see ui/lib/screen_dim.py
   ROUTINE_ALERT_VOLUME = "NAPRoutineAlertVolume"  # 0-3: 25, 50, 75, 100%, see ui/lib/alert_volumes.py
@@ -320,6 +321,7 @@ DEFAULTS = {
   NAPParamKeys.QUICK_CONTROLS: False,
   NAPParamKeys.NEW_LOOK: False,
   NAPParamKeys.STATUS_LINE: False,
+  NAPParamKeys.MARK_KEY: False,
   NAPParamKeys.RAINBOW_PATH: False,
   NAPParamKeys.THEME: 0,
   NAPParamKeys.CLOSED_COURSE_JOYSTICK: False,

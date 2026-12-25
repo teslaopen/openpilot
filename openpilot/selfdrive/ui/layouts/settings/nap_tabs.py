@@ -38,7 +38,7 @@ TABS: dict[str, dict[str, str | None]] = {
   },
   "Screen and sound": {
     "New driving screen, numbers at the sides": K.NEW_LOOK, "Quick controls on the driving screen": K.QUICK_CONTROLS,
-    "Say what is on": K.STATUS_LINE,
+    "Say what is on": K.STATUS_LINE, "MARK key for the drive log": K.MARK_KEY,
     "Screen colors": K.SCREEN_COLORS,
     "Screen at night": K.SCREEN_NIGHT_DIM, "Color of the driving path": K.THEME, "Rainbow driving path": K.RAINBOW_PATH,
     "Volume of routine sounds": K.ROUTINE_ALERT_VOLUME, "Chime when the car ahead drives off": K.LEAD_DEPARTED_ALERT,

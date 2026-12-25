@@ -386,6 +386,11 @@ class NAPLayout(Widget):
       "Text only.",
     )
     self._add_toggle(
+      NAPParamKeys.MARK_KEY, "MARK key for the drive log",
+      "Off by default. A key in the lower right corner of the driving screen. When the car does something odd, tap it once: the moment "
+      "is marked in the drive log and that part of the log is kept. The flag in the side bar does the same with two taps.",
+    )
+    self._add_toggle(
       NAPParamKeys.NEW_LOOK, "New driving screen, numbers at the sides",
       "Off by default. The road in the middle. Left: your speed, MAX and LIMIT. Right: the quick controls, the car ahead and "
       "whether steering and following are on. Warnings look the same as before.",
