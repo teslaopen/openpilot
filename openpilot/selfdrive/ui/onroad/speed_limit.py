@@ -1,6 +1,6 @@
 import raylib_nb as rl
 from openpilot.cereal import log
-from openpilot.selfdrive.ui.lib.speed_limit import limit_number, offset_text, road_limit, toggle_assist
+from openpilot.selfdrive.ui.lib.speed_limit import is_held, limit_number, offset_text, road_limit, toggle_assist
 from openpilot.selfdrive.ui.onroad.hud_renderer import COLORS, UI_CONFIG
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
@@ -19,6 +19,7 @@ HEIGHT = UI_CONFIG.set_speed_height
 TOUCH_PADDING = 24  # near misses must not reach the road view, which opens the sidebar
 PILL_HEIGHT = 44
 
+BLUE = rl.Color(120, 190, 255, 255)
 AMBER = rl.Color(255, 180, 60, 255)
 PRESSED = rl.Color(255, 255, 255, 60)
 
@@ -26,7 +27,8 @@ PRESSED = rl.Color(255, 255, 255, 60)
 class SpeedLimitButton(Widget):
   """The road's speed limit. A tap switches following it on or off: the same saved setting as "Speed limit assist".
 
-  Green: cruise follows this limit. Amber: switched on, but the limit isn't known, so cruise goes by the driver's MAX.
+  Green: cruise follows this road's limit. Blue, HELD: the map has none here, so it is the last one, or the speed the
+  driver went on to. Amber: switched on, but the limit isn't known, so cruise goes by the driver's MAX.
   Grey: off."""
 
   def __init__(self):
@@ -63,14 +65,15 @@ class SpeedLimitButton(Widget):
   def _render(self, rect: rl.Rectangle):
     limit, why = road_limit(ui_state.sm)
     on = ui_state.speed_limit_assist
-    accent = (COLORS.ENGAGED if limit > 0 else AMBER) if on else COLORS.GREY
+    held = on and is_held(ui_state.sm)
+    accent = COLORS.GREY if not on else BLUE if held else COLORS.ENGAGED if limit > 0 else AMBER
 
     rl.draw_rectangle_rounded(rect, 0.35, 10, COLORS.BLACK_TRANSLUCENT)
     if self.is_pressed:
       rl.draw_rectangle_rounded(rect, 0.35, 10, PRESSED)
     rl.draw_rectangle_rounded_lines_ex(rect, 0.35, 10, 6, accent if on else COLORS.BORDER_TRANSLUCENT)
 
-    self._text(self._font_semi_bold, tr("LIMIT"), 36, rect.y + 14, accent)
+    self._text(self._font_semi_bold, tr("HELD") if held else tr("LIMIT"), 36, rect.y + 14, accent)
     if limit > 0:
       self._text(self._font_bold, limit_number(limit, ui_state.is_metric), 80, rect.y + 50, COLORS.WHITE if on else COLORS.GREY)
     else:

@@ -11,6 +11,8 @@ from openpilot.common.params import Params
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlanner
 from openpilot.selfdrive.controls.tests.test_stalk_following_calm import MPH, inputs, model_and_radar, preap_params
+from openpilot.selfdrive.speedlimit.hold import Driver, Hold
+from openpilot.selfdrive.speedlimit.matcher import Status
 
 ASSIST, OFFSET = "NAPSpeedLimitAssist", "NAPSpeedLimitOffset"
 
@@ -107,6 +109,19 @@ class TestSpeedLimitFollowing(OpenpilotTestCase):
       with self.subTest(name):
         mph = kw.pop("mph")
         assert np.array_equal(self._drive(lambda t, mph=mph: mph, 40, v0=50, **kw), base)
+
+  def test_no_limit_holds_the_last_one_or_goes_to_the_drivers_speed(self):
+    # a 35 mph road, then a street the map has no limit for
+    for held in (True, False):
+      with self.subTest(held=held):
+        hold = Hold()
+
+        def limit(t, held=held, hold=hold):
+          status, speed = (Status.known, 35 * MPH) if t < 15 else (Status.noLimit, 0.0)
+          return hold.update(status, speed, held, 0.0, Driver(35 * MPH, False, 70 * MPH))[1] / MPH
+        v, *_ = self._drive(limit, 70, v0=35)
+        assert abs(v[1400] - 35) < 1.6
+        assert abs(v[1500:] - 35).max() < 1.6 if held else v[-1] > 60
 
   def test_switched_while_driving(self):
     def limit(t):

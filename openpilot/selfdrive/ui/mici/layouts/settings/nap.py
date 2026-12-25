@@ -335,8 +335,7 @@ class NAPLayoutMici(NavScroller):
                                              list(CURVE_STRENGTH_LABELS))
     speed_limit_btn = BigParamControl("speed limit assist", NAPParamKeys.SPEED_LIMIT_ASSIST,
                                       description="Off by default. Follows the road's\nspeed limit plus offset, from a map on\nthe comma. Never above your set\n" +
-                                                  "maximum. Where the limit isn't known,\nback up to that maximum. Limits can be\n" +
-                                                  "wrong. Regen only - cannot brake.")
+                                                  "maximum. Limits can be wrong.\nRegen only - cannot brake.")
     offset_values = [-10, -5, 0, 5, 10, 15]
     offset_labels = [speed_limit_offset_label(v, ui_state.is_metric) for v in offset_values]
     offset_btn = BigMultiToggle("speed limit offset", offset_labels,
@@ -400,6 +399,9 @@ class NAPLayoutMici(NavScroller):
       curve_strength_btn,
       speed_limit_btn,
       offset_btn,
+      BigMultiParamToggle("if the limit\nisn't known", NAPParamKeys.SPEED_LIMIT_UNKNOWN, ["hold last limit", "go to my max"],
+                          description="Hold: never speeds up by itself. To go\nfaster, press the accelerator to the speed\nyou want and let go, or raise your max.\n" +
+                                      "Max: climbs back to your set maximum,\nalso on a small street."),
       SpeedLimitMapButton(self._params),
       cond_exp_btn,
       cond_curve_btn,

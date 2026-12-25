@@ -10,11 +10,16 @@ MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 
 
 
 def road_limit(sm) -> tuple[float, tuple[str, str]]:
-  """(limit in m/s or 0, why there is none, in two short lines)."""
+  """(limit in m/s or 0, why there is none, in two short lines). A held one counts: see is_held."""
   if not sm.seen['speedLimitMap'] or time.monotonic() - sm.recv_time['speedLimitMap'] > STALE_S:
     return 0.0, WHY_NOT_KNOWN['noMap']
   msg = sm['speedLimitMap']
   return msg.speedLimit, WHY_NOT_KNOWN.get(str(msg.status), ('not', 'known'))
+
+
+def is_held(sm) -> bool:
+  """The limit isn't this road's: it is the last one, or the speed the driver went on to."""
+  return road_limit(sm)[0] > 0 and str(sm['speedLimitMap'].status) == 'held'
 
 
 def limit_number(limit_ms: float, is_metric: bool) -> str:

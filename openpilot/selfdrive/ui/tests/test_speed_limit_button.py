@@ -60,6 +60,8 @@ class TestSpeedLimitButton(OpenpilotTestCase):
     assert [t for t, _ in on] == ["LIMIT", "45", "ON"] and [t for t, _ in unknown] == ["LIMIT", "not", "known", "ON"]
     assert [t for t, _ in no_map] == ["LIMIT", "no", "map", "ON"]
     assert len({off[0][1], on[0][1], unknown[0][1]}) == 3
+    held = self._show(45, "held")
+    assert [t for t, _ in held] == ["HELD", "45", "ON"] and held[0][1] not in {off[0][1], on[0][1], unknown[0][1]}
     assert self._show(45, "known", age=6.0)[1][0] == "no"  # speedlimitd died
 
   def test_numbers(self):

@@ -1236,3 +1236,19 @@ means) and push that first. Fetch right before every push, fast-forward only.
 Evan has asked for everything the other agent pushes to `preapone` to be cross
 checked. A commit message that says what changes with every option off, and which
 real tests were run, makes that quick.
+
+### Speed limit assist holds the last limit (2026-12-25, Claude, DONE)
+
+Base head 92cf6d653. Where the map has no limit, cruise climbed back to MAX,
+also on a small street. Now `NAPSpeedLimitUnknown` decides: 0 hold the last limit
+(default, decided by Evan's directing agent), 1 go by MAX as before.
+
+- Only counts with speed limit assist on. With it off nothing is held, and the
+  planner is unchanged by this commit.
+- `speedlimit/hold.py`, in `speedlimitd`, which now also reads `carState`. New
+  `speedLimitMap` status `held @5`; the planner treats it like a known limit.
+- It never ends by speeding up on its own, so not after a time, a distance or a
+  stop. It ends at a known limit, a raised maximum, Park, or the switch. The
+  accelerator moves the held speed up to what the driver drove.
+- No held file touched: only `nap_params.py` (the new key), settings pages, the
+  LIMIT box and `dev_hud.py`.

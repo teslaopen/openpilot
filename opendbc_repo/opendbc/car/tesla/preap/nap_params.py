@@ -121,6 +121,7 @@ class NAPParamKeys:
   CURVE_SPEED_STRENGTH = "NAPCurveSpeedStrength"
   SPEED_LIMIT_ASSIST = "NAPSpeedLimitAssist"
   SPEED_LIMIT_OFFSET = "NAPSpeedLimitOffset"  # mph
+  SPEED_LIMIT_UNKNOWN = "NAPSpeedLimitUnknown"  # 0 hold the last one, 1 go by the maximum
   CONDITIONAL_EXPERIMENTAL = "NAPConditionalExperimental"
   COND_EXP_CURVE = "NAPCondExpCurve"
   COND_EXP_LEAD = "NAPCondExpLead"
@@ -182,6 +183,7 @@ DEFAULTS = {
   NAPParamKeys.CURVE_SPEED_STRENGTH: 1,
   NAPParamKeys.SPEED_LIMIT_ASSIST: False,
   NAPParamKeys.SPEED_LIMIT_OFFSET: 0,
+  NAPParamKeys.SPEED_LIMIT_UNKNOWN: 0,
   NAPParamKeys.CONDITIONAL_EXPERIMENTAL: False,
   NAPParamKeys.COND_EXP_CURVE: True,
   NAPParamKeys.COND_EXP_LEAD: True,

@@ -271,11 +271,17 @@ SPEED_LIMIT_DESCRIPTION = " ".join((
   "Off by default. On: cruise follows the speed limit of the road, plus your offset, down and back up. Never above your set maximum.",
   "The limits come from a free map kept on the comma, so it needs no route and no internet while driving.",
   "The map can be wrong or out of date, and it doesn't know school zones, road works or signs that change.",
-  "Where the limit isn't known, cruise goes back up to your set maximum, as with this off.",
   "On this car slowing is cruise taps and regen only - it cannot use the brakes. It starts to slow at the sign, not before it.",
   "On the comma 3X the LIMIT box on the driving screen switches this too.",
 ))
 SPEED_LIMIT_OFFSET_DESCRIPTION = "Added to the road's speed limit. Never above your set maximum."
+SPEED_LIMIT_UNKNOWN_LABELS = ["Hold last limit", "Go to my MAX"]
+SPEED_LIMIT_UNKNOWN_DESCRIPTION = " ".join((
+  "Hold last limit: cruise keeps the last limit until the map knows one again, and never speeds up by itself.",
+  "Want to go faster? Press the accelerator to the speed you want and let go: it holds that. Or raise MAX with the stalk to go by MAX.",
+  "The LIMIT box on the comma 3X turns blue and says HELD.",
+  "Go to my MAX: cruise climbs back up to your set maximum, also on a small street the map has no limit for.",
+))
 SPEED_LIMIT_MAP_DESCRIPTION = " ".join((
   "The speed limits for the state you last drove in: 20 MB to 1.2 GB to download, while parked with the comma on.",
   "It starts by itself on normal Wi-Fi once Speed limit assist is on. Over a phone's hotspot it waits for your tap, because it uses your phone's data.",

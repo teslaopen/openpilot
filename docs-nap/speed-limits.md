@@ -4,9 +4,23 @@ With **Speed limit assist** on, cruise follows the speed limit of the road: down
 
 ## Switching it
 
-- **comma 3X:** tap the **LIMIT** box under MAX on the driving screen. Green follows the limit. Amber is on, but the limit isn't known here, so cruise goes by MAX. Grey is off.
+- **comma 3X:** tap the **LIMIT** box under MAX on the driving screen. Green follows the limit. Blue with HELD is the last limit, because the map has none here. Amber is on, but there is no limit to go by, so cruise goes by MAX. Grey is off.
 - **Both commas:** Settings, Steering, **Speed limit assist**. It is the same setting. The comma 4 has no button on its driving screen.
 - **Speed limit offset** adds -10 to +15 mph.
+
+## Where the map has no limit
+
+Settings, Steering, **Where the limit isn't known**:
+
+- **Hold last limit** (standard): cruise keeps the last limit and never speeds up by itself, also after a red light, without GPS or on a long road. It ends when:
+  - the map knows a limit again, higher or lower
+  - you raise MAX with the stalk: then cruise goes up to MAX
+  - you tap the box off, or put the car in Park
+
+  To go faster without that, press the accelerator to the speed you want and let go. That speed is held from then on, and the box shows it.
+- **Go to my MAX**: cruise climbs back to your MAX, also on a small street.
+
+Right after you switch it on, or start the car, there is no last limit yet, so it goes by MAX until the first known one.
 
 ## The map
 
@@ -22,13 +36,12 @@ In another state, the box says "no map" until you have parked there with Wi-Fi. 
 
 - The map can be wrong, old, or have no limit for a road. In the US a limit without "mph" on the map is not used.
 - It doesn't know school zones, road works, or signs that change.
-- **Where the limit isn't known, cruise goes back up to your MAX.** Only a ramp without a limit keeps the last one, for up to a minute.
 - It starts to slow at the sign, not before, and with cruise and regen only. From 65 to 45 mph takes 20 seconds or more. You brake if you want to be slower sooner.
 - Cruise can't hold less than about 18 mph.
 - GPS tells the road. On two roads side by side with other limits it keeps to the one it was on, or shows "not known".
 
 ## For developers
 
-`openpilot/selfdrive/speedlimit`: `map_download.py` (parked: which state, download, pack), `osm_pbf.py` (reads the extract), `road_map.py` (the grid of road pieces), `matcher.py` (which road, which limit), `speedlimitd.py` (sends `speedLimitMap` twice a second). The planner aims cruise at the lower of MAX and limit plus offset (`_speed_limit_cruise`).
+`openpilot/selfdrive/speedlimit`: `map_download.py` (parked: which state, download, pack), `osm_pbf.py` (reads the extract), `road_map.py` (the grid of road pieces), `matcher.py` (which road, which limit), `hold.py` (where there is none), `speedlimitd.py` (sends `speedLimitMap` twice a second). The planner aims cruise at the lower of MAX and limit plus offset (`_speed_limit_cruise`).
 
 Map data: © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Extracts by [Geofabrik](https://download.geofabrik.de), which sees which state's file is asked for and nothing else about where you are.

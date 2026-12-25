@@ -74,7 +74,7 @@ def desired_gap_m(v_ego_ms, set_gap_s):
 def hud_lines(*, enabled, lat_active, long_active, v_ego_ms, lead_present,
               lead_d_rel_m=0.0, lead_v_ms=0.0, lead_radar=False,
               set_gap_s=0.0, event_names=(), alert_text="", is_metric=False,
-              speed_limit_ms=0.0, speed_limit_offset_mph=0, driver_max_ms=0.0):
+              speed_limit_ms=0.0, speed_limit_offset_mph=0, driver_max_ms=0.0, speed_limit_held=False):
   """Three short lines: state, lead/gap, blocker. Units follow the car."""
   lines = [engagement_plain(enabled, lat_active, long_active)]
 
@@ -101,7 +101,7 @@ def hud_lines(*, enabled, lat_active, long_active, v_ego_ms, lead_present,
     cap = speed_limit_ms + speed_limit_offset_mph * 0.44704
     if driver_max_ms and driver_max_ms > 0:
       cap = min(cap, driver_max_ms)
-    lines.append(f"Speed limit {speed(speed_limit_ms)} {speed_limit_offset_mph:+d}, cap {speed(cap)} (map)")
+    lines.append(f"Speed limit {speed(speed_limit_ms)} {speed_limit_offset_mph:+d}, cap {speed(cap)} ({'held' if speed_limit_held else 'map'})")
 
   blocker = blocker_plain(event_names, alert_text)
   if blocker:
@@ -112,7 +112,7 @@ def hud_lines(*, enabled, lat_active, long_active, v_ego_ms, lead_present,
 def collect_hud_lines(sm, params, is_metric=False):
   """Gather live values from ui_state's SubMaster. Renderer-side helper."""
   from openpilot.selfdrive.controls.lib.driving_prefs import PARAM_FOLLOW_DISTANCE, preap_follow_seconds
-  from openpilot.selfdrive.ui.lib.speed_limit import road_limit
+  from openpilot.selfdrive.ui.lib.speed_limit import is_held, road_limit
 
   ss = sm["selfdriveState"]
   cc = sm["carControl"]
@@ -144,4 +144,4 @@ def collect_hud_lines(sm, params, is_metric=False):
     lead_radar=bool(lead.radar), set_gap_s=set_gap_s,
     event_names=event_names, alert_text=ss.alertText1, is_metric=is_metric,
     speed_limit_ms=speed_limit_ms, speed_limit_offset_mph=speed_limit_offset,
-    driver_max_ms=driver_max_ms)
+    driver_max_ms=driver_max_ms, speed_limit_held=speed_limit_ms > 0 and is_held(sm))

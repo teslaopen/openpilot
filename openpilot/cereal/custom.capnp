@@ -51,6 +51,7 @@ struct SpeedLimitMap @0xaedffd8f31e7b55d {
     noRoad @2;     # on no road that is on the map, or on one of two
     noLimit @3;    # the map doesn't have this road's limit
     known @4;
+    held @5;       # not known here: the last one still counts, or the speed the driver went on to
   }
 }
 

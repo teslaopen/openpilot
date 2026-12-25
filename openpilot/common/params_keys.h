@@ -174,6 +174,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPCurveSpeedStrength", {PERSISTENT, INT, "1"}},  // 0 gentle, 1 standard, 2 firm
     {"NAPSpeedLimitAssist", {PERSISTENT, BOOL}},  // follow the map's speed limit + offset, never above driver maximum: off by default
     {"NAPSpeedLimitOffset", {PERSISTENT, INT, "0"}},  // mph, -10..15
+    {"NAPSpeedLimitUnknown", {PERSISTENT, INT, "0"}},  // where the map has no limit: 0 hold the last one, 1 go by the driver maximum. Only counts with speed limit assist on
     {"SpeedLimitMapPosition", {PERSISTENT | DONT_LOG, JSON}},  // which state's map to get (selfdrive/speedlimit)
     {"SpeedLimitMapRequest", {PERSISTENT, BOOL}},  // tapped: get the map now, also over a phone's hotspot
     {"SpeedLimitMapStatus", {CLEAR_ON_MANAGER_START, JSON}},

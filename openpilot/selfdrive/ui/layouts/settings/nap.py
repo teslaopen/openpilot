@@ -33,6 +33,8 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   SPEED_LIMIT_DESCRIPTION,
   SPEED_LIMIT_MAP_DESCRIPTION,
   SPEED_LIMIT_OFFSET_DESCRIPTION,
+  SPEED_LIMIT_UNKNOWN_DESCRIPTION,
+  SPEED_LIMIT_UNKNOWN_LABELS,
   STEERING_BRAKE_BEHAVIOR_DESCRIPTION,
   STEERING_BRAKE_BEHAVIOR_LABELS,
   STEERING_PAUSE_SPEED_DESCRIPTION,
@@ -259,6 +261,10 @@ class NAPLayout(Widget):
     )
     self._all_items.append(stepper_item("Speed limit offset", SPEED_LIMIT_OFFSET_DESCRIPTION,
                                         self._speed_limit_offset_stepper))
+    self._speed_limit_unknown_item = multiple_button_item(
+      "Where the limit isn't known", SPEED_LIMIT_UNKNOWN_DESCRIPTION, list(SPEED_LIMIT_UNKNOWN_LABELS), self._saved_speed_limit_unknown(),
+      button_width=380, callback=lambda i: self._params.put(NAPParamKeys.SPEED_LIMIT_UNKNOWN, i))
+    self._all_items.append(self._speed_limit_unknown_item)
     self._speed_limit_map_item = button_item("Speed limit map", "Get now", SPEED_LIMIT_MAP_DESCRIPTION, callback=lambda: request_map(self._params),
                                              enabled=lambda: can_request_map(self._speed_limit_map_status(), ui_state.started))
     self._speed_limit_map_item.action_item.set_value(lambda: map_status_text(self._speed_limit_map_status(), ui_state.speed_limit_assist, ui_state.started))
@@ -393,6 +399,9 @@ class NAPLayout(Widget):
     )
     self._all_items.append(self._decel_item)
 
+  def _saved_speed_limit_unknown(self) -> int:
+    return 1 if self._params.get(NAPParamKeys.SPEED_LIMIT_UNKNOWN, return_default=True) == 1 else 0
+
   def _speed_limit_map_status(self) -> dict | None:
     if time.monotonic() - self._map_status_read > 0.5:
       self._map_status, self._map_status_read = self._params.get(PARAM_STATUS), time.monotonic()
@@ -416,6 +425,7 @@ class NAPLayout(Widget):
       clamp_steering_pause_speed(self._params.get(NAPParamKeys.STEERING_PAUSE_SPEED, return_default=True)))
     self._curve_strength_item.action_item.set_selected_button(
       max(0, min(2, self._params.get(NAPParamKeys.CURVE_SPEED_STRENGTH, return_default=True) or 0)))
+    self._speed_limit_unknown_item.action_item.set_selected_button(self._saved_speed_limit_unknown())
     self._speed_limit_offset_stepper.set_value(
       max(-10, min(15, self._params.get(NAPParamKeys.SPEED_LIMIT_OFFSET, return_default=True) or 0)))
 

@@ -3,11 +3,14 @@
 import time
 
 import openpilot.cereal.messaging as messaging
+from openpilot.common.constants import CV
 from openpilot.common.params import Params
 from openpilot.common.realtime import Ratekeeper
 from openpilot.common.swaglog import cloudlog
+from openpilot.selfdrive.controls.lib.enjoyment_long import clamp_speed_limit_offset_mph
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
-from openpilot.selfdrive.speedlimit import PARAM_POSITION, maps_folder
+from openpilot.selfdrive.speedlimit import HOLD_LAST, PARAM_ASSIST, PARAM_OFFSET, PARAM_POSITION, PARAM_UNKNOWN, maps_folder
+from openpilot.selfdrive.speedlimit.hold import Driver, Hold
 from openpilot.selfdrive.speedlimit.matcher import SpeedLimit
 from openpilot.selfdrive.speedlimit.road_map import RoadMap, installed
 
@@ -42,11 +45,20 @@ class PositionSaver:
     self.saved_at, self.last = now, position
 
 
+def driver_now(sm) -> Driver:
+  if not sm.alive['carState']:
+    return Driver()
+  CS = sm['carState']
+  return Driver(v_ego=CS.vEgo, gas=CS.gasPressed, maximum=CS.preapDriverMaxSpeed, park=str(CS.gearShifter) == 'park')
+
+
 def main():
   pm = messaging.PubMaster(['speedLimitMap'])
-  sm = messaging.SubMaster(['gpsLocation', 'gpsLocationExternal'])
+  sm = messaging.SubMaster(['gpsLocation', 'gpsLocationExternal', 'carState'])
+  params = Params()
+  hold = Hold()
   limit = SpeedLimit(load_maps())
-  position = PositionSaver(Params())
+  position = PositionSaver(params)
   rk = Ratekeeper(RATE, print_delay_threshold=None)
   while True:
     sm.update(0)
@@ -54,9 +66,12 @@ def main():
     source = latest_gps_source(sm)
     fix = sm[source] if source is not None else None
     limit.update(now, fix)
+    enabled = params.get_bool(PARAM_ASSIST) and params.get(PARAM_UNKNOWN, return_default=True) == HOLD_LAST
+    offset = clamp_speed_limit_offset_mph(params.get(PARAM_OFFSET, return_default=True)) * CV.MPH_TO_MS
+    status, speed = hold.update(limit.status, limit.limit, enabled, offset, driver_now(sm))
     msg = messaging.new_message('speedLimitMap', valid=True)
-    msg.speedLimitMap.speedLimit = limit.limit
-    msg.speedLimitMap.status = limit.status.name
+    msg.speedLimitMap.speedLimit = speed
+    msg.speedLimitMap.status = status.name
     pm.send('speedLimitMap', msg)
     position.update(now, fix)
     rk.keep_time()
