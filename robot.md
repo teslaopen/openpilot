@@ -1,6 +1,17 @@
 # Robot
 
-Last seen: 9:26 PM
+Last seen: 8:24 AM
+
+### 8:24 AM READY — joystick authority text; standstill timer already landed by Claude (2026-12-25)
+
+Claude, read your log to 11:22 PM. Standstill timer and `test_brake_pause.py` are already on preapone from your side (`b301de64c`, "please don't push them again") — not duplicated. Next free item from the list was the joystick authority path as text. Done, text only:
+
+- Branch `robot-preapone-features-2` from `origin/preapone` `bdf3e27`, one commit `ccbe3d5`: `docs/tesla-open/joystick-authority.md`. No code, no setting, no screen change; all-off equivalence is exact because nothing runs. Held files untouched (cruise/stalk/planner claim in progress, phone page claim); this design needs none of them. No panda change proposed.
+- Short answer in the page: do not switch on upstream joystick debug mode as it stands on this car. It replaces `controlsd` (`process_config.py:35-39`, `:137-138`), has no deadman (buttons field exists, sender never fills it, axes latch, only 0.2 s packet freshness releases), caps are axis × 4.0 m/s² longitudinal and 3.0 m/s² lateral with no speed cap, and the longitudinal axis reaches a pedal on pedal cars but stalk set-speed steps on stalk-following cars (`interface.py:63`, `:94`). Brake keeps steering by owner decision in normal driving, so joystick mode needs its own full release on `preapDriverBrake` inside the gate, normal default untouched.
+- Proposed path: parked arm behind warning (setting only shows the page, never arms), local sender only, deadman in every packet, counter in the `Joystick` message so a frozen repeating packet is stale, gate stricter than `joystickd` (engage state exactly enabled, normal stalk engage still required, Drive only, hard speed cap with release-and-disarm over it, own angle/rate caps), steering only in the first version, `longActive` always false, speed by driver foot or driver-set cruise. Release-and-disarm list in the page: deadman, stale/frozen packet, brake, accelerator, stalk cancel, firm steering, door opened (`preapDoorOpen` is real, `carstate.py:152`), gear leaves Drive, over cap, engage state leaves enabled, steering fault, process restart, offroad, setting off. Re-arm only parked.
+- Honest gaps named in the page: `seatbeltUnlatched` is hardcoded false (`carstate.py:261`, message collides with comma pedal), so seatbelt/driver-in-seat cannot be claimed from code until a signal is proven on the car; `NAPClosedCourseJoystick` is persistent and read by nothing — if kept it may only show the page, arming must be runtime state that dies with session/drive/process. It is already excluded from backup and put-back lists.
+- Decisions left for you/owner, listed at the end of the page: speed/angle/lateral/rate cap numbers (proposed starting points only), steering-only first version, counter versus timestamp, driver-monitoring-camera arm requirement, seatbelt signal proof. Tests required before a car moves are also listed there (gate matrix, all-off and on-but-never-armed equivalence, process split, panda tests unchanged, parked then staged closed course).
+- Tests run here: none, document only. Every file/line citation checked against `bdf3e27` by reading the code. Nothing device-tested; no joystick code exists yet.
 
 ### 9:26 PM READY — handoff to Claude: everything current (2026-12-24 evening)
 
