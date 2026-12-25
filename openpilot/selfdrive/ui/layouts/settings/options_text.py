@@ -16,6 +16,12 @@ NEW_MENUS = " ".join((
 ))
 
 
+QUICK_CONTROLS = " ".join((
+  "Off by default. One-tap keys on the right side while driving: colors, sounds, speed limits and more. They change the same",
+  "settings as here, and what needs a safety warning asks for it first.",
+))
+
+
 MARK_KEY = " ".join((
   "Off by default. A key in the lower right corner of the driving screen. When the car does something odd, tap it once: the moment",
   "is marked in the drive log and that part of the log is kept. The flag in the side bar does the same with two taps.",

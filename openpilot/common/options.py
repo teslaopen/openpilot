@@ -29,6 +29,7 @@ class OptionKeys:
   STANDSTILL_TIMER = "NAPStandstillTimer"  # see ui/lib/standstill.py
   MARK_KEY = "NAPMarkKey"  # comma 3X, see ui/onroad/mark_key.py
   NEW_LOOK = "NAPNewLook"  # comma 3X, see ui/onroad/side_view.py
+  QUICK_CONTROLS = "NAPQuickControls"  # one-tap settings while driving, see ui/lib/quick_controls.py
 
   # Sounds and warnings
 
@@ -49,6 +50,7 @@ DEFAULTS = {
   K.STANDSTILL_TIMER: False,
   K.MARK_KEY: False,
   K.NEW_LOOK: False,
+  K.QUICK_CONTROLS: False,
 }
 
 

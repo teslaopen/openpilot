@@ -12,8 +12,10 @@ from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer
 from openpilot.selfdrive.ui.onroad.lane_position import LanePositionControl
 from openpilot.selfdrive.ui.onroad.mark_key import MarkKey
 from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer
+from openpilot.selfdrive.ui.onroad.quick_controls import BOTTOM, QuickControlsPanel
 from openpilot.selfdrive.ui.onroad.cameraview import CameraView
 from openpilot.selfdrive.ui.onroad.side_view import SideViewHud, on_a_rail, road_rect, side_view_on
+from openpilot.selfdrive.ui.onroad.side_view import QUICK_BOTTOM
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.transformations.camera import DEVICE_CAMERAS, DeviceCameraConfig, view_frame_from_device_frame
 from openpilot.common.transformations.orientation import rot_from_euler
@@ -59,6 +61,7 @@ class AugmentedRoadView(CameraView):
     self.driver_state_renderer = DriverStateRenderer()
     self._lane_position = self._child(LanePositionControl())
     self.mark_key = self._child(MarkKey())
+    self._quick_controls = self._child(QuickControlsPanel())
 
   def _render(self, rect):
     # Only render when system is started to avoid invalid data access
@@ -107,6 +110,8 @@ class AugmentedRoadView(CameraView):
     with calm.fading(calm.controls):
       self.mark_key.render(self.mark_key.place(self._content_rect, self.driver_state_renderer.is_rhd))
       self._lane_position.render(self._lane_position.place(self._content_rect))
+      below = None
+      self._quick_controls.render(self._quick_controls.place(self._content_rect, below, QUICK_BOTTOM if self._side_view else BOTTOM))
 
     # Custom UI extension point - add custom overlays here
     # Use self._content_rect for positioning within camera bounds
@@ -121,6 +126,7 @@ class AugmentedRoadView(CameraView):
     controls = (
       self.mark_key,
       self._lane_position,
+      self._quick_controls,
     )
     if any(control.owns_touch(mouse_pos) for control in controls):
       return  # their tap: the side bar stays closed

@@ -90,6 +90,8 @@ SCREEN = Group("Screen", "view, colors, units", (
   Part("Driving view", (
     Setting("Numbers at the sides", "The road in the middle, your speed left, controls right.", "New driving screen, numbers at the sides", "",
             K.NEW_LOOK, words="new look layout design"),
+    Setting("Quick controls", "One-tap keys beside the road.", "Quick controls on the driving screen", "quick controls beside the road",
+            K.QUICK_CONTROLS, words="buttons keys shortcuts"),
     Setting("Show your speed", "In the upper right corner. An alert comes instead of it.", "", "show your speed", K.OWN_SPEED, words="mph km/h"),
     Setting("How long you have been standing", "Minutes and seconds, after 3 seconds at a stop.", "How long you have been standing",
             "how long you've been standing", K.STANDSTILL_TIMER, words="timer standstill stop"),
@@ -196,6 +198,7 @@ DEVELOPERS = Group(DEVELOPER, "access, tests, logs", (
 # The things people change most, first what counts with Tesla's own cruise too. In a fixed order, so that a finger learns where they are.
 MOST_USED_NAMES = (
   "Lane position",
+  "Quick controls",
   "Screen at night",
   "Wi-Fi and network", "Check for updates", "Speed control with gas and brake", "Following gap",
 )

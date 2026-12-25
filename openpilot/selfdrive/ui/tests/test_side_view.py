@@ -10,6 +10,8 @@ from openpilot.selfdrive.ui.lib.side_view import OFF, ON, PAUSED, UNKNOWN, car_a
 from openpilot.selfdrive.ui.onroad import side_view
 from openpilot.selfdrive.ui.onroad.augmented_road_view import AugmentedRoadView
 from openpilot.selfdrive.ui.onroad.driver_state import BTN_SIZE
+from openpilot.selfdrive.ui.onroad.quick_controls import BOTTOM
+from openpilot.selfdrive.ui.onroad.side_view import QUICK_BOTTOM
 from openpilot.selfdrive.ui.onroad.side_view import AHEAD_HEIGHT, AHEAD_Y, STATE_WIDTH, STATE_Y, below_speed, on_a_rail, road_rect
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import MousePos, gui_app
@@ -65,6 +67,7 @@ class TestWhereItIs(OpenpilotTestCase):
       "speed": rl.Rectangle(content.x, content.y, side_view.LEFT, side_view.SPEED_HEIGHT),
       "max": rl.Rectangle(below.x + 60, below.y + 45, 172, 204), "face": face,
       "lane": v._lane_position.place(content),
+      "quick": v._quick_controls.place(content, navigation, QUICK_BOTTOM),
       "ahead": rl.Rectangle(right, content.y + AHEAD_Y, side_view.WIDTH, AHEAD_HEIGHT),
       "steer": rl.Rectangle(right, content.y + STATE_Y, STATE_WIDTH, AHEAD_HEIGHT),
       "cruise": rl.Rectangle(right + STATE_WIDTH + side_view.GAP, content.y + STATE_Y, STATE_WIDTH, AHEAD_HEIGHT),
@@ -81,6 +84,12 @@ class TestWhereItIs(OpenpilotTestCase):
         for name, r in boxes.items():
           assert not overlap(r, road), name
           assert r.y >= content.y and r.y + r.height <= content.y + content.height, name
+
+  def test_off_changes_no_place(self):
+    quick = self.view._quick_controls
+    before = quick.place(FULL, None)
+    after = quick.place(FULL, None, BOTTOM)
+    assert (before.x, before.y, before.width, before.height) == (after.x, after.y, after.width, after.height)
 
   def test_beside_a_key_nothing_happens(self):
     road = road_rect(FULL)
