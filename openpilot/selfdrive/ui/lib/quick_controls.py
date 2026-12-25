@@ -1,4 +1,4 @@
-"""What the quick controls on the comma 3X driving screen show and change. Every one of them is an
+"""What the quick controls on the driving screen show and change. Every one of them is an
 existing setting with its own limits, steps and warning, nothing here steers or drives."""
 import time
 from collections.abc import Callable
@@ -7,7 +7,8 @@ from dataclasses import dataclass, field
 from opendbc.car.tesla.preap.nap_params import NAPParamKeys
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.controls.lib.driving_prefs import (
-  FOLLOW_DISTANCE_MAX, FOLLOW_DISTANCE_MIN, PARAM_FOLLOW_DISTANCE, clamp_follow_distance, preap_follow_seconds,
+  FOLLOW_DISTANCE_MAX, FOLLOW_DISTANCE_MIN, LANE_OFFSET_MAX_CM, LANE_OFFSET_STEP_CM, PARAM_FOLLOW_DISTANCE, PARAM_LANE_OFFSET_CM,
+  clamp_follow_distance, clamp_lane_offset_cm, lane_offset_label, preap_follow_seconds,
 )
 from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   LANE_CHANGE_WARNING, LANE_CHANGE_WARNING_WHY, SIGNAL_PAUSE_WARNING, SIGNAL_PAUSE_WARNING_WHY, STEERING_STAYS_ON_WARNING,
@@ -94,6 +95,9 @@ class QuickControls:
       Item("PATH\nCOLOR", lambda: THEME_LABELS[self.theme], tap=self._next_theme),
       Item("CHIMES", lambda: "ON" if self.chimes else "OFF", tap=self._toggle_chimes, on=lambda: self.chimes),
     )
+    # the comma 3X has its own control for this (onroad/lane_position.py)
+    self.lane_position = Item("LANE POSITION", lambda: lane_offset_label(self.lane_offset), step=self._step_lane_offset,
+                              can_step=lambda way: abs(self.lane_offset + way * LANE_OFFSET_STEP_CM) <= LANE_OFFSET_MAX_CM)
 
   def _switch(self, label: str, key: str, warning: tuple[str, str]) -> Item:
     """Off is one tap. On only after its warning is accepted."""
@@ -112,6 +116,15 @@ class QuickControls:
 
   def _step_follow(self, way: int) -> None:
     self.settings.put(PARAM_FOLLOW_DISTANCE, clamp_follow_distance(self.follow + way))
+
+  # where the car sits in its lane. controlsd does all the limiting
+
+  @property
+  def lane_offset(self) -> int:
+    return clamp_lane_offset_cm(self.settings.get(PARAM_LANE_OFFSET_CM))
+
+  def _step_lane_offset(self, way: int) -> None:
+    self.settings.put(PARAM_LANE_OFFSET_CM, clamp_lane_offset_cm(self.lane_offset + way * LANE_OFFSET_STEP_CM))
 
   # speeding up
 

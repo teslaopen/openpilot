@@ -195,6 +195,10 @@ class AugmentedRoadView(CameraView):
 
     self._fade_texture = gui_app.texture("icons_mici/onroad/onroad_fade.png")
 
+  def toggle_driver_monitoring(self) -> None:
+    """The same as a tap on the face icon"""
+    self._driver_state_renderer.toggle()
+
   def is_swiping_left(self) -> bool:
     """Check if currently swiping left (for scroller to disable)."""
     return self._bookmark_icon.is_swiping_left()

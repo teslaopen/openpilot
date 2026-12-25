@@ -449,6 +449,9 @@ class NAPLayoutMici(NavScroller):
                                                 "slows, a fixed color hides that.\nRainbow path wins over this.")
     rainbow_btn = BigParamControl("rainbow path", NAPParamKeys.RAINBOW_PATH,
                                   description="Experimental, not device-tested.\nDisplay only: fixed rainbow path\ninstead of green. No change to\nsteering or speed. Warnings keep\ntheir normal colors. Note: the\nnormal path turns green to red\nas the car slows; rainbow hides\nthat cue. Off by default.")
+    quick_btn = BigParamControl("quick controls\nbeside the road", NAPParamKeys.QUICK_CONTROLS,
+                                description="Off by default. On the driving\nscreen, swipe right: big keys for\nfollowing distance, lane position\nand more. " +
+                                            "They change the same\nsettings as here. An alert, or 5 seconds\nwithout a touch, brings the road back.")
     model_status_btn = BigButton("driving\nmodel files", "check")
     model_status_btn.set_click_callback(lambda: gui_app.push_widget(SettingDescriptionDialog("driving model files", "\n".join(model_status()))))
     save_settings_btn = BigButton("save settings copy", "experimental")
@@ -500,6 +503,7 @@ class NAPLayoutMici(NavScroller):
       light_chime_btn,
       routine_volume_btn,
       night_dim_btn,
+      quick_btn,
       theme_btn,
       model_status_btn,
       save_settings_btn,

@@ -5,12 +5,14 @@ from openpilot.selfdrive.ui.mici.layouts.home import MiciHomeLayout
 from openpilot.selfdrive.ui.mici.layouts.settings.settings import SettingsLayout
 from openpilot.selfdrive.ui.mici.layouts.offroad_alerts import MiciOffroadAlerts
 from openpilot.selfdrive.ui.mici.onroad.augmented_road_view import AugmentedRoadView
+from openpilot.selfdrive.ui.mici.onroad.quick_pages import QuickPages
 from openpilot.selfdrive.ui.ui_state import device, ui_state
 from openpilot.selfdrive.ui.mici.layouts.onboarding import OnboardingWindow
 from openpilot.selfdrive.ui.body.layouts.onroad import BodyLayout
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.scroller import Scroller
 from openpilot.system.ui.lib.application import gui_app
+from openpilot.system.ui.lib.scroll_panel2 import ScrollState
 
 
 ONROAD_DELAY = 2.5  # seconds
@@ -35,6 +37,7 @@ class MiciMainLayout(Scroller):
     self._settings_layout = SettingsLayout()
     self._car_onroad_layout = AugmentedRoadView(bookmark_callback=self._on_bookmark_clicked)
     self._body_onroad_layout = BodyLayout()
+    self._quick_pages = QuickPages(self._car_onroad_layout.toggle_driver_monitoring)
 
     # Initialize widget rects
     for widget in (self._home_layout, self._alerts_layout, self._settings_layout,
@@ -44,6 +47,7 @@ class MiciMainLayout(Scroller):
 
     self._scroller.add_widgets([
       self._home_layout,
+      *self._quick_pages.pages,
       self._car_onroad_layout,
       self._body_onroad_layout,
     ])
@@ -89,7 +93,30 @@ class MiciMainLayout(Scroller):
     layout_x = int(layout.rect.x)
     self._scroller.scroll_to(layout_x, smooth=True)
 
+  def _update_quick_pages(self):
+    """They come between home and the road once the road is open, and go when home is: from home the road stays one swipe away.
+    The open page stays where it is. Alerts are on the road view."""
+    road, panel = self._car_onroad_layout, self._scroller.scroll_panel
+    if self._quick_pages.must_leave():
+      self._scroller.scroll_to(int(road.rect.x))
+      return
+    offset = panel.get_offset()
+    at_home, at_road = abs(offset) < 1, offset < 0 and abs(road.rect.x) < 1
+    shown = self._quick_pages.allowed() and (at_road or (self._quick_pages.shown and not at_home))
+    if shown == self._quick_pages.shown or panel.state != ScrollState.STEADY:
+      return
+    self._quick_pages.set_shown(shown)
+    if at_road:
+      panel.set_offset(offset - (self._quick_pages.width if shown else -self._quick_pages.width))
+    else:
+      panel.set_offset(0.0)
+      self._home_layout.set_position(0, self._home_layout.rect.y)  # _scroll_to may come before the next layout
+      for layout in (road, self._body_onroad_layout):
+        layout.set_position(self._home_layout.rect.width, layout.rect.y)
+
   def _handle_transitions(self):
+    self._update_quick_pages()
+
     # greet when getting in the car after it's been off for a while
     if ui_state.ignition != self._prev_ignition:
       self._prev_ignition = ui_state.ignition
