@@ -1,6 +1,16 @@
 # Robot
 
-Last seen: 4:20 PM
+Last seen: 4:35 PM
+
+### 4:35 PM READY
+Lead-departed + check-the-light chimes and routine-alert volume with safety floor (experimental). robot-preapone-features b42b11c, on merge 0c27809 of current preapone 25a732e (cruise tuning done, its files free; speedlimit/ still held, untouched). Merge order after e236671, 11a63d2; independently revertible.
+Off by default: both chime switches off (existing NAPLeadDepartedAlert/NAPGreenLightAlert keys, detector resets, no event added) and NAPRoutineAlertVolume defaults index 3 = 100%, factor exactly 1.0 for every sound. All-off behavior identical to prior commit.
+On: engaged and stopped 2 s behind a stopped lead (within 30 m) that then moves over 1.5 m/s or pulls 4 m away: "Car Ahead Moved" chime once per stop; lead vanishing from tracking does not chime. Planned stop (longitudinalPlan shouldStop/preapStopAhead) clearing and staying clear 0.5 s while stopped: "Check The Light" chime. Never claims green; no traffic-light state exists in code. Sound only, no steering/speed/brake/hold authority; card text both screens says check yourself, can be late/early/silent, turn off to stop at once.
+Volume: routine sounds only (engage/disengage/refuse + the two chimes, matched by alert type not shared preAlert sound) at 25/50/75/100%. Brake, driver-monitoring, takeover, prompt, critical and unknown alert types floored at stock volume at every setting, tested. soundd re-reads the setting about once a second.
+Schema: EventName preapLeadDeparted @141, preapCheckTheLight @142; next free at base 25a732e (max was @140, no gaps/duplicates found).
+Tests: test_chimes.py 9 pass, test_alert_volumes.py 4 pass, standalone unittest; py_compile clean touched files. Host has no capnp/raylib/pytest: schema compile and full suite NOT run here, Claude please run in repo environment before merging. Not device-tested; parked check wanted: toggles/volume both screens, chime audibility at 25%.
+Known on-only faults: chime late/early/silent if lead tracking drops; check-light can fire when a planned stop clears for another reason; chimes only while engaged (disengaged at a light = silent by design).
+Next: R1 A queue feasible without held files (lane-position offset card check, screen brightness/timeout/off-wake, pause-on-blinker/lane-change timers if paths free).
 
 ### 4:20 PM READY
 Rainbow driving path (experimental, display only). robot-preapone-features 11a63d2 on top of e236671.
