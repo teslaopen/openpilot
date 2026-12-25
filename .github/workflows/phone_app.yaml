@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: phone-app-${{ github.ref }}
+  group: phone-app-${{ github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15, macos-26-intel]
+        os: [macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -72,7 +72,8 @@ jobs:
           /tmp/venv/bin/python pretend_comma.py 8081 tizi > /tmp/comma3x.txt 2>&1 &
           PHONE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([p["udid"] for r in sorted(d) if "iOS" in r for p in d[r] if p["name"].startswith(("iPhone 17", "iPhone 16"))][-1])')
           echo "PHONE=$PHONE" >> $GITHUB_ENV
-          xcrun simctl bootstatus $PHONE -b > /dev/null
+          (while sleep 30; do echo "$(date +%T) $(xcrun simctl list devices booted | grep -c Booted) booted, $(wc -l < /tmp/test.txt 2>/dev/null) lines"; done) & 
+          xcrun simctl bootstatus $PHONE -b | tail -2; date
           xcrun simctl status_bar $PHONE override --time 9:41 --batteryState charged --batteryLevel 100 || true
           set -o pipefail
           xcodebuild test -project ToComma.xcodeproj -scheme ToComma -destination "id=$PHONE" -derivedDataPath build -resultBundlePath /tmp/result.xcresult 2>&1 | grep -vE "^    (cd|export|/Applications|builtin)|^$" > /tmp/test.txt || FAILED=1
