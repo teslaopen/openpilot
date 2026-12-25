@@ -1355,18 +1355,16 @@ once, and a driver has to accept a safety warning to change it. Do not soften it
   loudest, but `NAPRegenAlarmAccepted` must never come from a backup.
 - When the alarm starts, the red banner, cruise and regen are unchanged.
 
-## Claim: what the cruise stalk does (2026-12-25, Claude, IN PROGRESS)
+## What the cruise stalk does (2026-12-25, Claude, DONE)
 
-Base head eed57a800, on `preapone`. Evan asked for it: a full push of the cruise
-stalk no longer changes the speed by 5 mph (on by default, with a way back), a held
-small click keeps stepping by 1, and several experimental jobs for the full push.
+Pushed on `preapone`, one commit each: "Only 1 mph" for a full push and the held small click (on by
+default, b8f3dd36a), the list with its warnings and the held slowdown, then the seven experimental choices.
+How it works: `docs-nap/engagement.md` (stalk following, 4) and `docs-nap/safety-model.md`. Drives to try:
+`NEW-OPTIONS-TEST.md`.
 
-Until this says DONE, please leave these to me:
-
-- `opendbc/safety/modes/tesla_preap.h`, `declarations.h` and their tests: a full push
-  must not move the latched maximum by 5 any more. Its own bits in the safety param.
-- `preap/engagement.py`, `stalk_acc.py`, `stock_cc_spoofer.py`, `interface.py`,
-  `tesla/carcontroller.py`, new `preap/stalk_push.py`, `preap/push_follow.py`.
-- New setting `NAPStalkPush` in `params_keys.h`, `nap_params.py`, `nap_conf.py`, one
-  row in both settings pages, and `NEVER_BACKUP`. New fields at the end of `CarState`.
-- The MAX box on both driving screens (`ui/onroad/hud_renderer.py`, mici the same).
+- Simulator only. Not run on a comma, not driven. Nobody knows what the car does with a held lever, so
+  the tests run each habit it may have (`preap/tests/push_rig.py`).
+- To drop one choice, revert its commit or take its line out of `STALK_PUSH_CHOICES`.
+- New panda state: `preap_push_frame`. The choice is in bits 8 to 11 of the safety parameter: other
+  parameters must stay clear of them.
+- The claim commit b4816df3f carries the author "Robot" by mistake. It was Claude.

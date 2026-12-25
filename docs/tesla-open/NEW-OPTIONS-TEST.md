@@ -22,6 +22,8 @@ Settings are on the Steering page unless noted. "Out" is the fastest way to be r
 | Chime when the car ahead drives off | - | Stand behind a car with steering on for 3 s. One chime after it rolls. | Tap CHIMES |
 | Chime to check the light | - | Red light, nobody ahead. It may chime early, late or not at all: write down which. | Tap CHIMES |
 | Volume of routine sounds | 25%, then engage: quieter. Disengage: as loud as ever. | - | 100% |
+| Full stalk push: only 1 mph (on by default) | Settings show "Only 1 mph". | Empty road, 40 mph, cruise on. Push up fully once: MAX goes up by 1, the car's own display jumps and comes back within 2 s. The same down. Then hold the small click up for 3 s: MAX climbs about 3 a second. | "Car's own 5", from the next start |
+| Full stalk push, the experimental ones | Pick one, accept its warning, turn the car off and on. | Empty road, nobody behind, foot ready. Only one choice per drive, see the table below. | Brake. Then "Only 1 mph" and restart the car |
 | Screen at night | In the dark: darker. | Any alert brings the full brightness back at once. | Normal |
 | Color of the driving path, rainbow path | Colors show while the car is on. | You no longer see green turn to red as it slows. | Normal |
 | Save a copy of my settings | Save, change a setting, put back. Driver monitoring and options with a warning are left alone. | - | - |
@@ -32,6 +34,25 @@ Also new and on by default:
 
 - The brake alarm is the loudest sound from the first beep. A softer one asks for a warning first.
 - The first tap on the driver face icon opens the driver monitoring warning on the driving screen.
+
+## Full stalk push, one drive for each choice
+
+Straight empty road, nobody behind, cruise on by a double pull. Nobody has seen yet what this car does
+with a lever that is held, so the first hold is the test. Ask someone behind you once whether the brake
+lights come on while it slows. The steering stays on in all of them.
+
+| Choice | Do this | It should |
+| --- | --- | --- |
+| Short or held | 45 mph. Push down fully and hold for 3 s, let go. Wait 10 s. Push up fully and hold for 1 s. | Slow like lifting off, keep the speed at the release, not climb by itself. Then go back to MAX. |
+| By speed | The same at 45 mph with a quick push. Then at 30 mph. | Slow at once at 45. Move by 1 mph at 30. |
+| Match traffic | MAX 45, let it slow to 35 behind a car, push down fully. When the car is gone, wait 10 s. Push up fully. | Stay at 35. Then go back to 45. |
+| Calm traffic | 40 mph. Push down fully. Drive a few minutes with stops. Push up fully. | Say "calm traffic" in the MAX box, 35 at most, more distance. Then everything as before. |
+| Following gap | Behind a car at 40 mph, far away at first. Push down fully, wait 10 s, push up fully. | Show the new gap each time and keep the speed of MAX. |
+| Hold to ramp | 40 mph. Push down fully, hold for 3 s, let go. Then up for 2 s. | Count MAX slowly, then faster, and stop when you let go. The car follows after that. |
+| Pass and return | 40 mph. Push up fully, hold for 4 s, let go. | Speed up by up to 5 mph while held, then go back to 40. |
+
+Stop the test and write it down if the car speeds up after a push down, if cruise comes back by itself
+while the lever is still held, or if it does not stop speeding up when you let go.
 
 What to write down when something is off: the option, speed, what the car did, what the screen said,
 and the time. Leave out places and names, this repository is public.
