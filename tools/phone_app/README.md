@@ -18,7 +18,7 @@ You need a Mac with Xcode and an Apple account. A free one is enough.
 3. On the iPhone, once: Settings, Privacy & Security, **Developer Mode**. Later: Settings, General, VPN & Device Management, your account, **Trust**.
 4. Open the app, tap **Connect a comma**, allow the local network, and type the six numbers from the comma's screen.
 
-**Every 7 days** a free account's apps stop opening. The Mac installs the app again by itself every 5 days when the iPhone is near and unlocked. Your places and commas stay. `install.sh --stop` ends that, and running the command again renews it by hand. When it has run out, the phone page in Safari still works.
+**Every 7 days** a free account's apps stop opening. The Mac installs the app again by itself when 2 days are left, with the iPhone near and unlocked. Your places and commas stay. `install.sh --stop` ends that, and running the command again renews it by hand. When it has run out, the phone page in Safari still works.
 
 ## What goes where
 

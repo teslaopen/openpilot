@@ -21,9 +21,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26]
+        os: [macos-26-intel, macos-15, macos-26]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       GIT_LFS_SKIP_SMUDGE: 1
     steps:
@@ -78,7 +78,7 @@ jobs:
           set -o pipefail
           xcodebuild test -project ToComma.xcodeproj -scheme ToComma -destination "id=$PHONE" -derivedDataPath build -resultBundlePath /tmp/result.xcresult 2>&1 | grep -vE "^    (cd|export|/Applications|builtin)|^$" > /tmp/test.txt || FAILED=1
           grep -E "error|Test Case|BUILD|TEST|isn't there|XCTAssert" /tmp/test.txt | head -80
-          cat /tmp/comma4.txt /tmp/comma3x.txt
+          cat /tmp/comma4.txt /tmp/comma3x.txt; grep -B1 -A3 -iE 'crash|local network' /tmp/test.txt | head -20
           exit ${FAILED:-0}
       - name: The page in this iPhone's Safari
         if: always() && env.PHONE != ''
