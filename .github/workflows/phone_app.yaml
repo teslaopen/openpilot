@@ -1,0 +1,77 @@
+name: phone app
+
+# Builds the iPhone app (tools/phone_app) and tries it in a simulated iPhone against two pretend commas.
+on:
+  push:
+    paths:
+      - 'tools/phone_app/**'
+      - 'openpilot/selfdrive/navigation/phone_page.*'
+      - '.github/workflows/phone_app.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      GIT_LFS_SKIP_SMUDGE: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          for v in 26.5 26.4 26.3 26.2; do for a in /Applications/Xcode_$v.app /Applications/Xcode_$v.0.app /Applications/Xcode_$v.1.app; do
+            [ -d "$a" ] && { sudo xcode-select -s "$a"; break 2; }
+          done; done
+          xcodebuild -version
+          xcrun simctl list devices available | grep -E "iOS|iPhone" | head -30
+      - name: Build for a real iPhone
+        working-directory: tools/phone_app
+        run: set -o pipefail; xcodebuild build -project ToComma.xcodeproj -scheme ToComma -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error|warning: |BUILD|SwiftCompile.*failed" | sort -u
+      - name: Try it in a simulated iPhone
+        working-directory: tools/phone_app
+        run: |
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip -q install numpy
+          /tmp/venv/bin/python test_server.py 8080 mici > /tmp/comma4.txt 2>&1 &
+          /tmp/venv/bin/python test_server.py 8081 tizi > /tmp/comma3x.txt 2>&1 &
+          PHONE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([p["udid"] for r in sorted(d) if "iOS" in r for p in d[r] if p["name"].startswith("iPhone 17")][-1])')
+          echo "PHONE=$PHONE" >> $GITHUB_ENV
+          xcrun simctl bootstatus $PHONE -b > /dev/null
+          xcrun simctl status_bar $PHONE override --time 9:41 --batteryState charged --batteryLevel 100 || true
+          set -o pipefail
+          xcodebuild test -project ToComma.xcodeproj -scheme ToComma -destination "id=$PHONE" -derivedDataPath build -resultBundlePath /tmp/result.xcresult 2>&1 | grep -vE "^    (cd|export|/Applications|builtin)|^$" > /tmp/test.txt || FAILED=1
+          grep -E "error|Test Case|BUILD|TEST|isn't there|XCTAssert" /tmp/test.txt | head -80
+          cat /tmp/comma4.txt /tmp/comma3x.txt
+          exit ${FAILED:-0}
+      - name: The page in this iPhone's Safari
+        if: always() && env.PHONE != ''
+        run: |
+          mkdir -p /tmp/pictures
+          xcrun simctl openurl $PHONE "http://127.0.0.1:8080/?code=123456" || true
+          sleep 12
+          xcrun simctl io $PHONE screenshot "/tmp/pictures/safari page.png" || true
+          xcrun xcresulttool export attachments --path /tmp/result.xcresult --output-path /tmp/pictures || true
+          python3 - <<'XX' || true
+          import json, os
+          for test in json.load(open('/tmp/pictures/manifest.json')):
+            for a in test['attachments']:
+              name = a['suggestedHumanReadableName'].rsplit('_', 2)[0]
+              os.rename('/tmp/pictures/' + a['exportedFileName'], f'/tmp/pictures/{name}.png' if a['exportedFileName'].endswith('png') else '/tmp/pictures/' + a['exportedFileName'])
+          XX
+          cp /tmp/test.txt /tmp/pictures/ || true
+          ls -la /tmp/pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: /tmp/pictures
+          retention-days: 7

@@ -1,0 +1,2 @@
+# The rest of the repository keeps pictures in LFS. These few are small and needed to build
+*.png -filter -diff -merge binary
