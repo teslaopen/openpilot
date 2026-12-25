@@ -130,6 +130,7 @@ class UIState:
     self.new_look: bool = False
     self.quick_controls: bool = False
     self.status_line: bool = False
+    self.developer_hud: bool = False
     self.light_sensor: float = -1.0
 
     self._params_thread: threading.Thread | None = None
@@ -290,6 +291,7 @@ class UIState:
     self.new_look = self.params.get_bool(K.NEW_LOOK)
     self.quick_controls = self.params.get_bool(K.QUICK_CONTROLS)
     self.status_line = self.params.get_bool(K.STATUS_LINE)
+    self.developer_hud = self.params.get_bool(K.DEVELOPER_HUD)
     self.nav_destination_set = self.params.get("NavDestination") is not None
     self.chestnut_active = self.params.get("ChestnutActive")
     self.chestnut_loading = self.params.get_bool("ChestnutLoading")

@@ -99,6 +99,8 @@ SCREEN = Group("Screen", "view, colors, units", (
             "how long you've been standing", K.STANDSTILL_TIMER, words="timer standstill stop"),
     Setting("MARK key for the drive log", "One tap marks a moment in the drive log.", "MARK key for the drive log", "", K.MARK_KEY,
             words="bookmark flag"),
+    Setting("Developer display", "Steering, cruise, the car ahead and what is wrong, in words.", "Developer heads-up display (HUD)",
+            "developer heads-up display", K.DEVELOPER_HUD, words="hud debug"),
   )),
   Part("Directions", (
     Setting("Navigation", "Directions to a place set in comma connect.", "", "navigation", "NavigationEnabled",

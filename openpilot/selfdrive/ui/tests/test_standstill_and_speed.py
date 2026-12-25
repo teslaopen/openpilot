@@ -104,3 +104,5 @@ class TestOldNumbers(OpenpilotTestCase):
         self.data['selfdriveState'].alertSize = size
         assert not view.is_visible
       self.data['selfdriveState'].alertSize = AlertSize.none
+      with mock.patch.object(ui_state, "developer_hud", True):  # that corner is taken
+        assert not view.is_visible

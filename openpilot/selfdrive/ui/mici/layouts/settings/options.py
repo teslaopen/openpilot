@@ -36,6 +36,8 @@ class OptionsLayoutMici(NavScroller):
                       description="Off by default. Your speed in the\nupper right corner while driving.\nAn alert comes instead of it."),
       BigParamControl("how long you've\nbeen standing", K.STANDSTILL_TIMER,
                       description="Off by default. Minutes and seconds,\nafter 3 seconds at a stop.\nA display only."),
+      BigParamControl("developer\nheads-up display", K.DEVELOPER_HUD,
+                      description="Off by default. Steering, cruise,\nthe car ahead and what is wrong,\nin words. Text only."),
       BigMultiParamToggle("screen\ncolors", K.SCREEN_COLORS, [label.lower() for label in SCREEN_COLOR_LABELS],
                           description="Calm: softer path, lines and\nnumbers, more so at night, so you\nsee more of the camera picture.\n" +
                                       "Bright: the strong colors from before.\nWarnings that need you always come\nat full strength."),

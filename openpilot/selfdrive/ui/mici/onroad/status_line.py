@@ -1,5 +1,7 @@
 import raylib_nb as rl
+from openpilot.selfdrive.ui.lib.status_line import status_line_on
 from openpilot.selfdrive.ui.onroad.status_line import StatusLineView
+from openpilot.selfdrive.ui.ui_state import ui_state
 
 BOTTOM = 34  # above the steering bar
 LEFT = 10
@@ -7,10 +9,14 @@ RIGHT = 44   # the confidence ball
 
 
 class MiciStatusLineView(StatusLineView):
-  """The comma 4's: along the bottom of the picture."""
+  """The comma 4's: along the bottom of the picture. The developer display is there and says the same."""
 
   size, height, padding, between, roundness = 23, 34, 12, 14, 0.5
   labels = ("STEER", "CRUISE", "GAP")
+
+  def __init__(self):
+    super().__init__()
+    self.set_visible(lambda: status_line_on() and not ui_state.developer_hud)
 
   def room(self, content: rl.Rectangle) -> float:
     return content.width - LEFT - RIGHT

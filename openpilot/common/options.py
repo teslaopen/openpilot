@@ -31,6 +31,7 @@ class OptionKeys:
   NEW_LOOK = "NAPNewLook"  # comma 3X, see ui/onroad/side_view.py
   QUICK_CONTROLS = "NAPQuickControls"  # one-tap settings while driving, see ui/lib/quick_controls.py
   STATUS_LINE = "NAPStatusLine"  # see ui/lib/status_line.py
+  DEVELOPER_HUD = "NAPDeveloperHud"  # see ui/lib/dev_hud.py
 
   # Sounds and warnings
 
@@ -53,6 +54,7 @@ DEFAULTS = {
   K.NEW_LOOK: False,
   K.QUICK_CONTROLS: False,
   K.STATUS_LINE: False,
+  K.DEVELOPER_HUD: False,
 }
 
 

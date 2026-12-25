@@ -60,6 +60,12 @@ RAINBOW = " ".join((
 ))
 
 
+DEVELOPER_HUD = " ".join((
+  "Off by default. In the upper right corner of the driving screen: steering, cruise, the car ahead and what is wrong, in words.",
+  "For finding faults. Text only.",
+))
+
+
 MODEL_FILES = "Shows whether the driving models were really downloaded to this comma. If not, it starts but never shows a path."
 
 

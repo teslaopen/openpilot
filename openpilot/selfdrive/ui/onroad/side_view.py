@@ -7,6 +7,7 @@ from openpilot.common.options import is_ap1
 from openpilot.selfdrive.ui.lib.calm import LINE, RAIL, RAIL_ALPHA, Palette, calm, with_alpha
 from openpilot.selfdrive.ui.lib.side_view import (CAR_MAX_AGE_S, OFF, ON, RADAR_MAX_AGE_S, UNKNOWN, car_ahead, cruise_state, fresh,
                                                   speed_text, steering_state)
+from openpilot.selfdrive.ui.onroad.dev_hud import LEFT_CLEARANCE as DEV_HUD_LEFT
 from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer, LIVE_COLORS as COLORS, UI_CONFIG
 from openpilot.selfdrive.ui.onroad.lane_position import MARGIN_RIGHT, WIDTH
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -46,6 +47,11 @@ def road_rect(content: rl.Rectangle) -> rl.Rectangle:
 
 def below_speed(content: rl.Rectangle) -> rl.Rectangle:
   return rl.Rectangle(content.x, content.y + SPEED_HEIGHT, content.width, content.height - SPEED_HEIGHT)
+
+
+def dev_hud_rect(content: rl.Rectangle) -> rl.Rectangle:
+  road = road_rect(content)
+  return rl.Rectangle(road.x + 20 - DEV_HUD_LEFT, road.y, road.width, road.height)
 
 
 def on_a_rail(content: rl.Rectangle, pos: MousePos) -> bool:

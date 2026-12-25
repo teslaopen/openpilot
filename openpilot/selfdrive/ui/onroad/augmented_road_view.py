@@ -8,6 +8,7 @@ from openpilot.selfdrive.ui.lib.calm import BORDER, calm
 from openpilot.selfdrive.ui.lib.calm_screen import CalmScreen
 from openpilot.selfdrive.ui.onroad.alert_renderer import AlertRenderer
 from openpilot.selfdrive.ui.onroad.driver_state import DriverStateRenderer
+from openpilot.selfdrive.ui.onroad.dev_hud import DeveloperHud
 from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer
 from openpilot.selfdrive.ui.onroad.lane_position import LanePositionControl
 from openpilot.selfdrive.ui.onroad.mark_key import MarkKey
@@ -16,6 +17,7 @@ from openpilot.selfdrive.ui.onroad.quick_controls import BOTTOM, QuickControlsPa
 from openpilot.selfdrive.ui.onroad.cameraview import CameraView
 from openpilot.selfdrive.ui.onroad.side_view import SideViewHud, on_a_rail, road_rect, side_view_on
 from openpilot.selfdrive.ui.onroad.side_view import QUICK_BOTTOM
+from openpilot.selfdrive.ui.onroad.side_view import dev_hud_rect
 from openpilot.selfdrive.ui.onroad.status_line import StatusLineView
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.transformations.camera import DEVICE_CAMERAS, DeviceCameraConfig, view_frame_from_device_frame
@@ -61,6 +63,7 @@ class AugmentedRoadView(CameraView):
     self.alert_renderer = AlertRenderer()
     self.driver_state_renderer = DriverStateRenderer()
     self._lane_position = self._child(LanePositionControl())
+    self._dev_hud = self._child(DeveloperHud())
     self._status_line = self._child(StatusLineView())
     self.mark_key = self._child(MarkKey())
     self._quick_controls = self._child(QuickControlsPanel())
@@ -109,6 +112,7 @@ class AugmentedRoadView(CameraView):
     (self._side_view_hud if self._side_view else self._hud_renderer).render(self._content_rect)
     if not self._side_view:  # it has these in its right rail
       self._status_line.render(self._content_rect)
+    self._dev_hud.render(dev_hud_rect(self._content_rect) if self._side_view else self._content_rect)
     self.alert_renderer.render(self._content_rect)
     self.driver_state_renderer.render(self._content_rect)
     with calm.fading(calm.controls):

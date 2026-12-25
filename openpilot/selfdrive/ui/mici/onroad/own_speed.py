@@ -24,6 +24,7 @@ class OwnSpeed(Widget):
     self._bold = gui_app.font(FontWeight.BOLD)
     self._medium = gui_app.font(FontWeight.SEMI_BOLD)
     self.set_visible(lambda: (ui_state.own_speed or self._hud.standing is not None) and
+                     not ui_state.developer_hud and
                      ui_state.sm['selfdriveState'].alertSize == log.SelfdriveState.AlertSize.none)
 
   def lines(self) -> tuple[str, str]:
