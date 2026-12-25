@@ -49,6 +49,9 @@ from openpilot.selfdrive.ui.mici.layouts.settings.initial_cruise_speed import Sp
 from openpilot.selfdrive.speedlimit import PARAM_STATUS
 from openpilot.selfdrive.ui.lib.speed_limit import can_request_map, map_status_text, request_map
 from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot.selfdrive.ui.lib.settings_backup import (
+  BACKUP_PARAM, apply_backup, backup_summary, backup_to_text, make_backup, parse_backup,
+)
 from opendbc.car.tesla.preap.nap_params import (LANE_CHANGE_DELAY_MAX, REGEN_ALARM_NO_SOUND, NAPParamKeys, clamp_brake_behavior, clamp_follow_max_speed,
                                                 clamp_lane_change_delay, clamp_regen_alarm, clamp_steering_pause_speed, follow_max_speed_choices,
                                                 follow_max_speed_label, follow_max_speed_units)
@@ -384,6 +387,37 @@ class NAPLayoutMici(NavScroller):
                                             "It can miss a car: stay ready to pull the lever.\n" +
                                             "New: not yet proven on a car. Starts the next time you turn the car on.")
 
+    def _backup_keys():
+      keys = [v for v in vars(NAPParamKeys).values() if isinstance(v, str)]
+      return keys + [PARAM_FOLLOW_DISTANCE, PARAM_ACCEL_PROFILE, PARAM_DECEL_PROFILE, PARAM_LANE_OFFSET_CM]
+
+    def _save_settings():
+      backup = make_backup(self._params, _backup_keys())
+      self._params.put(BACKUP_PARAM, backup_to_text(backup), block=True)
+      gui_app.push_widget(BigDialog("settings copy saved",
+                                    backup_summary(backup) + "\nSafety warnings, driver monitoring\nand calibration were not copied.\nExperimental, not device-tested."))
+
+    def _restore_settings():
+      backup, errors = parse_backup(self._params.get(BACKUP_PARAM))
+      if backup is None:
+        gui_app.push_widget(BigDialog("nothing to put back", "; ".join(errors) + "."))
+        return
+      if not ui_state.is_offroad:
+        gui_app.push_widget(BigDialog("park first", "Settings are only put back\nwhile parked."))
+        return
+      def confirm():
+        outcome = apply_backup(self._params, backup, _backup_keys())
+        gui_app.push_widget(BigDialog("settings put back",
+                                      f"{len(outcome['applied'])} restored, {len(outcome['ignored'])} ignored for safety.\n"
+                                      "Check every option before driving.\nSome need a restart."))
+      icon = gui_app.texture("icons_mici/buttons/button_circle_red.png", 180, 180)
+      gui_app.push_widget(BigConfirmationDialog("slide to put\nsettings back", icon, confirm, red=True))
+
+    save_settings_btn = BigButton("save settings copy", "experimental")
+    save_settings_btn.set_click_callback(_save_settings)
+    restore_settings_btn = BigButton("put settings back", "experimental, parked")
+    restore_settings_btn.set_click_callback(_restore_settings)
+
     self._scroller.add_widgets([
       guided_btn,
       follow_btn,
@@ -413,6 +447,8 @@ class NAPLayoutMici(NavScroller):
       decel_btn,
       wipers_btn,
       beams_btn,
+      save_settings_btn,
+      restore_settings_btn,
       backup_epas_btn,
       flash_epas_btn,
       restore_epas_btn,

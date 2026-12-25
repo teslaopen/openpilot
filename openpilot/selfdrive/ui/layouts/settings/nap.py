@@ -74,6 +74,9 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (
   LANE_OFFSET_MAX_CM, LANE_OFFSET_MIN_CM, LANE_OFFSET_STEP_CM,
 )
 from openpilot.selfdrive.ui.widgets.driving_feel import HoldStepperAction, StepperAction, stepper_item
+from openpilot.selfdrive.ui.lib.settings_backup import (
+  BACKUP_PARAM, apply_backup, backup_summary, backup_to_text, make_backup, parse_backup,
+)
 
 
 class SectionHeader(Widget):
@@ -280,6 +283,29 @@ class NAPLayout(Widget):
     self._all_items.append(section_header_item("Wipers and lights"))
     self._add_toggle(NAPParamKeys.AUTO_WIPERS, "Automatic wipers", AUTO_WIPERS_DESCRIPTION)
     self._add_toggle(NAPParamKeys.AUTO_BEAMS, "Dip high beams for other cars", AUTO_BEAMS_DESCRIPTION)
+
+    self._all_items.append(section_header_item("Your settings"))
+    self._settings_backup_item = button_item(
+      "Save a copy of my settings (experimental)",
+      "Save a copy",
+      description="Experimental, not yet tested on a device. Saves one copy of your option settings on this comma, "
+      "so a reset or a bad experiment can be undone. Safety warnings you accepted, driver monitoring, pedal and "
+      "radar calibration and car-type forcing are never copied: you accept warnings again in person. "
+      "Saving changes nothing about how the car drives.",
+      callback=self._on_save_settings_backup,
+    )
+    self._settings_backup_item.action_item.set_value(lambda: backup_summary(parse_backup(self._params.get(BACKUP_PARAM))[0]))
+    self._all_items.append(self._settings_backup_item)
+    self._settings_restore_item = button_item(
+      "Put my saved settings back (experimental)",
+      "Put them back",
+      description="Experimental, not yet tested on a device. Parked only. Puts the saved option settings back, "
+      "including experimental options that were on when you saved. It cannot restore safety acknowledgements, "
+      "driver monitoring, calibration or car-type forcing. Check every option afterwards before driving.",
+      callback=self._on_restore_settings_backup,
+      enabled=ui_state.is_offroad,
+    )
+    self._all_items.append(self._settings_restore_item)
 
     # Manual tools remain available, with the same preliminary parked-car
     # gate as guided setup. flash_epas.py rechecks direct CAN before acting.
@@ -561,6 +587,40 @@ class NAPLayout(Widget):
     )
     dlg = ConfirmDialog(content, "Disable", rich=True, callback=confirm_callback)
     gui_app.push_widget(dlg)
+
+  def _settings_backup_keys(self):
+    keys = [v for v in vars(NAPParamKeys).values() if isinstance(v, str)]
+    return keys + [PARAM_FOLLOW_DISTANCE, PARAM_ACCEL_PROFILE, PARAM_DECEL_PROFILE, PARAM_LANE_OFFSET_CM]
+
+  def _on_save_settings_backup(self):
+    backup = make_backup(self._params, self._settings_backup_keys())
+    self._params.put(BACKUP_PARAM, backup_to_text(backup), block=True)
+    content = ("<h1>Settings copy saved</h1><br><p>" + backup_summary(backup) +
+               " Safety acknowledgements, driver monitoring and calibration were not copied.</p>")
+    gui_app.push_widget(ConfirmDialog(content, "Done", cancel_text="", rich=True))
+
+  def _on_restore_settings_backup(self):
+    backup, errors = parse_backup(self._params.get(BACKUP_PARAM))
+    if backup is None:
+      content = "<h1>Nothing to put back</h1><br><p>" + "; ".join(errors) + ".</p>"
+      gui_app.push_widget(ConfirmDialog(content, "Done", cancel_text="", rich=True))
+      return
+
+    def confirm_callback(result: int):
+      if result == DialogResult.CONFIRM:
+        outcome = apply_backup(self._params, backup, self._settings_backup_keys())
+        self._refresh_toggles()
+        self._refresh_driving_feel()
+        content = (f"<h1>Settings put back</h1><br><p>{len(outcome['applied'])} settings restored, "
+                   f"{len(outcome['ignored'])} ignored for safety. Check every option before driving; "
+                   "some options need a restart to take effect.</p>")
+        gui_app.push_widget(ConfirmDialog(content, "Done", cancel_text="", rich=True))
+
+    content = ("<h1>Put saved settings back?</h1><br><p>" + backup_summary(backup) +
+               " Experimental options that were on will be on again. Safety acknowledgements, driver monitoring, "
+               "calibration and car-type forcing are never restored. Only do this parked, then check every option.</p>")
+    gui_app.push_widget(ConfirmDialog(content, "Put them back", cancel_text="Keep current settings",
+                                      rich=True, callback=confirm_callback))
 
   def _on_reset_defaults(self):
     def confirm_callback(result: int):

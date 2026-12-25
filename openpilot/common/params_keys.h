@@ -188,6 +188,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPRainbowPath", {PERSISTENT, BOOL}},  // fun: rainbow driving path
     {"NAPTheme", {PERSISTENT, INT, "0"}},  // 0 stock, 1 frog, 2 tesla, 3 holiday
     {"NAPClosedCourseJoystick", {PERSISTENT, BOOL}},  // closed-course joystick, parked-arm only: off by default, see coordination doc spec
+    {"NAPSettingsBackup", {PERSISTENT, STRING}},  // experimental settings backup: one JSON copy of option settings, safety state never included (ui/lib/settings_backup.py)
     {"NAPForcePreAP", {PERSISTENT, BOOL}},  // explicit opt-in only (audit S1-1): never default-on
     {"NAPiBoosterEnabled", {CLEAR_ON_MANAGER_START, BOOL}},
     {"NAPPedalCalibDone", {PERSISTENT, BOOL}},
