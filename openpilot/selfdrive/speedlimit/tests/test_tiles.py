@@ -220,11 +220,20 @@ class Server(http.server.SimpleHTTPRequestHandler):
 class Rewrite(requests.Session):
   """A comma's requests go to the server in the test, which says it is GitHub's."""
   port = 0
+  other = "https://release-assets.githubusercontent.com/"
+  front: list = []  # what github.com itself was asked
+  expired = False
 
   def get(self, url, **kw):
-    assert url.startswith(tile_download.BASE_URL) and kw["headers"]["User-Agent"] == "openpilot-speed-limit-map" and kw["timeout"]
-    response = super().get(f"http://127.0.0.1:{self.port}/{url.removeprefix(tile_download.BASE_URL)}", **kw)
-    response.url = "https://release-assets.githubusercontent.com/x"
+    straight = url.startswith(self.other)
+    assert (straight or url.startswith(tile_download.BASE_URL)) and kw["headers"]["User-Agent"] == "openpilot-speed-limit-map" and kw["timeout"]
+    name = url.removeprefix(self.other).removeprefix(tile_download.BASE_URL)
+    if not straight:
+      self.front.append(name)
+    response = super().get(f"http://127.0.0.1:{self.port}/{name}", **kw)
+    response.url = self.other + name
+    if straight and Rewrite.expired:
+      response.status_code = 403
     return response
 
 
@@ -235,7 +244,7 @@ def www(tmp_path, monkeypatch):
   Server.asked, Server.break_after, Server.whole_file, Server.wrong_byte, Server.down = [], None, False, False, False
   httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Server, directory=str(www)))
   threading.Thread(target=httpd.serve_forever, daemon=True).start()
-  Rewrite.port = httpd.server_port
+  Rewrite.port, Rewrite.front, Rewrite.expired = httpd.server_port, [], False
   monkeypatch.setattr(tile_download.requests, "Session", Rewrite)
   yield www
   httpd.shutdown()
@@ -282,6 +291,17 @@ def test_over_the_phone_only_what_is_around(www, country, tmp_path):
   # on Wi-Fi a wider ring
   d.update(HERE, phone=False)
   assert len(tiles_in(d.folder)) == (2 * AROUND_WIFI + 1) ** 2
+
+
+def test_asks_github_itself_only_a_few_times(www, country, tmp_path):
+  """It refused after about 40 requests in a row."""
+  publish(www, country)
+  d = TileDownload(str(tmp_path / "t"))
+  d.update(HERE, phone=False)
+  assert len(Server.sent()) > 10 and len(Rewrite.front) == 2  # the note and the file
+  Rewrite.expired = True
+  d.update((LON + 3.25, LAT), phone=False)  # the link is too old: asked anew, and nothing is lost
+  assert len(tiles_in(d.folder)) == 26 * 13 and len(Rewrite.front) > 2
 
 
 def test_a_drive_on_downloaded_tiles(www, country, tmp_path):

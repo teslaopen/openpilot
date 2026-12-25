@@ -29,6 +29,7 @@ PHONE_MONTH = 100_000_000  # bytes. Never reached by driving around: it is there
 MAX_NOTE, MAX_INDEX, MAX_TILE = 10_000, 5_000_000, 20_000_000
 MAX_SPAN = 4_000_000       # asked for at once
 CHUNK = 64 * 1024
+LINK_S = 600               # github.com leads each request to another server, by a link that is good for an hour, and refuses many in a row
 
 Say = Callable[[int, int], None]  # bytes so far, of how many
 
@@ -65,13 +66,22 @@ class TileDownload:
     self.index_of = ''
     self.done: tuple | None = None
     self._none_until = 0.0
+    self._link = ('', '', 0.0)  # file, where github.com led to, until when to go straight there
 
   # *** the server ***
 
   def _get(self, name: str, start: int, size: int) -> requests.Response:
     """Asks for a part. An answer with anything else is closed unread: it could be the whole 600 MB."""
     headers = HEADERS | {'Range': f'bytes={start}-{start + size - 1}'}
-    response = self.http.get(BASE_URL + name, headers=headers, stream=True, timeout=TIMEOUT)
+    linked, link, until = self._link
+    if linked == name and time.monotonic() < until:
+      response = self.http.get(link, headers=headers, stream=True, timeout=TIMEOUT)
+      if response.status_code != 206:  # ask github.com again
+        response.close()
+        self._link = ('', '', 0.0)
+        return self._get(name, start, size)
+    else:
+      response = self.http.get(BASE_URL + name, headers=headers, stream=True, timeout=TIMEOUT)
     host = urlsplit(response.url)
     trusted = host.scheme == 'https' and host.hostname is not None and (host.hostname == 'github.com' or host.hostname.endswith('.githubusercontent.com'))
     if not trusted or (response.status_code == 200 and int(response.headers.get('Content-Length', 1 << 40)) > size):
@@ -87,6 +97,8 @@ class TileDownload:
     if not response.headers.get('Content-Range', 'bytes 0-').startswith(first) or not first.startswith(f'bytes {start}-'):
       response.close()
       raise Damaged("not the part that was asked for")
+    if self._link[0] != name and host.hostname != 'github.com':
+      self._link = (name, response.url, time.monotonic() + LINK_S)
     return response
 
   def _read(self, name: str, start: int, size: int, phone: bool, on_chunk: Callable[[bytes], None]) -> None:

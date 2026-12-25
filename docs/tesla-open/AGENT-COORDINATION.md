@@ -1423,12 +1423,12 @@ Until this says DONE it owns those files and `tools/phone_app/` (the iPhone app,
 - Its limits are the list `ACTIONS`. Anything that reaches the car, a setting or a file doesn't belong there.
 - `NavPhones` and `NavPlaces` are the owner's and are not logged. Keep them out of settings copies and logs.
 
-## The speed limit map in small parts (2026-12-25, Claude, DONE in the code, not switched on)
+## The speed limit map in small parts (2026-12-25, Claude, DONE, published, not tried on a comma)
 
 In the US the comma gets only the parts of the map around the car, also over a phone's hotspot and in a drive. A whole state is the
 way back. How it works: `docs-nap/speed-limits.md`. The program `speed_limit_map` now also runs in a drive.
 
-- Nothing is published yet. `.github/workflows/speed-limit-map.yaml` does nothing from this branch: GitHub runs a schedule only from
-  `master`. Putting it there and running it publishes a public file. That is the owner's to say, so please don't.
-- Until then every comma asks once in 6 hours, finds nothing, and goes by whole states as before.
+- The owner said yes to publishing on Dec 25. The map is on the release `speed-limit-map`, and
+  `.github/workflows/speed-limit-map.yaml` on `master` makes a new one on the 3rd of each month. It takes its code from `preapone`,
+  so a change to `make_tiles.py`, `tiles.py` or `osm_pbf.py` there changes the next map. Please leave the release and its files alone.
 - Free files. For the parts along a route, `TileDownload` in `tile_download.py` takes any position.
