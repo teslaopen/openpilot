@@ -31,7 +31,7 @@ TABS: dict[str, dict[str, str | None]] = {
     "Experimental with car in front": K.COND_EXP_LEAD, "Experimental at stop signs/lights": K.COND_EXP_STOP,
   },
   "Steering": {
-    "Lane position": PARAM_LANE_OFFSET_CM, "Steering stays on": K.STEERING_STAYS_ON, "When you brake": K.STEERING_BRAKE_BEHAVIOR,
+    "Warn when the car isn't steering": K.STEER_CHECK, "Lane position": PARAM_LANE_OFFSET_CM, "Steering stays on": K.STEERING_STAYS_ON, "When you brake": K.STEERING_BRAKE_BEHAVIOR,
     "Pause below": K.STEERING_PAUSE_SPEED, "Lane changes on the signal alone": K.SIGNAL_LANE_CHANGE,
     "Wait after the signal": K.SIGNAL_LANE_CHANGE_DELAY, "Pause steering while signalling": K.SIGNAL_PAUSE,
     "Signalling pause below": K.SIGNAL_PAUSE_SPEED, "Steer turns": K.TURN_STEERING,

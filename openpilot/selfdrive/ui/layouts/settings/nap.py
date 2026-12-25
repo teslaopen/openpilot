@@ -262,6 +262,12 @@ class NAPLayout(Widget):
     )
     self._all_items.append(stepper_item("Signalling pause below", SIGNAL_PAUSE_SPEED_DESCRIPTION, self._signal_pause_speed_stepper))
 
+    self._add_toggle(
+      NAPParamKeys.STEER_CHECK, "Warn when the car isn't steering (experimental)",
+      "Off by default. The car's steering can stop obeying without telling the comma, and then nothing warns you. With this on, "
+      "\"Take control immediately\" comes when the wheel stays away from where it was sent for about a second while you don't hold it. "
+      "It can be wrong: say so if it comes while the car steers well.",
+    )
     self._steering_stays_on_item = toggle_item(
       "Steering stays on", description=STEERING_STAYS_ON_DESCRIPTION,
       initial_state=self._params.get_bool(NAPParamKeys.STEERING_STAYS_ON),

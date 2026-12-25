@@ -12,6 +12,7 @@ from openpilot.common.constants import CV
 from openpilot.common.git import get_short_branch
 from openpilot.common.realtime import DT_CTRL
 from openpilot.selfdrive.locationd.calibrationd import MIN_SPEED_FILTER
+from openpilot.selfdrive.selfdrived.steer_check import REASONS as STEER_REASONS
 from openpilot.common.hardware import HARDWARE
 
 AlertSize = log.SelfdriveState.AlertSize
@@ -446,6 +447,12 @@ def pull_answer_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMast
     "gearUnknown": ("Pull Ignored", "The car's gear isn't known yet"),
   }.get(str(CS.preapPullAnswer), ("", ""))
   return NormalPermanentAlert(*text)
+
+
+def not_steering_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  """The wheel doesn't go where it was sent. With the steering unit's own reason if it gives one."""
+  reason = STEER_REASONS.get(CS.preapSteerError)
+  return soft_disable_alert("The Car Isn't Steering" + (f": {reason.capitalize()}" if reason else ""))(CP, CS, sm, metric, soft_disable_time, personality)
 
 
 def personality_changed_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
@@ -1256,6 +1263,10 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       "",
       AlertStatus.normal, AlertSize.small,
       Priority.MID, VisualAlert.none, AudibleAlert.engage, 3.),
+  },
+
+  EventName.preapNotSteering: {
+    ET.SOFT_DISABLE: not_steering_alert,
   },
 
   EventName.preapPullAnswer: {

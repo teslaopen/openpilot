@@ -21,6 +21,7 @@ from openpilot.common.gps import get_gps_location_service
 from openpilot.selfdrive.car.car_events import CarEvents
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
 from openpilot.selfdrive.selfdrived.chimes import ChimeDetector
+from openpilot.selfdrive.selfdrived.steer_check import SteerCheck
 from openpilot.selfdrive.selfdrived.events import Events, ET
 from openpilot.selfdrive.controls.lib.driving_prefs import OneTimeAlert
 from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
@@ -114,6 +115,8 @@ class SelfdriveD:
     self.check_light_chime = self.params.get_bool(NAPParamKeys.GREEN_LIGHT_ALERT)
     self.chimes = ChimeDetector()
     self.signal_paused = False
+    self.steer_check_on = self.params.get_bool(NAPParamKeys.STEER_CHECK)
+    self.steer_check = SteerCheck(DT_CTRL)
     self.chestnut_loading = self.params.get_bool("ChestnutLoading")
     self.chestnut_active = self.params.get("ChestnutActive")
     openpilot_enabled = self.params.get_bool("OpenpilotEnabledToggle")
@@ -419,6 +422,12 @@ class SelfdriveD:
       self.events.add(EventName.preapSignalPauseOver)
     self.signal_paused = signal_paused
 
+    # Pre-AP option: the car's steering stopped obeying without reporting a fault
+    if self.steer_check_on and self.CP.carFingerprint == "TESLA_MODEL_S_PREAP":
+      if self.steer_check.update(self.enabled and self.sm['carControl'].latActive, self.sm['carOutput'].actuatorsOutput.steeringAngleDeg,
+                                 CS.steeringAngleDeg, CS.steeringPressed, CS.vEgo):
+        self.events.add(EventName.preapNotSteering)
+
     for i, pandaState in enumerate(self.sm['pandaStates']):
       # All pandas must match the list of safetyConfigs, and if outside this list, must be silent or noOutput
       if i < len(self.CP.safetyConfigs):
@@ -708,6 +717,7 @@ class SelfdriveD:
       self.steering_pause_speed = self.params.get("NAPSteeringPauseSpeed", return_default=True) or 15
       self.lead_departed_chime = self.params.get_bool(NAPParamKeys.LEAD_DEPARTED_ALERT)
       self.check_light_chime = self.params.get_bool(NAPParamKeys.GREEN_LIGHT_ALERT)
+      self.steer_check_on = self.params.get_bool(NAPParamKeys.STEER_CHECK)
       personality = self.params.get("LongitudinalPersonality", return_default=True)
       if personality != self._personality_param:
         self.personality = self._personality_param = personality

@@ -471,6 +471,9 @@ class NAPLayoutMici(NavScroller):
       self._turn_btn,
       self._signal_pause_btn,
       signal_pause_speed_btn,
+      BigParamControl("warn when the car\nisn't steering", NAPParamKeys.STEER_CHECK,
+                      description="Off by default. Experimental.\nThe car's steering can stop obeying\nwithout telling the comma. With this\non, " +
+                                  "you hear \"take control\" when the\nwheel doesn't go where it was sent."),
       self._steering_stays_on_btn,
       brake_behavior_btn,
       pause_btn,

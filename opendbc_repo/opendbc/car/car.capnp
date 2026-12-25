@@ -224,6 +224,8 @@ struct CarState {
   preapMotorTorque @76 :Float32;  # pre-AP: DI_torqueMotor, Nm at the motor, negative is regen
   preapStockCruiseOn @84 :Bool;  # pre-AP: the car's own cruise is on, also under the driver's foot
   preapPullAnswer @85 :PreapPullAnswer;  # pre-AP: why a pull of the stalk gave steering alone, or nothing (preap/pull_answer.py)
+  preapSteerStatus @86 :UInt8;  # pre-AP: EPAS_eacStatus, 2 is steering
+  preapSteerError @87 :UInt8;  # pre-AP: EPAS_eacErrorCode, 0 none
   preapCruiseReturn @75 :PreapCruiseReturn;  # pre-AP stalk following: cruise went off for a stop and comes back by itself
   preapDriverBrake @80 :Bool;  # pre-AP: the brake pedal. brakePressed stays false there, so that braking does not end steering
   preapBody @79 :PreapBody;  # pre-AP: beam lever, wiper switch and lamps (preap/body.py)

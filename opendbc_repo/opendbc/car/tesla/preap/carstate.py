@@ -180,6 +180,7 @@ def update_preap(cs, can_parsers):
 
   eac_status = cs.can_defines["EPAS_sysStatus"]["EPAS_eacStatus"].get(int(epas_status["EPAS_eacStatus"]), None)
   ret.steerFaultPermanent = eac_status == "EAC_FAULT"
+  ret.preapSteerStatus, ret.preapSteerError = int(epas_status["EPAS_eacStatus"]), int(epas_status["EPAS_eacErrorCode"])
   # EAC_INHIBITED is the normal Pre-AP idle state (no AP ECU), not a real fault.
   # Mapping it to steerFaultTemporary would deadlock: latActive stays False, so the EPS
   # never transitions to AVAILABLE/ACTIVE.

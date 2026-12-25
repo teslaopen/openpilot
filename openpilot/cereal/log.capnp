@@ -172,6 +172,7 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     preapSignalPauseOver @144;
     preapStalkPushed @145;
     preapPullAnswer @146;  # why a stalk pull gave steering alone, or nothing
+    preapNotSteering @147;  # the wheel doesn't go where it was sent
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;
