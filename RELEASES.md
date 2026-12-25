@@ -35,6 +35,9 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * Stalk following holds a steady speed on the highway instead of surging; it speeds up more gently
 * Top speed setting for stalk following: 25 to 75 mph, 75 by default
 * Speed limit assist (off by default) now has a source: a free OpenStreetMap map on the comma. In the US the parts around you come by themselves, also over your phone's hotspot, a few MB at a time. Cruise follows the limit plus your offset, down and back up, never above MAX. Where the map has no limit it holds the last one, or goes by MAX if you choose that. The LIMIT box on the comma 3X driving screen switches it (docs-nap/speed-limits.md)
+* Speed limit assist slows before a lower limit, so the car is at the new speed at the sign and not after it, as far as regen can
+* Curve speed (off by default) also slows for corners the camera can't see yet, from the shape of the road on the map, while speed limit assist is on
+* Correct a wrong speed limit: tap the LIMIT box on the comma 3X, or use the quick controls on the comma 4. It is kept on the comma for your next drives and outlasts new maps. Switching the assist off is now in that panel, so it takes two taps
 * Open doors, trunk and hood no longer keep openpilot off or turn it off. A door or the hood shows a small warning while it reads open
 * Steering can be switched on and stays on in P, R, N and D, and is paused while in reverse. Leaving Drive ends cruise only. Push the stalk away or turn the wheel firmly to end steering
 * Stalk following cancels cruise sooner when cruise holds regen back in a longer hard slowdown

@@ -328,6 +328,7 @@ def steering_pause_speed_label(mph: int, is_metric: bool) -> str:
 # friction brakes, stop, or hold the car, and the wording says so.
 CURVE_SPEED_DESCRIPTION = " ".join((
   "Off by default. On: when the camera model sees a sharp curve ahead, speed control asks to slow before it.",
+  "While Speed limit assist is on it also goes by the shape of the road on the map, so it sees a corner that the camera can't see yet.",
   "On this car that means cruise taps down and regen only - it cannot use the brakes, so you still brake for tight turns.",
   "Never speeds the car up and never goes above your set maximum.",
 ))
@@ -337,8 +338,9 @@ SPEED_LIMIT_DESCRIPTION = " ".join((
   "Off by default. On: cruise follows the speed limit of the road, plus your offset, down and back up. Never above your set maximum.",
   "The limits come from a free map kept on the comma, so it needs no route and no internet while driving.",
   "The map can be wrong or out of date, and it doesn't know school zones, road works or signs that change.",
-  "On this car slowing is cruise taps and regen only - it cannot use the brakes. It starts to slow at the sign, not before it.",
-  "On the comma 3X the LIMIT box on the driving screen switches this too.",
+  "On this car slowing is cruise taps and regen only - it cannot use the brakes. It slows before a lower limit, to be at the new speed at the sign, as far as regen can.",
+  "On the comma 3X a tap on the LIMIT box on the driving screen switches this on. While it is on, a tap opens a panel to correct a wrong limit or switch it off.",
+  "On the comma 4 the quick controls have a row to correct the limit. Your limits stay on the comma and outlast new maps.",
 ))
 SPEED_LIMIT_OFFSET_DESCRIPTION = "Added to the road's speed limit. Never above your set maximum."
 SPEED_LIMIT_UNKNOWN_LABELS = ["Hold last limit", "Go to my MAX"]

@@ -1,10 +1,12 @@
 """Which road is the car on, and what is its limit? Not known is always a fine answer: then the car drives as without this."""
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from enum import Enum
 
 import numpy as np
 
 from openpilot.selfdrive.speedlimit.osm_pbf import ROADS
+from openpilot.selfdrive.speedlimit.road_ahead import MapsAt, Piece, RoadAhead
 from openpilot.selfdrive.speedlimit.road_map import RoadMap
 from openpilot.selfdrive.speedlimit.tile_map import TileMap
 
@@ -38,6 +40,8 @@ class Match:
   road: int
   limit: float          # m/s, 0 = the map doesn't have it
   ramp: bool = False
+  piece: Piece | None = field(default=None, compare=False)  # the nearest piece of it, as it is driven
+  into: float = field(default=0.0, compare=False)           # m from that piece's start
 
 
 class RoadMatcher:
@@ -58,8 +62,8 @@ class RoadMatcher:
 
   def _candidates(self, index: int | str, road_map: RoadMap, longitude: float, latitude: float, bearing: float) -> list[tuple[float, Match]]:
     """(how far off, road) of every road the car could be on, nearest first."""
-    pieces, ways = road_map.near(longitude, latitude)
-    if not len(ways):
+    pieces, index_of = road_map.near(longitude, latitude)
+    if not len(pieces):
       return []
     start, along = pieces[:, :2], pieces[:, 2:] - pieces[:, :2]
     length2 = np.maximum((along * along).sum(axis=1), 1e-6)
@@ -68,7 +72,8 @@ class RoadMatcher:
     near = np.flatnonzero(off < MAX_OFF_ROAD)
     if not len(near):
       return []
-    ways, off, along = ways[near], off[near], along[near]
+    index_of, off, along, share = index_of[near], off[near], along[near], share[near]
+    ways = np.asarray(road_map.piece_way[index_of])
     turned = (np.degrees(np.arctan2(along[:, 0], along[:, 1])) - bearing + 180) % 360 - 180
     oneway = road_map.oneway[ways]
     with_way = (abs(turned) <= MAX_TURNED) & (oneway >= 0)
@@ -79,7 +84,9 @@ class RoadMatcher:
       way = int(ways[i])
       if way not in found:
         limit = float((road_map.forward if with_way[i] else road_map.backward)[way])
-        found[way] = (float(score[i]), Match((index, way), int(road_map.road[way]), limit, int(road_map.kind[way]) in RAMPS))
+        into = float((share[i] if with_way[i] else 1 - share[i]) * np.hypot(*along[i]))
+        found[way] = (float(score[i]), Match((index, way), int(road_map.road[way]), limit, int(road_map.kind[way]) in RAMPS,
+                                             Piece(index, road_map, int(index_of[i]), bool(with_way[i])), into))
     return list(found.values())
 
   def _same_road(self, match: Match) -> bool:
@@ -100,9 +107,13 @@ class RoadMatcher:
 class SpeedLimit:
   """The limit that counts, from one GPS fix after another."""
 
-  def __init__(self, maps: list[RoadMap], tiles: TileMap | None = None):
+  def __init__(self, maps: list[RoadMap], tiles: TileMap | None = None, corrected: Callable[[Piece], float] = lambda piece: piece.limit):
+    """corrected: the limit of a piece of road, with the driver's own ones."""
     self.maps = maps
     self.tiles = tiles
+    self.corrected = corrected
+    self.ahead = RoadAhead()
+    self.here: Match | None = None       # the road the car is on, while that is sure
     self.matcher = RoadMatcher(maps)
     self.limit = 0.0
     self.status = Status.noGps if self._any_map() else Status.noMap
@@ -117,43 +128,68 @@ class SpeedLimit:
       self.tiles.look()  # the first ones can come during the drive
     return bool(self.maps or (self.tiles is not None and self.tiles.tiles))
 
-  def update(self, now: float, fix) -> None:
-    """fix: a GpsLocationData, or None without one."""
+  def update(self, now: float, fix, v_ego: float = 0.0, curve_g: float | None = None) -> None:
+    """fix: a GpsLocationData, or None without one. v_ego and curve_g: for the road ahead."""
+    match = self._update(now, fix)
+    # not while it only looks like another road: that would follow a street the car just passes
+    sure = match is not None and (self._new is None or self._same_road(match) or match.way in self.ahead.expected)
+    self.here = match if sure else None
+    self.ahead.update(now, v_ego, match.piece if sure else None, match.into if sure else 0.0, self.maps_at(match), self.corrected, curve_g)
+
+  def maps_at(self, match: Match | None) -> MapsAt:
+    """The maps with the roads around a point."""
+    if match is not None and isinstance(match.way[0], int):
+      number = match.way[0]
+      return lambda longitude, latitude: ((number, self.maps[number]),)
+    return self.tiles.near if self.tiles is not None else lambda longitude, latitude: None
+
+  def _same_road(self, match: Match) -> bool:
+    return self._road is not None and match.road != 0 and match.road == self._road.road
+
+  def corrections_changed(self) -> None:
+    """The driver said what the limit here is: no need to wait whether it lasts."""
+    if self.here is not None and self.here.piece is not None and (limit := self.corrected(self.here.piece)) != self.limit:
+      self.status, self.limit = Status.known if limit > 0 else Status.noLimit, limit
+      self._new, self._road = None, replace(self.here, limit=limit)
+
+  def _update(self, now: float, fix) -> Match | None:
+    """The road the car is on now, or None."""
     if not self._any_map():
       self.limit, self.status = 0.0, Status.noMap
-      return
+      return None
     # One of the two GPS receivers only says how good the height is, which is about twice as bad
     if fix is None or not 0 <= (fix.horizontalAccuracy or fix.verticalAccuracy / 2) <= MAX_ACCURACY:
       self._lost(now, Status.noGps)
-      return
+      return None
     if fix.speed < MIN_SPEED:
       if self.status == Status.known:
         self._last_match = now
-      return
+      return self.here
     tiles = self.tiles.near(fix.longitude, fix.latitude) if self.tiles is not None else None
     if tiles is None and not any(m.covers(fix.longitude, fix.latitude) for m in self.maps):
       self._lost(now, Status.noMap)
-      return
+      return None
     match = self.matcher.match(fix.longitude, fix.latitude, fix.bearingDeg, tiles)
     if match is None:
       self._new = None
       self._lost(now, Status.noRoad)
-      return
+      return None
+    match = replace(match, limit=self.corrected(match.piece))
     self._last_match = now
     if match.limit > 0:
       self._last_known = now
     elif match.ramp and self.status == Status.known and now - self._last_known < RAMP_S:
       self._new = None
-      return
+      return match
     wanted = (Status.known if match.limit > 0 else Status.noLimit, match.limit)
     if wanted == (self.status, self.limit):
       self._new, self._road = None, match
-      return
+      return match
     if self._new != wanted:
       self._new, self._new_since = wanted, now
-    same = self._road is not None and match.road != 0 and match.road == self._road.road
-    if now - self._new_since >= (SAME_ROAD_S if same else NEW_ROAD_S):
+    if now - self._new_since >= (SAME_ROAD_S if self._same_road(match) else NEW_ROAD_S):
       (self.status, self.limit), self._new, self._road = wanted, None, match
+    return match
 
   def _lost(self, now: float, status: Status) -> None:
     if self.status != Status.known or now - self._last_match > KEEP_S:

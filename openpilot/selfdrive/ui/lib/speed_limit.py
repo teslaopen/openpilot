@@ -2,24 +2,87 @@
 import time
 
 from openpilot.common.constants import CV
-from openpilot.selfdrive.speedlimit import PARAM_ASSIST, PARAM_REQUEST, PARAM_STATUS
+from openpilot.selfdrive.speedlimit import PARAM_ASSIST, PARAM_CORRECT, PARAM_REQUEST, PARAM_STATUS
 
 STALE_S = 5.0
 WHY_NOT_KNOWN = {'noMap': ('no', 'map'), 'noGps': ('no', 'GPS')}
 MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
 
 
+def _fresh(sm) -> bool:
+  return sm.seen['speedLimitMap'] and time.monotonic() - sm.recv_time['speedLimitMap'] <= STALE_S
+
+
 def road_limit(sm) -> tuple[float, tuple[str, str]]:
   """(limit in m/s or 0, why there is none, in two short lines). A held one counts: see is_held."""
-  if not sm.seen['speedLimitMap'] or time.monotonic() - sm.recv_time['speedLimitMap'] > STALE_S:
+  if not _fresh(sm):
     return 0.0, WHY_NOT_KNOWN['noMap']
   msg = sm['speedLimitMap']
-  return msg.speedLimit, WHY_NOT_KNOWN.get(str(msg.status), ('not', 'known'))
+  return msg.roadLimit, WHY_NOT_KNOWN.get(str(msg.status), ('not', 'known'))
 
 
 def is_held(sm) -> bool:
   """The limit isn't this road's: it is the last one, or the speed the driver went on to."""
   return road_limit(sm)[0] > 0 and str(sm['speedLimitMap'].status) == 'held'
+
+
+def is_corrected(sm) -> bool:
+  """The driver's own number for this road."""
+  return road_limit(sm)[0] > 0 and str(sm['speedLimitMap'].status) == 'known' and sm['speedLimitMap'].corrected
+
+
+def can_correct(sm) -> bool:
+  """It is sure which road the car is on."""
+  return _fresh(sm) and sm['speedLimitMap'].canCorrect
+
+
+def slowing_for(sm) -> tuple[str, float] | None:
+  """('limit' or 'curve', its speed in m/s) while the car slows down before it gets there."""
+  if not _fresh(sm):
+    return None
+  msg = sm['speedLimitMap']
+  what = str(msg.aheadFor)
+  return None if what == 'nothing' else (what, msg.aheadSpeed)
+
+
+class LimitEditor:
+  """The driver's own limit for the road the car is on now. The number is for the road where begin() was called, also when it is saved
+  a little later: speedlimitd remembers that place."""
+
+  def __init__(self, params):
+    self.params = params
+    self.number = 0  # in the units of the screen
+    self.is_metric = False
+
+  @property
+  def step_size(self) -> int:
+    return 10 if self.is_metric else 5
+
+  @property
+  def ends(self) -> tuple[int, int]:
+    return (30, 130) if self.is_metric else (15, 85)
+
+  def begin(self, limit_ms: float, v_ego: float, is_metric: bool) -> None:
+    """From the limit on the screen, or without one from the car's speed."""
+    self.is_metric = is_metric
+    start = (limit_ms if limit_ms > 0 else v_ego) * (CV.MS_TO_KPH if is_metric else CV.MS_TO_MPH)
+    size, (least, most) = self.step_size, self.ends
+    self.number = max(least, min(most, round(start) if limit_ms > 0 else round(start / size) * size))
+    self.params.put(PARAM_CORRECT, {'do': 'mark'})
+
+  def can_step(self, way: int) -> bool:
+    return self.number > self.ends[0] if way < 0 else self.number < self.ends[1]
+
+  def step(self, way: int) -> None:
+    size, (least, most) = self.step_size, self.ends
+    new = (self.number // size + 1) * size if way > 0 else -(-self.number // size + 1) * size
+    self.number = max(least, min(most, new))
+
+  def save(self) -> None:
+    self.params.put(PARAM_CORRECT, {'do': 'save', 'limit': self.number * (CV.KPH_TO_MS if self.is_metric else CV.MPH_TO_MS)})
+
+  def use_map(self) -> None:
+    self.params.put(PARAM_CORRECT, {'do': 'map'})
 
 
 def limit_number(limit_ms: float, is_metric: bool) -> str:

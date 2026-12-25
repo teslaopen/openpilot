@@ -113,16 +113,29 @@ class RoadMap:
   def covers(self, longitude: float, latitude: float) -> bool:
     return inside(self.meta['area'], longitude, latitude)
 
-  def near(self, longitude: float, latitude: float) -> tuple[np.ndarray, np.ndarray]:
-    """Every piece in the cell of a point and the eight around it: (east, north, east, north) in meters from the point, and the way of each."""
-    x, y = round(longitude * 1e7), round(latitude * 1e7)
-    wanted = np.array([cell_of(y + i * CELL, x + j * CELL) for i in (-1, 0, 1) for j in (-1, 0, 1)])
+  def _spans(self, wanted: np.ndarray) -> list[slice]:
     at = np.searchsorted(self.cells, wanted)
     at = at[self.cells[np.minimum(at, len(self.cells) - 1)] == wanted]
-    spans = [slice(int(self.cell_start[i]), int(self.cell_start[i + 1])) for i in at]
+    return [slice(int(self.cell_start[i]), int(self.cell_start[i + 1])) for i in at]
+
+  def touching(self, y: int, x: int) -> list[tuple[int, bool]]:
+    """(piece, is it its start) of every piece with an end at exactly this point, in 1e-7 degrees."""
+    reach = MAX_PIECE // 2 + 20  # a piece is in the cell of its middle
+    wanted = np.unique(cell_of(np.array([y - reach, y - reach, y + reach, y + reach]), np.array([x - reach, x + reach, x - reach, x + reach])))
+    found = []
+    for span in self._spans(wanted):
+      ends = self.pieces[span] == (y, x, y, x)
+      for i, column in zip(*np.nonzero(ends[:, (0, 2)] & ends[:, (1, 3)]), strict=True):
+        found.append((span.start + int(i), int(column) == 0))
+    return found
+
+  def near(self, longitude: float, latitude: float) -> tuple[np.ndarray, np.ndarray]:
+    """Every piece in the cell of a point and the eight around it: (east, north, east, north) in meters from the point, and which it is."""
+    x, y = round(longitude * 1e7), round(latitude * 1e7)
+    spans = self._spans(np.array([cell_of(y + i * CELL, x + j * CELL) for i in (-1, 0, 1) for j in (-1, 0, 1)]))
     if not spans:
-      return np.empty((0, 4)), np.empty(0, dtype=np.int32)
+      return np.empty((0, 4)), np.empty(0, dtype=np.int64)
     local = np.concatenate([self.pieces[s] for s in spans]).astype(np.float64) - (y, x, y, x)
     local *= METERS_PER_UNIT
     local[:, (1, 3)] *= np.cos(np.radians(latitude))
-    return local[:, (1, 0, 3, 2)], np.concatenate([self.piece_way[s] for s in spans])
+    return local[:, (1, 0, 3, 2)], np.concatenate([np.arange(s.start, s.stop) for s in spans])

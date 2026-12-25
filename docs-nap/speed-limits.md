@@ -1,12 +1,39 @@
 # Speed limits
 
-With **Speed limit assist** on, cruise follows the speed limit of the road: down for a lower one and back up after it, plus your offset, and never above your MAX. It is off by default.
+With **Speed limit assist** on, cruise follows the speed limit of the road: down before a lower one and back up after it, plus your offset, and never above your MAX. It is off by default.
 
 ## Switching it
 
-- **comma 3X:** tap the **LIMIT** box under MAX on the driving screen. Green follows the limit. Blue with HELD is the last limit, because the map has none here. Amber is on, but there is no limit to go by, so cruise goes by MAX. Grey is off.
+- **comma 3X:** tap the **LIMIT** box under MAX on the driving screen to switch it on. To switch it off, tap the box and then **Limit off**. Green follows the limit. Blue with HELD is the last limit, because the map has none here. Amber is on, but there is no limit to go by, so cruise goes by MAX. Grey is off.
 - **Both commas:** Settings, Steering, **Speed limit assist**. It is the same setting. The comma 4 has no button on its driving screen.
 - **Speed limit offset** adds -10 to +15 mph.
+
+## Before a lower limit
+
+The car starts to slow before the sign, so that it is at the new speed when it gets there: from 55 to 25 mph about 530 m before, from 75 to 45 about 800 m. The box then says **NEXT 25** above the limit you are still in. It slows as gently as for any limit, with cruise and regen only. Down a hill, or with a soft cruise, it can still be a few mph over at the sign. A higher limit counts from its sign on.
+
+It looks up to 1600 m ahead and only along the road you are plainly on. Where the road forks and the map can't know which way you go, it goes by the higher of the limits after the fork, and slows for the rest once you have turned. If you turn off a road, a lower limit further along it may have slowed you a little for nothing.
+
+## Corners
+
+Switch on **Curve speed** (Settings, Speed, Curves) as well. The car then also slows for corners on the map, before the camera sees them. The box says **CURVE 30** with the speed it goes for.
+
+- That speed is worked out from the shape of the road. It isn't the number on the yellow sign: OpenStreetMap has a tag for those, but the map file doesn't carry it.
+- **Curve speed strength** sets how much the corner may push you aside: 3.0 (gentle), 2.5 (standard) or 2.0 m/s² (firm). A corner of 50 m radius is then about 25 mph on standard.
+- Roads are drawn by hand. A corner can be tighter than it is on the map, wet, or blocked. Cruise doesn't go below about 18 mph, so you brake for a hairpin.
+
+## Correcting a wrong limit
+
+- **comma 3X:** tap the **LIMIT** box while it is on. The arrows go up or down by 5 mph (10 km/h), **SAVE** keeps the number. **Map's number** takes your limit away again. The panel closes by itself after 15 seconds and changes nothing without SAVE. The number is for the road where you opened the panel, also when you save it a little later.
+- **comma 4:** the row **Limit on this road** in the quick controls, which are off by default (Settings, Screen, **Quick controls**). It saves itself 2.5 seconds after the last tap. One step below the lowest number is the map's own.
+
+The box then says **YOURS**. Your limit counts at once, and:
+
+- **Where:** the same road, forward to where the limit or the road's name changes (8 km at most) and back to where the wrong limit began (5 km at most). A higher limit goes back only 400 m, because the sign isn't far behind you. On a two-way road it counts for both directions.
+- **How long:** until you change it. It is kept by where the road is, so new maps and software updates leave it alone. Erasing the comma's data removes it.
+- **Who sees it:** nobody. It says where you drive, so it stays on this comma, in no log and in no copy of your settings. To help everybody, correct it on [openstreetmap.org](https://www.openstreetmap.org) as well.
+
+If the car isn't sure which road it is on, SAVE is grey.
 
 ## Where the map has no limit
 
@@ -14,7 +41,7 @@ Settings, Steering, **Where the limit isn't known**:
 
 - **Hold last limit** (standard): cruise keeps the last limit and never speeds up by itself, also after a red light, without GPS or on a long road. It ends when:
   - the map knows a limit again, higher or lower
-  - you tap the box off: then cruise goes up to MAX
+  - you switch the assist off: then cruise goes up to MAX
   - you put the car in Park, or drive up to MAX with the accelerator
 
   To go faster or slower, tap the stalk: the held speed moves 1 mph, more while you hold it, and the box shows it. A full push also moves it 1 mph, or 5 with "Full stalk push" at the car's own 5. MAX moves by the same step, because the car moves its own cruise speed with that tap. Or press the accelerator to the speed you want and let go: that speed is held from then on.
@@ -24,7 +51,7 @@ Right after you switch it on, or start the car, there is no last limit yet, so i
 
 ## The stalk while the map knows the limit
 
-A tap up doesn't send the car to MAX here either. It moves MAX for later, and the car goes back to the limit about 3 seconds after your last tap. A single tap of 1 mph can stay. To drive faster than the limits all the time, use the offset, or tap the box off.
+A tap up doesn't send the car to MAX here either. It moves MAX for later, and the car goes back to the limit about 3 seconds after your last tap. A single tap of 1 mph can stay. To drive faster than the limits all the time, use the offset, or switch the assist off.
 
 ## The map
 
@@ -48,13 +75,13 @@ Outside the US, or when the small parts can't be reached, it gets the whole stat
 
 - The map can be wrong, old, or have no limit for a road. In the US a limit without "mph" on the map is not used.
 - It doesn't know school zones, road works, or signs that change.
-- It starts to slow at the sign, not before, and with cruise and regen only. From 65 to 45 mph takes 20 seconds or more. You brake if you want to be slower sooner.
+- It slows with cruise and regen only. You brake if you want to be slower sooner.
 - Cruise can't hold less than about 18 mph.
 - GPS tells the road. On two roads side by side with other limits it keeps to the one it was on, or shows "not known".
 
 ## For developers
 
-`openpilot/selfdrive/speedlimit`: `map_download.py` (what to get, and a whole state: download and pack), `tile_download.py` (the small parts), `tiles.py` (their format), `tile_map.py` (reads them on the device), `osm_pbf.py` (reads an extract), `road_map.py` (the grid of road pieces), `matcher.py` (which road, which limit), `hold.py` (where there is none), `speedlimitd.py` (sends `speedLimitMap` twice a second). The planner aims cruise at the lower of MAX and limit plus offset (`_speed_limit_cruise`).
+`openpilot/selfdrive/speedlimit`: `map_download.py` (what to get, and a whole state: download and pack), `tile_download.py` (the small parts), `tiles.py` (their format), `tile_map.py` (reads them on the device), `osm_pbf.py` (reads an extract), `road_map.py` (the grid of road pieces), `matcher.py` (which road, which limit), `road_ahead.py` (lower limits and curves on the way), `corrections.py` (the driver's own limits, in `corrections.json` beside the maps), `hold.py` (where there is none), `speedlimitd.py` (sends `speedLimitMap` twice a second: `speedLimit` is what cruise goes by, `roadLimit` the sign's number). The planner aims cruise at the lower of MAX and limit plus offset (`_speed_limit_cruise`).
 
 **The small parts:** `.github/workflows/speed-limit-map.yaml` runs `make_tiles.py` once a month on GitHub's own computers, which are free for a public repository. It reads Geofabrik's extract of every state and writes one file for the US, 566 MB on Dec 25 with an index in front, to the release `speed-limit-map`. A comma reads `speed-limits.json` (1 KB, names the newest file), then the index (150 KB, once per map), then only its parts of the file with HTTP range requests. Every part has a checksum in the index and one of its own. github.com leads each request on to another server and refuses about 40 in a row, so the comma keeps that link for ten minutes and goes straight there.
 

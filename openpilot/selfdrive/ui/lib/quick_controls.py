@@ -16,11 +16,13 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
 )
 from openpilot.selfdrive.ui.lib.live_tune import LiveTune
 from openpilot.selfdrive.ui.lib.calm import LABELS as SCREEN_COLOR_LABELS, clamp_screen_colors
+from openpilot.selfdrive.ui.lib.speed_limit import LimitEditor, can_correct, is_corrected, limit_number, road_limit
 from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS, clamp_night_dim
 from openpilot.selfdrive.ui.lib.theme_path import THEME_LABELS, clamp_theme_index
 from openpilot.selfdrive.ui.ui_state import ui_state
 
 READ_EVERY_S = 1.0
+LIMIT_SAVED_AFTER_S = 2.5  # the last press, there is no key for it
 LIMIT_OFFSETS = (-10, 15, 5)  # least, most, step in mph, as in the settings
 
 # How it speeds up, from the values of the TUNE panel. The slowing down values stay as they are.
@@ -76,6 +78,9 @@ class QuickControls:
     self.settings = QuickSettings(params)
     self.tune = tune
     self._ask = ask
+    self._limit = LimitEditor(params)
+    self._limit_pressed: float | None = None
+    self._limit_from_map = False
     self._calm = False
     if self.traffic:  # it does not outlast a restart
       self.set_traffic(False)
@@ -101,6 +106,8 @@ class QuickControls:
     # the comma 3X has its own control for this (onroad/lane_position.py)
     self.lane_position = Item("LANE POSITION", lambda: lane_offset_label(self.lane_offset), step=self._step_lane_offset,
                               can_step=lambda way: abs(self.lane_offset + way * LANE_OFFSET_STEP_CM) <= LANE_OFFSET_MAX_CM)
+    # and for this (onroad/speed_limit_panel.py)
+    self.road_limit = Item("LIMIT ON THIS ROAD", self._road_limit_text, step=self._step_road_limit, can_step=self._can_step_road_limit)
 
   def _switch(self, label: str, key: str, warning: tuple[str, str]) -> Item:
     """Off is one tap. On only after its warning is accepted."""
@@ -161,6 +168,37 @@ class QuickControls:
     new = (self.limit_offset // step + 1) * step if way > 0 else -(-self.limit_offset // step + 1) * step
     ui_state.speed_limit_offset = max(LIMIT_OFFSETS[0], min(LIMIT_OFFSETS[1], new))
     self.settings.put(NAPParamKeys.SPEED_LIMIT_OFFSET, ui_state.speed_limit_offset)
+
+  # the driver's own limit for this road. Saves itself soon after the last press. One below the lowest is the map's own number
+
+  def _road_limit_text(self) -> str:
+    if self._limit_pressed is not None:
+      return "map's" if self._limit_from_map else f"{self._limit.number}, saving"
+    limit = road_limit(ui_state.sm)[0]
+    return "not known" if limit <= 0 else f"{limit_number(limit, ui_state.is_metric)}{', yours' if is_corrected(ui_state.sm) else ''}"
+
+  def _can_step_road_limit(self, way: int) -> bool:
+    if self._limit_pressed is None:
+      return ui_state.started and can_correct(ui_state.sm)
+    return way > 0 if self._limit_from_map else way < 0 or self._limit.can_step(way)
+
+  def _step_road_limit(self, way: int) -> None:
+    if self._limit_pressed is None:
+      self._limit.begin(road_limit(ui_state.sm)[0], ui_state.sm['carState'].vEgo, ui_state.is_metric)
+      self._limit_from_map = False
+    if self._limit_from_map:
+      self._limit_from_map = way < 0
+    elif way < 0 and not self._limit.can_step(way):
+      self._limit_from_map = True
+    else:
+      self._limit.step(way)
+    self._limit_pressed = time.monotonic()
+
+  def save_road_limit(self) -> None:
+    """Each frame, also when its page is no longer open."""
+    if self._limit_pressed is not None and time.monotonic() - self._limit_pressed > LIMIT_SAVED_AFTER_S:
+      self._limit_pressed = None
+      (self._limit.use_map if self._limit_from_map else self._limit.save)()
 
   # traffic: the shortest gap and quick to speed up, until it is switched off, changed by hand or restarted
 

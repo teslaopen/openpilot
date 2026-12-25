@@ -1432,3 +1432,15 @@ way back. How it works: `docs-nap/speed-limits.md`. The program `speed_limit_map
   `.github/workflows/speed-limit-map.yaml` on `master` makes a new one on the 3rd of each month. It takes its code from `preapone`,
   so a change to `make_tiles.py`, `tiles.py` or `osm_pbf.py` there changes the next map. Please leave the release and its files alone.
 - Free files. For the parts along a route, `TileDownload` in `tile_download.py` takes any position.
+
+## Speed limits: before the sign, corners, own limits (2026-12-25, Claude, DONE, not tried in a car)
+
+Asked for by the owner after a drive. All of it is in `selfdrive/speedlimit` and the screens, and only while `NAPSpeedLimitAssist` is on
+(off by default). No file of the erratic cruise claim above is changed: the planner gets a lower `speedLimit` earlier, nothing else.
+
+- `speedLimitMap.speedLimit` can now be lower than the sign while the car slows. **For a screen use `roadLimit`.**
+- A tap on the LIMIT box opens `ui/onroad/speed_limit_panel.py`, in the same place as the TUNE panel. Only one of the two is open.
+- `corrections.json` in the folder of the maps says where the owner drives. Keep it, and `SpeedLimitCorrect`, out of logs and settings copies.
+- Advisory speeds (`maxspeed:advisory`) are not in the map: a tile with more numbers can't be read by older software. It needs a new `FORMAT`.
+- For the erratic cruise task: in simulation, a car that settles about 2 mph under its own set speed never gets to its target with
+  today's `stalk_acc.py`. Not seen in a log yet, and not fixed here.

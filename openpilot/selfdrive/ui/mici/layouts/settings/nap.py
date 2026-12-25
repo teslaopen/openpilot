@@ -388,13 +388,13 @@ class NAPLayoutMici(NavScroller):
     # default, never above the driver's set maximum, regen-only
     # slowing on stalk following (no brake promise).
     curve_btn = BigParamControl("curve speed", NAPParamKeys.CURVE_SPEED,
-                                description="Off by default. Slows before sharp curves\nthe camera model sees ahead.\n" +
+                                description="Off by default. Slows before sharp curves\nthe camera sees, and with speed limit\nassist on also those on the map.\n" +
                                             "Cruise taps and regen only - cannot\nuse the brakes. Never above your\nset maximum.")
     curve_strength_btn = BigMultiParamToggle("curve strength", NAPParamKeys.CURVE_SPEED_STRENGTH,
                                              list(CURVE_STRENGTH_LABELS))
     speed_limit_btn = BigParamControl("speed limit assist", NAPParamKeys.SPEED_LIMIT_ASSIST,
                                       description="Off by default. Follows the road's\nspeed limit plus offset, from a map on\nthe comma. Never above your set\n" +
-                                                  "maximum. Limits can be wrong.\nRegen only - cannot brake.")
+                                                  "maximum. Slows before a lower one.\nWrong limit? Correct it in the quick\ncontrols. Regen only - cannot brake.")
     offset_values = [-10, -5, 0, 5, 10, 15]
     offset_labels = [speed_limit_offset_label(v, ui_state.is_metric) for v in offset_values]
     offset_btn = BigMultiToggle("speed limit offset", offset_labels,

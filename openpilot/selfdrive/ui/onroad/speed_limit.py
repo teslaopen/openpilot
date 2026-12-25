@@ -1,7 +1,9 @@
+from collections.abc import Callable
+
 import raylib_nb as rl
 from openpilot.cereal import log
 from openpilot.selfdrive.ui.lib.calm import ACCENT, KEY, Palette, calm, with_alpha
-from openpilot.selfdrive.ui.lib.speed_limit import is_held, limit_number, offset_text, road_limit, toggle_assist
+from openpilot.selfdrive.ui.lib.speed_limit import is_corrected, is_held, limit_number, offset_text, road_limit, slowing_for, toggle_assist
 from openpilot.selfdrive.ui.onroad.hud_renderer import LIVE_COLORS as COLORS, UI_CONFIG
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
@@ -27,24 +29,27 @@ C = Palette(
 )
 
 
-class SpeedLimitButton(Widget):
-  """The road's speed limit. A tap switches following it on or off: the same saved setting as "Speed limit assist".
+def shown_on_this_car() -> bool:
+  # a full screen alert covers the corner
+  return (ui_state.CP is not None and ui_state.CP.carFingerprint == 'TESLA_MODEL_S_PREAP' and ui_state.CP.openpilotLongitudinalControl and
+          ui_state.sm['selfdriveState'].alertSize != AlertSize.full)
 
-  Green: cruise follows this road's limit. Blue, HELD: the map has none here, so it is the last one, or the speed the
+
+class SpeedLimitButton(Widget):
+  """The road's speed limit. Switched off, a tap switches following it on: the same saved setting as "Speed limit assist".
+  Switched on, a tap opens the panel where the driver corrects the number or switches it off.
+
+  Green: cruise follows this road's limit. YOURS: with the driver's own number for it. While the car slows down before a lower
+  limit or a corner, the top line says for which speed. Blue, HELD: the map has none here, so it is the last one, or the speed the
   driver went on to. Amber: switched on, but the limit isn't known, so cruise goes by the driver's MAX.
   Grey: off."""
 
-  def __init__(self):
+  def __init__(self, tap_on: Callable[[], None] = lambda: None):
     super().__init__()
+    self._tap_on = tap_on
     self._font_bold = gui_app.font(FontWeight.BOLD)
     self._font_semi_bold = gui_app.font(FontWeight.SEMI_BOLD)
-    self.set_visible(self._should_show)
-
-  @staticmethod
-  def _should_show() -> bool:
-    # a full screen alert covers the corner
-    return (ui_state.CP is not None and ui_state.CP.carFingerprint == 'TESLA_MODEL_S_PREAP' and ui_state.CP.openpilotLongitudinalControl and
-            ui_state.sm['selfdriveState'].alertSize != AlertSize.full)
+    self.set_visible(shown_on_this_car)
 
   def place(self, content_rect: rl.Rectangle) -> rl.Rectangle:
     return rl.Rectangle(content_rect.x + MARGIN_LEFT, content_rect.y + MARGIN_TOP + UI_CONFIG.set_speed_height + GAP, WIDTH, HEIGHT)
@@ -58,8 +63,17 @@ class SpeedLimitButton(Widget):
     return self.is_visible and rl.check_collision_point_rec(rl.Vector2(mouse_pos.x, mouse_pos.y), self._hit_rect)
 
   def _handle_mouse_release(self, _):
-    ui_state.speed_limit_assist = not ui_state.speed_limit_assist
-    toggle_assist(ui_state.params, ui_state.speed_limit_assist)
+    if ui_state.speed_limit_assist:
+      self._tap_on()
+    else:
+      ui_state.speed_limit_assist = True
+      toggle_assist(ui_state.params, True)
+
+  @staticmethod
+  def _title(on: bool, held: bool) -> str:
+    if on and (ahead := slowing_for(ui_state.sm)) is not None:
+      return f"{tr('CURVE') if ahead[0] == 'curve' else tr('NEXT')} {limit_number(ahead[1], ui_state.is_metric)}"
+    return tr("HELD") if held else tr("YOURS") if is_corrected(ui_state.sm) else tr("LIMIT")
 
   def _text(self, font: rl.Font, text: str, size: int, y: float, color: rl.Color):
     width = measure_text_cached(font, text, size).x
@@ -76,7 +90,7 @@ class SpeedLimitButton(Widget):
       rl.draw_rectangle_rounded(rect, 0.35, 10, C.PRESSED)
     rl.draw_rectangle_rounded_lines_ex(rect, 0.35, 10, 6, accent if on else COLORS.BORDER_TRANSLUCENT)
 
-    self._text(self._font_semi_bold, tr("HELD") if held else tr("LIMIT"), 36, rect.y + 14, accent)
+    self._text(self._font_semi_bold, (title := self._title(on, held)), {7: 32, 8: 28, 9: 26}.get(len(title), 36), rect.y + 14, accent)
     if limit > 0:
       self._text(self._font_bold, limit_number(limit, ui_state.is_metric), 80, rect.y + 50, COLORS.WHITE if on else COLORS.GREY)
     else:

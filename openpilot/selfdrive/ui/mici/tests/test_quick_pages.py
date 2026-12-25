@@ -27,7 +27,7 @@ class TestQuickPages(OpenpilotTestCase):
     self.asked, self.face = [], []
     self.settings = Settings()
     self.controls = QuickControls(self.settings, LiveTune(self.settings), lambda: self.face.append(1), lambda *a: self.asked.append(a))
-    self.items = (self.controls.items[0], self.controls.lane_position, *self.controls.items[1:])
+    self.items = (self.controls.items[0], self.controls.lane_position, *self.controls.items[1:3], self.controls.road_limit, *self.controls.items[3:])
     self.rows = pages(self.items)
 
   def page(self, number) -> QuickPage:

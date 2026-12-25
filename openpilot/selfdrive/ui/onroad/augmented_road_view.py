@@ -20,6 +20,7 @@ from openpilot.selfdrive.ui.onroad.cameraview import CameraView
 from openpilot.selfdrive.ui.onroad.side_view import (QUICK_BOTTOM, SideViewHud, below_speed, dev_hud_rect, on_a_rail, road_rect, side_view_on,
                                                       tune_rect)
 from openpilot.selfdrive.ui.onroad.speed_limit import SpeedLimitButton
+from openpilot.selfdrive.ui.onroad.speed_limit_panel import SpeedLimitPanel
 from openpilot.selfdrive.ui.onroad.status_line import StatusLineView
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.transformations.camera import DEVICE_CAMERAS, DeviceCameraConfig, view_frame_from_device_frame
@@ -68,11 +69,21 @@ class AugmentedRoadView(CameraView):
     self._dev_hud = self._child(DeveloperHud())
     self._status_line = self._child(StatusLineView())
     self._navigation = NavigationPanel()
-    self._speed_limit = self._child(SpeedLimitButton())
     self._live_tune = self._child(LiveTunePanel())
+    self._limit_panel = self._child(SpeedLimitPanel(covered=lambda: self._live_tune.is_open))
+    self._speed_limit = self._child(SpeedLimitButton(self._tap_limit))
     self._live_tune_button = self._child(LiveTuneButton(self._live_tune))
     self.mark_key = self._child(MarkKey())
     self._quick_controls = self._child(QuickControlsPanel(self._live_tune.tune, self.driver_state_renderer.toggle))
+
+  def _tap_limit(self) -> None:
+    """The box while it is on. Its panel and the tuning panel have the same place, so only one is open."""
+    if self._limit_panel.is_open:
+      self._limit_panel.close()
+      return
+    if self._live_tune.is_open:
+      self._live_tune.toggle()
+    self._limit_panel.open()
 
   def _render(self, rect):
     # Only render when system is started to avoid invalid data access
@@ -129,6 +140,7 @@ class AugmentedRoadView(CameraView):
                                                              QUICK_BOTTOM if self._side_view else BOTTOM))
     self._speed_limit.render(self._speed_limit.place(below_speed(self._content_rect) if self._side_view else self._content_rect))
     self._live_tune.render(self._live_tune.place(self._content_rect))
+    self._limit_panel.render(self._limit_panel.place(self._content_rect))
     with calm.fading(1.0 if self._live_tune.is_open else calm.controls):
       self._live_tune_button.render(tune_rect(self._content_rect) if self._side_view else self._live_tune_button.place(self._content_rect))
 
@@ -142,8 +154,8 @@ class AugmentedRoadView(CameraView):
     self._draw_border(rect)
 
   def _handle_mouse_press(self, mouse_pos):
-    if any(w.owns_touch(mouse_pos) for w in (self._lane_position, self._quick_controls, self._speed_limit, self._live_tune, self._live_tune_button, self.driver_state_renderer,
-                                             self.mark_key)):
+    if any(w.owns_touch(mouse_pos) for w in (self._lane_position, self._quick_controls, self._speed_limit, self._limit_panel, self._live_tune, self._live_tune_button,
+                                             self.driver_state_renderer, self.mark_key)):
       return  # lane control / quick controls / speed limit button / tuning / driver face icon own this tap; do not open the sidebar
     if self._side_view and on_a_rail(self._content_rect, mouse_pos):
       return

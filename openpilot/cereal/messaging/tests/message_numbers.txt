@@ -658,6 +658,15 @@ custom.GlassState.Reason.wait 6
 custom.GlassState.Reason.camera 7
 custom.SpeedLimitMap.speedLimit 0
 custom.SpeedLimitMap.status 1
+custom.SpeedLimitMap.roadLimit 2
+custom.SpeedLimitMap.corrected 3
+custom.SpeedLimitMap.canCorrect 4
+custom.SpeedLimitMap.aheadFor 5
+custom.SpeedLimitMap.aheadSpeed 6
+custom.SpeedLimitMap.aheadDistance 7
+custom.SpeedLimitMap.Ahead.nothing 0
+custom.SpeedLimitMap.Ahead.limit 1
+custom.SpeedLimitMap.Ahead.curve 2
 custom.SpeedLimitMap.Status.noMap 0
 custom.SpeedLimitMap.Status.noGps 1
 custom.SpeedLimitMap.Status.noRoad 2
