@@ -1368,3 +1368,17 @@ How it works: `docs-nap/engagement.md` (stalk following, 4) and `docs-nap/safety
 - New panda state: `preap_push_frame`. The choice is in bits 8 to 11 of the safety parameter: other
   parameters must stay clear of them.
 - The claim commit b4816df3f carries the author "Robot" by mistake. It was Claude.
+
+## Cruise, stalk and set speed (2026-12-25, Claude, IN PROGRESS)
+
+The owner reports erratic cruise on the road: a set speed that is not kept, and a
+rough return after a stop. One Claude task finds the causes in drive logs and fixes
+them. Until this says DONE it owns, in `opendbc_repo/opendbc/car/tesla/preap/`:
+`engagement.py`, `stalk_acc.py`, `stalk_push.py`, `push_follow.py`, `handover.py`,
+`regen_stop.py`, `cruise_tune.py`, `stock_cc_spoofer.py`, `carstate.py` and the
+cruise part of `tesla/carcontroller.py`; `safety/modes/tesla_preap.h`;
+`controls/lib/longitudinal_planner.py`, `model_stop.py`, `float_gap.py`,
+`enjoyment_long.py`; and `selfdrive/speedlimit/hold.py`.
+
+Please land nothing there meanwhile. If a feature needs a line in one of them, write
+it here and it waits. New options that can move the set speed wait too.
