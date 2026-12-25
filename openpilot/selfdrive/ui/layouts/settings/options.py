@@ -5,6 +5,7 @@ from openpilot.common.options import (
 )
 from openpilot.common.params import Params
 from openpilot.selfdrive.controls.lib.driving_prefs import PARAM_ACCEL_PROFILE, PARAM_DECEL_PROFILE, PARAM_FOLLOW_DISTANCE, PARAM_LANE_OFFSET_CM
+from openpilot.selfdrive.navigation.phone_code import PARAM_ON, switch
 from openpilot.selfdrive.ui.layouts.settings import options_text as text
 from openpilot.selfdrive.ui.lib.alert_volumes import ROUTINE_VOLUMES, clamp_routine_volume
 from openpilot.selfdrive.ui.lib.calm import LABELS as SCREEN_COLOR_LABELS, clamp_screen_colors
@@ -15,6 +16,7 @@ from openpilot.selfdrive.ui.lib.settings_backup import option_keys, share_text, 
 from openpilot.selfdrive.ui.lib.theme_path import THEME_LABELS, clamp_theme_index
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.widgets.code_page import CodePage
+from openpilot.selfdrive.ui.widgets.connect_phone import ConnectPhonePage
 from openpilot.selfdrive.ui.widgets.driving_feel import HoldStepperAction
 from openpilot.selfdrive.ui.widgets.driving_feel import StepperAction, stepper_item
 from openpilot.selfdrive.ui.widgets.warning_dialog import WarningDialog
@@ -88,6 +90,11 @@ class OptionsLayout(Widget):
     self._items.append(stepper_item(title, description, stepper))
 
 
+  def _on_phone_page(self, on: bool):
+    switch(self._params, on)
+    if on and self._params.get_bool("NavigationEnabled"):
+      gui_app.push_widget(ConnectPhonePage())
+
   def _build(self):
     self._toggle(K.NEW_MENUS, "New menus", text.NEW_MENUS)
 
@@ -114,6 +121,12 @@ class OptionsLayout(Widget):
     self._toggle(K.RAINBOW_PATH, "Rainbow driving path", text.RAINBOW)
 
     self._toggle("NavigationEnabled", "Navigation", text.NAVIGATION)
+    phone_page = toggle_item("Send places from a phone", text.PHONE_PAGE, self._params.get_bool(PARAM_ON), callback=self._on_phone_page)
+    self._refreshers.append(lambda: phone_page.action_item.set_state(self._params.get_bool(PARAM_ON)))
+    self._items.append(phone_page)
+    self._items.append(button_item("Connect a phone", "Show code", "Shows a code to scan or type. Each phone needs it once.",
+                                   callback=lambda: gui_app.push_widget(ConnectPhonePage()),
+                                   enabled=lambda: self._params.get_bool("NavigationEnabled") and self._params.get_bool(PARAM_ON)))
 
     self._items.append(button_item("Driving model files", "Check", text.MODEL_FILES,
                                    callback=lambda: tell("Driving model files", "".join(f"<p>{line}</p>" for line in model_status()))))

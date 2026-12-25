@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="@DEVICE@">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no, address=no">
+<title>@DEVICE@</title>
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" type="image/png" href="/icon.png">
+<style>
+:root {
+  color-scheme: light dark;
+  --sign: #00693c; --sign-quiet: #355a49; --on-sign: #fff;
+  --road: #e9edf0; --card: #fff; --press: #dfe5e9; --ink: #16202a; --soft: #566270; --line: #d5dce2; --stop: #b3261e; --go: #00693c;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --sign: #005a33; --sign-quiet: #24443a; --road: #000; --card: #1a2027; --press: #2a323b; --ink: #f1f4f6; --soft: #a3afba; --line: #2d363f; --stop: #ff8a80; --go: #5fd39b; }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--road); color: var(--ink); font: 17px/1.35 -apple-system, system-ui, "Inter", sans-serif;
+  padding: calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 28px); max-width: 560px; margin-inline: auto;
+}
+[hidden] { display: none !important; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The road sign: where the comma is going. Its tab says which comma this is. */
+#tab {
+  width: max-content; margin: 0 14px -3px auto; padding: 5px 14px 7px; border-radius: 9px 9px 0 0;
+  background: var(--sign); color: var(--on-sign); font-weight: 650; font-size: 15px;
+}
+#sign { background: var(--sign); color: var(--on-sign); border-radius: 16px; padding: 5px; }
+#sign > div { border: 2.5px solid var(--on-sign); border-radius: 12px; padding: 16px 16px 15px; min-height: 124px; display: grid; align-content: center; }
+.quiet #sign, .quiet #tab { background: var(--sign-quiet); }
+#turn { display: flex; align-items: center; gap: 14px; padding-bottom: 13px; margin-bottom: 12px; border-bottom: 2px solid rgb(255 255 255 / .45); }
+#turn svg { flex: none; width: 46px; height: 46px; stroke-width: 3; }
+#distance { font-size: 30px; line-height: 1.1; font-weight: 750; letter-spacing: -.01em; }
+#road { font-size: 18px; font-weight: 600; }
+#place { font-size: 25px; line-height: 1.18; font-weight: 750; letter-spacing: -.01em; overflow-wrap: anywhere; }
+#state { font-size: 17px; margin-top: 5px; }
+#end { display: block; margin: 8px 0 0 auto; padding: 11px 6px; color: var(--stop); font-weight: 600; }
+
+#search { display: flex; gap: 8px; margin: 18px 0 0; }
+.going #search { margin-top: 4px; }
+#text {
+  flex: 1; min-width: 0; height: 54px; padding: 0 16px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); font-size: 18px;
+  -webkit-appearance: none; appearance: none;
+}
+#text::placeholder { color: var(--soft); opacity: 1; }
+#text:focus { outline: none; border-color: var(--go); }
+#find { width: 54px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--go); color: var(--road); }
+#find svg { width: 24px; height: 24px; stroke-width: 2.6; }
+#message { margin: 12px 2px 0; }
+#message.bad { color: var(--stop); }
+
+#main { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+#main button { background: var(--card); border-radius: 14px; padding: 15px 15px 14px; min-height: 92px; display: grid; align-content: space-between; }
+#main b { font-size: 21px; font-weight: 700; }
+#main span { color: var(--soft); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#main button:active, .row > button:active { background: var(--press); }
+
+h2 { font-size: 17px; font-weight: 650; margin: 26px 2px 2px; }
+.row { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); }
+.row > button:first-child { flex: 1; min-width: 0; padding: 13px 2px; min-height: 64px; display: grid; align-content: center; border-radius: 8px; }
+.row b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row span { color: var(--soft); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .more { flex: none; width: 52px; display: grid; place-items: center; color: var(--soft); border-radius: 8px; }
+.row .more svg { width: 24px; height: 24px; }
+.foot { margin-top: 30px; display: grid; justify-items: start; }
+.foot button { padding: 11px 2px; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
+.credit { color: var(--soft); font-size: 13px; margin: 14px 2px 0; }
+
+dialog { border: 0; padding: 0; width: 100%; max-width: 560px; margin: auto auto 0; background: var(--card); color: var(--ink); border-radius: 18px 18px 0 0; }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+dialog > div { outline: none; padding: 20px 18px calc(env(safe-area-inset-bottom) + 14px); max-height: 86vh; overflow: auto; }
+dialog h3 { margin: 0 0 3px; font-size: 21px; overflow-wrap: anywhere; }
+dialog p { margin: 0 0 14px; color: var(--soft); overflow-wrap: anywhere; }
+dialog ol { padding-left: 22px; margin: 0 0 16px; }
+dialog li { margin-bottom: 9px; padding-left: 4px; }
+.big { display: block; width: 100%; text-align: center; padding: 16px; border-radius: 12px; font-weight: 650; background: var(--go); color: var(--road); }
+.option { display: block; width: 100%; padding: 15px 4px; border-top: 1px solid var(--line); }
+.big + .option { margin-top: 14px; }
+.option.bad { color: var(--stop); }
+
+#pair h1 { font-size: 30px; line-height: 1.15; letter-spacing: -.02em; margin: 40px 0 10px; }
+#pair p { color: var(--soft); margin: 0 0 20px; }
+#code { width: 100%; height: 76px; text-align: center; font-size: 40px; font-weight: 700; letter-spacing: .22em; text-indent: .22em; font-variant-numeric: tabular-nums;
+  border: 2px solid var(--line); border-radius: 14px; background: var(--card); -webkit-appearance: none; appearance: none; }
+#code:focus { outline: none; border-color: var(--go); }
+#pair .big { margin-top: 12px; }
+#pair-message { color: var(--stop) !important; margin-top: 14px !important; }
+</style>
+</head>
+<body>
+<main id="pair" hidden>
+  <h1>Connect this phone to the @DEVICE@</h1>
+  <p>On the comma, open Settings, then "Connect a phone". Type the six numbers it shows.</p>
+  <form id="pair-form">
+    <input id="code" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="Six numbers from the comma's screen">
+    <button class="big">Connect</button>
+  </form>
+  <p id="pair-message" role="alert"></p>
+</main>
+
+<main id="app" hidden>
+  <div id="board" class="quiet">
+    <div id="tab">@DEVICE@</div>
+    <section id="sign" aria-live="polite"><div>
+      <div id="turn" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path id="arrow"/></svg><div><div id="distance"></div><div id="road"></div></div></div>
+      <div id="place">Where to?</div>
+      <div id="state"></div>
+    </div></section>
+    <button id="end" hidden>End directions</button>
+  </div>
+
+  <form id="search">
+    <input id="text" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" maxlength="2000" placeholder="Place, address or map link" aria-label="Place, address or map link">
+    <button id="find" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
+  </form>
+  <p id="message" role="status" hidden></p>
+  <div id="results"></div>
+
+  <div id="places">
+    <div id="main"></div>
+    <div id="saved"></div>
+    <div id="recent"></div>
+    <div class="foot">
+      <button id="share">Send from Maps with the share button</button>
+      <button id="leave">Disconnect this phone</button>
+    </div>
+  </div>
+  <p class="credit">Search and directions use OpenStreetMap data, © OpenStreetMap contributors.</p>
+</main>
+
+<dialog id="sheet"><div tabindex="-1" autofocus></div></dialog>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const LINKS = "@NAME@";     // the comma's fixed name with its port, for example comma-4.local:8080
+let places = {}, going = null, timer = 0, misses = 0, sending = false;
+
+function el(tag, text, className) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;   // never as HTML: names come from maps and links
+  if (className) e.className = className;
+  return e;
+}
+
+class Refused extends Error {}
+
+async function ask(what, body) {
+  const stop = new AbortController(), late = setTimeout(() => stop.abort(), what === "search" || what === "send" ? 40000 : 8000);
+  try {
+    const answer = await fetch("/api/" + what, {method: body ? "POST" : "GET", credentials: "same-origin", cache: "no-store", signal: stop.signal,
+      headers: body ? {"Content-Type": "application/json"} : {}, body: body ? JSON.stringify(body) : undefined});
+    const data = await answer.json();
+    if (answer.status === 401 && what !== "pair") { show("pair"); throw new Refused("Connect this phone first."); }
+    if (!answer.ok) throw new Refused(data.error || "The comma refused that.");
+    return data;
+  } catch (e) {
+    if (e instanceof Refused) throw e;
+    throw new Refused("The comma isn't answering. Is it on, and on this phone's hotspot or the same Wi-Fi?");
+  } finally { clearTimeout(late); }
+}
+
+function show(which) {
+  $("pair").hidden = which !== "pair";
+  $("app").hidden = which !== "app";
+  if (which === "pair") { clearTimeout(timer); timer = 0; }
+}
+
+function say(text, bad) {
+  $("message").textContent = text || "";
+  $("message").hidden = !text;
+  $("message").classList.toggle("bad", !!bad);
+}
+
+const ARROWS = {
+  straight: "M16 28V5M8.5 12.5 16 5l7.5 7.5", right: "M8 28V16a5 5 0 0 1 5-5h13M19 4l7 7-7 7", slight: "M12 28V18L24 6M14 6h10v10",
+  uturn: "M23 28V12a6.5 6.5 0 0 0-13 0v14M4 20l6 6 6-6", there: "M16 29S6 20 6 13a10 10 0 0 1 20 0c0 7-10 16-10 16ZM16 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
+};
+
+function drawSign() {
+  const g = going;
+  $("board").classList.toggle("quiet", !g);
+  $("app").classList.toggle("going", !!g);
+  $("end").hidden = !g;
+  $("turn").hidden = !(g && g.turn);
+  $("place").textContent = g ? g.name : "Where to?";
+  $("state").textContent = g ? g.state : "Tap a place and it goes to the comma.";
+  if (g && g.turn) {
+    const way = g.turn.way || "";
+    $("arrow").setAttribute("d", way === "there" ? ARROWS.there : way.includes("uturn") ? ARROWS.uturn : /slight/.test(way) ? ARROWS.slight : /left|right/.test(way) ? ARROWS.right : ARROWS.straight);
+    $("arrow").setAttribute("transform", way.includes("left") ? "matrix(-1 0 0 1 32 0)" : "");
+    $("distance").textContent = g.turn.distance;
+    $("road").textContent = g.turn.text;
+  }
+}
+
+function button(place, title) {
+  const b = el("button");
+  b.append(el("b", title || place.name), el("span", title ? place.name : [place.distance, place.detail].filter(Boolean).join(", ")));
+  b.onclick = () => go(place);
+  return b;
+}
+
+function row(place) {
+  const r = el("div", undefined, "row"), more = el("button", undefined, "more");
+  more.setAttribute("aria-label", "Save or remove " + place.name);
+  more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.4"/></svg>';
+  more.onclick = () => options(place);
+  r.append(button(place), more);
+  return r;
+}
+
+function list(id, title, items) {
+  $(id).replaceChildren(...(items.length ? [el("h2", title), ...items.map(row)] : []));
+}
+
+function drawPlaces() {
+  $("main").replaceChildren(...[["home", "Home"], ["work", "Work"]].map(([key, title]) => {
+    if (places[key]) {
+      const b = button(places[key], title);
+      let held = 0;
+      b.oncontextmenu = e => { e.preventDefault(); options(places[key], key); };
+      b.ontouchstart = () => { held = setTimeout(() => { held = -1; options(places[key], key); }, 550); };
+      b.ontouchmove = () => clearTimeout(held);
+      b.ontouchend = e => { if (held === -1) e.preventDefault(); clearTimeout(held); };
+      return b;
+    }
+    const b = el("button");
+    b.append(el("b", title), el("span", "Not set"));
+    b.onclick = () => { say(`Search for the address, then tap the dots beside it and "Save as ${title}".`); $("text").focus(); };
+    return b;
+  }));
+  list("saved", "Saved", places.saved || []);
+  list("recent", "Recent", places.recent || []);
+}
+
+function take(data) {
+  if (data.places) { places = data.places; drawPlaces(); }
+  if ("going" in data) { going = data.going; drawSign(); }
+}
+
+async function refresh() {
+  clearTimeout(timer);
+  timer = 0;
+  if (document.hidden) return;
+  try {
+    const data = await ask("status");
+    misses = 0;
+    if (!sending) take(data);
+    show("app");
+  } catch (e) {
+    if (!$("pair").hidden) return;
+    show("app");
+    if (++misses >= 2) { going = null; drawSign(); $("place").textContent = "No connection"; $("state").textContent = e.message; }
+  }
+  timer = setTimeout(refresh, 2000);
+}
+
+async function go(place) {
+  sending = true;
+  $("sheet").close();
+  say("");
+  going = {name: place.name, state: "Sending"};
+  drawSign();
+  scrollTo({top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+  try {
+    take(await ask("go", {place}));
+    $("results").replaceChildren();
+    $("places").hidden = false;
+    $("text").value = "";
+  } catch (e) { going = null; drawSign(); say(e.message, true); }
+  sending = false;
+}
+
+function sheet(title, text, ...rest) {
+  const box = $("sheet").firstElementChild;
+  box.replaceChildren(el("h3", title), el("p", text), ...rest);
+  $("sheet").showModal();
+}
+
+function option(text, action, className) {
+  const b = el("button", text, className || "option");
+  b.onclick = async () => {
+    try { const data = await action(); if (data) take(data); $("sheet").close(); } catch (e) { $("sheet").close(); say(e.message, true); }
+  };
+  return b;
+}
+
+function options(place, key) {
+  const save = as => () => ask("save", {place, as});
+  const rest = [option("Go", () => go(place), "big")];
+  if (key !== "home") rest.push(option("Save as Home", save("home")));
+  if (key !== "work") rest.push(option("Save as Work", save("work")));
+  if (!key && !(places.saved || []).some(p => p.id === place.id)) rest.push(option("Save to the list", save("saved")));
+  if (key || place.id && [...(places.saved || []), ...(places.recent || [])].some(p => p.id === place.id))
+    rest.push(option(key ? `Remove ${key === "home" ? "Home" : "Work"}` : "Remove", () => ask("forget", {id: place.id, as: key || "list"}), "option bad"));
+  rest.push(option("Cancel", () => null));
+  sheet(place.name, place.detail || "", ...rest);
+}
+
+$("search").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("text").value.trim();
+  if (!text) return;
+  $("text").blur();
+  $("results").replaceChildren();
+  $("places").hidden = true;
+  say("Searching");
+  try {
+    const found = (await ask("search", {text})).results;
+    if ($("text").value.trim() !== text) return;
+    say(found.length ? "" : `Nothing found for "${text.slice(0, 80)}". Try the street and town, or paste a link from Maps.`);
+    $("places").hidden = found.length > 0;
+    $("results").replaceChildren(...found.map(row));
+  } catch (e) { $("places").hidden = false; say(e.message, true); }
+};
+$("text").oninput = () => { if (!$("text").value) { $("results").replaceChildren(); $("places").hidden = false; say(""); } };
+$("end").onclick = async () => { try { take(await ask("stop", {})); } catch (e) { say(e.message, true); } };
+$("sheet").onclick = e => { if (e.target === $("sheet")) $("sheet").close(); };
+
+function copy(text, b) {   // the newer clipboard call needs https
+  const t = el("textarea", text);
+  t.style.cssText = "position:fixed;top:0;opacity:0";
+  t.readOnly = true;
+  b.after(t);
+  t.select();
+  t.setSelectionRange(0, text.length);
+  const done = document.execCommand("copy");
+  t.remove();
+  b.textContent = done ? "Copied" : "Press and hold the link below to copy it";
+  if (!done) b.after(el("p", text));
+}
+
+$("share").onclick = async () => {
+  let link;
+  try { link = (await ask("link", {})).link; } catch (e) { return say(e.message, true); }
+  const steps = el("ol"), button = el("button", "Copy the link", "big");
+  for (const s of ['Tap "Copy the link" here.', 'In the Shortcuts app tap +, then add the action "Get Contents of URL" and paste the link as its URL.',
+    'Tap the arrow on that action. Method: POST. Request Body: JSON. Add a Text field named "place", with "Shortcut Input" as its value.',
+    'Add the action "Show Notification" with "Contents of URL" as its text.',
+    'Tap the i at the bottom and turn on "Show in Share Sheet". Name it "Send to @DEVICE@".']) steps.append(el("li", s));
+  button.onclick = () => copy(link, button);
+  sheet("Send from Maps with the share button", "Set up a shortcut once. Then share a place from Apple Maps or Google Maps and tap it. The link works like a key to this comma's directions, so keep it to yourself.",
+    steps, button, option("Close", () => null));
+};
+
+$("leave").onclick = () => sheet("Disconnect this phone?", "It needs a new code to send places again. Its share button stops working too. Your saved places stay on the comma.",
+  option("Disconnect", async () => { await ask("leave", {}); show("pair"); }, "option bad"), option("Cancel", () => null));
+
+async function pair(code) {
+  $("pair-message").textContent = "";
+  try { await ask("pair", {code}); history.replaceState(null, "", "/"); show("app"); refresh(); }
+  catch (e) { show("pair"); $("pair-message").textContent = e.message; $("code").value = ""; }
+}
+$("pair-form").onsubmit = e => { e.preventDefault(); pair($("code").value); };
+$("code").oninput = () => { $("code").value = $("code").value.replace(/\D/g, ""); if ($("code").value.length === 6) pair($("code").value); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("app").hidden) refresh(); });
+
+(async () => {
+  const code = new URLSearchParams(location.search).get("code");
+  if (LINKS && location.host !== LINKS) {
+    // Opened by number, which changes with the network. Move to the fixed name if this phone can reach it, before the icon is made.
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(), 3000);
+    try { await fetch(`http://${LINKS}/hello`, {mode: "no-cors", cache: "no-store", signal: stop.signal}); location.replace(`http://${LINKS}/${location.search}`); return; } catch (e) { /* stay */ }
+  }
+  if (code) await pair(code); else refresh();
+})();
+</script>
+</body>
+</html>

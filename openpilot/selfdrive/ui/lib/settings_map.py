@@ -121,6 +121,10 @@ SCREEN = Group("Screen", "view, colors, units", (
   Part("Directions", (
     Setting("Navigation", "Directions to a place you send from your phone.", "Navigation", "navigation", "NavigationEnabled",
             experimental=True, words="map route directions"),
+    Setting("Send places from a phone", "With the phone app, or a page the phone opens.", "Send places from a phone", "send places from a phone",
+            "NavPhonePage", needs="Navigation", words="iphone app destination address route"),
+    Setting("Connect a phone", "Shows a code to scan or type, once for each phone.", "Connect a phone", "connect a phone", needs="Navigation",
+            words="iphone app pair code qr destination"),
   )),
   Part("Colors and light", (
     Setting("Screen at night", "Darker than normal when it is dark outside.", "Screen at night", "screen at night", K.SCREEN_NIGHT_DIM,

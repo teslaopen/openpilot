@@ -62,6 +62,10 @@ def map_picture(started: bool, params: Params, CP: car.CarParams) -> bool:
   # the 3X's directions have no map
   return navigation(started, params, CP) and HARDWARE.get_device_type() != 'tizi'
 
+def phone_page(started: bool, params: Params, CP: car.CarParams) -> bool:
+  # Tesla Open: also while the car is off, to send a place before the drive
+  return params.get_bool("NavigationEnabled") and params.get_bool("NavPhonePage")
+
 def only_offroad(started: bool, params: Params, CP: car.CarParams) -> bool:
   return not started
 
@@ -99,6 +103,7 @@ procs = [
   PythonProcess("modeld", "openpilot.selfdrive.modeld.modeld", only_onroad, restart_if_crash=True),
   PythonProcess("navd", "openpilot.selfdrive.navigation.navd", navigation, restart_if_crash=True),
   PythonProcess("mapsd", "openpilot.selfdrive.navigation.mapsd", map_picture, restart_if_crash=True),
+  PythonProcess("phone_page", "openpilot.selfdrive.navigation.phone_page", phone_page, restart_if_crash=True),
   PythonProcess("dmonitoringmodeld", "openpilot.selfdrive.modeld.dmonitoringmodeld", driverview, enabled=(WEBCAM or not PC), restart_if_crash=True),
 
   PythonProcess("sensord", "openpilot.system.sensord.sensord", only_onroad, enabled=not PC, restart_if_crash=True),

@@ -108,6 +108,10 @@ NAVIGATION = " ".join((
   "Off by default. Directions on the driving screen to a place you set from a phone. Only a display: the car doesn't follow the route.",
   "Without comma prime, OpenStreetMap's public servers find the route and see where the car is and where it's going.",
 ))
+PHONE_PAGE = " ".join((
+  "Off by default. A phone on the same Wi-Fi or hotspot can set or end the destination and see the next turn, nothing else.",
+  "Each phone is connected once, with a code shown here. Off forgets every phone.",
+))
 
 
 MODEL_FILES = "Shows whether the driving models were really downloaded to this comma. If not, it starts but never shows a path."

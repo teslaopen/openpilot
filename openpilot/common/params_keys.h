@@ -96,6 +96,11 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NavigationEnabled", {PERSISTENT, BOOL, "0"}},
     {"NavDestination", {CLEAR_ON_MANAGER_START | CLEAR_ON_OFFROAD_TRANSITION, JSON}},
     {"NavDestinationSaved", {PERSISTENT | DONT_LOG, JSON}},  // written by navigation/send_destination.py; navd resumes it after a stop
+    {"NavPhoneAddress", {CLEAR_ON_MANAGER_START | DONT_LOG, JSON}},  // this and the next four: navigation/phone_page.py
+    {"NavPhoneCode", {CLEAR_ON_MANAGER_START | DONT_LOG, JSON}},
+    {"NavPhonePage", {PERSISTENT, BOOL, "0"}},
+    {"NavPhones", {PERSISTENT | DONT_LOG, JSON}},
+    {"NavPlaces", {PERSISTENT | DONT_LOG, JSON}},
     {"NetworkMetered", {PERSISTENT, BOOL}},
     {"ObdMultiplexingChanged", {CLEAR_ON_MANAGER_START | CLEAR_ON_ONROAD_TRANSITION | CLEAR_ON_OFFROAD_TRANSITION, BOOL}},
     {"ObdMultiplexingEnabled", {CLEAR_ON_MANAGER_START | CLEAR_ON_ONROAD_TRANSITION | CLEAR_ON_OFFROAD_TRANSITION, BOOL}},
