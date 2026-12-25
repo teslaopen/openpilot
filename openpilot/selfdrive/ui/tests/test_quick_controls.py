@@ -49,13 +49,20 @@ class TestQuickControls(OpenpilotTestCase):
   def setUp(self):
     super().setUp()
     self.params, self.asked, self.face = Settings(), [], []
-    for name in ("speed_limit_offset", "night_dim", "theme", "driver_monitoring_enabled"):
+    for name in ("speed_limit_offset", "night_dim", "screen_colors", "theme", "driver_monitoring_enabled"):
       patch = mock.patch.object(ui_state, name, getattr(ui_state, name))
       patch.start()
       self.addCleanup(patch.stop)
 
   def controls(self) -> QuickControls:
     return QuickControls(self.params, LiveTune(self.params), lambda: self.face.append(1), lambda *a: self.asked.append(a))
+
+  def test_screen_colors(self):
+    controls = self.controls()
+    item = self.item(controls, "SCREEN\nCOLORS")
+    for word, saved in (("Bright", 1), ("Calm", 0)):
+      item.tap()
+      assert item.value() == word and ui_state.screen_colors == saved == self.params.get("NAPScreenColors")
 
   def item(self, controls, label):
     return next(item for item in controls.items if item.label.startswith(label))

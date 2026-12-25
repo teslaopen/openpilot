@@ -23,12 +23,12 @@ def rgba(c):
   return c.r, c.g, c.b, c.a
 
 
-def run(c, seconds, light=80.0, alert=False, wanted=True, touching=False):
+def run(c, seconds, light=99.9, alert=False, wanted=True, touching=False):
   for _ in range(round(seconds / DT)):
     c.update(DT, wanted, alert, light, touching)
 
 
-def settled(light=80.0):
+def settled(light=99.9):
   c = Calm()
   c.start(True)
   run(c, 20, light)
@@ -48,7 +48,7 @@ class TestCalm(OpenpilotTestCase):
     assert all(rgba(c.tone(color, tone)) == rgba(color) for tone in TONES)
 
   def test_never_brighter_than_before(self):
-    for light in (80.0, 5.0):
+    for light in (99.9, 5.0):
       c = settled(light)
       for tone in TONES:
         for color in ((255, 255, 255, 255), (128, 216, 166, 200), (255, 0, 0, 90), (0, 0, 0, 166)):
@@ -56,7 +56,7 @@ class TestCalm(OpenpilotTestCase):
           assert max(r, g, b) <= max(color[:3]) and a <= color[3]
 
   def test_a_warning_brings_everything_back_in_one_frame(self):
-    for light in (80.0, 5.0):
+    for light in (99.9, 5.0):
       c = settled(light)
       assert c.amount == 1.0 and abs(c.controls - FADED[light < 50]) < 1e-6
       c.update(DT, True, True, light, False)
@@ -65,23 +65,23 @@ class TestCalm(OpenpilotTestCase):
       assert 0.0 < c.amount < 0.1  # and goes away slowly
 
   def test_night_comes_slowly_and_street_lamps_do_not_flicker(self):
-    c = settled(80.0)
+    c = settled(99.9)
     assert c.night == 0.0
-    run(c, 2.5, 5.0)
+    run(c, 2.5, 90.0)
     assert c.night == 0.0  # a bridge
-    run(c, 1.0, 5.0)
+    run(c, 1.0, 90.0)
     assert 0.0 < c.night < 0.2
-    run(c, 10.0, 5.0)
+    run(c, 10.0, 90.0)
     assert c.night == 1.0
     for _ in range(40):  # lamp after lamp
-      run(c, 1.0, 60.0)
-      run(c, 0.5, 5.0)
+      run(c, 1.0, 99.5)
+      run(c, 0.5, 90.0)
       assert c.night == 1.0
-    run(c, 60, 25.0)  # in between: stays what it is
+    run(c, 60, 97.5)  # dusk: stays what it is
     assert c.night == 1.0
     run(c, 60, -1.0)  # nobody knows
     assert c.night == 1.0
-    run(c, 20, 60.0)
+    run(c, 20, 99.5)
     assert c.night == 0.0
 
   def test_a_drive_that_starts_in_the_dark(self):
@@ -94,7 +94,7 @@ class TestCalm(OpenpilotTestCase):
 
   def test_controls_fade_and_come_back_on_any_touch(self):
     c = settled()
-    c.update(DT, True, False, 80.0, True)
+    c.update(DT, True, False, 99.9, True)
     assert c.controls == 1.0
     run(c, TOUCH_S - DT)
     assert c.controls == 1.0
@@ -109,7 +109,7 @@ class TestCalm(OpenpilotTestCase):
     assert c._fade == 1.0
 
   def test_borders_still_tell_apart(self):
-    for light in (80.0, 5.0):
+    for light in (99.9, 5.0):
       c = settled(light)
       colors = [rgba(c.tone(BORDER_COLORS[s], module.BORDER))[:3] for s in (UIStatus.DISENGAGED, UIStatus.ENGAGED, UIStatus.OVERRIDE)]
       for i, a in enumerate(colors):
@@ -146,7 +146,7 @@ class TestCalmScreen(OpenpilotTestCase):
     c, now, alert = Calm(), [100.0], [None]
     with mock.patch.object(calm_screen, "calm", c), mock.patch.object(calm_screen, "screen_colors_calm", lambda: True), \
          mock.patch.object(calm_screen, "get_alert", lambda sm: alert[0]), mock.patch.object(calm_screen.time, "monotonic", lambda: now[0]), \
-         mock.patch.object(ui_state, "light_sensor", 80.0):
+         mock.patch.object(ui_state, "light_sensor", 99.9):
       screen = CalmScreen()
       screen.update()
       assert c.amount == 1.0

@@ -15,6 +15,7 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   STEERING_STAYS_ON_WARNING_WHY, speed_limit_offset_label,
 )
 from openpilot.selfdrive.ui.lib.live_tune import LiveTune
+from openpilot.selfdrive.ui.lib.calm import LABELS as SCREEN_COLOR_LABELS, clamp_screen_colors
 from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS, clamp_night_dim
 from openpilot.selfdrive.ui.lib.theme_path import THEME_LABELS, clamp_theme_index
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -93,6 +94,7 @@ class QuickControls:
       self._switch("PAUSE WHILE\nSIGNALLING", NAPParamKeys.SIGNAL_PAUSE, (SIGNAL_PAUSE_WARNING, SIGNAL_PAUSE_WARNING_WHY)),
       self._switch("STEER WHILE\nBRAKING", NAPParamKeys.STEERING_STAYS_ON, (STEERING_STAYS_ON_WARNING, STEERING_STAYS_ON_WARNING_WHY)),
       Item("SCREEN\nAT NIGHT", lambda: NIGHT_DIM_LABELS[self.night_dim], tap=self._next_night_dim),
+      Item("SCREEN\nCOLORS", lambda: SCREEN_COLOR_LABELS[self.screen_colors], tap=self._next_screen_colors),
       Item("PATH\nCOLOR", lambda: THEME_LABELS[self.theme], tap=self._next_theme),
       Item("CHIMES", lambda: "ON" if self.chimes else "OFF", tap=self._toggle_chimes, on=lambda: self.chimes),
     )
@@ -195,6 +197,14 @@ class QuickControls:
   def _next_night_dim(self) -> None:
     ui_state.night_dim = (self.night_dim + 1) % len(NIGHT_DIM_LABELS)
     self.settings.put(NAPParamKeys.SCREEN_NIGHT_DIM, ui_state.night_dim)
+
+  @property
+  def screen_colors(self) -> int:
+    return clamp_screen_colors(self.settings.get(NAPParamKeys.SCREEN_COLORS))
+
+  def _next_screen_colors(self) -> None:
+    ui_state.screen_colors = (self.screen_colors + 1) % len(SCREEN_COLOR_LABELS)
+    self.settings.put(NAPParamKeys.SCREEN_COLORS, ui_state.screen_colors)
 
   @property
   def theme(self) -> int:

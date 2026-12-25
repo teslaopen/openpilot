@@ -29,15 +29,15 @@ class TestScreenDim(OpenpilotTestCase):
 
   def test_off_by_default(self):
     assert Params().get("NAPScreenNightDim", return_default=True) == 0
-    for light in (-1.0, 0.0, 10.0, 25.0, 60.0, 100.0):
+    for light in (-1.0, 0.0, 50.0, 95.0, 99.0, 100.0):
       assert night_dim_factor(0, light) == night_dim_factor(7, light) == night_dim_factor(None, light) == 1.0
 
   def test_only_in_the_dark(self):
     for setting in (1, 2):
-      for light in (-1.0, 35.0, 60.0, 100.0):
+      for light in (-1.0, 98.0, 99.0, 100.0):
         assert self.brightness(setting, light) == self.brightness(0, light)
-      normal = self.brightness(0, 5.0)
-      self.assertAlmostEqual(self.brightness(setting, 5.0), normal * NIGHT_DIM[setting], delta=0.1)
+      for light in (5.0, 90.0):  # an unlit road, a lit street
+        self.assertAlmostEqual(self.brightness(setting, light), self.brightness(0, light) * NIGHT_DIM[setting], delta=0.1)
       assert self.brightness(setting, 5.0, started=False) == self.brightness(0, 5.0, started=False)
 
   def test_alerts_are_bright_at_once(self):

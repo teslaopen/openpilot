@@ -24,7 +24,7 @@ Settings are on the Steering page unless noted. "Out" is the fastest way to be r
 | Volume of routine sounds | 25%, then engage: quieter. Disengage: as loud as ever. | - | 100% |
 | Full stalk push: only 1 mph (on by default) | Settings show "Only 1 mph". | Empty road, 40 mph, cruise on. Push up fully once: MAX goes up by 1, the car's own display jumps and comes back within 2 s. The same down. Then hold the small click up for 3 s: MAX climbs about 3 a second. | "Car's own 5", from the next start |
 | Full stalk push, the experimental ones | Pick one, accept its warning, turn the car off and on. | Empty road, nobody behind, foot ready. Only one choice per drive, see the table below. | Brake. Then "Only 1 mph" and restart the car |
-| Screen colors | Path, lines and buttons are soft, more so in the dark. After 5 seconds the buttons fade; one tap on a faded button works. | Any warning brings the bright colors back at once. Engaged, steering only and off still tell apart. | Calm |
+| Screen colors (also in the quick controls) | Path, lines and buttons are soft, more so in the dark. After 5 seconds the buttons fade; one tap on a faded button works. | Any warning brings the bright colors back at once. Engaged, steering only and off still tell apart. | Calm |
 | Screen at night | In the dark: darker. | Any alert brings the full brightness back at once. | Normal |
 | Color of the driving path, rainbow path | Colors show while the car is on. | You no longer see green turn to red as it slows. | Normal |
 | Save a copy of my settings | Save, change a setting, put back. Driver monitoring and options with a warning are left alone. | - | - |

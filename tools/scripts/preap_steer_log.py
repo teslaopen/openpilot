@@ -5,6 +5,9 @@ On the comma, with the car off:  /usr/local/venv/bin/python3 /data/openpilot/too
 It only reads. It prints times and numbers, no places. Every line under "WOULD HAVE WARNED" is either a false
 alarm, or the car really did not steer. The small logs (10 times a second) are read first, and the full log of
 a minute (100 times a second) only where the wheel was off by more than half of what is allowed.
+
+The last line is about the screen: how much light the road camera needed, in percent of its longest exposure. The calm
+colors and "Screen at night" take 4 % and more for night, 1.2 % and less for day.
 """
 import argparse
 import glob
@@ -31,6 +34,7 @@ class Minute:
   steering_s: float = 0.0
   worst: float = 0.0        # share of the allowed error, hands off the wheel
   warnings: list[str] = field(default_factory=list)
+  exposures: list[float] = field(default_factory=list)  # %
 
 
 def read(path: str) -> Iterator:
@@ -57,6 +61,8 @@ def check(messages: Iterator, dt: float) -> Minute:
       enabled = m.selfdriveState.enabled
     elif which == "carOutput":
       sent = m.carOutput.actuatorsOutput.steeringAngleDeg
+    elif which == "wideRoadCameraState":
+      minute.exposures.append(m.wideRoadCameraState.exposureValPercent)
     elif which == "can":
       for c in m.can:
         if c.address == EPAS and c.src == 0 and len(c.dat) >= 7:
@@ -85,7 +91,7 @@ def main() -> None:
   parser.add_argument("folder", nargs="?", default=LOGS)
   args = parser.parse_args()
   folders = sorted(glob.glob(os.path.join(args.folder, "*--*")), key=os.path.getmtime)
-  total, worst, warnings, read_minutes = 0.0, 0.0, 0, 0
+  total, worst, warnings, read_minutes, exposures = 0.0, 0.0, 0, 0, []
   for folder in folders:
     small = newest(folder, "qlog")
     if small is None:
@@ -93,6 +99,7 @@ def main() -> None:
     read_minutes += 1
     minute = check(read(small), 0.1)
     total += minute.steering_s
+    exposures += minute.exposures
     full = newest(folder, "rlog")
     if full is not None and (minute.warnings or minute.worst > CLOSE):
       minute = check(read(full), 0.01)
@@ -105,6 +112,10 @@ def main() -> None:
       print(f"close, {minute.worst:.0%} of what is allowed  {name}", flush=True)
   print(f"\n{read_minutes} recorded minutes, {total / 60:.0f} of them steering. Warnings: {warnings}. " +
         f"Furthest the wheel was off: {worst:.0%} of what is allowed.")
+  if exposures:
+    edges = (0.0, 0.3, 1.2, 4.0, 10.0, 30.0, 101.0)
+    shares = [sum(a <= x < b for x in exposures) / len(exposures) for a, b in zip(edges, edges[1:], strict=False)]
+    print("Camera exposure: " + ", ".join(f"{a:g} to {min(b, 100):g} %: {share:.0%} of the time" for a, b, share in zip(edges, edges[1:], shares, strict=False)))
 
 
 if __name__ == "__main__":

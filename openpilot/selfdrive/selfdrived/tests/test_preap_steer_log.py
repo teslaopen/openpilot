@@ -12,7 +12,7 @@ from openpilot.cereal import messaging
 from tools.scripts import preap_steer_log
 
 
-def drive(wheel_stops: bool, hands: bool = False, hz: int = 100, seconds: int = 20) -> bytes:
+def drive(wheel_stops: bool, hands: bool = False, hz: int = 100, seconds: int = 20, exposure: float | None = None) -> bytes:
   """The car is sent into a slow curve. The wheel follows, or stops following at 8 s."""
   events: list = []
 
@@ -31,6 +31,8 @@ def drive(wheel_stops: bool, hands: bool = False, hz: int = 100, seconds: int = 
     m = add("carOutput", t)
     m.carOutput.actuatorsOutput.steeringAngleDeg = sent
     events += [m, add("carState", t, steeringAngleDeg=wheel, vEgo=25.0, steeringPressed=hands)]
+    if exposure is not None:
+      events.append(add("wideRoadCameraState", t, exposureValPercent=exposure))
     if hz == 100:
       m = messaging.new_message("can", 1)
       m.logMonoTime = int((1000 + t) * 1e9)
@@ -64,6 +66,11 @@ class TestPreapSteerLog(unittest.TestCase):
   def test_the_driver_holds_the_wheel(self):
     out = self.run_on(held={"qlog.zst": drive(True, hands=True, hz=10), "rlog.zst": drive(True, hands=True)})
     assert "Warnings: 0" in out and "WOULD" not in out
+
+  def test_light(self):
+    day, street = drive(False, hz=10, exposure=0.1), drive(False, hz=10, exposure=8.0)
+    out = self.run_on(day={"qlog.zst": day}, street={"qlog.zst": street}, street_again={"qlog.zst": street})
+    assert "0 to 0.3 %: 33% of the time" in out and "4 to 10 %: 67% of the time" in out and "10 to 30 %: 0% of the time" in out
 
   def test_cut_off_and_empty(self):
     data = drive(False, hz=10)

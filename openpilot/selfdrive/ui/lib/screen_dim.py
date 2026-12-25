@@ -3,8 +3,8 @@ import numpy as np
 
 NIGHT_DIM = (1.0, 0.7, 0.45)  # off, darker, darkest
 NIGHT_DIM_LABELS = ("Normal", "Darker", "Darkest")
-# ui_state.light_sensor: the road camera's exposure, 0 is dark and 100 is bright
-DARK, LIGHT = 15.0, 35.0
+# ui_state.light_sensor, see calm.py: a lit street at night is 85 to 95, daylight above 99
+DARK, LIGHT = 93.0, 98.0
 
 
 def clamp_night_dim(value) -> int:

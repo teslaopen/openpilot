@@ -16,8 +16,10 @@ import raylib_nb as rl
 LABELS = ("Calm", "Bright")
 CALM, BRIGHT = 0, 1
 
-# ui_state.light_sensor, the road camera's exposure: 0 dark, 100 bright. The gap keeps street lamps and dusk from flickering
-NIGHT_BELOW, DAY_ABOVE = 16.0, 34.0
+# ui_state.light_sensor: 100 minus the road camera's exposure in percent of its longest. That is in proportion to the light,
+# so all of the day is above 99 and a lit street at night still has 85 to 95. Worked out, not yet measured on drives:
+# tools/scripts/preap_steer_log.py prints the exposure. The gap keeps street lamps and dusk from flickering
+NIGHT_BELOW, DAY_ABOVE = 96.0, 98.8
 SWITCH_AFTER_S = 3.0     # seen this long before it counts
 NIGHT_FADE_S = 6.0       # from one to the other
 CALM_DOWN_S = 2.0        # after an alert
