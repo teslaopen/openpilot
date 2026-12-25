@@ -47,9 +47,10 @@ class PositionSaver:
 
 def driver_now(sm) -> Driver:
   if not sm.alive['carState']:
-    return Driver()
+    return Driver(stalk=None)
   CS = sm['carState']
-  return Driver(v_ego=CS.vEgo, gas=CS.gasPressed, maximum=CS.preapDriverMaxSpeed, park=str(CS.gearShifter) == 'park')
+  return Driver(v_ego=CS.vEgo, gas=CS.gasPressed, maximum=CS.preapDriverMaxSpeed, park=str(CS.gearShifter) == 'park',
+                stalk=CS.preapDriverMoved)
 
 
 def main():

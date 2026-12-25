@@ -14,13 +14,17 @@ Settings, Steering, **Where the limit isn't known**:
 
 - **Hold last limit** (standard): cruise keeps the last limit and never speeds up by itself, also after a red light, without GPS or on a long road. It ends when:
   - the map knows a limit again, higher or lower
-  - you raise MAX with the stalk: then cruise goes up to MAX
-  - you tap the box off, or put the car in Park
+  - you tap the box off: then cruise goes up to MAX
+  - you put the car in Park, or drive up to MAX with the accelerator
 
-  To go faster without that, press the accelerator to the speed you want and let go. That speed is held from then on, and the box shows it.
+  To go faster or slower, tap the stalk: the held speed moves 1 mph, or 5 for a full push, and the box shows it. MAX moves by the same step, because the car moves its own cruise speed with that tap. Or press the accelerator to the speed you want and let go: that speed is held from then on.
 - **Go to my MAX**: cruise climbs back to your MAX, also on a small street.
 
 Right after you switch it on, or start the car, there is no last limit yet, so it goes by MAX until the first known one.
+
+## The stalk while the map knows the limit
+
+A tap up doesn't send the car to MAX here either. It moves MAX for later, and the car goes back to the limit about 3 seconds after your last tap. A single tap of 1 mph can stay. To drive faster than the limits all the time, use the offset, or tap the box off.
 
 ## The map
 

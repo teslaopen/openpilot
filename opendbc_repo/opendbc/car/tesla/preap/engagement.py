@@ -66,6 +66,8 @@ class PreAPEngagement:
     self.move_base = 0.0        # maximum before the driver's move
     self.move_from = None       # cluster set speed before it
     self.move_count = 0.0       # units pressed since, up positive
+    self.move_counted = 0.0     # units of this move that driver_moved_ms has already
+    self.driver_moved_ms = 0.0  # m/s, all driver moves added up. Only the held speed limit reads it.
     self.pending_driver_step = None
     self.prev_set_units = None  # cluster set speed one frame ago, None while cruise is off
     self.kept_max_units = None
@@ -141,7 +143,7 @@ class PreAPEngagement:
     # behind a slower car that is far below the maximum, and one tap down made
     # 75 into 67.
     if self.driver_max_units is not None and curr_time_ms < self.driver_move_until_ms:
-      self._follow_driver_move(di_cruise_set_units if di_cruise_state == "ENABLED" else None)
+      self._follow_driver_move(di_cruise_set_units if di_cruise_state == "ENABLED" else None, speed_units)
 
     # MAIN button: rising edge only. The panda ignores a pull while the gear is unknown.
     if (cruise_buttons == CruiseButtons.MAIN and prev_cruise_buttons != CruiseButtons.MAIN and
@@ -281,13 +283,15 @@ class PreAPEngagement:
     self.driver_max_units = max_units
     self.driver_move_until_ms = -1
 
-  def _follow_driver_move(self, set_units):
+  def _follow_driver_move(self, set_units, speed_units):
     delta = self.move_count
     if self.move_from is not None and set_units:
       moved = float(set_units) - self.move_from
       if moved * delta > 0:
         delta = min(moved, delta) if delta > 0 else moved  # up: never more than was pressed
     self.driver_max_units = min(250.0, max(0.0, self.move_base + delta))
+    self.driver_moved_ms += (delta - self.move_counted) * (CV.MPH_TO_MS if speed_units == "MPH" else CV.KPH_TO_MS)
+    self.move_counted = delta
 
   def _handle_double_pull(self, curr_time_ms, v_ego, speed_units,
                           use_pedal, pedal_long_allowed, long_control_allowed,
@@ -406,10 +410,10 @@ class PreAPEngagement:
             # down from what counts now, or taps above the top speed setting do nothing
             self.move_base = min(base, max_cap_units) if max_cap_units and CruiseButtons.is_decel(state) else base
             self.move_from = self.prev_set_units
-            self.move_count = 0.0
+            self.move_count = self.move_counted = 0.0
           self.move_count += -step if CruiseButtons.is_decel(state) else step
           self.driver_move_until_ms = curr_time_ms + DRIVER_MOVE_SYNC_MS
-          self._follow_driver_move(set_units)
+          self._follow_driver_move(set_units, speed_units)
       if CruiseButtons.is_accel(state):
         be.type = ButtonType.accelCruise
       else:

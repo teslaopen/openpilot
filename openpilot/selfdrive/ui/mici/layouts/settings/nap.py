@@ -440,7 +440,7 @@ class NAPLayoutMici(NavScroller):
       speed_limit_btn,
       offset_btn,
       BigMultiParamToggle("if the limit\nisn't known", NAPParamKeys.SPEED_LIMIT_UNKNOWN, ["hold last limit", "go to my max"],
-                          description="Hold: never speeds up by itself. To go\nfaster, press the accelerator to the speed\nyou want and let go, or raise your max.\n" +
+                          description="Hold: never speeds up by itself. To go\nfaster, tap the stalk up, or press the\naccelerator to the speed you want and let go.\n" +
                                       "Max: climbs back to your set maximum,\nalso on a small street."),
       SpeedLimitMapButton(self._params),
       cond_exp_btn,

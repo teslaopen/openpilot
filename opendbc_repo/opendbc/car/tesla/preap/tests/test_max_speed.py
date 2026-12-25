@@ -90,6 +90,31 @@ def test_max_follows_every_stalk_move(monkeypatch):
     assert c.max_units == pytest.approx(expected, abs=0.01)
 
 
+@pytest.mark.parametrize("units, to_units", [("MPH", 2.23694), ("KPH", 3.6)])
+def test_the_drivers_taps_are_added_up_and_nothing_else_is(monkeypatch, units, to_units):
+  """What the held speed limit goes by. Also with MAX at the top speed setting, where MAX itself doesn't show a tap up."""
+  top = 75 if units == "MPH" else 120
+  c = RealCar(monkeypatch, mph=top, units=units)
+  c.pull_twice()
+  c.step(frames=300)
+  assert c.CS.preapDriverMoved == 0 and c.max_units == pytest.approx(top, abs=0.01)
+  total = 0
+  for levers, step in (((UP,), 1), ((UP, 4), 5), ((DOWN,), -1), ((DOWN, 8), -5), ((DOWN,), -1)):
+    for lever in levers:
+      c.step(lever=lever, frames=12)
+    c.step(frames=900)  # a tap right after a step of our own is taken for its echo, by MAX too
+    total += step
+    assert c.CS.preapDriverMoved * to_units == pytest.approx(total, abs=0.01)
+  c.sent.clear()
+  c.speed = c.set_speed
+  c.step(accel=-0.5, frames=800)
+  assert c.sent                                    # our own steps
+  c.pull_twice()
+  c.step(lever=CANCEL, frames=20)
+  c.step(lever=UP, frames=20)                      # cruise is off: not a move of the maximum either
+  assert c.CS.preapDriverMoved * to_units == pytest.approx(total, abs=0.01)
+
+
 def test_cruise_comes_back_and_climbs_after_a_hard_slowdown(monkeypatch):
   c = RealCar(monkeypatch, mph=70)
   c.pull_twice()

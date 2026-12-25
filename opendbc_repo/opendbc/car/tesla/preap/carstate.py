@@ -333,6 +333,7 @@ def update_preap(cs, can_parsers):
     if stock_cruise_engaged and nap_conf.follow_lead_enabled:
       driver_max_units = min(driver_max_units, follow_max_speed_units(nap_conf.follow_max_speed, cs.speed_units))
     ret.preapDriverMaxSpeed = driver_max_units * (CV.MPH_TO_MS if cs.speed_units == "MPH" else CV.KPH_TO_MS)
+  ret.preapDriverMoved = getattr(cs.engagement, "driver_moved_ms", 0.0)
   ret.preapBrakeNow = bool(getattr(cs, "preap_brake_now", False))
   ret.preapBrakeSoon = bool(getattr(cs, "preap_brake_soon", False))
   for name, value in getattr(cs, "preap_speed_test", {}).items():

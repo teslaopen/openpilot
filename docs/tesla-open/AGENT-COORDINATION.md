@@ -1234,8 +1234,13 @@ also on a small street. Now `NAPSpeedLimitUnknown` decides: 0 hold the last limi
 - `speedlimit/hold.py`, in `speedlimitd`, which now also reads `carState`. New
   `speedLimitMap` status `held @5`; the planner treats it like a known limit.
 - It never ends by speeding up on its own, so not after a time, a distance or a
-  stop. It ends at a known limit, a raised maximum, Park, or the switch. The
-  accelerator moves the held speed up to what the driver drove.
+  stop. It ends at a known limit, Park, or the switch. The accelerator moves
+  the held speed up to what the driver drove.
+- Since the next commit a stalk tap no longer ends it (that sent the car to MAX on
+  one tap). The held speed moves by the tap's own 1 or 5, like the car's set speed
+  and MAX. `carState.preapDriverMoved @82` adds the driver's taps up in
+  `preap/engagement.py`; only the hold reads it. MAX alone can't tell: it is
+  published up to the top speed setting, and a new double pull moves it too.
 - No held file touched: only `nap_params.py` (the new key), settings pages, the
   LIMIT box and `dev_hud.py`.
 

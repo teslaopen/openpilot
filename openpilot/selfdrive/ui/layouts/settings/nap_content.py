@@ -278,7 +278,7 @@ SPEED_LIMIT_OFFSET_DESCRIPTION = "Added to the road's speed limit. Never above y
 SPEED_LIMIT_UNKNOWN_LABELS = ["Hold last limit", "Go to my MAX"]
 SPEED_LIMIT_UNKNOWN_DESCRIPTION = " ".join((
   "Hold last limit: cruise keeps the last limit until the map knows one again, and never speeds up by itself.",
-  "Want to go faster? Press the accelerator to the speed you want and let go: it holds that. Or raise MAX with the stalk to go by MAX.",
+  "Want another speed? Tap the stalk up or down, or press the accelerator to the speed you want and let go: it holds that. To go by MAX, switch the assist off.",
   "The LIMIT box on the comma 3X turns blue and says HELD.",
   "Go to my MAX: cruise climbs back up to your set maximum, also on a small street the map has no limit for.",
 ))
