@@ -20,6 +20,7 @@ from openpilot.selfdrive.speedlimit.matcher import KEEP_S, NEW_ROAD_S, RAMP_S, S
 from openpilot.selfdrive.speedlimit.osm_pbf import MPH_TO_MS, BadExtract, Extract, parse_maxspeed
 from openpilot.selfdrive.speedlimit.road_map import RoadMap, inside, installed, read_meta, save
 from openpilot.selfdrive.speedlimit.tests.make_extract import extract
+from openpilot.selfdrive.speedlimit.tile_download import NotThere, TileDownload
 
 LON, LAT = -30.0, 40.0  # in the ocean
 M_LAT = 1 / 111194.9
@@ -254,6 +255,10 @@ def server(tmp_path, monkeypatch):
     response.url = urlunsplit(("https", map_download.HOST, urlsplit(response.url).path, "", ""))
     return response
   monkeypatch.setattr(map_download.requests, "request", to_server)
+
+  def none(*_, **__):
+    raise NotThere
+  monkeypatch.setattr(TileDownload, "update", none)  # test_tiles.py has those
   yield www
   httpd.shutdown()
 

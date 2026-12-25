@@ -25,6 +25,7 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * Lane changes on the turn signal alone wait for your push where the camera sees the edge of the road right beside you
 * New displays, off by default: how long you have been standing (both screens) and your speed on the comma 4
 * Send places from a phone without SSH, off by default: scan a code on the comma once, then search or tap a place on a page the comma serves over your hotspot or Wi-Fi (docs-nap/navigation.md)
+* An iPhone app for the same, with a share button in Apple Maps and Google Maps, built on your own Mac (tools/phone_app)
 * When the car sends nothing for a second, speed and MAX become a dash instead of the last number
 * The copy of your settings is also a file you can take along, and a code for a phone
 * New settings menus, the same on both screens: eight groups, what you change most first, a line under every name on the 3X that says what it does, and a search there. "New menus" under Screen brings the old pages back
@@ -33,7 +34,7 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * TUNE on the comma 3X driving screen: change while driving how strongly and how gently cruise slows down and speeds up, with one tap back to the values before this drive or to standard. Untouched, nothing changes. Hard slowdowns and the brake alarm do not depend on it (docs-nap/live-tuning.md)
 * Stalk following holds a steady speed on the highway instead of surging; it speeds up more gently
 * Top speed setting for stalk following: 25 to 75 mph, 75 by default
-* Speed limit assist (off by default) now has a source: a free OpenStreetMap map of your state on the comma. Cruise follows the limit plus your offset, down and back up, never above MAX. Where the map has no limit it holds the last one, or goes by MAX if you choose that. The LIMIT box on the comma 3X driving screen switches it (docs-nap/speed-limits.md)
+* Speed limit assist (off by default) now has a source: a free OpenStreetMap map on the comma. In the US the parts around you come by themselves, also over your phone's hotspot, a few MB at a time. Cruise follows the limit plus your offset, down and back up, never above MAX. Where the map has no limit it holds the last one, or goes by MAX if you choose that. The LIMIT box on the comma 3X driving screen switches it (docs-nap/speed-limits.md)
 * Open doors, trunk and hood no longer keep openpilot off or turn it off. A door or the hood shows a small warning while it reads open
 * Steering can be switched on and stays on in P, R, N and D, and is paused while in reverse. Leaving Drive ends cruise only. Push the stalk away or turn the wheel firmly to end steering
 * Stalk following cancels cruise sooner when cruise holds regen back in a longer hard slowdown

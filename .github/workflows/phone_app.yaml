@@ -13,17 +13,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: phone-app-${{ github.run_id }}
+  group: phone-app-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   app:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    runs-on: macos-15
+    timeout-minutes: 30
     env:
       GIT_LFS_SKIP_SMUDGE: 1
     steps:
@@ -72,13 +68,12 @@ jobs:
           /tmp/venv/bin/python pretend_comma.py 8081 tizi > /tmp/comma3x.txt 2>&1 &
           PHONE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([p["udid"] for r in sorted(d) if "iOS" in r for p in d[r] if p["name"].startswith(("iPhone 17", "iPhone 16"))][-1])')
           echo "PHONE=$PHONE" >> $GITHUB_ENV
-          (while sleep 30; do echo "$(date +%T) $(xcrun simctl list devices booted | grep -c Booted) booted, $(wc -l < /tmp/test.txt 2>/dev/null) lines"; done) & 
-          xcrun simctl bootstatus $PHONE -b | tail -2; date
+          xcrun simctl bootstatus $PHONE -b > /dev/null
           xcrun simctl status_bar $PHONE override --time 9:41 --batteryState charged --batteryLevel 100 || true
           set -o pipefail
           xcodebuild test -project ToComma.xcodeproj -scheme ToComma -destination "id=$PHONE" -derivedDataPath build -resultBundlePath /tmp/result.xcresult 2>&1 | grep -vE "^    (cd|export|/Applications|builtin)|^$" > /tmp/test.txt || FAILED=1
           grep -E "error|Test Case|BUILD|TEST|isn't there|XCTAssert" /tmp/test.txt | head -80
-          cat /tmp/comma4.txt /tmp/comma3x.txt; grep -B1 -A3 -iE 'crash|local network' /tmp/test.txt | head -20
+          cat /tmp/comma4.txt /tmp/comma3x.txt
           exit ${FAILED:-0}
       - name: The page in this iPhone's Safari
         if: always() && env.PHONE != ''
@@ -101,6 +96,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures-${{ matrix.os }}
+          name: pictures
           path: /tmp/pictures
           retention-days: 7

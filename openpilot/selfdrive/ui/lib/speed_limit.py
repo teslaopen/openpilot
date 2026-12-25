@@ -45,12 +45,20 @@ def map_status_text(status: dict | None, assist_on: bool, started: bool, small: 
       return f"unpacking {status['percent']}%"
     if state == 'waiting' and status['phone']:
       return "tap: use hotspot"
+    if state == 'waiting':
+      return "no connection yet"
     if state in ('noPosition', 'failed'):
       return "drive once first" if state == 'noPosition' else "failed, tap: retry"
   name = (status or {}).get('name', '')
   if state == 'ready':
     made = time.localtime(status['made'])
     return f"{name}, {MONTHS[made.tm_mon - 1]} {made.tm_mday}"
+  if state == 'area':
+    return f"{'' if small else 'Getting this area: '}{status['done'] / 1e6:.1f} of {status['size'] / 1e6:.1f} MB"
+  if state == 'phoneLimit':
+    return "tap: use hotspot" if small else "A lot of phone data used: tap to go on"
+  if state == 'parked':
+    return "Comes when parked"
   if state in ('downloading', 'packing') and started:
     return "Goes on when parked"
   if state == 'downloading':
@@ -58,7 +66,7 @@ def map_status_text(status: dict | None, assist_on: bool, started: bool, small: 
   if state == 'packing':
     return f"{name}: unpacking {status['percent']}%"
   if state == 'waiting':
-    return "Phone hotspot: tap to use it" if status['phone'] else "Waiting for Wi-Fi"
+    return "Phone hotspot: tap to use it" if status['phone'] else "Waiting for a connection"
   if state == 'noPosition':
     return "Drive once with GPS first"
   if state == 'failed':
@@ -69,7 +77,7 @@ def map_status_text(status: dict | None, assist_on: bool, started: bool, small: 
 
 
 def can_request_map(status: dict | None, started: bool) -> bool:
-  return not started and (status or {}).get('state') not in ('downloading', 'packing')
+  return not started and (status or {}).get('state') not in ('downloading', 'packing', 'area')
 
 
 def request_map(params) -> None:

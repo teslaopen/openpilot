@@ -42,6 +42,7 @@ class Roads:
   offsets: np.ndarray    # way i has points offsets[i]:offsets[i + 1]
   latitude: np.ndarray   # 1e-7 degrees
   longitude: np.ndarray
+  way: np.ndarray | None = None  # OpenStreetMap's own number of each way, to know one that is in two extracts
 
 
 def parse_maxspeed(tag: bytes | None, needs_unit: bool) -> float:
@@ -95,7 +96,7 @@ def _fields(buf: bytes, i: int = 0, end: int | None = None) -> Iterator[tuple[in
       raise BadExtract("unknown field type")
 
 
-def _numbers(buf: bytes) -> np.ndarray:
+def read_numbers(buf: bytes) -> np.ndarray:
   """A packed list of varints."""
   raw = np.frombuffer(buf, dtype=np.uint8)
   ends = np.flatnonzero(raw < 0x80)
@@ -110,7 +111,25 @@ def _numbers(buf: bytes) -> np.ndarray:
   return values
 
 
-def _signed(values: np.ndarray) -> np.ndarray:
+def write_numbers(values: np.ndarray) -> bytes:
+  """The other way round, for numbers below 2^63."""
+  values = values.astype(np.uint64)
+  sizes = np.ones(len(values), dtype=np.int64)
+  for k in range(1, 9):
+    sizes += values >= np.uint64(1) << np.uint64(7 * k)
+  starts = np.cumsum(sizes) - sizes
+  out = np.empty(int(sizes.sum()), dtype=np.uint8)
+  for k in range(int(sizes.max(initial=0))):
+    more = np.flatnonzero(sizes > k)
+    out[starts[more] + k] = (values[more] >> np.uint64(7 * k)) & np.uint64(0x7f) | np.where(sizes[more] > k + 1, np.uint64(0x80), np.uint64(0))
+  return out.tobytes()
+
+
+def zigzag(values: np.ndarray) -> np.ndarray:
+  return values << 1 ^ values >> 63
+
+
+def unzigzag(values: np.ndarray) -> np.ndarray:
   return (values >> np.uint64(1)).astype(np.int64) ^ -(values & np.uint64(1)).astype(np.int64)
 
 
@@ -119,7 +138,7 @@ def _unpack_refs(ways: list[bytes]) -> tuple[np.ndarray, np.ndarray]:
   buf = b''.join(ways)
   first_byte = np.r_[0, np.cumsum([len(w) for w in ways])[:-1]]
   counts = np.add.reduceat((np.frombuffer(buf, dtype=np.uint8) < 0x80).astype(np.int64), first_byte)
-  running = np.cumsum(_signed(_numbers(buf)))
+  running = np.cumsum(unzigzag(read_numbers(buf)))
   before = np.r_[0, running][np.r_[0, np.cumsum(counts)[:-1]]]
   return counts, running - np.repeat(before, counts)
 
@@ -210,13 +229,14 @@ class Extract:
   def roads(self, needs_unit: bool) -> Roads:
     first_way = self._first(3)
     first_relation = self._first(4, first_way)
-    forward, backward, oneway, kind, road, counts, refs = [], [], [], [], [], [], []
+    forward, backward, oneway, kind, road, way, counts, refs = [], [], [], [], [], [], [], []
     for i in range(first_way, first_relation):
       packed = []
-      for tags, way_refs in self._ways(self._read(i)):
+      for number, tags, way_refs in self._ways(self._read(i)):
         if len(way_refs) < 2 or tags.get(b'area') == b'yes':
           continue
         packed.append(way_refs)
+        way.append(number)
         both = parse_maxspeed(tags.get(b'maxspeed'), needs_unit)
         forward.append(parse_maxspeed(tags[b'maxspeed:forward'], needs_unit) if b'maxspeed:forward' in tags else both)
         backward.append(parse_maxspeed(tags[b'maxspeed:backward'], needs_unit) if b'maxspeed:backward' in tags else both)
@@ -241,9 +261,10 @@ class Extract:
     if found < MIN_POINTS_FOUND * len(needed):
       raise BadExtract("points missing from the extract")
     return Roads(np.array(forward, np.float32), np.array(backward, np.float32), np.array(oneway, np.int8), np.array(kind, np.uint8),
-                 np.array(road, np.int32), np.r_[0, np.cumsum(np.concatenate(counts))].astype(np.int64), latitude[where], longitude[where])
+                 np.array(road, np.int32), np.r_[0, np.cumsum(np.concatenate(counts))].astype(np.int64), latitude[where], longitude[where],
+                 np.array(way, np.int64))
 
-  def _ways(self, data: bytes) -> Iterator[tuple[dict[bytes, bytes], bytes]]:
+  def _ways(self, data: bytes) -> Iterator[tuple[int, dict[bytes, bytes], bytes]]:
     strings: list[bytes] = []
     groups = []
     for field, a, b in _fields(data):
@@ -259,9 +280,11 @@ class Extract:
       for field, c, d in _fields(data, a, b):
         if field != 3:
           continue
-        tag_keys = tag_values = refs = b''
+        number, tag_keys, tag_values, refs = 0, b'', b'', b''
         for f, e, g in _fields(data, c, d):
-          if f == 2:
+          if f == 1:
+            number = e
+          elif f == 2:
             tag_keys = data[e:g]
           elif f == 3:
             tag_values = data[e:g]
@@ -272,7 +295,7 @@ class Extract:
         ks, vs = self._unpack(tag_keys), self._unpack(tag_values)
         tags = {keys[k]: strings[v] for k, v in zip(ks, vs, strict=True) if k in keys}
         if tags.get(b'highway') in ROADS:
-          yield tags, refs
+          yield number, tags, refs
 
   @staticmethod
   def _unpack(buf: bytes) -> list[int]:
@@ -298,8 +321,8 @@ class Extract:
         elif field in (19, 20):
           offsets[field - 19] = a - (1 << 64) if a >> 63 else a
       for a, b in dense:
-        parts = {f: _numbers(data[c:d]) for f, c, d in _fields(data, a, b) if f in (1, 8, 9)}
-        ids = np.cumsum(_signed(parts[1]))
+        parts = {f: read_numbers(data[c:d]) for f, c, d in _fields(data, a, b) if f in (1, 8, 9)}
+        ids = np.cumsum(unzigzag(parts[1]))
         if not (len(ids) == len(parts[8]) == len(parts[9]) and np.all(ids[1:] > ids[:-1])):
           raise BadExtract("points out of order")
         low, high = np.searchsorted(needed, (ids[0], ids[-1] + 1))
@@ -308,7 +331,7 @@ class Extract:
         at = np.searchsorted(ids, needed[low:high])
         hit = ids[np.minimum(at, len(ids) - 1)] == needed[low:high]
         for part, offset, out in ((8, offsets[0], latitude), (9, offsets[1], longitude)):
-          values = (np.cumsum(_signed(parts[part])) * granularity + offset) // 100
+          values = (np.cumsum(unzigzag(parts[part])) * granularity + offset) // 100
           out[low:high][hit] = values[at[hit]]
         found += int(hit.sum())
       self.progress(0.4 + 0.5 * i / first_way)

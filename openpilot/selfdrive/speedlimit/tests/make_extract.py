@@ -33,7 +33,7 @@ def block(kind: bytes, content: bytes) -> bytes:
   return struct.pack('>I', len(header)) + header + blob
 
 
-def extract(roads: list[tuple[dict[str, str], list[tuple[float, float]]]], features=(b'Sort.Type_then_ID',), per_block=50) -> bytes:
+def extract(roads: list[tuple[dict[str, str], list[tuple[float, float]]]], features=(b'Sort.Type_then_ID',), per_block=50, ways_from=1) -> bytes:
   """roads: (tags, [(longitude, latitude), ...]). Equal points are one point, so roads can cross."""
   ids: dict[tuple[float, float], int] = {}
   for _, points in roads:
@@ -50,10 +50,8 @@ def extract(roads: list[tuple[dict[str, str], list[tuple[float, float]]]], featu
     strings = [b'']
     ways = b''
     for n, (tags, points) in enumerate(roads[k:k + per_block]):
-      for s in [x.encode() for pair in tags.items() for x in pair]:
-        if s not in strings:
-          strings.append(s)
-      ways += data(3, number(1, 1 + k + n) + data(2, packed([strings.index(t.encode()) for t in tags])) +
+      strings += [s for s in dict.fromkeys(x.encode() for pair in tags.items() for x in pair) if s not in strings]
+      ways += data(3, number(1, ways_from + k + n) + data(2, packed([strings.index(t.encode()) for t in tags])) +
                    data(3, packed([strings.index(t.encode()) for t in tags.values()])) + data(8, packed([ids[p] for p in points], deltas=True)))
     out.append(block(b'OSMData', data(1, b''.join(data(1, s) for s in strings)) + data(2, ways)))
   out.append(block(b'OSMData', data(1, data(1, b'')) + data(2, data(4, number(1, 5)))))

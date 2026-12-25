@@ -23,7 +23,7 @@ You need a Mac with Xcode and an Apple account. A free one is enough.
 ## What goes where
 
 - **The comma** gets the place, over your hotspot or Wi-Fi, not encrypted.
-- **Apple** gets what you search in the app, and links from Google Maps that hold only a name.
+- **Apple** gets what you search in the app and the area to search in (where the car last was), and links from Google Maps that hold only a name.
 - **Google** is asked where a short Google Maps link leads.
 - Everything else stays on the phone.
 

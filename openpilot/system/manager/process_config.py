@@ -76,7 +76,8 @@ def speed_limit(started: bool, params: Params, CP: car.CarParams) -> bool:
   return speed_tests(started, params, CP) and (params.get_bool("NAPSpeedLimitAssist") or os.path.isdir(maps_folder()))
 
 def speed_limit_map(started: bool, params: Params, CP: car.CarParams) -> bool:
-  return not started and (params.get_bool("NAPSpeedLimitAssist") or params.get_bool("SpeedLimitMapRequest"))
+  # also in a drive: that is when a phone's hotspot is there. A whole state's map waits until the car is parked (map_download.py)
+  return params.get_bool("NAPSpeedLimitAssist") or params.get_bool("SpeedLimitMapRequest")
 
 def map_picture(started: bool, params: Params, CP: car.CarParams) -> bool:
   # the 3X's directions have no map
