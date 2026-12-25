@@ -119,6 +119,8 @@ SCREEN = Group("Screen", "view, colors, units", (
             K.QUICK_CONTROLS, words="buttons keys shortcuts"),
     Setting("Say what is on", "Steering, cruise and the real gap in one line.", "Say what is on", "say what is on", K.STATUS_LINE,
             words="status line"),
+    Setting("Say why it goes slower than MAX", "Traffic, curve, limit or stop.", "Say why it goes slower than MAX",
+            "say why it's slower than MAX", K.WHY_SLOWER, words="reason"),
     Setting("Show your speed", "In the upper right corner. An alert comes instead of it.", "", "show your speed", K.OWN_SPEED, words="mph km/h"),
     Setting("How long you have been standing", "Minutes and seconds, after 3 seconds at a stop.", "How long you have been standing",
             "how long you've been standing", K.STANDSTILL_TIMER, words="timer standstill stop"),

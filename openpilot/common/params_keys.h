@@ -183,4 +183,5 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"SpeedLimitMapPosition", {PERSISTENT | DONT_LOG, JSON}},  // which part of the map to get (selfdrive/speedlimit)
     {"SpeedLimitMapRequest", {PERSISTENT, BOOL}},  // tapped: get the map now, also over a phone's hotspot
     {"SpeedLimitMapStatus", {CLEAR_ON_MANAGER_START, JSON}},
+    {"NAPWhySlower", {PERSISTENT, BOOL}},  // the driving screen says why the car goes slower than MAX (controls/lib/slower_reason.py)
 };

@@ -117,6 +117,8 @@ class OptionsLayout(Widget):
     speed_limit_map.action_item.set_value(lambda: map_status_text(read_map_status(self._params), ui_state.speed_limit_assist, ui_state.started))
     self._items.append(speed_limit_map)
 
+    self._toggle(K.WHY_SLOWER, "Say why it goes slower than MAX", text.WHY_SLOWER)
+
     self._toggle(K.LEAD_DEPARTED_ALERT, "Chime when the car ahead drives off", text.LEAD_DEPARTED)
     self._toggle(K.GREEN_LIGHT_ALERT, "Chime to check the light", text.GREEN_LIGHT)
     self._choice(K.ROUTINE_ALERT_VOLUME, "Volume of routine sounds", text.ROUTINE_VOLUME, [f"{v:.0%}" for v in ROUTINE_VOLUMES], clamp_routine_volume, 180)

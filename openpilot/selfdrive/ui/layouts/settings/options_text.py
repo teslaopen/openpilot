@@ -68,6 +68,12 @@ def speed_limit_offset_label(mph: int, is_metric: bool) -> str:
   return f"{round(mph * 1.609344):+d} km/h" if is_metric else f"{mph:+d} mph"
 
 
+WHY_SLOWER = " ".join((
+  "Off by default. Under MAX, while openpilot controls the speed: \"traffic\", \"curve\", \"limit\" or \"stop\", whichever holds the car",
+  "back. Text only, the speed stays the same. It can't tell you what Tesla's own cruise is doing.",
+))
+
+
 LEAD_DEPARTED = " ".join((
   "Off by default. When you stand behind a car while openpilot steers, a soft chime and \"Car Ahead Moved\" tell you",
   "that it drove off. Your car does nothing by itself: look, then go. It can be late or stay silent.",

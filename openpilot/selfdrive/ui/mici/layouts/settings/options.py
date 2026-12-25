@@ -133,6 +133,8 @@ class OptionsLayoutMici(NavScroller):
       BigMultiParamToggle("if the limit\nisn't known", K.SPEED_LIMIT_UNKNOWN, ["hold last limit", "go to my max"],
                           description="Hold: never speeds up by itself.\nMax: climbs back to your set maximum,\nalso on a small street."),
       SpeedLimitMapButton(),
+      BigParamControl("say why it's\nslower than MAX", K.WHY_SLOWER,
+                      description="Off by default. While openpilot controls\nthe speed: traffic, curve, limit or stop.\nText only."),
       BigParamControl("car ahead\nmoved chime", K.LEAD_DEPARTED_ALERT,
                       description="Off by default. Experimental.\nStanding behind a car, engaged:\na soft chime when it drives off.\n" +
                                   "Your car does nothing by itself.\nLook, then go. It can be late\nor stay silent."),

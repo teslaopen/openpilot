@@ -47,6 +47,7 @@ class OptionKeys:
   SPEED_LIMIT_ASSIST = "NAPSpeedLimitAssist"  # only sets a speed while openpilot controls it
   SPEED_LIMIT_OFFSET = "NAPSpeedLimitOffset"  # mph
   SPEED_LIMIT_UNKNOWN = "NAPSpeedLimitUnknown"  # 0 hold the last one, 1 go by the maximum
+  WHY_SLOWER = "NAPWhySlower"  # under MAX: traffic, curve, limit or stop, see controls/lib/slower_reason.py
 
 
 # Wait between the turn signal and a lane change on the signal alone, in tenths of a second
@@ -77,6 +78,7 @@ DEFAULTS = {
   K.SPEED_LIMIT_ASSIST: False,
   K.SPEED_LIMIT_OFFSET: 0,
   K.SPEED_LIMIT_UNKNOWN: 0,
+  K.WHY_SLOWER: False,
 }
 
 

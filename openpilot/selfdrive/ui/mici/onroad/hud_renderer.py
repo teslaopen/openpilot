@@ -10,6 +10,7 @@ from openpilot.selfdrive.ui.mici.onroad.status import StatusFade, lerp_color
 from openpilot.selfdrive.ui.mici.onroad.torque_bar import TorqueBar
 from openpilot.selfdrive.ui.lib.calm import FACE, TEXT, calm
 from openpilot.selfdrive.ui.lib.side_view import CAR_MAX_AGE_S, fresh
+from openpilot.selfdrive.ui.lib.slower_reason import why_slower
 from openpilot.selfdrive.ui.lib.standstill import StandstillTimer
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus, ChestnutState
 from openpilot.system.ui.lib.application import gui_app, FontWeight
@@ -97,6 +98,7 @@ class HudRenderer(Widget):
     self._set_speed_changed_time: float = 0
     self._personality = ''
     self._show_personality = False
+    self.why_slower: str = ""  # than MAX
     self.speed: float = 0.0
     self.speed_known: bool = False  # the car's messages are fresh
     self.standing: str | None = None  # how long, when that is chosen
@@ -177,6 +179,12 @@ class HudRenderer(Widget):
     self.speed_known = fresh(now, sm.recv_time['carState'], CAR_MAX_AGE_S)
     self.is_cruise_set = self.speed_known and 0 < self.set_speed < SET_SPEED_NA  # an old number is not what is set now
     self.is_cruise_available = self.set_speed != -1
+
+    why = why_slower(sm) if engaged and self.is_cruise_set else ""
+    if why and why != self.why_slower:  # MAX comes up for a moment, with the reason
+      self._set_speed_changed_time = rl.get_time()
+      self._show_personality = False
+    self.why_slower = why
 
     v_ego_cluster = car_state.vEgoCluster
     self.v_ego_cluster_seen = self.v_ego_cluster_seen or v_ego_cluster != 0.0
@@ -271,7 +279,7 @@ class HudRenderer(Widget):
 
     set_speed_text = CRUISE_DISABLED_CHAR if not self.is_cruise_set else str(round(set_speed))
     _draw_text(self._font_display, set_speed_text, rl.Vector2(x + 13 + 4, y + 3 - 8 - 3 + 4), FONT_SIZES.set_speed, alpha, rect)
-    max_text = tr("MAX")
+    max_text = f"{tr('MAX')}, {tr(self.why_slower)}" if self.why_slower else tr("MAX")
     _draw_text(self._font_semi_bold, max_text, rl.Vector2(x + 25, y + FONT_SIZES.set_speed - 7 + 4), FONT_SIZES.max_speed, alpha, rect)
 
   def _draw_current_speed(self, rect: rl.Rectangle) -> None:

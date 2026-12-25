@@ -13,11 +13,12 @@ from openpilot.selfdrive.modeld.constants import ModelConstants
 from openpilot.selfdrive.controls.lib.accel_boost import AccelBoost
 from openpilot.selfdrive.controls.lib.curve_speed import CurveSpeed
 from openpilot.selfdrive.controls.lib.longcontrol import LongCtrlState
-from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc, LongitudinalPlanSource
+from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc, LongitudinalPlanSource, MPC_SOURCES
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDXS as T_IDXS_MPC
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, should_stop
 from openpilot.selfdrive.controls.lib.driving_prefs import (DrivingPrefs, FullAuthorityLatch, apply_longitudinal_caps,
                                                             is_emergency_braking, needs_full_braking_authority, read_driving_prefs)
+from openpilot.selfdrive.controls.lib.slower_reason import LIMIT_MARGIN, MODEL_MARGIN, MODEL_SPEEDS_UP, Reason as SlowReason, SlowerReason
 from openpilot.selfdrive.controls.lib.speed_limit import clamp_speed_limit_offset_mph, speed_limit_cap_ms
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
 from openpilot.common.swaglog import cloudlog
@@ -47,6 +48,7 @@ class LongitudinalPlanner:
     self._prefs_read_counter = 0
     self.speed_limit_enabled = False
     self.speed_limit_offset = 0
+    self.slower = SlowerReason(dt)
     self._full_authority_latch = FullAuthorityLatch()
     self.mpc = LongitudinalMpc(dt=dt)
     self.fcw = False
@@ -69,6 +71,7 @@ class LongitudinalPlanner:
       self._prefs = read_driving_prefs(self._params)
       self.speed_limit_enabled = self._params.get_bool(OptionKeys.SPEED_LIMIT_ASSIST)
       self.speed_limit_offset = clamp_speed_limit_offset_mph(self._params.get(OptionKeys.SPEED_LIMIT_OFFSET, return_default=True))
+      self.slower.enabled = self.CP.openpilotLongitudinalControl and self._params.get_bool(OptionKeys.WHY_SLOWER)
     self._prefs_read_counter += 1
     # First-generation Autopilot honesty: stock Tesla Traffic-Aware Cruise
     # Control (TACC) normally controls speed and openpilot only steers.
@@ -102,6 +105,7 @@ class LongitudinalPlanner:
       self.a_cruise = self.output_a_target
       self.accel_boost.reset()
       self.curve_speed.reset()
+      self.slower.reset()
       self._full_authority_latch.reset()
 
     # Prevent divergence, smooth in current v_ego
@@ -150,6 +154,13 @@ class LongitudinalPlanner:
                   (self.a_cruise, LongitudinalPlanSource.cruise, cruise_should_stop),
                   (output_a_target_e2e, LongitudinalPlanSource.e2e, output_should_stop_e2e)]
 
+    following_car = self.mpc.source in MPC_SOURCES and (sm['radarState'].leadOne.present or sm['radarState'].leadTwo.present)
+    model_reason = SlowReason.stop if output_should_stop_e2e else SlowReason.curve if curve_offset < -0.05 else SlowReason.model
+    self.slower.update((
+      (output_a_target_mpc, SlowReason.traffic if following_car else SlowReason.none),
+      (self.a_cruise, SlowReason.limit if v_target < v_cruise - LIMIT_MARGIN else SlowReason.none),
+      (output_a_target_e2e + MODEL_MARGIN if output_a_target_e2e < MODEL_SPEEDS_UP else None, model_reason),
+    ))
     output_a_target, self.mpc.source, _ = min(candidates, key=lambda c: c[0])
     self.output_should_stop = any(should_stop for _, _, should_stop in candidates)
     if prefs is not None:
@@ -208,5 +219,6 @@ class LongitudinalPlanner:
     longitudinalPlan.aTarget = float(self.output_a_target)
     longitudinalPlan.shouldStop = bool(self.output_should_stop)
     longitudinalPlan.allowBrake = True
+    longitudinalPlan.preapSlower = self.slower.reason
 
     pm.send('longitudinalPlan', plan_send)

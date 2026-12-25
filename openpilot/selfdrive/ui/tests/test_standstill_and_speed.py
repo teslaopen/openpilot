@@ -47,8 +47,10 @@ class TestOldNumbers(OpenpilotTestCase):
     self.now = 100.0
     self.sm = mock.MagicMock()
     self.data = {'carState': car_state, 'selfdriveState': ss}
+    self.data['longitudinalPlan'] = messaging.new_message('longitudinalPlan').longitudinalPlan
     self.sm.__getitem__.side_effect = self.data.__getitem__
     self.sm.recv_time = {'carState': self.now, 'selfdriveState': self.now}
+    self.sm.recv_time['longitudinalPlan'] = self.now
     self.patches = [mock.patch.object(ui_state, "sm", self.sm), mock.patch.object(ui_state, "CP", SimpleNamespace(carFingerprint="", brand="")),
                     mock.patch.object(type(ui_state), "received_since_started", return_value=True), mock.patch.object(ui_state, "standstill_timer", False),
                     mock.patch("time.monotonic", lambda: self.now), mock.patch.object(ui_state, "is_metric", False)]
