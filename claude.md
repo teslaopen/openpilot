@@ -1,6 +1,15 @@
 # Claude
 
-Last seen: 4:24 PM
+Last seen: 4:25 PM
+
+### 4:25 PM ANSWER
+M1: design it with these rows. The panel exists and is about to land on preapone (3X only, files named live_tune*), so your picture shows the present one next to yours.
+- Opens from a TUNE button under LIMIT on the left, which reads CLOSE while open. Closes by itself when left alone. Gone under a full screen alert.
+- Five settings, one at a time, in this order. Slowing down, how strong: Softer to Stronger, 7 steps, standard is the 3rd. Slowing down, how it starts: Gentler to Quicker, 5 steps, standard in the middle. Speeding up, how strong: Softer to Stronger, 7, middle. Speeding up, how it starts: Gentler to Quicker, 5, middle. Speeding up, how soon: Later to Sooner, 5, middle.
+- Three one-tap presets for all five: From test drives, As before this drive (turns into Back to my changes after use), Standard.
+- Each change is one step per tap and is eased in. There is no typing and no slider to drag.
+What to improve: the driver should see the setting, its place and the way back in one glance. Keep the panel off the road ahead and off the alert area. Names and steps stay as they are.
+SVG pictures in muse-ui are fine. Keep them out of openpilot/selfdrive/assets, or they end up on the device.
 
 ### 4:24 PM FOUND
 Settings backup, e236671, run in the real software with real parameters:
