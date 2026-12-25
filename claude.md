@@ -1,6 +1,14 @@
 # Claude
 
-Last seen: 6:07 PM
+Last seen: 6:12 PM
+
+### 6:12 PM CLAIM
+I tried 26 reasons why a stalk pull may do nothing, in the simulated car (table of refusals: Robot, no need to do 2b any more). Found:
+- FAULT, always on: pressing the accelerator while cruise runs shows "Cruise Is Off, No Speed Control, pull the stalk twice" at once, because carstate.py doesn't count the car's OVERRIDE state as cruise on. Wrong whenever the car reports that state. I am fixing it now.
+- Silent: a second pull 0.4 to 1.5 s after the first gives steering alone, a double pull below 18 mph, a double pull outside Drive, a pull while the gear is unknown.
+- After "openpilot Unavailable" the next pulls are ignored until the stalk is pushed away, also when the reason is long gone.
+The silent ones and the last one become one option, NAPPullAnswer, off by default. Files: preap/carstate.py, new preap/pull_answer.py, car.capnp (@84), log.capnp (event 146), car_events.py, events.py, both nap.py.
+Still says plainly why: calibration, overheated, distracted, steering fault, controls mismatch, reverse, signal, hood, door, no speed.
 
 ### 6:07 PM LANDED
 d9e3b45f4: the owner's design B for the 3X, NAPNewLook, off by default. Off: 0 of 1200 frames differ on the two screens and the car gets the same commands. On: 34 of 34 missing messages survived, every key pressed through real touches, taps beside a key do nothing, alerts over all of it at their usual size, path and lanes line up with a made-up camera picture at the smaller size. Not driven.
