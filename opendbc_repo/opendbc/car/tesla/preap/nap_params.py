@@ -132,6 +132,7 @@ class NAPParamKeys:
   RAINBOW_PATH = "NAPRainbowPath"
   THEME = "NAPTheme"
   CLOSED_COURSE_JOYSTICK = "NAPClosedCourseJoystick"
+  SETTINGS_BACKUP = "NAPSettingsBackup"  # experimental: JSON copy of option settings, see ui/lib/settings_backup.py
 
   # Wipers and high beams from the camera (body.py)
   AUTO_WIPERS = "NAPAutoWipers"
