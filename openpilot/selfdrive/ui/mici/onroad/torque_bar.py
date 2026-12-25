@@ -8,6 +8,7 @@ import raylib_nb as rl
 from opendbc.car import ACCELERATION_DUE_TO_GRAVITY
 from openpilot.selfdrive.ui.mici.onroad import SIDE_PANEL_WIDTH, blend_colors
 from openpilot.selfdrive.ui.mici.onroad.status import StatusFade
+from openpilot.selfdrive.ui.lib.calm import FACE, calm
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.polygon import draw_polygon, Gradient
@@ -211,7 +212,7 @@ class TorqueBar(Widget):
 
     # draw bg torque indicator line
     bg_pts = arc_bar_pts(mid_r, torque_line_height, torque_start_angle, torque_end_angle) + offset
-    draw_polygon(rect, bg_pts, color=torque_line_bg_color)
+    draw_polygon(rect, bg_pts, color=calm.tone(torque_line_bg_color, FACE))
 
     # draw torque indicator line
     a0s = top_angle
@@ -244,8 +245,8 @@ class TorqueBar(Widget):
       start=(start_grad_pt, 0),
       end=(end_grad_pt, 0),
       colors=[
-        start_color,
-        end_color,
+        calm.tone(start_color, FACE),
+        calm.tone(end_color, FACE),
       ],
       stops=[0.0, 1.0],
     )
@@ -256,4 +257,4 @@ class TorqueBar(Widget):
     if abs(self._torque_filter.x) < 0.5:
       dot_y = self._rect.y + self._rect.height - torque_line_offset - torque_line_height / 2
       rl.draw_circle(int(cx), int(dot_y), 10 // 2,
-                     rl.Color(182, 182, 182, int(255 * 0.9 * line_alpha)))
+                     calm.tone(rl.Color(182, 182, 182, int(255 * 0.9 * line_alpha)), FACE))

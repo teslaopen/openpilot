@@ -10,6 +10,7 @@ from openpilot.common.params import Params
 from openpilot.common.realtime import drop_realtime
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.ui.lib.prime_state import PrimeState
+from openpilot.selfdrive.ui.lib.calm import clamp_screen_colors
 from openpilot.selfdrive.ui.lib.notifications import Notifications
 from openpilot.selfdrive.ui.lib.screen_dim import night_dim_factor
 from openpilot.system.ui.lib.application import gui_app
@@ -128,6 +129,7 @@ class UIState:
     self.night_dim: int = 0
     self.quick_controls: bool = False
     self.new_look: bool = False
+    self.screen_colors: int = 0  # lib/calm.py
     self.light_sensor: float = -1.0
 
     self._params_thread: threading.Thread | None = None
@@ -305,6 +307,7 @@ class UIState:
     self.theme = self.params.get("NAPTheme", return_default=True) or 0
     self.quick_controls = self.params.get_bool("NAPQuickControls")
     self.new_look = self.params.get_bool("NAPNewLook")
+    self.screen_colors = clamp_screen_colors(self.params.get("NAPScreenColors", return_default=True))
     self.night_dim = self.params.get("NAPScreenNightDim", return_default=True) or 0
     self.speed_limit_assist = self.params.get_bool("NAPSpeedLimitAssist")
     self.speed_limit_offset = self.params.get("NAPSpeedLimitOffset", return_default=True) or 0

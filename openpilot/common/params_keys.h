@@ -195,6 +195,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPLeadDepartedAlert", {PERSISTENT, BOOL}},  // fun alert: car in front moved off
     {"NAPRainbowPath", {PERSISTENT, BOOL}},  // fun: rainbow driving path
     {"NAPRoutineAlertVolume", {PERSISTENT, INT, "3"}},  // 0-3: 25, 50, 75, 100% (ui/lib/alert_volumes.py), warnings keep their volume
+    {"NAPScreenColors", {PERSISTENT, INT, "0"}},  // driving screen: 0 calm, 1 bright (ui/lib/calm.py)
     {"NAPScreenNightDim", {PERSISTENT, INT, "0"}},  // darker screen at night: 0 off, 1 darker, 2 darkest (ui/lib/screen_dim.py)
     {"NAPQuickControls", {PERSISTENT, BOOL}},  // comma 3X: one-tap settings on the driving screen, off by default
     {"NAPNewLook", {PERSISTENT, BOOL}},  // comma 3X: driving view with the numbers at the sides, off by default (ui/onroad/side_view.py)

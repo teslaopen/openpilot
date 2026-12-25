@@ -1,5 +1,6 @@
 import numpy as np
 import raylib_nb as rl
+from openpilot.selfdrive.ui.lib.calm import FACE, calm
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.selfdrive.ui.mici.onroad.status import StatusFade
 from openpilot.system.ui.widgets import Widget
@@ -70,4 +71,4 @@ class ConfidenceBall(Widget):
                                        for e, o, d in zip(engaged, override, disengaged, strict=True))
 
     draw_circle_gradient(dot_x, dot_height, status_dot_radius,
-                         top_dot_color, bottom_dot_color, alpha)
+                         calm.tone(top_dot_color, FACE), calm.tone(bottom_dot_color, FACE), alpha)

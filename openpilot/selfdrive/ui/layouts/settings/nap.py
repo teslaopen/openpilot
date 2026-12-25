@@ -88,6 +88,7 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (
 from openpilot.selfdrive.ui.widgets.driving_feel import HoldStepperAction, StepperAction, stepper_item
 from openpilot.selfdrive.ui.widgets.warning_dialog import WarningDialog
 from openpilot.selfdrive.ui.lib.alert_volumes import ROUTINE_VOLUMES, clamp_routine_volume
+from openpilot.selfdrive.ui.lib.calm import LABELS as SCREEN_COLOR_LABELS, clamp_screen_colors
 from openpilot.selfdrive.ui.lib.model_status import model_status
 from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS, clamp_night_dim
 from openpilot.selfdrive.ui.lib.settings_backup import (
@@ -383,6 +384,17 @@ class NAPLayout(Widget):
       "Off by default. The road in the middle. Left: your speed, MAX and LIMIT. Right: the quick controls, the car ahead and "
       "whether steering and following are on. Warnings look the same as before.",
     )
+    self._screen_colors_item = multiple_button_item(
+      "Screen colors",
+      "Calm: the path, lines, buttons and numbers on the driving screen are softer, more so at night, so you see more of the camera "
+      "picture. The buttons fade after 5 seconds without a touch, a tap still works at once. Bright: the strong colors from before. "
+      "Warnings that need you always come at full strength.",
+      list(SCREEN_COLOR_LABELS),
+      clamp_screen_colors(self._params.get(NAPParamKeys.SCREEN_COLORS, return_default=True)),
+      button_width=240,
+      callback=lambda i: self._params.put(NAPParamKeys.SCREEN_COLORS, i),
+    )
+    self._all_items.append(self._screen_colors_item)
     self._night_dim_item = multiple_button_item(
       "Screen at night",
       "Makes the driving screen darker than normal when it is dark outside. While an alert shows, it is as bright as normal. "
@@ -582,6 +594,8 @@ class NAPLayout(Widget):
     self._speed_limit_unknown_item.action_item.set_selected_button(self._saved_speed_limit_unknown())
     self._routine_volume_item.action_item.set_selected_button(
       clamp_routine_volume(self._params.get(NAPParamKeys.ROUTINE_ALERT_VOLUME, return_default=True)))
+    self._screen_colors_item.action_item.set_selected_button(
+      clamp_screen_colors(self._params.get(NAPParamKeys.SCREEN_COLORS, return_default=True)))
     self._night_dim_item.action_item.set_selected_button(
       clamp_night_dim(self._params.get(NAPParamKeys.SCREEN_NIGHT_DIM, return_default=True)))
     self._theme_item.action_item.set_selected_button(clamp_theme_index(self._params.get(NAPParamKeys.THEME, return_default=True)))

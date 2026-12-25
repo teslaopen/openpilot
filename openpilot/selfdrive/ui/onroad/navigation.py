@@ -3,6 +3,7 @@ from openpilot.cereal import log
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
 from openpilot.selfdrive.ui.lib.navigation import draw_maneuver_arrow, format_distance, format_remaining, routing
 from openpilot.selfdrive.ui.onroad.lane_position import HEIGHT as LANE_POSITION_HEIGHT, MARGIN_RIGHT, MARGIN_TOP, WIDTH
+from openpilot.selfdrive.ui.lib.calm import ACCENT, PLATE, SOFT, TEXT, Palette
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import FontWeight, TextAlignmentVertical
 from openpilot.system.ui.lib.multilang import tr
@@ -18,10 +19,12 @@ HEIGHT_WAITING = 90
 HEIGHT_NO_GPS = 130
 PADDING = 28
 
-BACKGROUND = rl.Color(0, 0, 0, 166)
-WHITE = rl.Color(255, 255, 255, 230)
-ACCENT = rl.Color(155, 230, 185, 255)
-GREY = rl.Color(190, 190, 190, 255)
+C = Palette(
+  BACKGROUND=(rl.Color(0, 0, 0, 166), PLATE),
+  WHITE=(rl.Color(255, 255, 255, 230), TEXT),
+  ACCENT=(rl.Color(155, 230, 185, 255), ACCENT),
+  GREY=(rl.Color(190, 190, 190, 255), SOFT),
+)
 
 
 class NavigationPanel(Widget):
@@ -29,7 +32,7 @@ class NavigationPanel(Widget):
 
   def __init__(self):
     super().__init__()
-    self._road_label = UnifiedLabel('', 48, FontWeight.SEMI_BOLD, WHITE, alignment_vertical=TextAlignmentVertical.MIDDLE)
+    self._road_label = UnifiedLabel('', 48, FontWeight.SEMI_BOLD, C.WHITE, alignment_vertical=TextAlignmentVertical.MIDDLE)
     self.set_visible(self._should_show)
 
   @staticmethod
@@ -43,18 +46,19 @@ class NavigationPanel(Widget):
     return rl.Rectangle(content_rect.x + content_rect.width - MARGIN_RIGHT - WIDTH, y, WIDTH, height)
 
   def _render(self, rect: rl.Rectangle):
-    rl.draw_rectangle_rounded(rect, 0.35 * LANE_POSITION_HEIGHT / min(rect.width, rect.height), 10, BACKGROUND)  # the lane position control's corners
+    rl.draw_rectangle_rounded(rect, 0.35 * LANE_POSITION_HEIGHT / min(rect.width, rect.height), 10, C.BACKGROUND)  # the lane position control's corners
     x, width = rect.x + PADDING, rect.width - 2 * PADDING
     if not routing():
-      gui_label(rl.Rectangle(x, rect.y + 20, width, 50), tr('Waiting for route'), 44, WHITE, FontWeight.SEMI_BOLD)
+      gui_label(rl.Rectangle(x, rect.y + 20, width, 50), tr('Waiting for route'), 44, C.WHITE, FontWeight.SEMI_BOLD)
       if latest_gps_source(ui_state.sm) is None:
-        gui_label(rl.Rectangle(x, rect.y + 72, width, 40), tr('No GPS fix yet'), 32, GREY, FontWeight.MEDIUM)
+        gui_label(rl.Rectangle(x, rect.y + 72, width, 40), tr('No GPS fix yet'), 32, C.GREY, FontWeight.MEDIUM)
       return
 
     instruction = ui_state.sm['navInstruction']
-    draw_maneuver_arrow(x + 42, rect.y + 66, instruction.maneuverModifier, 2.6, ACCENT)
-    gui_label(rl.Rectangle(x + 104, rect.y + 22, width - 104, 88), format_distance(max(0, instruction.maneuverDistance)), 80, WHITE, FontWeight.BOLD)
+    draw_maneuver_arrow(x + 42, rect.y + 66, instruction.maneuverModifier, 2.6, C.ACCENT)
+    gui_label(rl.Rectangle(x + 104, rect.y + 22, width - 104, 88), format_distance(max(0, instruction.maneuverDistance)), 80, C.WHITE, FontWeight.BOLD)
     self._road_label.set_text(instruction.maneuverPrimaryText)
+    self._road_label.set_text_color(C.WHITE)
     self._road_label.render(rl.Rectangle(x, rect.y + 122, width, 116))
-    gui_label(rl.Rectangle(x, rect.y + 248, width, 48), format_remaining(instruction), 44, WHITE, FontWeight.BOLD)
-    gui_label(rl.Rectangle(x, rect.y + 300, width, 30), 'Data: OpenStreetMap', 26, GREY, FontWeight.MEDIUM)
+    gui_label(rl.Rectangle(x, rect.y + 248, width, 48), format_remaining(instruction), 44, C.WHITE, FontWeight.BOLD)
+    gui_label(rl.Rectangle(x, rect.y + 300, width, 30), 'Data: OpenStreetMap', 26, C.GREY, FontWeight.MEDIUM)

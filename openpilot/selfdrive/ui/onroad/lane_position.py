@@ -4,6 +4,7 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (
   LANE_OFFSET_MAX_CM, LANE_OFFSET_STEP_CM, PARAM_LANE_OFFSET_CM, clamp_lane_offset_cm, lane_offset_label,
 )
 from openpilot.selfdrive.controls.lib.lateral_offset import PROB_FADE_LO, SPEED_FADE_LO
+from openpilot.selfdrive.ui.lib.calm import ACCENT, KEY, LINE, PLATE, SOFT, TEXT, Palette
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.widgets.driving_feel import draw_stepper_arrow
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
@@ -27,12 +28,14 @@ HEIGHT = ARROW_SIZE
 TOUCH_PADDING = 30  # near misses must not reach the road view, which opens the sidebar
 LABEL_FONT_SIZE = 32
 
-BACKGROUND = rl.Color(0, 0, 0, 166)
-PRESSED = rl.Color(255, 255, 255, 60)
-WHITE = rl.Color(255, 255, 255, 230)
-DIM = rl.Color(255, 255, 255, 80)
-GREY = rl.Color(166, 166, 166, 255)
-GREEN = rl.Color(128, 216, 166, 255)
+C = Palette(
+  BACKGROUND=(rl.Color(0, 0, 0, 166), PLATE),
+  PRESSED=(rl.Color(255, 255, 255, 60), KEY),
+  WHITE=(rl.Color(255, 255, 255, 230), TEXT),
+  DIM=(rl.Color(255, 255, 255, 80), LINE),
+  GREY=(rl.Color(166, 166, 166, 255), SOFT),
+  GREEN=(rl.Color(128, 216, 166, 255), ACCENT),
+)
 
 
 class LanePositionControl(Widget):
@@ -101,23 +104,23 @@ class LanePositionControl(Widget):
             len(probs) > 2 and min(probs[1], probs[2]) > PROB_FADE_LO)
 
   def _render(self, rect: rl.Rectangle):
-    rl.draw_rectangle_rounded(rect, 0.35, 10, BACKGROUND)
+    rl.draw_rectangle_rounded(rect, 0.35, 10, C.BACKGROUND)
 
     for zone, x in ((-1, rect.x), (1, rect.x + rect.width - ARROW_SIZE)):
       if self.is_pressed and self._pressed_zone == zone:
-        rl.draw_rectangle_rounded(rl.Rectangle(x, rect.y, ARROW_SIZE, ARROW_SIZE), 0.35, 10, PRESSED)
+        rl.draw_rectangle_rounded(rl.Rectangle(x, rect.y, ARROW_SIZE, ARROW_SIZE), 0.35, 10, C.PRESSED)
       at_limit = zone * self._offset_cm >= LANE_OFFSET_MAX_CM
-      draw_stepper_arrow(x + ARROW_SIZE / 2, rect.y + rect.height / 2, zone, DIM if at_limit else WHITE)
+      draw_stepper_arrow(x + ARROW_SIZE / 2, rect.y + rect.height / 2, zone, C.DIM if at_limit else C.WHITE)
 
     cx = rect.x + rect.width / 2
     bar_y = rect.y + 44
-    rl.draw_rectangle_rounded(rl.Rectangle(cx - BAR_WIDTH / 2, bar_y - BAR_HEIGHT / 2, BAR_WIDTH, BAR_HEIGHT), 1.0, 10, DIM)
-    rl.draw_rectangle_rec(rl.Rectangle(cx - 2, bar_y - 14, 4, 28), DIM)
+    rl.draw_rectangle_rounded(rl.Rectangle(cx - BAR_WIDTH / 2, bar_y - BAR_HEIGHT / 2, BAR_WIDTH, BAR_HEIGHT), 1.0, 10, C.DIM)
+    rl.draw_rectangle_rec(rl.Rectangle(cx - 2, bar_y - 14, 4, 28), C.DIM)
 
-    color = GREEN if self._is_applying() else GREY
+    color = C.GREEN if self._is_applying() else C.GREY
     marker_x = cx + self._offset_cm / LANE_OFFSET_MAX_CM * (BAR_WIDTH - MARKER_WIDTH) / 2
     rl.draw_rectangle_rounded(rl.Rectangle(marker_x - MARKER_WIDTH / 2, bar_y - MARKER_HEIGHT / 2, MARKER_WIDTH, MARKER_HEIGHT), 0.5, 10, color)
 
     label = lane_offset_label(self._offset_cm)
     size = measure_text_cached(self._font, label, LABEL_FONT_SIZE)
-    rl.draw_text_ex(self._font, label, rl.Vector2(cx - size.x / 2, rect.y + rect.height - size.y - 8), LABEL_FONT_SIZE, 0, WHITE)
+    rl.draw_text_ex(self._font, label, rl.Vector2(cx - size.x / 2, rect.y + rect.height - size.y - 8), LABEL_FONT_SIZE, 0, C.WHITE)

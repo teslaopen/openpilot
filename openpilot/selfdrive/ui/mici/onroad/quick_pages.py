@@ -8,6 +8,7 @@ from openpilot.selfdrive.ui.lib.quick_controls import Item, QuickControls
 from openpilot.selfdrive.ui.lib.warning_gate import driving_alert
 from openpilot.selfdrive.ui.mici.widgets.red_warning import RedWarning
 from openpilot.selfdrive.ui.onroad.alert_renderer import is_banner
+from openpilot.selfdrive.ui.lib.calm import ACCENT, ALARM, KEY, LINE, PLATE, SOFT, TEXT, Palette
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import FontWeight, MousePos, gui_app
 from openpilot.system.ui.lib.text_measure import measure_text_cached
@@ -18,14 +19,17 @@ ROW_HEIGHT = 104
 ARROW_WIDTH = 140
 DOTS_Y = 231
 
-BACKGROUND = rl.Color(24, 24, 24, 255)
-KEY = rl.Color(255, 255, 255, 30)
-PRESSED = rl.Color(255, 255, 255, 60)
-DIM = rl.Color(255, 255, 255, 70)
-GREY = rl.Color(166, 166, 166, 255)
-LABEL = rl.Color(255, 255, 255, 200)
-GREEN = rl.Color(128, 216, 166, 255)
-OFF_RED = rl.Color(190, 0, 16, 255)
+C = Palette(
+  WHITE=(rl.WHITE, TEXT),
+  BACKGROUND=(rl.Color(24, 24, 24, 255), PLATE),
+  KEY=(rl.Color(255, 255, 255, 30), KEY),
+  PRESSED=(rl.Color(255, 255, 255, 60), KEY),
+  DIM=(rl.Color(255, 255, 255, 70), LINE),
+  GREY=(rl.Color(166, 166, 166, 255), SOFT),
+  LABEL=(rl.Color(255, 255, 255, 200), SOFT),
+  GREEN=(rl.Color(128, 216, 166, 255), ACCENT),
+  OFF_RED=(rl.Color(190, 0, 16, 255), ALARM),
+)
 
 
 def pages(items: tuple[Item, ...]) -> list[list[list[Item]]]:
@@ -96,31 +100,31 @@ class QuickPage(Widget):
       self._draw(item, r)
     for i in range(self._count):  # the road is to the right, so the first page is the last dot
       here = i == self._count - 1 - self._number
-      rl.draw_circle(int(rect.x + rect.width / 2 + (i - (self._count - 1) / 2) * 16), int(rect.y + DOTS_Y), 4 if here else 3, rl.WHITE if here else DIM)
+      rl.draw_circle(int(rect.x + rect.width / 2 + (i - (self._count - 1) / 2) * 16), int(rect.y + DOTS_Y), 4 if here else 3, C.WHITE if here else C.DIM)
 
   def _draw(self, item: Item, r: rl.Rectangle):
     pressed = self._pressed if self.is_pressed and self._pressed is not None and self._pressed[0] is item else None
-    rl.draw_rectangle_rounded(r, 0.24, 10, OFF_RED if item.alarming() else BACKGROUND)
+    rl.draw_rectangle_rounded(r, 0.24, 10, C.OFF_RED if item.alarming() else C.BACKGROUND)
     on, room = item.on(), r.width - 20
     if item.step is not None:
       room = r.width - 2 * ARROW_WIDTH - 12
       for way, x in ((-1, r.x), (1, r.x + r.width - ARROW_WIDTH)):
         key = rl.Rectangle(x + 5, r.y + 5, ARROW_WIDTH - 10, r.height - 10)
-        rl.draw_rectangle_rounded(key, 0.24, 10, KEY)
+        rl.draw_rectangle_rounded(key, 0.24, 10, C.KEY)
         if pressed is not None and pressed[1] == way:
-          rl.draw_rectangle_rounded(key, 0.24, 10, PRESSED)
-        self._arrow(key.x + key.width / 2, key.y + key.height / 2, way, rl.WHITE if item.can_step(way) else DIM)
+          rl.draw_rectangle_rounded(key, 0.24, 10, C.PRESSED)
+        self._arrow(key.x + key.width / 2, key.y + key.height / 2, way, C.WHITE if item.can_step(way) else C.DIM)
     else:
       if pressed is not None:
-        rl.draw_rectangle_rounded(r, 0.24, 10, PRESSED)
+        rl.draw_rectangle_rounded(r, 0.24, 10, C.PRESSED)
       if on:
-        rl.draw_rectangle_rounded_lines_ex(rl.Rectangle(r.x + 1, r.y + 1, r.width - 2, r.height - 2), 0.24, 10, 3, GREEN)
+        rl.draw_rectangle_rounded_lines_ex(rl.Rectangle(r.x + 1, r.y + 1, r.width - 2, r.height - 2), 0.24, 10, 3, C.GREEN)
     cx, lines = r.x + r.width / 2, item.label.split("\n")
     for i, line in enumerate(lines):
       self._text(self._semi_bold, line, 24 if len(lines) == 1 else 21, room, cx, r.y + (28 if len(lines) == 1 else 20 + 22 * i),
-                 rl.WHITE if item.alarming() else LABEL)
+                 C.WHITE if item.alarming() else C.LABEL)
     self._text(self._bold, item.value(), 42 if len(lines) == 1 else 38, room, cx, r.y + (67 if len(lines) == 1 else 74),
-               GREEN if on else GREY if on is False and not item.alarming() else rl.WHITE)
+               C.GREEN if on else C.GREY if on is False and not item.alarming() else C.WHITE)
 
   @staticmethod
   def _arrow(cx: float, cy: float, direction: int, color: rl.Color):

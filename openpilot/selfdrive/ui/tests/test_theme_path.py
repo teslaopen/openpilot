@@ -32,7 +32,7 @@ class TestThemePath(unittest.TestCase):
     for module in (model_renderer, mici_renderer):
       renderer = module.ModelRenderer()
       renderer._path.projected_points = np.zeros((4, 2), dtype=np.float32)
-      with mock.patch.object(module, "draw_polygon") as draw, mock.patch.object(ui_state, "has_longitudinal_control", False):
+      with mock.patch.object(model_renderer, "draw_polygon") as draw, mock.patch.object(ui_state, "has_longitudinal_control", False):
         def first_color(theme, rainbow, r=renderer, d=draw):
           with mock.patch.object(ui_state, "theme", theme), mock.patch.object(ui_state, "rainbow_path", rainbow):
             r._draw_path()

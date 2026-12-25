@@ -7,6 +7,7 @@ from openpilot.selfdrive.ui.mici.onroad import DIMMED_ICON_ALPHA, glow_highlight
 from openpilot.selfdrive.ui.mici.onroad.confidence_ball import SHADOW_OFFSET, SHADOW_SIGMA
 from openpilot.selfdrive.ui.mici.onroad.status import StatusFade, lerp_color
 from openpilot.selfdrive.ui.mici.onroad.torque_bar import TorqueBar
+from openpilot.selfdrive.ui.lib.calm import FACE, TEXT, calm
 from openpilot.selfdrive.ui.lib.car_set_speed import car_set_speed, car_set_text, stalk_push_note, why_slower
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus, ChestnutState
 from openpilot.system.ui.lib.application import gui_app, FontWeight
@@ -81,7 +82,7 @@ def _draw_text(font: rl.Font, text: str, pos: rl.Vector2, size: int, alpha: floa
   rl.cpu.target_raylib()
   rl.cpu.blit(shadow, w, h, w, True, rl.Rectangle(0, 0, w, h), rl.Rectangle(pos.x - SHADOW_PAD, pos.y - SHADOW_PAD + SHADOW_OFFSET, w, h),
               rl.Vector2(0, 0), 0.0, rl.Color(0, 0, 0, int(255 * alpha)), True)
-  rl.draw_text_ex(font, text, pos, size, 0, rl.Color(255, 255, 255, int(255 * 0.9 * alpha)))
+  rl.draw_text_ex(font, text, pos, size, 0, calm.tone(rl.Color(255, 255, 255, int(255 * 0.9 * alpha)), TEXT))
 
 
 class HudRenderer(Widget):
@@ -241,10 +242,12 @@ class HudRenderer(Widget):
     alpha = 255 * (1 - (1 - DIMMED_ICON_ALPHA) * self._status.weight(UIStatus.DISENGAGED))
     rl.draw_texture_pro(wheel_txt, rl.Rectangle(0, 0, wheel_txt.width, wheel_txt.height),
                         rl.Rectangle(pos_x, pos_y, wheel_txt.width, wheel_txt.height),
-                        rl.Vector2(wheel_txt.width / 2, wheel_txt.height / 2), rotation, rl.Color(wheel_color.r, wheel_color.g, wheel_color.b, int(alpha)))
+                        rl.Vector2(wheel_txt.width / 2, wheel_txt.height / 2), rotation,
+                        calm.tone(rl.Color(wheel_color.r, wheel_color.g, wheel_color.b, int(alpha)), FACE))
     rl.draw_texture_pro(self._txt_wheel_highlight, rl.Rectangle(0, 0, wheel_txt.width, wheel_txt.height),
                         rl.Rectangle(pos_x, pos_y, wheel_txt.width, wheel_txt.height),
-                        rl.Vector2(wheel_txt.width / 2, wheel_txt.height / 2), rotation, rl.Color(255, 255, 255, int(alpha * engaged)))
+                        rl.Vector2(wheel_txt.width / 2, wheel_txt.height / 2), rotation,
+                        calm.tone(rl.Color(255, 255, 255, int(alpha * engaged)), FACE))
 
   def _draw_set_speed(self, rect: rl.Rectangle) -> None:
     """Draw the MAX speed indicator box."""

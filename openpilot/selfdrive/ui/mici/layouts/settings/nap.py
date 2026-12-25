@@ -54,6 +54,7 @@ from openpilot.selfdrive.speedlimit import PARAM_STATUS
 from openpilot.selfdrive.ui.lib.speed_limit import can_request_map, map_status_text, request_map
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.lib.alert_volumes import ROUTINE_VOLUMES
+from openpilot.selfdrive.ui.lib.calm import LABELS as SCREEN_COLOR_LABELS
 from openpilot.selfdrive.ui.lib.model_status import model_status
 from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS
 from openpilot.selfdrive.ui.lib.settings_backup import (
@@ -478,6 +479,9 @@ class NAPLayoutMici(NavScroller):
     routine_volume_btn = BigMultiParamToggle("volume of\nroutine sounds", NAPParamKeys.ROUTINE_ALERT_VOLUME,
                                              [f"{v:.0%}" for v in ROUTINE_VOLUMES],
                                              description="Only the engage sound and the\ntwo chimes. Every other sound\nkeeps its volume.")
+    screen_colors_btn = BigMultiParamToggle("screen\ncolors", NAPParamKeys.SCREEN_COLORS, [label.lower() for label in SCREEN_COLOR_LABELS],
+                                            description="Calm: softer path, lines and\nnumbers, more so at night, so you\nsee more of the camera picture.\n" +
+                                                        "Bright: the strong colors from before.\nWarnings that need you always come\nat full strength.")
     night_dim_btn = BigMultiParamToggle("screen\nat night", NAPParamKeys.SCREEN_NIGHT_DIM, [label.lower() for label in NIGHT_DIM_LABELS],
                                         description="Darker than normal when it is\ndark outside. Normal while an alert\nshows. Daylight does not change.")
     theme_btn = BigMultiParamToggle("driving path\ncolor", NAPParamKeys.THEME, [label.lower() for label in THEME_LABELS],
@@ -538,6 +542,7 @@ class NAPLayoutMici(NavScroller):
       lead_chime_btn,
       light_chime_btn,
       routine_volume_btn,
+      screen_colors_btn,
       night_dim_btn,
       quick_btn,
       theme_btn,

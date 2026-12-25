@@ -3,10 +3,11 @@ import time
 import raylib_nb as rl
 from openpilot.cereal import log
 from opendbc.car.tesla.preap.interface import is_stalk_following
+from openpilot.selfdrive.ui.lib.calm import KEY, LINE, PLATE, Palette
 from openpilot.selfdrive.ui.lib.live_tune import CONTROLS, LiveTune
 from openpilot.selfdrive.ui.onroad.alert_renderer import is_banner
-from openpilot.selfdrive.ui.onroad.hud_renderer import COLORS, UI_CONFIG
-from openpilot.selfdrive.ui.onroad.speed_limit import GAP, HEIGHT as LIMIT_HEIGHT, MARGIN_LEFT, MARGIN_TOP, PRESSED, WIDTH
+from openpilot.selfdrive.ui.onroad.hud_renderer import LIVE_COLORS as COLORS, UI_CONFIG
+from openpilot.selfdrive.ui.onroad.speed_limit import GAP, HEIGHT as LIMIT_HEIGHT, MARGIN_LEFT, MARGIN_TOP, WIDTH
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.widgets.driving_feel import draw_stepper_arrow
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
@@ -30,10 +31,13 @@ FEEL_HEIGHT = 112
 STEP_WIDTH, STEP_HEIGHT = 170, 146
 CLOSE_AFTER_S = 30.0
 
-BACKGROUND = rl.Color(0, 0, 0, 190)
-KEY = rl.Color(255, 255, 255, 38)
-KEY_OFF = rl.Color(255, 255, 255, 14)
-DIM = rl.Color(255, 255, 255, 90)
+C = Palette(
+  BACKGROUND=(rl.Color(0, 0, 0, 190), PLATE),
+  KEY=(rl.Color(255, 255, 255, 38), KEY),
+  PRESSED=(rl.Color(255, 255, 255, 60), KEY),
+  KEY_OFF=(rl.Color(255, 255, 255, 14), KEY),
+  DIM=(rl.Color(255, 255, 255, 90), LINE),
+)
 
 
 def _available() -> bool:
@@ -129,21 +133,21 @@ class LiveTunePanel(Widget):
     rl.draw_text_ex(font, text, rl.Vector2(cx - width / 2, y), size, 0, color)
 
   def _key(self, name: str, rect: rl.Rectangle, lines: tuple[str, ...], size: int, enabled: bool, chosen: bool = False):
-    rl.draw_rectangle_rounded(rect, 0.25, 10, KEY if enabled or chosen else KEY_OFF)
+    rl.draw_rectangle_rounded(rect, 0.25, 10, C.KEY if enabled or chosen else C.KEY_OFF)
     if self.is_pressed and self._pressed == name:
-      rl.draw_rectangle_rounded(rect, 0.25, 10, PRESSED)
+      rl.draw_rectangle_rounded(rect, 0.25, 10, C.PRESSED)
     if chosen:
       rl.draw_rectangle_rounded_lines_ex(rect, 0.25, 10, 5, COLORS.ENGAGED)
     y = rect.y + (rect.height - len(lines) * size * 1.1) / 2
     for i, line in enumerate(lines):
-      self._text(self._bold, tr(line), size, rect.x + rect.width / 2, y + i * size * 1.1, COLORS.WHITE if enabled or chosen else DIM)
+      self._text(self._bold, tr(line), size, rect.x + rect.width / 2, y + i * size * 1.1, COLORS.WHITE if enabled or chosen else C.DIM)
 
   def _render(self, rect: rl.Rectangle):
     if time.monotonic() - self._touched > CLOSE_AFTER_S and not self.is_pressed:
       self._open = False
     control, tune, keys = CONTROLS[self._index], self.tune.tune, self._keys()
     cx = rect.x + rect.width / 2
-    rl.draw_rectangle_rounded(rect, 0.08, 10, BACKGROUND)
+    rl.draw_rectangle_rounded(rect, 0.08, 10, C.BACKGROUND)
 
     # which one
     for name, way in (("previous", -1), ("next", 1)):
@@ -154,7 +158,7 @@ class LiveTunePanel(Widget):
     for i, line in enumerate(control.title):
       self._text(self._bold, tr(line), 42, cx, top + 4 + 44 * i, COLORS.WHITE)
     for i in range(len(CONTROLS)):
-      rl.draw_circle(int(cx + (i - (len(CONTROLS) - 1) / 2) * 26), int(top + 108), 6, COLORS.WHITE if i == self._index else DIM)
+      rl.draw_circle(int(cx + (i - (len(CONTROLS) - 1) / 2) * 26), int(top + 108), 6, COLORS.WHITE if i == self._index else C.DIM)
     for i, line in enumerate(control.feel):
       self._text(self._medium, tr(line), 30, cx, top + ARROW + 12 + 33 * i, COLORS.WHITE_TRANSLUCENT)
 
@@ -167,8 +171,8 @@ class LiveTunePanel(Widget):
     for i in range(last + 1):
       x = cx + (i - last / 2) * 24
       if i == control.standard:
-        rl.draw_rectangle_rec(rl.Rectangle(x - 2, y + 80, 4, 44), DIM)
-      rl.draw_circle(int(x), int(y + 102), 10 if i == level else 5, COLORS.ENGAGED if i == level else DIM)
+        rl.draw_rectangle_rec(rl.Rectangle(x - 2, y + 80, 4, 44), C.DIM)
+      rl.draw_circle(int(x), int(y + 102), 10 if i == level else 5, COLORS.ENGAGED if i == level else C.DIM)
 
     # all of them
     self._key("drives", keys["drives"], ("From test", "drives"), 32, True, self.tune.is_from_test_drives)
@@ -206,7 +210,7 @@ class LiveTuneButton(Widget):
     is_open, standard = self._panel.is_open, self._panel.tune.is_standard
     rl.draw_rectangle_rounded(rect, 0.35, 10, COLORS.BLACK_TRANSLUCENT)
     if self.is_pressed:
-      rl.draw_rectangle_rounded(rect, 0.35, 10, PRESSED)
+      rl.draw_rectangle_rounded(rect, 0.35, 10, C.PRESSED)
     rl.draw_rectangle_rounded_lines_ex(rect, 0.35, 10, 6, COLORS.WHITE if is_open else COLORS.BORDER_TRANSLUCENT)
     for font, text, size, y, color in ((self._bold, "CLOSE" if is_open else "TUNE", 40, 18, COLORS.WHITE),
                                        (self._semi_bold, "standard" if standard else "changed", 30, 62, COLORS.GREY if standard else COLORS.ENGAGED)):

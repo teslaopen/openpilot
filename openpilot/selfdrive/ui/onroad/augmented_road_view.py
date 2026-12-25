@@ -4,6 +4,8 @@ from openpilot.cereal import log
 from openpilot.cereal.visionipc import VisionStreamType
 from openpilot.selfdrive.ui import UI_BORDER_SIZE
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
+from openpilot.selfdrive.ui.lib.calm import BORDER, calm
+from openpilot.selfdrive.ui.lib.calm_screen import CalmScreen
 from openpilot.selfdrive.ui.onroad.alert_renderer import AlertRenderer
 from openpilot.selfdrive.ui.onroad.driver_state import DriverStateRenderer
 from openpilot.selfdrive.ui.onroad.dev_hud import DeveloperHud
@@ -33,6 +35,7 @@ BORDER_COLORS = {
   UIStatus.ENGAGED: rl.Color(0x16, 0x7F, 0x40, 0xFF),  # Green for engaged state
 }
 
+CALM_BORDER_SIZE = 14
 WIDE_CAM_MAX_SPEED = 5.0  # m/s (11 mph)
 ROAD_CAM_MIN_SPEED = 10.0  # m/s (22 mph)
 INF_POINT = np.array([1000.0, 0.0, 0.0])
@@ -53,6 +56,7 @@ class AugmentedRoadView(CameraView):
     self._road_rect = rl.Rectangle()  # all of it, or what the side view's rails leave
     self._side_view = False
 
+    self._calm_screen = CalmScreen()
     self.model_renderer = ModelRenderer()
     self._hud_renderer = HudRenderer()
     self._side_view_hud = SideViewHud()
@@ -71,6 +75,7 @@ class AugmentedRoadView(CameraView):
     if not ui_state.started:
       return
 
+    self._calm_screen.update()
     self._switch_stream_if_needed(ui_state.sm)
 
     # Update calibration before rendering
@@ -88,30 +93,32 @@ class AugmentedRoadView(CameraView):
 
     # Enable scissor mode to clip all rendering within content rectangle boundaries
     # This creates a rendering viewport that prevents graphics from drawing outside the border
-    rl.begin_scissor_mode(
-      int(self._content_rect.x),
-      int(self._content_rect.y),
-      int(self._content_rect.width),
-      int(self._content_rect.height)
-    )
+    border = self._border_size()  # a thinner one leaves more of the picture, everything on it stays in its place
+    picture = rl.Rectangle(rect.x + border, rect.y + border, rect.width - 2 * border, rect.height - 2 * border)
+    self._hud_renderer.header_rect = self._side_view_hud.header_rect = picture
+    rl.begin_scissor_mode(int(picture.x), int(picture.y), int(picture.width), int(picture.height))
 
     # Render the base camera view
     super()._render(self._road_rect)
 
     # Draw all UI overlays
     self.model_renderer.render(self._road_rect)
+    if self._side_view:
+      self._side_view_hud.picture_ends = self._picture_ends()
     (self._side_view_hud if self._side_view else self._hud_renderer).render(self._content_rect)
     self._dev_hud.render(dev_hud_rect(self._content_rect) if self._side_view else self._content_rect)
     navigation_rect = self._navigation.place(self._content_rect, below_lane_position=self._lane_position.is_visible)
     self._navigation.render(navigation_rect)
     self.alert_renderer.render(self._content_rect)
     self.driver_state_renderer.render(self._content_rect)
-    self._lane_position.render(self._lane_position.place(self._content_rect))
-    self._quick_controls.render(self._quick_controls.place(self._content_rect, navigation_rect if self._navigation.is_visible else None,
-                                                           QUICK_BOTTOM if self._side_view else BOTTOM))
+    with calm.fading(calm.controls):
+      self._lane_position.render(self._lane_position.place(self._content_rect))
+      self._quick_controls.render(self._quick_controls.place(self._content_rect, navigation_rect if self._navigation.is_visible else None,
+                                                             QUICK_BOTTOM if self._side_view else BOTTOM))
     self._speed_limit.render(self._speed_limit.place(below_speed(self._content_rect) if self._side_view else self._content_rect))
     self._live_tune.render(self._live_tune.place(self._content_rect))
-    self._live_tune_button.render(tune_rect(self._content_rect) if self._side_view else self._live_tune_button.place(self._content_rect))
+    with calm.fading(1.0 if self._live_tune.is_open else calm.controls):
+      self._live_tune_button.render(tune_rect(self._content_rect) if self._side_view else self._live_tune_button.place(self._content_rect))
 
     # Custom UI extension point - add custom overlays here
     # Use self._content_rect for positioning within camera bounds
@@ -135,12 +142,27 @@ class AugmentedRoadView(CameraView):
     pass
 
   def _draw_border(self, rect: rl.Rectangle):
-    rl.draw_rectangle_lines_ex(rect, UI_BORDER_SIZE, rl.BLACK)
+    size = self._border_size()
+    rl.draw_rectangle_lines_ex(rect, size, rl.BLACK)
     border_roundness = 0.12
-    border_color = BORDER_COLORS.get(ui_state.status, BORDER_COLORS[UIStatus.DISENGAGED])
-    border_rect = rl.Rectangle(rect.x + UI_BORDER_SIZE, rect.y + UI_BORDER_SIZE,
-                               rect.width - 2 * UI_BORDER_SIZE, rect.height - 2 * UI_BORDER_SIZE)
-    rl.draw_rectangle_rounded_lines_ex(border_rect, border_roundness, 10, UI_BORDER_SIZE, border_color)
+    border_color = calm.tone(BORDER_COLORS.get(ui_state.status, BORDER_COLORS[UIStatus.DISENGAGED]), BORDER)
+    border_rect = rl.Rectangle(rect.x + size, rect.y + size, rect.width - 2 * size, rect.height - 2 * size)
+    if size < UI_BORDER_SIZE:  # the picture's corners would show outside a thin line
+      rl.draw_rectangle_rounded_lines_ex(border_rect, border_roundness, 10, 2 * UI_BORDER_SIZE, rl.BLACK)
+    rl.draw_rectangle_rounded_lines_ex(border_rect, border_roundness, 10, size, border_color)
+
+  def _picture_ends(self) -> tuple[float, float]:
+    """Where the camera picture ends left and right: it is wider than the road's part of the screen. Without a picture there is
+    nothing beyond that part."""
+    road, matrix = self._road_rect, self._cached_matrix
+    if self.frame is None or matrix is None:
+      return road.x, road.x + road.width
+    middle, half = road.x + road.width * (1 + matrix[0, 2]) / 2, road.width * matrix[0, 0] / 2
+    return middle - half, middle + half
+
+  @staticmethod
+  def _border_size() -> int:
+    return round(calm.mix(UI_BORDER_SIZE, CALM_BORDER_SIZE))
 
   def _switch_stream_if_needed(self, sm):
     if sm['carParams'].openpilotLongitudinalControl and WIDE_CAM in self.available_streams:

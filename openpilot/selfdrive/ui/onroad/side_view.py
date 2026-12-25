@@ -1,11 +1,13 @@
+import itertools
 import time
 
 import raylib_nb as rl
 from openpilot.cereal import log
+from openpilot.selfdrive.ui.lib.calm import LINE, RAIL, RAIL_ALPHA, Palette, calm, with_alpha
 from openpilot.selfdrive.ui.lib.side_view import (CAR_MAX_AGE_S, OFF, ON, RADAR_MAX_AGE_S, UNKNOWN, car_ahead, following_state, fresh,
                                                   speed_text, steering_state)
 from openpilot.selfdrive.ui.onroad.dev_hud import LEFT_CLEARANCE as DEV_HUD_LEFT
-from openpilot.selfdrive.ui.onroad.hud_renderer import COLORS, HudRenderer, UI_CONFIG
+from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer, LIVE_COLORS as COLORS, UI_CONFIG
 from openpilot.selfdrive.ui.onroad.lane_position import MARGIN_RIGHT, WIDTH
 from openpilot.selfdrive.ui.onroad.quick_controls import GAP
 from openpilot.selfdrive.ui.onroad.speed_limit import MARGIN_LEFT
@@ -24,9 +26,12 @@ QUICK_BOTTOM = 741
 AHEAD_HEIGHT = 108
 STATE_WIDTH = 126
 AHEAD_Y = QUICK_BOTTOM + GAP
+RAIL_STRIPS = 24
 STATE_Y = AHEAD_Y + AHEAD_HEIGHT + GAP
-RAIL = rl.Color(20, 26, 32, 255)
-EDGE = rl.Color(255, 255, 255, 30)
+C = Palette(
+  RAIL=(rl.Color(20, 26, 32, 255), RAIL),
+  EDGE=(rl.Color(255, 255, 255, 30), LINE),
+)
 
 
 def side_view_on() -> bool:
@@ -65,11 +70,18 @@ class SideViewHud(HudRenderer):
   """The 3X driving view with the numbers at the sides (NAPNewLook, off by default). Left: speed, MAX, LIMIT, the face
   icon. Right: the quick controls, the car ahead, what is on, TUNE. Alerts are drawn over all of it, as wide as ever."""
 
+  def __init__(self):
+    super().__init__()
+    self.picture_ends = (0.0, 0.0)  # x of the camera picture's left and right end
+
   def _render(self, rect: rl.Rectangle) -> None:
     road = road_rect(rect)
+    if calm.on:
+      self._draw_calm_rails(road)
     for x, width, edge in ((rect.x, LEFT, road.x - 2), (road.x + road.width, RIGHT, road.x + road.width)):
-      rl.draw_rectangle_rec(rl.Rectangle(x, rect.y, width, rect.height), RAIL)
-      rl.draw_rectangle_rec(rl.Rectangle(edge, rect.y, 2, rect.height), EDGE)
+      if not calm.on:
+        rl.draw_rectangle_rec(rl.Rectangle(x, rect.y, width, rect.height), C.RAIL)
+      rl.draw_rectangle_rec(rl.Rectangle(edge, rect.y, 2, rect.height), C.EDGE)
 
     now, sm = time.monotonic(), ui_state.sm
     car_known = fresh(now, sm.recv_time['carState'], CAR_MAX_AGE_S)
@@ -90,6 +102,23 @@ class SideViewHud(HudRenderer):
       ("FOLLOW", following_state(control_known and car_known, control.longActive, control.cruiseControl.override, sm['carState'])),
     )):
       self._draw_state(rl.Rectangle(right + i * (STATE_WIDTH + GAP), rect.y + STATE_Y, STATE_WIDTH, AHEAD_HEIGHT), label, state)
+
+  def _draw_calm_rails(self, road: rl.Rectangle) -> None:
+    """The picture goes on under them: see-through beside the road, solid before the picture ends."""
+    r = self.header_rect or self._rect
+    solid = C.RAIL
+    clear_alpha = calm.mix(1.0, *RAIL_ALPHA)
+    left, right = max(r.x, self.picture_ends[0]) + 1, min(r.x + r.width, self.picture_ends[1]) - 1
+    y, h = int(r.y), int(r.height)
+    for outer, end, inner in ((r.x, left, road.x), (r.x + r.width, right, road.x + road.width)):
+      outer, end, inner = int(outer), int(end), int(inner)
+      if (inner - end) * (inner - outer) <= 0:  # no picture under it
+        end = inner
+      rl.draw_rectangle_rec(rl.Rectangle(min(outer, end), y, abs(end - outer), h), solid)
+      # flat strips, too fine to see: a gradient in x takes four times as long to draw
+      edges = [end + (inner - end) * i // RAIL_STRIPS for i in range(RAIL_STRIPS + 1)]
+      for i, (a, b) in enumerate(itertools.pairwise(edges)):
+        rl.draw_rectangle_rec(rl.Rectangle(min(a, b), y, abs(b - a), h), with_alpha(solid, 1 + (clear_alpha - 1) * (i + 0.5) / RAIL_STRIPS))
 
   def _draw_car_ahead(self, r: rl.Rectangle, now: float, car_known: bool) -> None:
     sm = ui_state.sm

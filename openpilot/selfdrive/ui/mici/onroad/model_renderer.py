@@ -4,10 +4,11 @@ from openpilot.cereal import log
 from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.selfdrive.controls.radard import RADAR_TO_CAMERA
 from openpilot.selfdrive.locationd.calibrationd import HEIGHT_INIT
+from openpilot.selfdrive.ui.lib.calm import LANE, LEAD, PATH, calm
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.selfdrive.ui.mici.onroad import blend_colors
 from openpilot.selfdrive.ui.mici.onroad.status import StatusFade
-from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer as BaseModelRenderer, CLIP_MARGIN, MAX_DRAW_DISTANCE, RAINBOW_PATH_GRADIENT, STOCK_PATH_GRADIENT, THEME_PATH_GRADIENTS
+from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer as BaseModelRenderer, CLIP_MARGIN, MAX_DRAW_DISTANCE
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.polygon import Gradient, draw_polygon
 
@@ -240,7 +241,7 @@ class ModelRenderer(BaseModelRenderer):
       if lane_line.projected_points.size == 0:
         continue
 
-      color = self._get_ll_color(float(self._lane_line_probs[i]), i in (1, 2), i in (0, 1))
+      color = calm.tone(self._get_ll_color(float(self._lane_line_probs[i]), i in (1, 2), i in (0, 1)), LANE)
       draw_polygon(self._rect, lane_line.projected_points + offset, color)
 
     for i, road_edge in enumerate(self._road_edges):
@@ -248,7 +249,7 @@ class ModelRenderer(BaseModelRenderer):
         continue
 
       # if closest lane lines are not confident, make road edges green
-      color = self._get_ll_color(float(1.0 - self._road_edge_stds[i]), float(self._lane_line_probs[i + 1]) < 0.25, i == 0)
+      color = calm.tone(self._get_ll_color(float(1.0 - self._road_edge_stds[i]), float(self._lane_line_probs[i + 1]) < 0.25, i == 0), LANE)
       draw_polygon(self._rect, road_edge.projected_points + offset, color)
 
   def _draw_path(self):
@@ -257,18 +258,13 @@ class ModelRenderer(BaseModelRenderer):
 
     path_pts = self._path.projected_points + self._draw_offset()
 
-    if ui_state.rainbow_path:
-      draw_polygon(self._rect, path_pts, gradient=_faded(RAINBOW_PATH_GRADIENT, self._visible))
-    elif ui_state.theme in THEME_PATH_GRADIENTS:
-      draw_polygon(self._rect, path_pts, gradient=_faded(THEME_PATH_GRADIENTS[ui_state.theme], self._visible))
-    elif not ui_state.has_longitudinal_control:
-      draw_polygon(self._rect, path_pts, gradient=_faded(STOCK_PATH_GRADIENT, self._visible))
-    elif len(self._path_gradient.colors) > 1:
-      draw_polygon(self._rect, path_pts, gradient=_faded(self._path_gradient, self._visible))
+    gradient = self._current_path_gradient()
+    if gradient is None:
+      draw_polygon(self._rect, path_pts, calm.tone(rl.Color(255, 255, 255, round(30 * self._visible)), PATH))
     else:
-      draw_polygon(self._rect, path_pts, rl.Color(255, 255, 255, round(30 * self._visible)))
+      self._draw_path_polygon(path_pts, _faded(gradient, self._visible), gradient is self._path_gradient)
 
   def _draw_lead_indicator(self):
     offset = self._draw_offset()
     for lead in (*self._lead_bars, self._stop_point):
-      draw_polygon(self._rect, lead.bar + offset, rl.Color(255, 255, 255, int(255 * lead.fade_filter.x)))
+      draw_polygon(self._rect, lead.bar + offset, calm.tone(rl.Color(255, 255, 255, int(255 * lead.fade_filter.x)), LEAD))

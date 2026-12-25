@@ -13,6 +13,7 @@ import os
 import sys
 import types
 import unittest
+from unittest import mock
 from typing import NamedTuple
 
 
@@ -83,21 +84,23 @@ def _load_stepper():
 
   list_view.ItemAction, list_view.ListItem = ItemAction, ListItem
 
-  for name, mod in [("raylib_nb", pyray),
-                    ("openpilot", types.ModuleType("openpilot")),
-                    ("openpilot.system", types.ModuleType("openpilot.system")),
-                    ("openpilot.system.ui", types.ModuleType("openpilot.system.ui")),
-                    ("openpilot.system.ui.lib", types.ModuleType("openpilot.system.ui.lib")),
-                    ("openpilot.system.ui.lib.application", app),
-                    ("openpilot.system.ui.lib.text_measure", measure),
-                    ("openpilot.system.ui.widgets", types.ModuleType("openpilot.system.ui.widgets")),
-                    ("openpilot.system.ui.widgets.list_view", list_view)]:
-    sys.modules[name] = mod
+  fakes = {
+    "raylib_nb": pyray,
+    "openpilot": types.ModuleType("openpilot"),
+    "openpilot.system": types.ModuleType("openpilot.system"),
+    "openpilot.system.ui": types.ModuleType("openpilot.system.ui"),
+    "openpilot.system.ui.lib": types.ModuleType("openpilot.system.ui.lib"),
+    "openpilot.system.ui.lib.application": app,
+    "openpilot.system.ui.lib.text_measure": measure,
+    "openpilot.system.ui.widgets": types.ModuleType("openpilot.system.ui.widgets"),
+    "openpilot.system.ui.widgets.list_view": list_view,
+  }
 
   path = os.path.join(os.path.dirname(__file__), "..", "widgets", "driving_feel.py")
   spec = importlib.util.spec_from_file_location("driving_feel", path)
   mod = importlib.util.module_from_spec(spec)
-  spec.loader.exec_module(mod)
+  with mock.patch.dict(sys.modules, fakes):  # the other tests in this process need the real ones
+    spec.loader.exec_module(mod)
   return mod
 
 

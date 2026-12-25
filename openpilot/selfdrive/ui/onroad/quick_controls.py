@@ -2,10 +2,11 @@ import time
 
 import raylib_nb as rl
 from openpilot.cereal import log
+from openpilot.selfdrive.ui.lib.calm import ALARM, KEY, LINE, Palette, calm
 from openpilot.selfdrive.ui.lib.live_tune import LiveTune
 from openpilot.selfdrive.ui.lib.quick_controls import Item, QuickControls
 from openpilot.selfdrive.ui.onroad.alert_renderer import is_banner
-from openpilot.selfdrive.ui.onroad.hud_renderer import COLORS
+from openpilot.selfdrive.ui.onroad.hud_renderer import LIVE_COLORS as COLORS
 from openpilot.selfdrive.ui.onroad.lane_position import HEIGHT as LANE_POSITION_HEIGHT, MARGIN_RIGHT, MARGIN_TOP, WIDTH
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.widgets.driving_feel import draw_stepper_arrow
@@ -25,10 +26,12 @@ ARROW_WIDTH = 132
 MORE_WIDTH = 136        # beside a whole row, when only one fits
 BACK_AFTER_S = 20.0     # to the first page
 
-KEY = rl.Color(255, 255, 255, 30)
-PRESSED = rl.Color(255, 255, 255, 60)
-DIM = rl.Color(255, 255, 255, 70)
-OFF_RED = rl.Color(190, 0, 16, 230)
+C = Palette(
+  KEY=(rl.Color(255, 255, 255, 30), KEY),
+  PRESSED=(rl.Color(255, 255, 255, 60), KEY),
+  DIM=(rl.Color(255, 255, 255, 70), LINE),
+  OFF_RED=(rl.Color(190, 0, 16, 230), ALARM),
+)
 MORE = Item("MORE", lambda: "")
 
 
@@ -174,12 +177,16 @@ class QuickControlsPanel(Widget):
     if self._page and not self.is_pressed and time.monotonic() - self._touched > BACK_AFTER_S:
       self._page = 0
     for item, r in self._cells():
-      self._draw(item, r)
+      if item.alarming():  # it says that something is off: never faded
+        with calm.fading(1.0):
+          self._draw(item, r)
+      else:
+        self._draw(item, r)
 
   def _draw(self, item: Item, r: rl.Rectangle):
     pressed = self._pressed if self.is_pressed and self._pressed is not None and self._pressed[0] is item else None
     cx, roundness = r.x + r.width / 2, 0.24 if r.width > ROW_HEIGHT * 1.5 else 0.2
-    rl.draw_rectangle_rounded(r, roundness, 10, OFF_RED if item.alarming() else COLORS.BLACK_TRANSLUCENT)
+    rl.draw_rectangle_rounded(r, roundness, 10, C.OFF_RED if item.alarming() else COLORS.BLACK_TRANSLUCENT)
 
     if item is MORE:
       self._press(r, roundness, pressed)
@@ -187,7 +194,7 @@ class QuickControlsPanel(Widget):
       count = len(self._pages[self._rows])
       for i in range(count):
         rl.draw_circle(int(cx + (i - (count - 1) / 2) * min(26, (r.width - 30) / count)), int(r.y + 122), 7 if i == self._page else 5,
-                       COLORS.WHITE if i == self._page else DIM)
+                       COLORS.WHITE if i == self._page else C.DIM)
       return
 
     on = item.on()
@@ -197,10 +204,10 @@ class QuickControlsPanel(Widget):
       room = r.width - 2 * arrow - 12
       for way, x in ((-1, r.x), (1, r.x + r.width - arrow)):
         key = rl.Rectangle(x + 8, r.y + 8, arrow - 16, r.height - 16)
-        rl.draw_rectangle_rounded(key, 0.25, 10, KEY)
+        rl.draw_rectangle_rounded(key, 0.25, 10, C.KEY)
         if pressed is not None and pressed[1] == way:
-          rl.draw_rectangle_rounded(key, 0.25, 10, PRESSED)
-        draw_stepper_arrow(key.x + key.width / 2, key.y + key.height / 2, way, COLORS.WHITE if item.can_step(way) else DIM)
+          rl.draw_rectangle_rounded(key, 0.25, 10, C.PRESSED)
+        draw_stepper_arrow(key.x + key.width / 2, key.y + key.height / 2, way, COLORS.WHITE if item.can_step(way) else C.DIM)
     else:
       self._press(r, roundness, pressed)
       if on:
@@ -214,4 +221,4 @@ class QuickControlsPanel(Widget):
 
   def _press(self, r: rl.Rectangle, roundness: float, pressed):
     if pressed is not None:
-      rl.draw_rectangle_rounded(r, roundness, 10, PRESSED)
+      rl.draw_rectangle_rounded(r, roundness, 10, C.PRESSED)
