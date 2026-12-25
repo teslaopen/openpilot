@@ -26,11 +26,21 @@ HW1 Model S with openpilot longitudinal control actually active, and is
 cleared in every other case so a stale cached CarParams cannot carry it
 into a stock-TACC or non-HW1 drive.
 """
+from opendbc.car.tesla.values import TeslaSafetyFlags
 
-# Must match opendbc.car.tesla.values.TeslaSafetyFlags.STOCK_AEB_DISABLED.
-STOCK_AEB_DISABLED_FLAG = 8
+# From opendbc, so an opendbc without this bit fails at import instead of setting some other safety bit.
+STOCK_AEB_DISABLED_FLAG = int(TeslaSafetyFlags.STOCK_AEB_DISABLED)
 HW1_FINGERPRINT = "TESLA_MODEL_S_HW1"
 PARAM_TESLA_STOCK_AEB_ENABLED = "TeslaStockAebEnabled"
+
+
+def stock_aeb_enabled(params) -> bool:
+  """The setting, on if it was never saved or can't be read. Params.get_bool
+  returns False for a setting that isn't there, which would turn AEB off."""
+  try:
+    return params.get(PARAM_TESLA_STOCK_AEB_ENABLED, return_default=True) is not False
+  except Exception:
+    return True
 
 
 def apply_stock_aeb_option(cp, aeb_enabled: bool) -> bool:
