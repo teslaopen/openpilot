@@ -315,6 +315,12 @@ class LateralOffsetCorrector:
       out.fade_factors = {'invalid_input': 0.0}
       return out
 
+    if inp.steering_pressed:
+      # The driver's hands end it at once, with no fade that works against them
+      self.reset()
+      out.fade_factors = {'steering_override': 0.0}
+      return out
+
     if inp.left_blinker or inp.right_blinker or inp.lane_change_active:
       self._blinker_holdoff = BLINKER_HOLDOFF_S
     elif self._blinker_holdoff > 0.0:
@@ -331,10 +337,10 @@ class LateralOffsetCorrector:
     lo = inp.left_line_y + CAR_HALF_WIDTH_M + LANE_MARGIN_M
     hi = inp.right_line_y - CAR_HALF_WIDTH_M - LANE_MARGIN_M
     if (inp.left_edge_y is not None and math.isfinite(inp.left_edge_y)
-            and (inp.left_edge_std is None or inp.left_edge_std < EDGE_STD_MAX)):
+            and (inp.left_edge_std is not None and inp.left_edge_std < EDGE_STD_MAX)):
       lo = max(lo, inp.left_edge_y + CAR_HALF_WIDTH_M + EDGE_MARGIN_M)
     if (inp.right_edge_y is not None and math.isfinite(inp.right_edge_y)
-            and (inp.right_edge_std is None or inp.right_edge_std < EDGE_STD_MAX)):
+            and (inp.right_edge_std is not None and inp.right_edge_std < EDGE_STD_MAX)):
       hi = min(hi, inp.right_edge_y - CAR_HALF_WIDTH_M - EDGE_MARGIN_M)
     desired_target = lane_center + pref_m
     if lo <= hi:
@@ -496,10 +502,11 @@ def inputs_from_model(model_v2, car_state, pref_offset_cm: float,
       right_edge_std=opt(model_v2.roadEdgeStds, 1),
       left_blinker=bool(car_state.leftBlinker),
       right_blinker=bool(car_state.rightBlinker),
-      lane_change_active=int(model_v2.meta.laneChangeState) != 0,
+      # a capnp enum can't be an int(), .raw is its number
+      lane_change_active=getattr(model_v2.meta.laneChangeState, 'raw', model_v2.meta.laneChangeState) != 0,
       desire_lane_change_prob=float(desire_lc),
       steering_pressed=bool(car_state.steeringPressed),
       model_desired_curvature=float(model_v2.action.desiredCurvature),
     )
-  except (AttributeError, IndexError, TypeError, ValueError):
+  except (AttributeError, IndexError):  # other errors go to controlsd, which tells the driver that the setting is off
     return None
