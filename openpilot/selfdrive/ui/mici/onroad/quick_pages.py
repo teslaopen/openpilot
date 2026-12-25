@@ -117,7 +117,8 @@ class QuickPage(Widget):
         rl.draw_rectangle_rounded_lines_ex(rl.Rectangle(r.x + 1, r.y + 1, r.width - 2, r.height - 2), 0.24, 10, 3, GREEN)
     cx, lines = r.x + r.width / 2, item.label.split("\n")
     for i, line in enumerate(lines):
-      self._text(self._semi_bold, line, 24 if len(lines) == 1 else 21, room, cx, r.y + (28 if len(lines) == 1 else 20 + 22 * i), rl.WHITE if item.alarming() else LABEL)
+      self._text(self._semi_bold, line, 24 if len(lines) == 1 else 21, room, cx, r.y + (28 if len(lines) == 1 else 20 + 22 * i),
+                 rl.WHITE if item.alarming() else LABEL)
     self._text(self._bold, item.value(), 42 if len(lines) == 1 else 38, room, cx, r.y + (67 if len(lines) == 1 else 74),
                GREEN if on else GREY if on is False and not item.alarming() else rl.WHITE)
 

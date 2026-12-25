@@ -64,7 +64,7 @@ class TestQuickPages(OpenpilotTestCase):
     assert lane.value() == "60 cm left"
 
   def test_driver_monitoring_is_the_face_icon(self):
-    for n, rows in enumerate(self.rows):
+    for n in range(len(self.rows)):
       page = self.page(n)
       for item, r in page.cells():
         if item.label.startswith("DRIVER"):
