@@ -162,7 +162,7 @@ def test_random_drives(monkeypatch, seed):
 
 def test_setting(monkeypatch):
   assert DEFAULTS[NAPParamKeys.STALK_PUSH] == STALK_PUSH_ONE
-  assert [clamp_stalk_push(x) for x in (0, 1, "0", None, "x", math.nan, 7, -1)] == [0, 1, 0, 1, 1, 1, 1, 1]
+  assert [clamp_stalk_push(x) for x in (0, 1, "0", None, "x", math.nan, 99, -1)] == [0, 1, 0, 1, 1, 1, 1, 1]
   for choice, param in ((STALK_PUSH_OFF, 40), (STALK_PUSH_ONE, 296)):
     c = PushCar(monkeypatch, choice=choice)
     assert c.CI.CP.safetyConfigs[0].safetyParam == param

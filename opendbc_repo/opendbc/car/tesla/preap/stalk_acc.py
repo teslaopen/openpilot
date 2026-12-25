@@ -291,7 +291,7 @@ class StalkACC:
     self.stop_resume_tries = 0
     self.cruise_on_frame = -10**9
     self.braked_frame = -10**9   # when the driver's brake ended cruise
-    self.push_follow = PushFollow(self)  # takes the car's own 5 mph jump back (NAPStalkPush)
+    self.push_follow = PushFollow(self)  # what a push of the stalk means (NAPStalkPush)
 
   def follow_tune(self, tune):
     """The driver changed the tune, maybe while driving. update() eases over to it."""
@@ -613,9 +613,9 @@ class StalkACC:
       self._request_resume(frame, accel)
 
   def reset(self):
-    regen_scale, refused = self.regen_stop.scale, self.handover.refused  # still the same car
+    regen_scale, refused, fight = self.regen_stop.scale, self.handover.refused, self.push_follow.fight  # still the same car
     self.__init__(self.tune_wanted)  # nothing is being driven with it now
-    self.regen_stop.scale, self.handover.refused = regen_scale, refused
+    self.regen_stop.scale, self.handover.refused, self.push_follow.fight = regen_scale, refused, fight
 
   def update(self, *, frame, active, accel, v_ego_units, set_speed_units,
              max_speed_units, speed_units, di_cruise_state,
@@ -669,6 +669,12 @@ class StalkACC:
     self._update_handover(frame, active and not brake_pressed, gas_pressed if foot is None else foot, pedal_pos, di_cruise_state,
                           v_ego_units, v_ego_ms, a_ego, set_speed_units, max_speed_units, speed_units, stop_ahead, stop_targets,
                           cancel_allowed, accel)
+    if push is not None:
+      handled, button = self.push_follow.hold(frame, push, active=active, gas=gas_pressed, brake=brake_pressed, accel=accel, v=v_ego_units,
+                                              set_speed=set_speed_units, units=speed_units, cruise_on=di_cruise_state == "ENABLED", a_ego=a_ego,
+                                              cancel_allowed=cancel_allowed, stop_ahead=stop_ahead)
+      if handled:
+        return button
     if push is not None and self.push_follow.cruise_lost(frame, push, coasting=active and not gas_pressed and not brake_pressed, v=v_ego_units,
                                                          cruise_off=di_cruise_state == "STANDBY", units=speed_units):
       self._request_resume(frame, accel if math.isfinite(accel) else 0.0)

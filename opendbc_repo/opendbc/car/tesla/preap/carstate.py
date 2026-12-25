@@ -150,6 +150,16 @@ def update_doors(cs, ret, state, curr_time_ms):
   ret.preapHoodOpened = opened[_HOOD]
 
 
+def _report_push(cs, ret):
+  """The full stalk push: what it did, for the screen and the planner. And the part of it that is a setting."""
+  push, status = cs.engagement.push, getattr(cs, "preap_push_status", "none")
+  ret.preapStalkPush.shown = status if status != "none" else push.shown
+  if push.return_max:
+    ret.preapStalkPush.earlierMax = push.return_max * (CV.MPH_TO_MS if cs.speed_units == "MPH" else CV.KPH_TO_MS)
+  # calm traffic
+  # following gap
+
+
 def update_preap(cs, can_parsers):
   cp_ap_party = can_parsers[Bus.ap_party]
   cp_pt = can_parsers[Bus.pt]
@@ -280,7 +290,7 @@ def update_preap(cs, can_parsers):
     brake_behavior=nap_conf.steering_brake_behavior,
     steering_pause_speed_ms=nap_conf.steering_pause_speed * CV.MPH_TO_MS,
     stalk_frame_id=cp_chassis.ts_nanos["STW_ACTN_RQ"]["SpdCtrlLvr_Stat"],
-    acc_spoof_button=getattr(cs, "preap_acc_last_spoof_button", None))
+    acc_spoof_button=getattr(cs, "preap_acc_last_spoof_button", None), foot=getattr(cs, "preap_foot", False))
   cs.engagement.handle_gear(ret.gearShifter, cs.di_cruise_state)
   ret.preapStockCruiseOn = cs.di_cruise_state in ("ENABLED", "OVERRIDE")
   if nap_conf.pull_answer:
@@ -321,6 +331,7 @@ def update_preap(cs, can_parsers):
   elif stock_cruise_owns_pedal(cs, cs.di_cruise_state, cp_pt.vl["DI_torque1"]["DI_pedalPos"], curr_time_ms):
     ret.gasPressed = False
 
+  cs.preap_foot = ret.gasPressed
   cs.das_control = None
   cs.cruise_enabled_prev = ret.cruiseState.enabled
 
@@ -355,9 +366,10 @@ def update_preap(cs, can_parsers):
     # maximum stays as it was, so raising the setting later brings it back.
     if stock_cruise_engaged and nap_conf.follow_lead_enabled:
       driver_max_units = min(driver_max_units, follow_max_speed_units(nap_conf.follow_max_speed, cs.speed_units))
+      driver_max_units = cs.engagement.push.ceiling(driver_max_units, cs.speed_units)
     ret.preapDriverMaxSpeed = driver_max_units * (CV.MPH_TO_MS if cs.speed_units == "MPH" else CV.KPH_TO_MS)
   if cs.engagement.push.on:
-    ret.preapStalkPush.shown = cs.engagement.push.shown
+    _report_push(cs, ret)
   ret.preapDriverMoved = getattr(cs.engagement, "driver_moved_ms", 0.0)
   ret.preapBrakeNow = bool(getattr(cs, "preap_brake_now", False))
   ret.preapBrakeSoon = bool(getattr(cs, "preap_brake_soon", False))

@@ -181,6 +181,9 @@ class StockCCSpoofer:
 
     return can_sends
 
+  def stop_engaging(self):
+    self.cc_engage_phase = _PHASE_IDLE
+
   def _send(self, CS, tesla_can, can_bus_party, button):
     msg_stw = getattr(CS, "msg_stw_actn_req", None)
     if msg_stw is None:

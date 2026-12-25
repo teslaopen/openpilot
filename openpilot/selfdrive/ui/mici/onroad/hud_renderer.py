@@ -7,7 +7,7 @@ from openpilot.selfdrive.ui.mici.onroad import DIMMED_ICON_ALPHA, glow_highlight
 from openpilot.selfdrive.ui.mici.onroad.confidence_ball import SHADOW_OFFSET, SHADOW_SIGMA
 from openpilot.selfdrive.ui.mici.onroad.status import StatusFade, lerp_color
 from openpilot.selfdrive.ui.mici.onroad.torque_bar import TorqueBar
-from openpilot.selfdrive.ui.lib.car_set_speed import car_set_speed, car_set_text, why_slower
+from openpilot.selfdrive.ui.lib.car_set_speed import car_set_speed, car_set_text, stalk_push_note, why_slower
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus, ChestnutState
 from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.multilang import tr
@@ -96,6 +96,7 @@ class HudRenderer(Widget):
     self._show_personality = False
     self.car_set_speed: int | None = None
     self._why_slower = ''
+    self.push_note: str | None = None
     self.speed: float = 0.0
     self.v_ego_cluster_seen: bool = False
     self._engaged: bool = False
@@ -177,6 +178,7 @@ class HudRenderer(Widget):
       self._set_speed_changed_time = rl.get_time()
       self._show_personality = False
     self._why_slower = why
+    self.push_note = stalk_push_note(ui_state.CP, car_state, ui_state.is_metric)
 
     v_ego_cluster = car_state.vEgoCluster
     self.v_ego_cluster_seen = self.v_ego_cluster_seen or v_ego_cluster != 0.0
@@ -246,7 +248,8 @@ class HudRenderer(Widget):
 
   def _draw_set_speed(self, rect: rl.Rectangle) -> None:
     """Draw the MAX speed indicator box."""
-    visible = 0 < rl.get_time() - self._set_speed_changed_time < SET_SPEED_PERSISTENCE and self._can_draw_top_icons
+    changed = 0 < rl.get_time() - self._set_speed_changed_time < SET_SPEED_PERSISTENCE
+    visible = (changed or self.push_note is not None) and self._can_draw_top_icons
     engaged = 1 - self._status.weight(UIStatus.DISENGAGED)
     alpha = self._set_speed_alpha_filter.update(visible and not self._show_personality) * engaged
     personality_alpha = self._personality_alpha_filter.update(visible and self._show_personality)
@@ -268,6 +271,8 @@ class HudRenderer(Widget):
     set_speed_text = CRUISE_DISABLED_CHAR if not self.is_cruise_set else str(round(set_speed))
     _draw_text(self._font_display, set_speed_text, rl.Vector2(x + 13 + 4, y + 3 - 8 - 3 + 4), FONT_SIZES.set_speed, alpha, rect)
     max_text = tr("MAX") if self.car_set_speed is None else f"{tr('MAX')}, {car_set_text(ui_state.sm, self.car_set_speed, tr)}"
+    if self.push_note is not None:
+      max_text = f"{tr('MAX')}, {self.push_note}"
     _draw_text(self._font_semi_bold, max_text, rl.Vector2(x + 25, y + FONT_SIZES.set_speed - 7 + 4), FONT_SIZES.max_speed, alpha, rect)
 
   def _draw_current_speed(self, rect: rl.Rectangle) -> None:

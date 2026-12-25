@@ -285,12 +285,29 @@ struct CarState {
   }
 
   struct PreapStalkPush {
-    shown @0 :Shown;  # for about 2 s after a push
+    shown @0 :Shown;       # for about 2 s after a push
+    earlierMax @1 :Float32;  # m/s, the driver's own maximum while a lower one is held, 0 = none
+    calm @2 :Bool;         # calm traffic is on: 35 mph at most, more distance, gentle
+    gap @3 :UInt8;         # the following distance step that a push just set, 0 = none yet
 
     enum Shown {
       none @0;
       stepUp @1;
       stepDown @2;
+      aboveMax @3;    # a push up is still held and the car went past the maximum
+      slowing @4;     # full regen while a push down is held
+      weak @5;        # but there is little of it
+      tooSlow @6;     # too slow for cruise, it stays off
+      holding @7;     # released, this speed is held
+      toMax @8;       # back to the earlier maximum
+      matched @9;
+      calmOn @10;
+      calmOff @11;
+      gapCloser @12;
+      gapFarther @13;
+      ramping @14;
+      passing @15;
+      passOver @16;
     }
   }
 

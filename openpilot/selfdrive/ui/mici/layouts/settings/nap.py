@@ -33,7 +33,8 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   REGEN_ALARM_WARNING_WHY,
   SIGNAL_PAUSE_WARNING,
   SIGNAL_PAUSE_WARNING_WHY,
-  STALK_PUSH_LABELS,
+  STALK_PUSH_TEXT,
+  STALK_PUSH_WARNING_WHY,
   STEERING_BRAKE_BEHAVIOR_LABELS,
   STEERING_STAYS_ON_WARNING,
   STEERING_STAYS_ON_WARNING_WHY,
@@ -41,6 +42,7 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   TURN_WARNING_WHY,
   lane_change_delay_label,
   speed_limit_offset_label,
+  stalk_push_warning,
   steering_pause_speed_label,
   RESTORE_EPAS_INSTRUCTIONS,
   CALIBRATE_PEDAL_INSTRUCTIONS,
@@ -58,10 +60,11 @@ from openpilot.selfdrive.ui.lib.settings_backup import (
   BACKUP_PARAM, apply_backup, backup_keys, backup_summary, backup_to_text, make_backup, parse_backup,
 )
 from openpilot.selfdrive.ui.lib.theme_path import THEME_LABELS
-from opendbc.car.tesla.preap.nap_params import (LANE_CHANGE_DELAY_MAX, REGEN_ALARM_LOUD, SIGNAL_PAUSE_SPEEDS, NAPParamKeys, clamp_follow_max_speed,
-                                                clamp_signal_pause_speed,
-                                                clamp_lane_change_delay, read_regen_alarm, save_regen_alarm, clamp_steering_pause_speed, follow_max_speed_choices,
-                                                follow_max_speed_label, follow_max_speed_units)
+from opendbc.car.tesla.preap.nap_params import (
+  LANE_CHANGE_DELAY_MAX, REGEN_ALARM_LOUD, STALK_PUSH_FREE, SIGNAL_PAUSE_SPEEDS, NAPParamKeys, clamp_follow_max_speed, clamp_signal_pause_speed,
+  clamp_lane_change_delay, read_regen_alarm, read_stalk_push, save_regen_alarm, save_stalk_push, clamp_steering_pause_speed,
+  follow_max_speed_choices, follow_max_speed_label, follow_max_speed_units,
+)
 
 
 def _reboot_dialog() -> None:
@@ -253,6 +256,39 @@ class RegenAlarmButton(BigButton):
 
   def _save(self, choice: int):
     save_regen_alarm(ui_state.params, choice)
+    self.refresh()
+
+
+class StalkPushPage(NavScroller):
+  """The choices side by side. The experimental ones come with their warning."""
+  def __init__(self, on_select):
+    super().__init__()
+    check, now = gui_app.texture("icons_mici/settings/device/up_to_date.png", 64, 64), read_stalk_push(ui_state.params)
+    for choice, (name, what, _) in STALK_PUSH_TEXT.items():
+      button = BigButton(name.lower(), what, check if choice == now else None)
+      button.set_click_callback(lambda choice=choice: self.dismiss(lambda: on_select(choice)))
+      self._scroller.add_widgets([button])
+
+
+class StalkPushButton(BigButton):
+  """What a full push of the cruise stalk does."""
+  def __init__(self):
+    super().__init__("full\nstalk push", " ", description="Counts from the next time you turn the car on.\nThe car jumps to the next 5 by itself,\n" +
+                                                         "the comma takes that back.\nHold a small click to change more.")
+    self.set_click_callback(lambda: gui_app.push_widget(StalkPushPage(self._select)))
+    self.refresh()
+
+  def refresh(self):
+    self.set_value(STALK_PUSH_TEXT[read_stalk_push(ui_state.params)][0].lower())
+
+  def _select(self, choice: int):
+    if choice in STALK_PUSH_FREE:
+      self._save(choice)
+    elif choice != read_stalk_push(ui_state.params):
+      gui_app.push_widget(RedWarning(lambda: self._save(choice), stalk_push_warning(choice), STALK_PUSH_WARNING_WHY))
+
+  def _save(self, choice: int):
+    save_stalk_push(ui_state.params, choice)
     self.refresh()
 
 
@@ -467,9 +503,7 @@ class NAPLayoutMici(NavScroller):
                       description="Off by default. MAX comes up for a\nmoment with the word: traffic, curve,\nlimit or stop, whichever holds the car\nback. Text only, the speed stays the same."),
       BigParamControl("say what a\nstalk pull did", NAPParamKeys.PULL_ANSWER,
                       description="Off by default. When a double pull\ngives steering alone, the screen says\nwhy. After \"openpilot Unavailable\" you\njust pull again, without pushing\nthe stalk away first."),
-      BigMultiParamToggle("full\nstalk push", NAPParamKeys.STALK_PUSH, [label.lower() for label in STALK_PUSH_LABELS],
-                          description="Only 1: like a small click. The car jumps\nto the next 5 by itself, the comma takes\n" +
-                                      "it back within about two seconds.\nHold the small click to change more.\nCounts from the next time you turn the car on."),
+      StalkPushButton(),
       RegenAlarmButton(),
       self._lane_change_btn,
       self._lane_change_delay_btn,

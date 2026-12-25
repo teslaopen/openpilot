@@ -140,7 +140,7 @@ class CarController(CarControllerBase):
       CS.preap_beams_not_dipping = False
       return []
 
-  def _read_tune(self):
+  def _read_tune(self, CS):
     """The driver may change how following feels while driving (live_tune.py on the comma 3X)."""
     tune = _nap_conf.read_cruise_tune()
     if tune is not None and tune != self.stalk_acc.tune_wanted:
@@ -207,7 +207,7 @@ class CarController(CarControllerBase):
     CS.preap_acc_step_button = None
     if self.CP.openpilotLongitudinalControl and not _nap_conf.use_pedal and _nap_conf.follow_lead_enabled:
       if self.frame % TUNE_READ_FRAMES == 0:
-        self._read_tune()
+        self._read_tune(CS)
       push = CS.engagement.push if CS.engagement.push.on else None
       driver_stalk_ms = getattr(CS, "preap_driver_stalk_ms", -10000)
       if driver_stalk_ms != self._last_driver_stalk_ms:
@@ -246,7 +246,11 @@ class CarController(CarControllerBase):
         push=push,
       )
       if push is not None and (CS.real_brake_pressed or not push.lever_idle):
-        self.stock_cc.pending_step_button = None  # decided just before the driver's brake or lever
+        # decided just before the driver's brake or lever. Only a step down may go on while a push down slows the car
+        if CS.real_brake_pressed or not (push.slowing and self.stock_cc.pending_step_button == _stalk_acc.DECEL_SET):
+          self.stock_cc.pending_step_button = None
+      if push is not None and push.slowing:
+        self.stock_cc.stop_engaging()  # cruise was on its way back from before this push
       if self.stalk_acc.cancel_request:
         CS.preap_cc_cancel_needed = True
       if self.stalk_acc.resume_request:
@@ -257,6 +261,7 @@ class CarController(CarControllerBase):
     else:
       self.stalk_acc.reset()
 
+    CS.preap_push_status = self.stalk_acc.push_follow.status
     CS.preap_brake_now = self.stalk_acc.brake_now
     CS.preap_brake_soon = self.stalk_acc.brake_soon
     CS.preap_cruise_dropped = self.stalk_acc.regen_drop

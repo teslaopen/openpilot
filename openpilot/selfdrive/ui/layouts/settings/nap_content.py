@@ -4,7 +4,8 @@ Constants and user-facing text used by the NAP settings panels. Both UI trees
 import from here so the safety-critical instruction strings (EPAS flash,
 calibration, restore) have a single source.
 """
-from opendbc.car.tesla.preap.nap_params import REGEN_ALARM_LOW, REGEN_ALARM_LOW_THEN_LOUD, REGEN_ALARM_NO_SOUND
+from opendbc.car.tesla.preap import nap_params
+from opendbc.car.tesla.preap.nap_params import REGEN_ALARM_LOW, REGEN_ALARM_LOW_THEN_LOUD, REGEN_ALARM_NO_SOUND, STALK_PUSH_OFF, STALK_PUSH_ONE
 
 
 # The step-by-step pages that lead up to the EPAS flash, then the pedal, following
@@ -266,14 +267,39 @@ SIGNAL_PAUSE_DESCRIPTION = " ".join((
   "Hazard lights do not count. No effect while Steer turns is on.",
 ))
 SIGNAL_PAUSE_SPEED_DESCRIPTION = "Steering waits while you signal below this speed."
-# In the order of the STALK_PUSH_* values
-STALK_PUSH_LABELS = ["Car's own 5", "Only 1"]
+# What a full push of the cruise stalk can do: the name, a few words, and for an experimental choice what its
+# warning says. The warning has two lines on a comma 4, STALK_PUSH_WARNING_WHY one. In the order of the lists.
+STALK_PUSH_TEXT = {
+  STALK_PUSH_ONE: ("Only 1 mph", "like a small click", ""),
+  # slow and go
+  # by speed
+  # match traffic
+  # calm traffic
+  # gap
+  # ramp
+  # pass
+  STALK_PUSH_OFF: ("Car's own 5", "every full push jumps by 5", ""),
+}
+STALK_PUSH_WARNING_WHY = "Never tried on a car. Be ready to brake."
 STALK_PUSH_DESCRIPTION = " ".join((
   "What a full push of the cruise stalk does while following. Counts from the next time the car is turned on.",
-  "Only 1: one step up or down, like a small click. The car first jumps to the next 5 by itself, and the comma takes that back within about two seconds.",
-  "To change more, hold the small click: it keeps counting, about three steps a second, and stops when you let go.",
-  "Car's own 5: every full push jumps by 5, and a held click counts once.",
+  "The car itself always jumps to the next 5 first. The comma takes that back within about two seconds.",
+  "Small clicks are the same with every choice: held, they keep counting, about three steps a second, until you let go. With the car's own 5 they count once.",
+  "All but the first and the last are experimental and ask for a warning.",
+  # slow and go
+  # by speed
+  # match traffic
+  # calm traffic
+  # gap
+  # ramp
+  # pass
 ))
+
+
+def stalk_push_warning(choice: int) -> str:
+  return STALK_PUSH_TEXT[choice][2]
+
+
 STEERING_PAUSE_SPEED_DESCRIPTION = "Only counts for Pause low. Brake held at or below this speed turns steering off too."
 
 

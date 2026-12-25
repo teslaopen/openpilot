@@ -118,6 +118,25 @@ def clamp_signal_pause_speed(value) -> int:
 # What a full push of the cruise stalk does (stalk_push.py). The number goes to the panda as it is.
 STALK_PUSH_OFF = 0  # the car's own 5 mph
 STALK_PUSH_ONE = 1  # default (owner, 2026-12-25): 1 mph, the car's jump is taken back
+STALK_PUSH_FREE = (STALK_PUSH_OFF, STALK_PUSH_ONE)
+# Experimental: each counts only after its warning was accepted, else it is ONE
+# Slow and go, for a push that is held
+# The same at once, above 35 mph only
+# Down: the present speed is the maximum. Up: the earlier one again
+# Calm traffic on and off
+# Following distance
+# Held: 1 mph after the other, getting faster
+# Held up: faster until released. Held down: full regen
+# Without its line here, a choice is gone from the settings and counts as ONE
+STALK_PUSH_CHOICES = STALK_PUSH_FREE + (
+  # slow and go
+  # by speed
+  # match traffic
+  # calm traffic
+  # gap
+  # ramp
+  # pass
+)
 
 
 def clamp_stalk_push(value) -> int:
@@ -125,7 +144,23 @@ def clamp_stalk_push(value) -> int:
     number = float(value)
   except (TypeError, ValueError):
     return STALK_PUSH_ONE
-  return STALK_PUSH_OFF if number == STALK_PUSH_OFF else STALK_PUSH_ONE
+  return int(number) if number in STALK_PUSH_CHOICES else STALK_PUSH_ONE
+
+
+def stalk_push_in_force(saved, accepted) -> int:
+  """An experimental choice that was saved, restored or written without its warning is 1 mph."""
+  choice = clamp_stalk_push(saved)
+  return choice if choice in STALK_PUSH_FREE or choice == clamp_stalk_push(accepted) else STALK_PUSH_ONE
+
+
+def read_stalk_push(params) -> int:
+  return stalk_push_in_force(params.get(NAPParamKeys.STALK_PUSH), params.get(NAPParamKeys.STALK_PUSH_ACCEPTED))
+
+
+def save_stalk_push(params, choice: int):
+  """Only for the settings pages, and for an experimental choice only once its warning is accepted."""
+  params.put(NAPParamKeys.STALK_PUSH_ACCEPTED, choice, block=True)
+  params.put(NAPParamKeys.STALK_PUSH, choice, block=True)
 
 
 def clamp_steering_pause_speed(value) -> int:
@@ -147,6 +182,7 @@ class NAPParamKeys:
   FOLLOW_MAX_SPEED = "NAPFollowMaxSpeed"  # mph, 25-75
   PULL_ANSWER = "NAPPullAnswer"  # say why a pull gave steering alone, and a pull works again after a refusal
   STALK_PUSH = "NAPStalkPush"  # what a full push of the cruise stalk does. Counts from the next start
+  STALK_PUSH_ACCEPTED = "NAPStalkPushAccepted"  # the choice whose warning was accepted. Never back up or restore
   SIGNAL_LANE_CHANGE = "NAPSignalLaneChange"  # lane changes on the turn signal alone, after a crash warning
   SIGNAL_LANE_CHANGE_DELAY = "NAPSignalLaneChangeDelay"  # tenths of a second, 0-50
   TURN_STEERING = "NAPTurnSteering"  # the car steers turns, experimental, after its own warning
@@ -223,6 +259,7 @@ DEFAULTS = {
   NAPParamKeys.FOLLOW_LEAD_ENABLED: True,
   NAPParamKeys.FOLLOW_MAX_SPEED: FOLLOW_MAX_SPEED_DEFAULT,
   NAPParamKeys.STALK_PUSH: STALK_PUSH_ONE,
+  NAPParamKeys.STALK_PUSH_ACCEPTED: STALK_PUSH_ONE,
   NAPParamKeys.PULL_ANSWER: False,
   NAPParamKeys.SIGNAL_LANE_CHANGE: False,
   NAPParamKeys.SIGNAL_LANE_CHANGE_DELAY: LANE_CHANGE_DELAY_DEFAULT,

@@ -35,7 +35,7 @@ ALL_HABITS = [Habits(snap=a, needs_idle=b, repeat_s=c, same_counter=d) for a in 
 
 
 class PushCar:
-  def __init__(self, monkeypatch, choice=1, mph=30.0, top=None, units="MPH", habits=None, lose=None):
+  def __init__(self, monkeypatch, choice=1, mph=30.0, top=None, units="MPH", habits=None, lose=None, late=None):
     monkeypatch.setattr(NAPConf, "follow_lead_enabled", property(lambda s: True))
     monkeypatch.setattr(NAPConf, "use_pedal", property(lambda s: False))
     monkeypatch.setattr(NAPConf, "stalk_push", property(lambda s: choice))
@@ -48,6 +48,7 @@ class PushCar:
     self.unit = 0.44704 if units == "MPH" else 1 / 3.6   # m/s
     self.lowest = 18 if units == "MPH" else 29
     self.lose = lose or (lambda: False)                   # is this stalk frame lost?
+    self.late = late or (lambda: 0.0)                     # s: our clock against the panda's, up to 9 ms either way
     self.t = self.t0 = time.time()
     self.n = self.counter = 0
     self.v, self.a, self.a_road = mph * self.unit, 0.0, 0.0
@@ -58,6 +59,7 @@ class PushCar:
     self.shown = [(STANDBY, 0)] * 8
     self.log, self.sent, self.refused = [], [], []
     self.CS = None
+    self.gear = 4
 
   @property
   def speed(self):
@@ -66,6 +68,14 @@ class PushCar:
   @property
   def maximum(self):
     return self.CS.preapDriverMaxSpeed / self.unit
+
+  @property
+  def earlier(self):
+    return self.CS.preapStalkPush.earlierMax / self.unit
+
+  @property
+  def says(self):
+    return str(self.CS.preapStalkPush.shown)
 
   # --- the car ---
 
@@ -142,13 +152,13 @@ class PushCar:
         self.shown.append((OVERRIDE if self.cruise == ENABLED and self.pedal else self.cruise, self.set_speed))
       state, shown_set = self.shown[-1]
       msgs += [make("DI_state", {"DI_cruiseState": state, "DI_cruiseSet": shown_set, "DI_speedUnits": 0 if self.units == "MPH" else 1}),
-               make("DI_torque1", {"DI_pedalPos": self.pedal or (20 if self.cruise == ENABLED else 0)}), make("DI_torque2", {"DI_gear": 4}),
+               make("DI_torque1", {"DI_pedalPos": self.pedal or (20 if self.cruise == ENABLED else 0)}), make("DI_torque2", {"DI_gear": self.gear}),
                make("BrakeMessage", {"driverBrakeStatus": 2 if self.brake else 1}), make("ESP_B", {"ESP_vehicleSpeed": self.v * 3.6}),
                make("GTW_carState", {})]
       self.panda.set_timer(int((self.t - self.t0) * 1e6) + 1_000_000)
       for addr, dat, bus in msgs:
         self.panda.safety_rx_hook(libsafety_py.make_CANPacket(addr, bus, dat))
-      with patch("time.time", return_value=self.t):
+      with patch("time.time", return_value=self.t + self.late()):
         CS = self.CS = self.CI.update([(int(self.t * 1e9), msgs)])
         CC = car.CarControl.new_message(enabled=bool(CS.cruiseState.enabled), latActive=True,
                                         longActive=bool(CS.cruiseState.enabled and not CS.gasPressed))

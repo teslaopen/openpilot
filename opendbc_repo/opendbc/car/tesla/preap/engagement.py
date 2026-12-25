@@ -110,7 +110,7 @@ class PreAPEngagement:
                       gear_shifter=GearShifter.drive, max_cap_units=None,
                       steering_stays_on=True, brake_behavior=BRAKE_KEEP_STEERING,
                       steering_pause_speed_ms=15 * CV.MPH_TO_MS,
-                      stalk_frame_id=None, acc_spoof_button=None):
+                      stalk_frame_id=None, acc_spoof_button=None, foot=False):
     button_events = []
     # Speed control works in Drive only. In the other gears a pull gives steering.
     long_control_allowed = long_control_allowed and gear_shifter == GearShifter.drive
@@ -149,9 +149,9 @@ class PreAPEngagement:
       self._follow_driver_move(di_cruise_set_units if di_cruise_state == "ENABLED" else None, speed_units)
 
     if self.push.on:
-      self._update_push(cruise_buttons, curr_time_ms, speed_units, use_pedal, acc_spoof_ms, acc_spoof_button, cancel_spoof_ms,
+      self._update_push(cruise_buttons, curr_time_ms, v_ego, speed_units, use_pedal, acc_spoof_ms, acc_spoof_button, cancel_spoof_ms,
                         di_cruise_set_units if di_cruise_state in ("ENABLED", "OVERRIDE") and di_cruise_set_units else None,
-                        stalk_frame_id if stalk_frame_id is not None else curr_time_ms, max_cap_units)
+                        stalk_frame_id if stalk_frame_id is not None else curr_time_ms, foot, max_cap_units)
 
     # MAIN button: rising edge only. The panda ignores a pull while the gear is unknown.
     if (cruise_buttons == CruiseButtons.MAIN and prev_cruise_buttons != CruiseButtons.MAIN and
@@ -224,8 +224,8 @@ class PreAPEngagement:
 
     return button_events
 
-  def _update_push(self, lever, now_ms, speed_units, use_pedal, acc_spoof_ms, acc_spoof_button, cancel_spoof_ms,
-                   set_units, frame_id, cap):
+  def _update_push(self, lever, now_ms, v_ego, speed_units, use_pedal, acc_spoof_ms, acc_spoof_button, cancel_spoof_ms,
+                   set_units, frame_id, foot, cap):
     """The maximum goes by stalk_push.py instead of counting 5 for a full push."""
     following = self.cruiseEnabled and self.enableLongControl and not use_pedal
     sent_ms = cancel_spoof_ms if lever == CruiseButtons.CANCEL else acc_spoof_ms if lever == acc_spoof_button else 0
@@ -235,7 +235,7 @@ class PreAPEngagement:
     self.driver_max_units = self.push.update(
       lever=lever, frame_id=frame_id, own_echo=bool(sent_ms) and now_ms - sent_ms < SPOOF_ECHO_WINDOW_MS, now_ms=now_ms,
       maximum=self.driver_max_units, set_units=float(set_units) if set_units else None, prev_set=self.prev_set_units,
-      units=speed_units, cap=cap)
+      units=speed_units, v_units=v_ego * (CV.MS_TO_MPH if speed_units == "MPH" else CV.MS_TO_KPH), foot=foot, cap=cap)
     self.driver_moved_ms += self.push.moved * (CV.MPH_TO_MS if speed_units == "MPH" else CV.KPH_TO_MS)
 
   def _drop_longitudinal(self):

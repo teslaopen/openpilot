@@ -432,9 +432,23 @@ def speed_test_ended_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.Su
 
 def stalk_pushed_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
   """What a full push of the cruise stalk did. Any other alert is shown instead."""
-  shown = str(CS.preapStalkPush.shown)
-  maximum = f"MAX {CS.preapDriverMaxSpeed * (CV.MS_TO_KPH if metric else CV.MS_TO_MPH):.0f}"
-  text = {"stepUp": f"One Step Up, {maximum}", "stepDown": f"One Step Down, {maximum}"}.get(shown, "")
+  push, unit = CS.preapStalkPush, "km/h" if metric else "mph"
+  now, earlier = (f"{x * (CV.MS_TO_KPH if metric else CV.MS_TO_MPH):.0f}" for x in (CS.preapDriverMaxSpeed, push.earlierMax))
+  text = {
+    "stepUp": f"One Step Up, MAX {now}",
+    "stepDown": f"One Step Down, MAX {now}",
+    "aboveMax": f"Above Your MAX Of {now}, Let Go",
+    "slowing": "Slowing, Let Go To Hold The Speed",
+    "weak": "Little Regen, Use The Brake",
+    "tooSlow": "Too Slow, Cruise Stays Off",
+    "holding": f"Holding {now} {unit}" + (f", Push Up For {earlier}" if push.earlierMax > 0 else ""),
+    "toMax": f"Back To Your MAX Of {now}",
+    # match traffic
+    # calm traffic
+    # gap
+    # ramp
+    # pass
+  }.get(str(push.shown), "")
   return Alert(text, "", AlertStatus.normal, AlertSize.small, Priority.LOWEST, VisualAlert.none, AudibleAlert.none, .2)
 
 

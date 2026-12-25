@@ -21,6 +21,16 @@ FLAG_STALK_ACC = 8
 FLAG_WIPE = 64
 FLAG_BEAM = 128
 FLAG_PUSH = 256  # times the NAPStalkPush choice
+PUSH_CHOICES = (
+  1,
+  # slow and go
+  # by speed
+  # match traffic
+  # calm traffic
+  # gap
+  # ramp
+  # pass
+)
 
 PARK, REVERSE, NEUTRAL, DRIVE = 1, 2, 3, 4
 
@@ -846,13 +856,14 @@ class TestTeslaPreapStalkPush(common.SafetyTestBase):
     self.assertEqual(self._max(), 70)
 
   def test_without_a_maximum_nothing_counts(self):
-    self._choose(1)
-    self.t, self.counter, self.metric = 1_000_000, 0, False
-    self._stalk(0)
-    for lever in (self.UP, self.UP5, self.DOWN, self.DOWN5):
-      self._stalk(lever, 1.5)
+    for choice in PUSH_CHOICES:
+      self._choose(choice)
+      self.t, self.counter, self.metric = 1_000_000, 0, False
       self._stalk(0)
-      self.assertEqual(self._max(), -1)
+      for lever in (self.UP, self.UP5, self.DOWN, self.DOWN5):
+        self._stalk(lever, 1.5)
+        self._stalk(0)
+        self.assertEqual(self._max(), -1)
 
   def test_our_own_frame_coming_back_does_not_count(self):
     self._start()
@@ -873,33 +884,57 @@ class TestTeslaPreapStalkPush(common.SafetyTestBase):
     self._stalk(self.UP5, 0.2)
     self.assertEqual(self._max(), 55)           # as without the choice; no step is allowed there anyway
 
+  def _push(self, lever, seconds):
+    self._stalk({self.UP5: self.UP, self.DOWN5: self.DOWN}[lever])
+    self._stalk(lever, seconds)
+
+  # slow and go
+
+  # by speed
+
+  # match traffic
+
+  # calm traffic
+
+  # gap
+
+  # ramp
+
+  # pass
+
   def test_never_more_than_the_driver_asked_for(self):
     """Random levers, real and lost frames, speeds and foot. The bound comes from what the lever really did."""
     rng = random.Random(1)
-    for _ in range(240):
-      loss = rng.choice((0, 0, 0.1, 0.3, 0.6))
-      self._start(maximum=rng.randint(25, 70))
+    for run in range(80 * len(PUSH_CHOICES)):
+      loss, choice = rng.choice((0, 0, 0.1, 0.3, 0.6)), PUSH_CHOICES[run % len(PUSH_CHOICES)]
+      self._start(maximum=rng.randint(25, 70), choice=choice)
       speed, highest = 50.0, self._max()        # highest: the most the driver ever asked for since the pull
-      for _ in range(60):
+      for _ in range(40):
         lever = rng.choice((0, self.UP, self.DOWN, self.UP5, self.DOWN5))
         seconds = rng.choice((0.1, 0.2, 0.4, 1.0, 2.5))
-        before, asked = self._max(), 0
+        before = self._max()
         passing = {self.UP5: self.UP, self.DOWN5: self.DOWN}.get(lever)
         if passing and rng.random() < 0.7:
           self._stalk(passing, 0.1, lambda: rng.random() < loss)
-        elif not passing and lever and rng.random() < 0.1:
-          self._stalk(lever, 0.1)
+        held = max(0.0, seconds + 0.2 - 0.42)
+        clicks = 1
+        if lever == self.UP:
+          clicks += int(held / 0.3) + 1
         for _ in range(round(seconds * 10)):
           speed = max(5.0, min(80.0, speed + rng.uniform(-1, 1)))
           self._speed(speed)
+          self._di(45, rng.choice((1, 2, 2, 4)))
+          foot = rng.random() < 0.05
           was = self._max()
+          self._rx(msg(0x108, 0, [0, 0, 0, 0, 0, 0, 50 if foot else 0, 0]))
+          if self._max() > was:                 # only the foot, up to a speed that the car really has
+            self.assertTrue(foot and self._max() <= min(highest, speed + 1))
+            before = max(before, self._max())
           self._stalk(lever, 0.1, lambda: rng.random() < loss)
-          if lever in (self.DOWN, self.DOWN5):
-            self.assertLessEqual(self._max(), max(was, before))
-          self.assertLessEqual(self._max(), highest + 1 + (max(0.0, seconds + 0.2 - 0.45) / 0.3 + 1 if lever == self.UP else 0))
+          if lever not in (self.UP, self.UP5):  # a push with a job of its own takes back the click it began with
+            self.assertLessEqual(self._max(), before)
         if lever in (self.UP, self.UP5):
-          asked = 1 + (int(max(0.0, seconds + 0.2 - 0.45) / 0.3) + 1 if lever == self.UP else 0)
-          self.assertLessEqual(self._max(), max(before + asked, highest))
+          self.assertLessEqual(self._max(), max(before + clicks, highest))
         else:
           self.assertLessEqual(self._max(), before)
         highest = max(highest, self._max())

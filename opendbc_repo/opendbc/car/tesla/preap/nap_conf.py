@@ -6,7 +6,7 @@ import tempfile
 
 from opendbc.car.carlog import carlog
 from opendbc.car.tesla.preap.cruise_tune import CruiseTune
-from opendbc.car.tesla.preap.nap_params import (NAPParamKeys, FOLLOW_MAX_SPEED_DEFAULT, STALK_PUSH_ONE, clamp_follow_max_speed, clamp_stalk_push,
+from opendbc.car.tesla.preap.nap_params import (NAPParamKeys, FOLLOW_MAX_SPEED_DEFAULT, STALK_PUSH_ONE, clamp_follow_max_speed, stalk_push_in_force,
                                                clamp_brake_behavior, clamp_steering_pause_speed)
 
 try:
@@ -37,6 +37,7 @@ DEFAULT_CONFIG = {
   'follow_lead_enabled': True,
   'follow_max_speed': FOLLOW_MAX_SPEED_DEFAULT,
   'stalk_push': STALK_PUSH_ONE,
+  'stalk_push_accepted': STALK_PUSH_ONE,
   'pull_answer': False,
   'auto_wipers': False,
   'auto_beams': False,
@@ -202,7 +203,8 @@ class NAPConf:
 
   @property
   def stalk_push(self):
-    return clamp_stalk_push(self._get_param_float(NAPParamKeys.STALK_PUSH, 'stalk_push', STALK_PUSH_ONE))
+    return stalk_push_in_force(self._get_param_float(NAPParamKeys.STALK_PUSH, 'stalk_push', STALK_PUSH_ONE),
+                               self._get_param_float(NAPParamKeys.STALK_PUSH_ACCEPTED, 'stalk_push_accepted', STALK_PUSH_ONE))
 
   @property
   def pull_answer(self):

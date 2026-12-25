@@ -10,6 +10,7 @@ from openpilot.system.ui.widgets.list_view import (
 )
 from openpilot.system.ui.widgets.scroller_tici import Scroller
 from openpilot.system.ui.widgets.confirm_dialog import ConfirmDialog
+from openpilot.system.ui.widgets.option_dialog import MultiOptionDialog
 from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets.html_render import HtmlRenderer, ElementType
@@ -42,7 +43,8 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   SIGNAL_PAUSE_WARNING,
   SIGNAL_PAUSE_WARNING_WHY,
   STALK_PUSH_DESCRIPTION,
-  STALK_PUSH_LABELS,
+  STALK_PUSH_TEXT,
+  STALK_PUSH_WARNING_WHY,
   STEERING_PAUSE_SPEED_DESCRIPTION,
   STEERING_STAYS_ON_DESCRIPTION,
   STEERING_STAYS_ON_WARNING,
@@ -59,13 +61,14 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   acknowledgments_html,
   lane_change_delay_label,
   speed_limit_offset_label,
+  stalk_push_warning,
   steering_pause_speed_label,
 )
 from opendbc.car.tesla.preap.nap_params import (
   NAPParamKeys, DEFAULTS, LANE_CHANGE_DELAY_MAX, clamp_lane_change_delay, FOLLOW_MAX_SPEED_MAX, FOLLOW_MAX_SPEED_MIN, FOLLOW_MAX_SPEED_STEP,
   SIGNAL_PAUSE_SPEEDS, STEERING_PAUSE_SPEED_MAX, STEERING_PAUSE_SPEED_MIN, clamp_brake_behavior, clamp_follow_max_speed,
   clamp_signal_pause_speed, clamp_steering_pause_speed,
-  follow_max_speed_label, REGEN_ALARM_LOUD, clamp_stalk_push, read_regen_alarm, save_regen_alarm,
+  follow_max_speed_label, REGEN_ALARM_LOUD, STALK_PUSH_FREE, read_regen_alarm, read_stalk_push, save_regen_alarm, save_stalk_push,
 )
 from openpilot.selfdrive.speedlimit import PARAM_STATUS
 from openpilot.selfdrive.ui.lib.speed_limit import can_request_map, map_status_text, request_map
@@ -204,12 +207,8 @@ class NAPLayout(Widget):
       self._max_speed_stepper,
     ))
 
-    self._stalk_push_item = multiple_button_item(
-      "Full stalk push", STALK_PUSH_DESCRIPTION, list(STALK_PUSH_LABELS),
-      clamp_stalk_push(self._params.get(NAPParamKeys.STALK_PUSH, return_default=True)),
-      button_width=300,
-      callback=lambda i: self._params.put(NAPParamKeys.STALK_PUSH, i),
-    )
+    self._stalk_push_item = button_item("Full stalk push", "Change", STALK_PUSH_DESCRIPTION, callback=self._on_stalk_push)
+    self._stalk_push_item.action_item.set_value(lambda: STALK_PUSH_TEXT[self._stalk_push()][0])
     self._all_items.append(self._stalk_push_item)
     self._add_toggle(
       NAPParamKeys.WHY_SLOWER, "Say why it goes slower than MAX",
@@ -573,7 +572,6 @@ class NAPLayout(Widget):
       clamp_decel_profile(self._params.get(PARAM_DECEL_PROFILE, return_default=True)))
     self._brake_behavior_item.action_item.set_selected_button(
       clamp_brake_behavior(self._params.get(NAPParamKeys.STEERING_BRAKE_BEHAVIOR, return_default=True)))
-    self._stalk_push_item.action_item.set_selected_button(clamp_stalk_push(self._params.get(NAPParamKeys.STALK_PUSH, return_default=True)))
     self._regen_alarm_item.action_item.set_selected_button(read_regen_alarm(self._params))
     self._signal_pause_speed_stepper.set_value(
       clamp_signal_pause_speed(self._params.get(NAPParamKeys.SIGNAL_PAUSE_SPEED, return_default=True)))
@@ -640,6 +638,27 @@ class NAPLayout(Widget):
       select(read_regen_alarm(self._params))
 
     gui_app.push_widget(WarningDialog(REGEN_ALARM_WARNINGS[choice], REGEN_ALARM_WARNING_WHY, "Leave as it was", confirm_callback))
+
+  def _stalk_push(self) -> int:
+    return read_stalk_push(self._params)
+
+  def _on_stalk_push(self):
+    """1 mph and the car's own 5 mph are free to pick. An experimental choice only after its warning is accepted."""
+    names = {choice: f"{name}: {what}" for choice, (name, what, _) in STALK_PUSH_TEXT.items()}
+    now = self._stalk_push()
+
+    def picked(result: DialogResult):
+      choice = next((c for c, name in names.items() if name == dialog.selection), now)
+      if result != DialogResult.CONFIRM or choice == now:
+        return
+      if choice in STALK_PUSH_FREE:
+        save_stalk_push(self._params, choice)
+        return
+      gui_app.push_widget(WarningDialog(stalk_push_warning(choice), STALK_PUSH_WARNING_WHY, "Leave as it was",
+                                        lambda answer: save_stalk_push(self._params, choice) if answer == DialogResult.CONFIRM else None))
+
+    dialog = MultiOptionDialog("Full stalk push", list(names.values()), names[now], callback=picked)
+    gui_app.push_widget(dialog)
 
   def _on_steering_stays_on_toggle(self, state: bool):
     self._toggle_behind_warning(NAPParamKeys.STEERING_STAYS_ON, state,

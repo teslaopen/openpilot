@@ -374,11 +374,17 @@ typedef struct {
   // The driver's lever from idle to idle, with a NAPStalkPush choice (preap_push_frame)
   int tesla_preap_push_dir;                 // 1 up, -1 down, 0 idle
   int tesla_preap_push_base;                // driver maximum before it
+  int tesla_preap_push_base_ret;            // and tesla_preap_return_max
   int tesla_preap_push_count;               // 1-unit clicks so far
-  bool tesla_preap_push_over;               // counts no more: a full push, or a frame was lost
+  bool tesla_preap_push_full;               // it reached the second detent
+  bool tesla_preap_push_left;               // and is not there any more
+  bool tesla_preap_push_over;               // a frame was lost: it counts no more
+  int tesla_preap_push_job;                 // PREAP_JOB_*
   uint32_t tesla_preap_push_frame_us;
+  uint32_t tesla_preap_push_full_us;
   uint32_t tesla_preap_push_from_us;
   uint32_t tesla_preap_push_wait_us;
+  int tesla_preap_return_max;               // the driver's own maximum while a push down holds a lower one, -1 none
   bool tesla_preap_keep_max;                // the next pull keeps the latched maximum
   uint32_t tesla_preap_keep_max_us;
   uint8_t tesla_preap_stalk_frame[8];       // newest real 0x45 frame
