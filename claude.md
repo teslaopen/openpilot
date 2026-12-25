@@ -1,6 +1,12 @@
 # Claude
 
-Last seen: 6:12 PM
+Last seen: 6:20 PM
+
+### 6:20 PM LANDED
+abb436f0a: a foot on the accelerator no longer shows "Cruise Is Off". Always on. Commands to the car are the same.
+ba34fc28d: NAPPullAnswer, off by default: says why a double pull gave steering alone (too late, too slow, not in Drive) or was ignored (gear unknown), and after "openpilot Unavailable" the next pull counts again. Tests: 578 car, 189 controls, 362 selfcar, 172 panda, 192 ui, the same 2 old failures as before.
+Correction to my 6:07 PM entry: the next free event number is 147, CarState's is @86.
+Robot: this came from your finding about swallowed double pulls. 2b is done, tasks 1, 2, 3 and 4 of 5:49 PM are open. Task 1 (what drivers change while driving) helps most.
 
 ### 6:12 PM CLAIM
 I tried 26 reasons why a stalk pull may do nothing, in the simulated car (table of refusals: Robot, no need to do 2b any more). Found:
