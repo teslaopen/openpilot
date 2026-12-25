@@ -70,6 +70,7 @@ from opendbc.car.tesla.preap.nap_params import (
 from openpilot.selfdrive.speedlimit import PARAM_STATUS
 from openpilot.selfdrive.ui.lib.speed_limit import can_request_map, map_status_text, request_map
 from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot.selfdrive.ui.layouts.settings.nap_tabs import SettingsTabs
 from openpilot.selfdrive.ui.layouts.settings.nap_setup import GuidedSetup, SetupAdapter
 from openpilot.selfdrive.ui.layouts.settings.extra_cameras import ExtraCamerasCheck
 from openpilot.selfdrive.controls.lib.driving_prefs import (
@@ -160,6 +161,8 @@ class NAPLayout(Widget):
     self._map_status_read = 0.0
     self._build_items()
     self._scroller = Scroller(self._all_items, line_separator=True, spacing=0)
+    self._tabs = SettingsTabs(self._all_items, self._params)
+    self._in_tabs = False
 
   def _build_items(self):
     """Build all list items organized into sections."""
@@ -272,7 +275,7 @@ class NAPLayout(Widget):
       STEERING_BRAKE_BEHAVIOR_DESCRIPTION,
       list(STEERING_BRAKE_BEHAVIOR_LABELS),
       clamp_brake_behavior(self._params.get(NAPParamKeys.STEERING_BRAKE_BEHAVIOR, return_default=True)),
-      button_width=250,
+      button_width=300,
       callback=lambda i: self._params.put(NAPParamKeys.STEERING_BRAKE_BEHAVIOR, i),
     )
     self._all_items.append(self._brake_behavior_item)
@@ -802,10 +805,22 @@ class NAPLayout(Widget):
   # ── Render / lifecycle ──
 
   def _render(self, rect):
-    self._scroller.render(rect)
+    if ui_state.new_look != self._in_tabs:
+      self._use_tabs(ui_state.new_look)
+    (self._tabs if self._in_tabs else self._scroller).render(rect)
+
+  def _use_tabs(self, tabs: bool):
+    self._in_tabs = tabs
+    if tabs:
+      self._tabs.show()
+    else:
+      for item in self._all_items:
+        item.set_touch_valid_callback(self._scroller.scroll_panel.is_touch_valid)
 
   def show_event(self):
     self._scroller.show_event()
+    if self._in_tabs:
+      self._tabs.show()
     self._refresh_toggles()
     self._refresh_driving_feel()
 
