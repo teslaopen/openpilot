@@ -489,6 +489,8 @@ def main(demo=False):
                   sm['controlsState'].curvature, DH.lane_change_state == log.LaneChangeState.laneChangeStarting)
         if TH.ended:
           model.forget_desire()
+      if DH.start_on_signal:
+        DH.edges.update(modelv2_send.modelV2, v_ego)
       DH.update(sm['carState'], sm['carControl'].latActive, lane_change_prob, sm['controlsState'].curvature, TH.owns_signal)
       modelv2_send.modelV2.meta.laneChangeState = DH.lane_change_state
       modelv2_send.modelV2.meta.laneChangeDirection = DH.lane_change_direction

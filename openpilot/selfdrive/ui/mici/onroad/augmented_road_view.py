@@ -8,6 +8,7 @@ from openpilot.selfdrive.ui.lib.calm_screen import CalmScreen
 from openpilot.selfdrive.ui.mici.onroad import SIDE_PANEL_WIDTH
 from openpilot.selfdrive.ui.mici.onroad.alert_renderer import AlertRenderer, is_banner
 from openpilot.selfdrive.ui.mici.onroad.dev_hud import DeveloperHud
+from openpilot.selfdrive.ui.mici.onroad.own_speed import OwnSpeed
 from openpilot.selfdrive.ui.mici.onroad.status_line import MiciStatusLineView
 from openpilot.selfdrive.ui.mici.onroad.driver_state import DriverStateRenderer
 from openpilot.selfdrive.ui.mici.onroad.status import StatusFade
@@ -187,6 +188,7 @@ class AugmentedRoadView(CameraView):
     self._driver_state_renderer = DriverStateRenderer(background=False, tap_to_toggle=True)
     self._dev_hud = DeveloperHud()
     self._status_line = MiciStatusLineView()
+    self._own_speed = OwnSpeed(self._hud_renderer)
     self._status = StatusFade(0.1)
     self._confidence_ball = ConfidenceBall()
     self._offroad_label = UnifiedLabel("start the car", 46, FontWeight.DISPLAY,
@@ -292,6 +294,7 @@ class AugmentedRoadView(CameraView):
     self._status_line.render(self._content_rect)
     self._alert_renderer.render(self._content_rect)
     self._hud_renderer.render(self._content_rect)
+    self._own_speed.render(self._content_rect)
 
     self._confidence_ball.set_hidden(show_navigation or (alert_to_render is not None and not not_animating_out))
     self._confidence_ball.render(self._content_rect)

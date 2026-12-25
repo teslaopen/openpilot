@@ -89,8 +89,9 @@ class SideViewHud(HudRenderer):
     now, sm = time.monotonic(), ui_state.sm
     car_known = fresh(now, sm.recv_time['carState'], CAR_MAX_AGE_S)
     cx = rect.x + MARGIN_LEFT + UI_CONFIG.set_speed_width_imperial / 2
-    self._fit(self._font_bold, speed_text(car_known, self.speed), SPEED_SIZE, 2 * (cx - rect.x) - 40, cx, rect.y + 90, COLORS.WHITE)
-    self._fit(self._font_medium, tr("km/h") if ui_state.is_metric else tr("mph"), 44, 200, cx, rect.y + 184, COLORS.WHITE_TRANSLUCENT)
+    number, unit = self.speed_lines() if self.standing is not None else (speed_text(car_known, self.speed), tr("km/h") if ui_state.is_metric else tr("mph"))
+    self._fit(self._font_bold, number, SPEED_SIZE, 2 * (cx - rect.x) - 40, cx, rect.y + 90, COLORS.WHITE)
+    self._fit(self._font_medium, unit, 44, 200, cx, rect.y + 184, COLORS.WHITE_TRANSLUCENT)
     if self.is_cruise_available:
       self._draw_set_speed(below_speed(rect))
 

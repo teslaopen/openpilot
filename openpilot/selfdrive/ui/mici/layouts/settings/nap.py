@@ -18,6 +18,7 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (
   clamp_follow_distance, clamp_lane_offset_cm, preap_follow_seconds, lane_offset_label,
 )
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog, SettingDescriptionDialog
+from openpilot.selfdrive.ui.mici.widgets.qr import CodeDialog
 from openpilot.selfdrive.ui.mici.widgets.red_warning import RedWarning
 from openpilot.common.extra_cameras import check_extra_cameras
 from openpilot.selfdrive.ui.mici.layouts.settings.nap_groups import CHANGED, GroupPage, changed_buttons, fill, sort_buttons
@@ -49,6 +50,7 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   CALIBRATE_PEDAL_INSTRUCTIONS,
   SETUP_NAME,
 )
+from openpilot.selfdrive.ui.layouts.settings.nap_tabs import default_of
 from openpilot.selfdrive.ui.layouts.settings.nap_setup import GuidedSetup, SetupAdapter
 from openpilot.selfdrive.ui.mici.layouts.settings.initial_cruise_speed import SpeedPicker
 from openpilot.selfdrive.speedlimit import PARAM_STATUS
@@ -59,7 +61,7 @@ from openpilot.selfdrive.ui.lib.calm import LABELS as SCREEN_COLOR_LABELS
 from openpilot.selfdrive.ui.lib.model_status import model_status
 from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS
 from openpilot.selfdrive.ui.lib.settings_backup import (
-  BACKUP_PARAM, apply_backup, backup_keys, backup_summary, backup_to_text, make_backup, parse_backup,
+  apply_backup, backup_keys, backup_summary, copy_path, make_backup, saved_copy, share_text, store_copy,
 )
 from openpilot.selfdrive.ui.lib.theme_path import THEME_LABELS
 from opendbc.car.tesla.preap.nap_params import (
@@ -143,7 +145,7 @@ class LaneChangeControl(WarnedParamControl):
     super().__init__("lane change on\nsignal alone", NAPParamKeys.SIGNAL_LANE_CHANGE,
                      description="Off: signal, then push the wheel gently toward the lane.\n" +
                                  "On: at any speed the car also changes lanes by itself after you signal, even for an exit or a turn.\n" +
-                                 "A push on the wheel starts it sooner.\n" +
+                                 "A push on the wheel starts it sooner. At the edge of the road it waits for one.\n" +
                                  "Nothing checks your blind spot.")
 
 
@@ -447,12 +449,12 @@ class NAPLayoutMici(NavScroller):
 
     def _save_settings():
       backup = make_backup(self._params, _backup_keys())
-      self._params.put(BACKUP_PARAM, backup_to_text(backup), block=True)
+      as_file = f"\nAlso as a file: {copy_path()}" if store_copy(self._params, backup) else ""
       gui_app.push_widget(BigDialog("settings copy saved",
-                                    backup_summary(backup) + "\nSafety warnings, driver monitoring\nand calibration were not copied.\nExperimental, not device-tested."))
+                                    backup_summary(backup) + as_file + "\nSafety warnings, driver monitoring\nand calibration were not copied.\nExperimental, not device-tested."))
 
     def _restore_settings():
-      backup, errors = parse_backup(self._params.get(BACKUP_PARAM))
+      backup, errors, _ = saved_copy(self._params)
       if backup is None:
         gui_app.push_widget(BigDialog("nothing to put back", "; ".join(errors) + "."))
         return
@@ -470,6 +472,9 @@ class NAPLayoutMici(NavScroller):
                                       "Check every option before driving.\nSome need a restart."))
       icon = gui_app.texture("icons_mici/buttons/button_circle_red.png", 180, 180)
       gui_app.push_widget(BigConfirmationDialog("slide to put\nsettings back", icon, confirm, red=True))
+
+    def _show_code():
+      gui_app.push_widget(CodeDialog("my settings", "scan with a phone", share_text(self._params, _backup_keys(), default_of(self._params))))
 
     lead_chime_btn = BigParamControl("car ahead\nmoved chime", NAPParamKeys.LEAD_DEPARTED_ALERT,
                                      description="Off by default. Experimental.\nStanding behind a car, engaged:\na soft chime when it drives off.\n" +
@@ -499,6 +504,8 @@ class NAPLayoutMici(NavScroller):
     save_settings_btn.set_click_callback(_save_settings)
     restore_settings_btn = BigButton("put settings back", "parked only")
     restore_settings_btn.set_click_callback(_restore_settings)
+    code_btn = BigButton("show settings as a code", "for a phone")
+    code_btn.set_click_callback(_show_code)
 
     self._first = [
       guided_btn,
@@ -515,6 +522,10 @@ class NAPLayoutMici(NavScroller):
       BigParamControl("say what\nis on", NAPParamKeys.STATUS_LINE,
                       description="Off by default. One line on the\ndriving screen: is it steering, is it\nfollowing (WAITS: it comes back by\nitself), and the real gap to the car\n" +
                                   "ahead beside the one you chose. The\nreal gap may be up to a second more\nor less. Text only."),
+      BigParamControl("show your\nspeed", NAPParamKeys.OWN_SPEED,
+                      description="Off by default. The car's speed in the\nupper right corner of the driving\nscreen. An alert comes instead of it."),
+      BigParamControl("how long you've\nbeen standing", NAPParamKeys.STANDSTILL_TIMER,
+                      description="Off by default. After 3 seconds at a\nstop: minutes and seconds in the upper\nright corner. A display only."),
       BigParamControl("say why it's\nslower than max", NAPParamKeys.WHY_SLOWER,
                       description="Off by default. MAX comes up for a\nmoment with the word: traffic, curve,\nlimit or stop, whichever holds the car\nback. Text only, the speed stays the same."),
       BigParamControl("say what a\nstalk pull did", NAPParamKeys.PULL_ANSWER,
@@ -561,6 +572,7 @@ class NAPLayoutMici(NavScroller):
       model_status_btn,
       save_settings_btn,
       restore_settings_btn,
+      code_btn,
       backup_epas_btn,
       flash_epas_btn,
       restore_epas_btn,

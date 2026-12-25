@@ -158,6 +158,9 @@ SCREEN = Group("Screen", "view, colors, units", (
             "say why it's slower than max", K.WHY_SLOWER, words="reason"),
     Setting("Say what a stalk pull did", "Why a double pull gave steering alone.", "Say what a stalk pull did", "say what a stalk pull did",
             K.PULL_ANSWER, words="lever engage"),
+    Setting("Show your speed", "In the upper right corner. An alert comes instead of it.", "", "show your speed", K.OWN_SPEED, words="mph km/h"),
+    Setting("How long you have been standing", "Minutes and seconds, after 3 seconds at a stop.", "How long you have been standing",
+            "how long you've been standing", K.STANDSTILL_TIMER, words="timer standstill stop"),
     Setting("MARK key for the drive log", "One tap marks a moment in the drive log.", "MARK key for the drive log", "", K.MARK_KEY,
             words="bookmark flag"),
     Setting("Navigation", "Directions to a place you send from your phone.", "Navigation", "navigation", "NavigationEnabled",
@@ -242,6 +245,8 @@ DEVICE = Group("Wi-Fi and device", "network, recording, power", (
             experimental=True, words="backup export"),
     Setting("Put my saved settings back", "Parked only. Warnings are asked again.", "Put my saved settings back", "put settings back",
             experimental=True, words="restore import"),
+    Setting("Show my settings as a code", "For a phone. Nothing about you or your car is in it.", "Show my settings as a code",
+            "show settings as a code", words="qr share scan"),
     Setting("Reset to defaults", "Driving and screen settings as installed.", "Reset to Defaults", "", words="factory standard"),
   )),
   Part("Power", (

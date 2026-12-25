@@ -19,6 +19,12 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * When the car's own cruise has a fault, openpilot says so and stops asking for it
 * When openpilot loses contact with the car for a moment it says that nobody steers or follows, MAX goes away, and a double pull starts it again
 * The screens show the car's own cruise speed next to MAX when following has set it lower
+* A program of openpilot that crashes starts again by itself instead of ending the drive. You switch openpilot on again
+* Lane changes on the turn signal alone wait for your push where the camera sees the edge of the road right beside you
+* New displays, off by default: how long you have been standing (both screens) and your speed on the comma 4
+* When the car sends nothing for a second, speed and MAX become a dash instead of the last number
+* The copy of your settings is also a file you can take along, and a code for a phone
+* A report about steering from your recorded drives: tools/scripts/preap_drive_report.py
 * TUNE on the comma 3X driving screen: change while driving how strongly and how gently cruise slows down and speeds up, with one tap back to the values before this drive or to standard. Untouched, nothing changes. Hard slowdowns and the brake alarm do not depend on it (docs-nap/live-tuning.md)
 * Stalk following holds a steady speed on the highway instead of surging; it speeds up more gently
 * Top speed setting for stalk following: 25 to 75 mph, 75 by default

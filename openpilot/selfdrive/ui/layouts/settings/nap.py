@@ -73,7 +73,7 @@ from opendbc.car.tesla.preap.nap_params import (
 from openpilot.selfdrive.speedlimit import PARAM_STATUS
 from openpilot.selfdrive.ui.lib.speed_limit import can_request_map, map_status_text, request_map
 from openpilot.selfdrive.ui.ui_state import ui_state
-from openpilot.selfdrive.ui.layouts.settings.nap_tabs import SettingsTabs
+from openpilot.selfdrive.ui.layouts.settings.nap_tabs import SettingsTabs, default_of
 from openpilot.selfdrive.ui.layouts.settings.nap_setup import GuidedSetup, SetupAdapter
 from openpilot.selfdrive.ui.layouts.settings.extra_cameras import ExtraCamerasCheck
 from openpilot.selfdrive.controls.lib.driving_prefs import (
@@ -85,6 +85,7 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (
   DEFAULT_LANE_OFFSET_CM, FOLLOW_DISTANCE_MAX, FOLLOW_DISTANCE_MIN,
   LANE_OFFSET_MAX_CM, LANE_OFFSET_MIN_CM, LANE_OFFSET_STEP_CM,
 )
+from openpilot.selfdrive.ui.widgets.code_page import CodePage
 from openpilot.selfdrive.ui.widgets.driving_feel import HoldStepperAction, StepperAction, stepper_item
 from openpilot.selfdrive.ui.widgets.warning_dialog import WarningDialog
 from openpilot.selfdrive.ui.lib.alert_volumes import ROUTINE_VOLUMES, clamp_routine_volume
@@ -93,7 +94,7 @@ from openpilot.selfdrive.ui.lib.model_status import model_status
 from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS, clamp_night_dim
 from openpilot.selfdrive.ui.lib.settings_backup import (
   backup_keys,
-  BACKUP_PARAM, apply_backup, backup_summary, backup_to_text, make_backup, parse_backup,
+  BACKUP_PARAM, COPY_FILE, apply_backup, backup_summary, copy_path, make_backup, parse_backup, saved_copy, share_text, store_copy,
 )
 from openpilot.selfdrive.ui.lib.theme_path import THEME_LABELS, clamp_theme_index
 
@@ -396,6 +397,10 @@ class NAPLayout(Widget):
       "is marked in the drive log and that part of the log is kept. The flag in the side bar does the same with two taps.",
     )
     self._add_toggle(
+      NAPParamKeys.STANDSTILL_TIMER, "How long you have been standing",
+      "Off by default. After 3 seconds at a stop, minutes and seconds take the place of the 0. A display only.",
+    )
+    self._add_toggle(
       NAPParamKeys.NEW_LOOK, "New driving screen, numbers at the sides",
       "Off by default. The road in the middle. Left: your speed, MAX and LIMIT. Right: the quick controls, the car ahead and "
       "whether steering and following are on. Warnings look the same as before.",
@@ -461,6 +466,12 @@ class NAPLayout(Widget):
       enabled=ui_state.is_offroad,
     )
     self._all_items.append(self._settings_restore_item)
+    self._all_items.append(button_item(
+      "Show my settings as a code", "Show",
+      description="Everything you changed, as a code to photograph or scan with a phone. It holds settings and nothing about you, "
+      f"your car or your drives. To use it on another comma, save the text as {COPY_FILE} beside the drives there, then put it back.",
+      callback=self._on_show_settings_code,
+    ))
 
     # Manual tools remain available, with the same preliminary parked-car
     # gate as guided setup. flash_epas.py rechecks direct CAN before acting.
@@ -796,13 +807,20 @@ class NAPLayout(Widget):
 
   def _on_save_settings_backup(self):
     backup = make_backup(self._params, self._settings_backup_keys())
-    self._params.put(BACKUP_PARAM, backup_to_text(backup), block=True)
-    content = ("<h1>Settings copy saved</h1><br><p>" + backup_summary(backup) +
+    as_file = f" Also as a file, to copy to a computer: {copy_path()}." if store_copy(self._params, backup) else ""
+    content = ("<h1>Settings copy saved</h1><br><p>" + backup_summary(backup) + as_file +
                " Safety acknowledgements, driver monitoring and calibration were not copied.</p>")
     gui_app.push_widget(ConfirmDialog(content, "Done", cancel_text="", rich=True))
 
+  def _on_show_settings_code(self):
+    text = share_text(self._params, self._settings_backup_keys(), default_of(self._params))
+    gui_app.push_widget(CodePage("My settings", [
+      "Scan this with a phone, or take a photo of it. The text holds every setting you changed.",
+      "Not in it: driver monitoring, calibration, TUNE, and options with a safety warning. Those are chosen again in person.",
+    ], text))
+
   def _on_restore_settings_backup(self):
-    backup, errors = parse_backup(self._params.get(BACKUP_PARAM))
+    backup, errors, from_file = saved_copy(self._params)
     if backup is None:
       content = "<h1>Nothing to put back</h1><br><p>" + "; ".join(errors) + ".</p>"
       gui_app.push_widget(ConfirmDialog(content, "Done", cancel_text="", rich=True))
@@ -823,7 +841,7 @@ class NAPLayout(Widget):
                    "some options need a restart to take effect.</p>")
         gui_app.push_widget(ConfirmDialog(content, "Done", cancel_text="", rich=True))
 
-    content = ("<h1>Put saved settings back?</h1><br><p>" + backup_summary(backup) +
+    content = ("<h1>Put saved settings back?</h1><br><p>" + backup_summary(backup) + (" From the file you put here." if from_file else "") +
                " Experimental options that were on will be on again. Safety acknowledgements, driver monitoring, "
                "calibration and car-type forcing are never restored. Only do this parked, then check every option.</p>")
     gui_app.push_widget(ConfirmDialog(content, "Put back", cancel_text="Keep current settings",

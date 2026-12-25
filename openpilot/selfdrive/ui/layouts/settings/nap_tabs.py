@@ -39,6 +39,7 @@ TABS: dict[str, dict[str, str | None]] = {
   "Screen and sound": {
     "New driving screen, numbers at the sides": K.NEW_LOOK, "Quick controls on the driving screen": K.QUICK_CONTROLS,
     "Say what is on": K.STATUS_LINE, "MARK key for the drive log": K.MARK_KEY,
+    "How long you have been standing": K.STANDSTILL_TIMER,
     "Screen colors": K.SCREEN_COLORS,
     "Screen at night": K.SCREEN_NIGHT_DIM, "Color of the driving path": K.THEME, "Rainbow driving path": K.RAINBOW_PATH,
     "Volume of routine sounds": K.ROUTINE_ALERT_VOLUME, "Chime when the car ahead drives off": K.LEAD_DEPARTED_ALERT,
@@ -46,7 +47,7 @@ TABS: dict[str, dict[str, str | None]] = {
   },
   REST: {
     "New menus": K.NEW_MENUS, "Pre-autopilot software flash": None, "Automatic wipers": K.AUTO_WIPERS, "Dip high beams for other cars": K.AUTO_BEAMS,
-    "Save a copy of my settings": None, "Put my saved settings back": None, "Reset to Defaults": None, "Emergency Disable": None,
+    "Save a copy of my settings": None, "Put my saved settings back": None, "Show my settings as a code": None, "Reset to Defaults": None, "Emergency Disable": None,
     "Extra cameras": None, "Driving model files": None, "Save steering copy (EPAS)": None, "Update steering software (EPAS)": None,
     "Put the original software back": None,
   },
@@ -58,11 +59,16 @@ def row_title(item) -> str:
   return title.removesuffix(EXPERIMENTAL) if isinstance(title, str) else ""
 
 
+def default_of(params):
+  """key -> the value a new installation has."""
+  return lambda key: DEFAULTS[key] if key in DEFAULTS else params.get_default_value(key)
+
+
 def is_changed(params, key: str | None) -> bool:
   """Is this setting something else than what a new installation has?"""
   if key is None:
     return False
-  default = DEFAULTS[key] if key in DEFAULTS else params.get_default_value(key)
+  default = default_of(params)(key)
   value = params.get(key, return_default=True)
   return value is not None and default is not None and value != default
 
