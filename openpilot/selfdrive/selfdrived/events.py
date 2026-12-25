@@ -502,6 +502,8 @@ def invalid_lkas_setting_alert(CP: car.CarParams, CS: car.CarState, sm: messagin
 
 
 EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
+  EventName.audioFeedback: {},  # nothing sends it any more
+
   # ********** events with no alerts **********
 
   EventName.noGps: {},

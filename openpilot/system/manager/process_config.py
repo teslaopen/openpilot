@@ -90,58 +90,62 @@ def or_(*fns):
 def and_(*fns):
   return lambda *args: operator.and_(*(fn(*args) for fn in fns))
 
+# Tesla Open: a program that crashed starts again after a moment (ensure_running in process.py), so that one crash does not end
+# the drive. If openpilot needs what it sends, it goes off with its warning, and only the driver switches it on again. Left out: what holds the
+# panda, the car, the cameras and the recording (pandad, card, selfdrived, hardwared, camerad, encoderd, loggerd). A second
+# start of one of those in the middle of a drive is not a clean one.
 procs = [
   DaemonProcess("manage_athenad", "openpilot.system.athena.manage_athenad", "AthenadPid", always_run),
 
   NativeProcess("loggerd", "openpilot/system/loggerd", ["./loggerd"], logging),
   NativeProcess("encoderd", "openpilot/system/loggerd", ["./encoderd"], only_onroad),
   NativeProcess("stream_encoderd", "openpilot/system/loggerd", ["./encoderd", "--stream"], or_(livestream, notcar)),
-  PythonProcess("logmessaged", "openpilot.system.logmessaged", always_run),
+  PythonProcess("logmessaged", "openpilot.system.logmessaged", always_run, restart_if_crash=True),
 
   NativeProcess("camerad", "openpilot/system/camerad", ["./camerad"], or_(driverview, livestream), enabled=not WEBCAM),
   PythonProcess("webcamerad", "openpilot.system.camerad.webcam.camerad", driverview, enabled=WEBCAM),
-  PythonProcess("proclogd", "openpilot.system.proclogd", only_onroad, enabled=platform.system() != "Darwin"),
-  PythonProcess("journald", "openpilot.system.journald", only_onroad, platform.system() != "Darwin"),
-  PythonProcess("micd", "openpilot.system.micd", iscar),
-  PythonProcess("timed", "openpilot.system.timed", always_run, enabled=not PC),
+  PythonProcess("proclogd", "openpilot.system.proclogd", only_onroad, enabled=platform.system() != "Darwin", restart_if_crash=True),
+  PythonProcess("journald", "openpilot.system.journald", only_onroad, platform.system() != "Darwin", restart_if_crash=True),
+  PythonProcess("micd", "openpilot.system.micd", iscar, restart_if_crash=True),
+  PythonProcess("timed", "openpilot.system.timed", always_run, enabled=not PC, restart_if_crash=True),
 
-  PythonProcess("modeld", "openpilot.selfdrive.modeld.modeld", only_onroad),
-  PythonProcess("navd", "openpilot.selfdrive.navigation.navd", navigation),
-  PythonProcess("mapsd", "openpilot.selfdrive.navigation.mapsd", map_picture),
+  PythonProcess("modeld", "openpilot.selfdrive.modeld.modeld", only_onroad, restart_if_crash=True),
+  PythonProcess("navd", "openpilot.selfdrive.navigation.navd", navigation, restart_if_crash=True),
+  PythonProcess("mapsd", "openpilot.selfdrive.navigation.mapsd", map_picture, restart_if_crash=True),
   PythonProcess("glassd", "openpilot.selfdrive.glass.glassd", glass, restart_if_crash=True),
   PythonProcess("speed_test_store", "openpilot.selfdrive.car.speed_test_store", speed_tests, restart_if_crash=True),
   PythonProcess("speedlimitd", "openpilot.selfdrive.speedlimit.speedlimitd", speed_limit, restart_if_crash=True),
   PythonProcess("speed_limit_map", "openpilot.selfdrive.speedlimit.map_download", speed_limit_map, restart_if_crash=True),
-  PythonProcess("dmonitoringmodeld", "openpilot.selfdrive.modeld.dmonitoringmodeld", driverview, enabled=(WEBCAM or not PC)),
+  PythonProcess("dmonitoringmodeld", "openpilot.selfdrive.modeld.dmonitoringmodeld", driverview, enabled=(WEBCAM or not PC), restart_if_crash=True),
 
-  PythonProcess("sensord", "openpilot.system.sensord.sensord", only_onroad, enabled=not PC),
+  PythonProcess("sensord", "openpilot.system.sensord.sensord", only_onroad, enabled=not PC, restart_if_crash=True),
   PythonProcess("ui", "openpilot.selfdrive.ui.ui", always_run, restart_if_crash=True),  # Tesla Open: a crashed screen comes back instead of staying on the logo
   # pre-AP: alert sounds while onroad, not only driverview
-  PythonProcess("soundd", "openpilot.selfdrive.ui.soundd", only_onroad),
-  PythonProcess("locationd", "openpilot.selfdrive.locationd.locationd", only_onroad),
+  PythonProcess("soundd", "openpilot.selfdrive.ui.soundd", only_onroad, restart_if_crash=True),
+  PythonProcess("locationd", "openpilot.selfdrive.locationd.locationd", only_onroad, restart_if_crash=True),
   NativeProcess("_pandad", "openpilot/selfdrive/pandad", ["./pandad"], always_run, enabled=False),
-  PythonProcess("calibrationd", "openpilot.selfdrive.locationd.calibrationd", only_onroad),
-  PythonProcess("torqued", "openpilot.selfdrive.locationd.torqued", only_onroad),
+  PythonProcess("calibrationd", "openpilot.selfdrive.locationd.calibrationd", only_onroad, restart_if_crash=True),
+  PythonProcess("torqued", "openpilot.selfdrive.locationd.torqued", only_onroad, restart_if_crash=True),
   PythonProcess("controlsd", "openpilot.selfdrive.controls.controlsd", and_(not_joystick, iscar), restart_if_crash=True),  # Tesla Open: transient crash must not leave Process Not Running all drive
   PythonProcess("joystickd", "openpilot.tools.joystick.joystickd", or_(joystick, notcar)),
   PythonProcess("selfdrived", "openpilot.selfdrive.selfdrived.selfdrived", only_onroad),
   PythonProcess("card", "openpilot.selfdrive.car.card", only_onroad),
-  PythonProcess("deleter", "openpilot.system.loggerd.deleter", always_run),
-  PythonProcess("dmonitoringd", "openpilot.selfdrive.monitoring.dmonitoringd", driverview, enabled=(WEBCAM or not PC)),
-  PythonProcess("qcomgpsd", "openpilot.system.qcomgpsd.qcomgpsd", qcomgps, enabled=COMMA_HARDWARE),
+  PythonProcess("deleter", "openpilot.system.loggerd.deleter", always_run, restart_if_crash=True),
+  PythonProcess("dmonitoringd", "openpilot.selfdrive.monitoring.dmonitoringd", driverview, enabled=(WEBCAM or not PC), restart_if_crash=True),
+  PythonProcess("qcomgpsd", "openpilot.system.qcomgpsd.qcomgpsd", qcomgps, enabled=COMMA_HARDWARE, restart_if_crash=True),
   PythonProcess("pandad", "openpilot.selfdrive.pandad.pandad", always_run),
-  PythonProcess("paramsd", "openpilot.selfdrive.locationd.paramsd", only_onroad),
-  PythonProcess("lagd", "openpilot.selfdrive.locationd.lagd", only_onroad),
-  PythonProcess("ubloxd", "openpilot.system.ubloxd.ubloxd", ublox, enabled=COMMA_HARDWARE),
-  PythonProcess("pigeond", "openpilot.system.ubloxd.pigeond", ublox, enabled=COMMA_HARDWARE),
-  PythonProcess("plannerd", "openpilot.selfdrive.controls.plannerd", not_long_maneuver),
+  PythonProcess("paramsd", "openpilot.selfdrive.locationd.paramsd", only_onroad, restart_if_crash=True),
+  PythonProcess("lagd", "openpilot.selfdrive.locationd.lagd", only_onroad, restart_if_crash=True),
+  PythonProcess("ubloxd", "openpilot.system.ubloxd.ubloxd", ublox, enabled=COMMA_HARDWARE, restart_if_crash=True),
+  PythonProcess("pigeond", "openpilot.system.ubloxd.pigeond", ublox, enabled=COMMA_HARDWARE, restart_if_crash=True),
+  PythonProcess("plannerd", "openpilot.selfdrive.controls.plannerd", not_long_maneuver, restart_if_crash=True),
   PythonProcess("maneuversd", "openpilot.tools.longitudinal_maneuvers.maneuversd", long_maneuver),
   PythonProcess("lateral_maneuversd", "openpilot.tools.lateral_maneuvers.lateral_maneuversd", lat_maneuver),
-  PythonProcess("radard", "openpilot.selfdrive.controls.radard", only_onroad),
+  PythonProcess("radard", "openpilot.selfdrive.controls.radard", only_onroad, restart_if_crash=True),
   PythonProcess("hardwared", "openpilot.system.hardware.hardwared", always_run),
   PythonProcess("tombstoned", "openpilot.system.tombstoned", always_run, enabled=not PC),
   PythonProcess("updated", "openpilot.system.updated.updated", only_offroad, enabled=not PC),
-  PythonProcess("uploader", "openpilot.system.loggerd.uploader", always_run),
+  PythonProcess("uploader", "openpilot.system.loggerd.uploader", always_run, restart_if_crash=True),
 
   # debug procs
   PythonProcess("webrtcd", "openpilot.system.webrtc.webrtcd", or_(livestream, notcar)),
