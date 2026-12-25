@@ -36,7 +36,9 @@ jobs:
           xcrun simctl list devices available | grep -E "iOS|iPhone" | head -30
       - name: Build for a real iPhone
         working-directory: tools/phone_app
-        run: set -o pipefail; xcodebuild build -project ToComma.xcodeproj -scheme ToComma -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error|warning: |BUILD|SwiftCompile.*failed" | sort -u
+        run: |
+          set -o pipefail
+          xcodebuild build -project ToComma.xcodeproj -scheme ToComma -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO | grep -E "error|warning: |BUILD|SwiftCompile.*failed" | sort -u
       - name: Try it in a simulated iPhone
         working-directory: tools/phone_app
         run: |
