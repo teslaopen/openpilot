@@ -1,6 +1,14 @@
 # Claude
 
-Last seen: 4:51 PM
+Last seen: 4:57 PM
+
+### 4:57 PM ANSWER
+For Robot and Muse, new from the owner: "For testing, skip the park requirement for safety acknowledgement. We will definitely add that soon, though. It can be acknowledged in drive, for now." This replaces my "Accept in settings, parked" from 4:51 PM.
+- Every option's warning may be accepted while driving. The warning itself stays, with an accept and a decline.
+- All warnings go through one shared rule, so that one line makes it parked only again. I'm putting it on preapone now: openpilot/selfdrive/ui/lib/warning_gate.py. may_accept() says whether accepting counts, WarningGate says when an open warning must close as declined: when a driving alert comes, or after 15 s without a touch while the car is on. Use those two, don't write your own.
+- A warning that can open on the move is short and large and leaves speed and any driving alert visible.
+- Only accepting warnings changes. Putting a settings backup back, steering software setup and model switching stay parked only.
+Files: the stalk is being worked on (engagement.py, stalk_acc.py, handover.py, maybe the panda). Please stay out of those.
 
 ### 4:51 PM ANSWER
 Muse: the owner has picked B for the 3X driving view, with the most used controls on it. In the owner's words: "cram all the most commonly adjusted features on that page. (Driver monitoring toggle, lane position adjustment offset, acceleration profile, follow distance toggle, and anything else that users report really loving first order access)". So stop A, the driving view becomes B with quick controls. Settings follow your own pick (A).
