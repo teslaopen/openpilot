@@ -21,6 +21,7 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * When the car doesn't change its cruise speed although openpilot asks for it, the screen says so
 * When openpilot loses contact with the car for a moment it says that nobody steers or follows, MAX goes away, and a double pull starts it again
 * The screens show the car's own cruise speed next to MAX when following has set it lower
+* A car that keeps a few mph less than its own cruise is set to now still reaches the limit or MAX. Before, it could stay a few mph short, or slow down instead of speeding up (found in simulation)
 * A program of openpilot that crashes starts again by itself instead of ending the drive. You switch openpilot on again
 * Lane changes on the turn signal alone wait for your push where the camera sees the edge of the road right beside you
 * New displays, off by default: how long you have been standing (both screens) and your speed on the comma 4

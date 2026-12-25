@@ -388,10 +388,10 @@ def test_ignored_cancel_is_repeated_slowly():
   assert hard(StalkACC(), 200, cancel_allowed=False)[0] == []  # another cancel just went out
 
 
-def _settled_set(accel, *, a_ego, v_ego=60.0, set_speed=60.0, units="MPH", max_speed=200.0):
+def _settled_set(accel, *, a_ego, v_ego=60.0, set_speed=60.0, units="MPH", max_speed=200.0, frames=3000):
   """Where the set speed ends up when the car keeps this speed and acceleration."""
   acc = StalkACC()
-  for i in range(3000):
+  for i in range(frames):
     btn = acc.update(frame=i, active=True, accel=accel, v_ego_units=v_ego, set_speed_units=set_speed,
                      max_speed_units=max_speed, speed_units=units, di_cruise_state="ENABLED",
                      gas_pressed=False, brake_pressed=False, a_ego=a_ego)
@@ -403,7 +403,9 @@ def _settled_set(accel, *, a_ego, v_ego=60.0, set_speed=60.0, units="MPH", max_s
 def test_speeding_up_asks_cruise_for_what_was_planned():
   # stock cruise gives about 0.3 m/s^2 per mph: 0.6 needs 2 mph, not 5
   assert _settled_set(0.6, a_ego=0.6) - 60 <= 2
-  assert _settled_set(2.0, a_ego=0.0) - 60 <= 3
+  assert _settled_set(2.0, a_ego=0.0, frames=450) - 60 <= 3
+  # not one mph faster for seconds on end: the car keeps less than its set speed (test_keeps_speed.py)
+  assert _settled_set(2.0, a_ego=0.0) - 60 <= 6
   # a car measured to be twice as stiff needs half as much
   _, soft, _ = drive(0.8, stiffness=0.5)
   _, known, _ = drive(0.8, stiffness=0.5, tune=CruiseTune(gain_up=0.5))
