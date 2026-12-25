@@ -469,4 +469,23 @@ def test_following_distance(monkeypatch):
 # --- ramp ---
 
 
+@SOME_HABITS
+def test_ramp(monkeypatch, habits):
+  for lever, step in ((UP5, 1), (DOWN5, -1)):
+    c = PushCar(monkeypatch, choice=nap_params.STALK_PUSH_RAMP, mph=45, habits=habits)
+    c.engage()
+    seen = []
+    c.push(lever, 0.1)
+    for _ in range(30):
+      c.step(lever, 10)
+      seen.append(round(c.maximum))
+    steps = [abs(b - a) for a, b in zip(seen, seen[1:], strict=False)]
+    assert max(steps) <= 1 and sum(steps[15:]) > sum(steps[:15]) + 1 and c.says in ("ramping", "aboveMax")
+    end = round(c.maximum)
+    assert 9 <= (end - 45) * step <= 13
+    c.step(frames=1500)
+    assert round(c.maximum) == end                      # not one more after the release
+    assert abs(c.set_speed - end) <= 1 and c.speed == pytest.approx(end, abs=1.5)
+
+
 # --- pass and return ---

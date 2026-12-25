@@ -79,10 +79,15 @@ void can_set_checksum(CANPacket_t *packet);
 // gap
 #define PREAP_PUSH_GAP                    6
 // ramp
+#define PREAP_PUSH_RAMP                   7
 // pass
 // The host decides at 650 ms, see PREAP_PUSH_REPEAT_FIRST_UP_US
 #define PREAP_PUSH_HELD_DOWN_US           680000U
 #define PREAP_PUSH_HELD_UP_US             620000U
+#define PREAP_PUSH_RAMP_US                400000U  // as the host
+#define PREAP_PUSH_RAMP_FAST_US           200000U
+#define PREAP_PUSH_RAMP_SLOW_CLICKS       5
+#define PREAP_PUSH_RAMP_CLICKS            40
 
 // What a full push does to the latched maximum, once it is more than a click
 #define PREAP_JOB_NONE   0
@@ -229,7 +234,7 @@ static void preap_push_frame(int lever, uint32_t now_us) {
   const int dir = ((lever == 16) || (lever == 4)) ? 1 : (((lever == 32) || (lever == 8)) ? -1 : 0);
   const bool full = (lever == 4) || (lever == 8);
   const bool lost = safety_get_ts_elapsed(now_us, safety.tesla_preap_push_frame_us) > PREAP_PUSH_GAP_US;
-  const bool ramp = false;
+  const bool ramp = (safety_setup.tesla_preap_stalk_push == PREAP_PUSH_RAMP) && full;
   safety.tesla_preap_push_frame_us = now_us;
 
   if ((dir == 0) || (safety.tesla_preap_driver_max_set < 0)) {
@@ -274,12 +279,15 @@ static void preap_push_frame(int lever, uint32_t now_us) {
       const int min_set = safety.tesla_preap_speed_units_kph ? PREAP_MIN_SET_KPH : PREAP_MIN_SET_MPH;
       const bool room = (dir > 0) || ((safety.tesla_preap_push_base - safety.tesla_preap_push_count) > min_set);
       const bool counts = !safety.tesla_preap_push_over && (ramp ? !safety.tesla_preap_push_left : !safety.tesla_preap_push_full);
-      const int most = PREAP_PUSH_MAX_CLICKS;
+      const int most = ramp ? PREAP_PUSH_RAMP_CLICKS : PREAP_PUSH_MAX_CLICKS;
       if (counts && room && (safety.tesla_preap_push_count < most) &&
           (safety_get_ts_elapsed(now_us, safety.tesla_preap_push_from_us) >= safety.tesla_preap_push_wait_us)) {
         safety.tesla_preap_push_count += 1;
         safety.tesla_preap_push_from_us += safety.tesla_preap_push_wait_us;
         safety.tesla_preap_push_wait_us = PREAP_PUSH_REPEAT_US;
+        if (ramp) {
+          safety.tesla_preap_push_wait_us = (safety.tesla_preap_push_count < PREAP_PUSH_RAMP_SLOW_CLICKS) ? PREAP_PUSH_RAMP_US : PREAP_PUSH_RAMP_FAST_US;
+        }
       }
       new_max = preap_max(preap_min(safety.tesla_preap_push_base + (dir * safety.tesla_preap_push_count), 200), 0);
       if ((dir > 0) && (new_max >= safety.tesla_preap_push_base_ret)) {

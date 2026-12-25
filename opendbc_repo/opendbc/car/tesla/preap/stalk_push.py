@@ -39,6 +39,7 @@ FAST_SPEED = {"MPH": 35.0, "KPH": 56.0}
 # calm traffic: the most it drives
 CALM_MAX = {"MPH": 35.0, "KPH": 56.0}
 # ramp: ms between two units, for the first few, then faster, up to this many
+RAMP_MS, RAMP_SLOW_CLICKS, RAMP_FAST_MS, RAMP_CLICKS = 400, 5, 200, 40
 
 # carState.preapStalkPush.shown
 NOTHING, STEP_UP, STEP_DOWN, ABOVE_MAX = "none", "stepUp", "stepDown", "aboveMax"
@@ -50,6 +51,7 @@ CALM_ON, CALM_OFF = "calmOn", "calmOff"
 # gap
 GAP_CLOSER, GAP_FARTHER = "gapCloser", "gapFarther"
 # ramp
+RAMPING = "ramping"
 # pass
 
 # What a full push is about. None: 1 unit
@@ -226,10 +228,22 @@ class StalkPush:
 
   def _count(self, g, now_ms):
     """How many units a click is by now, from how long it has been held."""
+    if self.choice == nap_params.STALK_PUSH_RAMP and g.full:
+      self._ramp(g, now_ms)
+      return
     if not g.full and not g.over and now_ms - g.from_ms >= g.wait_ms and g.count < MAX_CLICKS:
       g.count += 1
       g.from_ms += g.wait_ms
       g.wait_ms = REPEAT_MS
+
+  def _ramp(self, g, now_ms):
+    if g.over or g.left:
+      return
+    if now_ms - g.from_ms >= g.wait_ms and g.count < RAMP_CLICKS:
+      g.count += 1
+      g.from_ms += g.wait_ms
+      g.wait_ms = RAMP_MS if g.count < RAMP_SLOW_CLICKS else RAMP_FAST_MS
+    self.show(RAMPING, now_ms)
 
   def _job(self, g, held_ms, units):
     """What the full push is about from now on, None while it is a click."""

@@ -282,6 +282,7 @@ STALK_PUSH_TEXT = {
   # gap
   nap_params.STALK_PUSH_GAP: ("Following gap", "up is closer, down is farther", "Experimental. A push up takes you closer to a car."),
   # ramp
+  nap_params.STALK_PUSH_RAMP: ("Hold to ramp", "MAX moves until you let go", "Experimental. Held up, your MAX climbs fast."),
   # pass
   STALK_PUSH_OFF: ("Car's own 5", "every full push jumps by 5", ""),
 }
@@ -302,6 +303,7 @@ STALK_PUSH_DESCRIPTION = " ".join((
   # gap
   "Following gap: a push up is one step closer, a push down one step farther. The screen shows it.",
   # ramp
+  "Hold to ramp: held, MAX moves 1 mph at a time, slowly, then faster. The car follows once you let go.",
   # pass
 ))
 

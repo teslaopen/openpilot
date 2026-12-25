@@ -453,6 +453,7 @@ def stalk_pushed_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMas
     "gapCloser": f"Closer, {preap_follow_seconds(push.gap):.1f} s Gap",
     "gapFarther": f"Farther, {preap_follow_seconds(push.gap):.1f} s Gap",
     # ramp
+    "ramping": f"MAX {now}, Let Go To Stop",
     # pass
   }.get(str(push.shown), "")
   return Alert(text, "", AlertStatus.normal, AlertSize.small, Priority.LOWEST, VisualAlert.none, AudibleAlert.none, .2)

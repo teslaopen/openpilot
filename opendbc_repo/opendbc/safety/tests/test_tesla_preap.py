@@ -34,6 +34,7 @@ PUSH_CHOICES = (
   # gap
   6,
   # ramp
+  7,
   # pass
 )
 
@@ -991,6 +992,21 @@ class TestTeslaPreapStalkPush(common.SafetyTestBase):
       self._stalk(0)
 
   # ramp
+  def test_ramp_gets_faster_and_ends(self):
+    for lever, sign in ((self.UP5, 1), (self.DOWN5, -1)):
+      self._start(maximum=60, choice=7)
+      self._stalk(lever)
+      seen = [self._max()]
+      for _ in range(30):
+        self._stalk(lever)
+        seen.append(self._max())
+      self.assertEqual([abs(b - a) for a, b in zip(seen, seen[1:], strict=False)][:19], [0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1])
+      self.assertEqual(self._max(), 60 + sign * 11)
+      self._stalk(0)
+      self.assertEqual(self._max(), 60 + sign * 11)
+    self._start(maximum=50, choice=7)
+    self._stalk(self.UP5, 30)
+    self.assertEqual(self._max(), 90)            # a stuck lever ends
 
   # pass
 
@@ -1012,6 +1028,8 @@ class TestTeslaPreapStalkPush(common.SafetyTestBase):
         clicks = 1
         if lever == self.UP:
           clicks += int(held / 0.3) + 1
+        if lever == self.UP5 and choice == 7:
+          clicks += int(held / 0.2) + 1
         for _ in range(round(seconds * 10)):
           speed = max(5.0, min(80.0, speed + rng.uniform(-1, 1)))
           self._speed(speed)
