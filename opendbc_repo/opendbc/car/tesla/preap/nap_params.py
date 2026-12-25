@@ -150,6 +150,7 @@ class NAPParamKeys:
   GREEN_LIGHT_ALERT = "NAPGreenLightAlert"
   LEAD_DEPARTED_ALERT = "NAPLeadDepartedAlert"
   RAINBOW_PATH = "NAPRainbowPath"
+  ROUTINE_ALERT_VOLUME = "NAPRoutineAlertVolume"  # 0-3: 25, 50, 75, 100%, see ui/lib/alert_volumes.py
   THEME = "NAPTheme"
   CLOSED_COURSE_JOYSTICK = "NAPClosedCourseJoystick"
   SETTINGS_BACKUP = "NAPSettingsBackup"  # experimental: JSON copy of option settings, see ui/lib/settings_backup.py
@@ -214,6 +215,7 @@ DEFAULTS = {
   NAPParamKeys.DRIVING_MODEL: "stock",
   NAPParamKeys.GREEN_LIGHT_ALERT: False,
   NAPParamKeys.LEAD_DEPARTED_ALERT: False,
+  NAPParamKeys.ROUTINE_ALERT_VOLUME: 3,
   NAPParamKeys.RAINBOW_PATH: False,
   NAPParamKeys.THEME: 0,
   NAPParamKeys.CLOSED_COURSE_JOYSTICK: False,

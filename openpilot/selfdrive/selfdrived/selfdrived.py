@@ -7,7 +7,7 @@ import openpilot.cereal.messaging as messaging
 
 from openpilot.cereal import log
 from opendbc.car.structs import car
-from opendbc.car.tesla.preap.nap_params import read_regen_alarm
+from opendbc.car.tesla.preap.nap_params import NAPParamKeys, read_regen_alarm
 from openpilot.cereal.visionipc import VisionStreamType
 from msgq.visionipc import VisionIpcClient
 
@@ -20,6 +20,7 @@ from openpilot.common.gps import get_gps_location_service
 
 from openpilot.selfdrive.car.car_events import CarEvents
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
+from openpilot.selfdrive.selfdrived.chimes import ChimeDetector
 from openpilot.selfdrive.selfdrived.events import Events, ET
 from openpilot.selfdrive.controls.lib.driving_prefs import OneTimeAlert
 from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
@@ -109,6 +110,9 @@ class SelfdriveD:
     self.steering_brake_behavior = self.params.get("NAPSteeringBrakeBehavior", return_default=True) or 0
     self.regen_alarm = read_regen_alarm(self.params)
     self.steering_pause_speed = self.params.get("NAPSteeringPauseSpeed", return_default=True) or 15
+    self.lead_departed_chime = self.params.get_bool(NAPParamKeys.LEAD_DEPARTED_ALERT)
+    self.check_light_chime = self.params.get_bool(NAPParamKeys.GREEN_LIGHT_ALERT)
+    self.chimes = ChimeDetector()
     self.chestnut_loading = self.params.get_bool("ChestnutLoading")
     self.chestnut_active = self.params.get("ChestnutActive")
     openpilot_enabled = self.params.get_bool("OpenpilotEnabledToggle")
@@ -546,6 +550,21 @@ class SelfdriveD:
     if (planner_fcw or model_fcw) and not self.CP.notCar:
       self.events.add(EventName.fcw)
 
+    # Experimental chimes, off by default: sound and text only
+    if self.enabled and (self.lead_departed_chime or self.check_light_chime):
+      lead, speeds = self.sm['radarState'].leadOne, self.sm['modelV2'].velocity.x
+      car_moved, check_light = self.chimes.update(
+        DT_CTRL, CS.vEgo, (lead.dRel, lead.vLeadK) if self.sm.alive['radarState'] and lead.present else None,
+        max(speeds) if self.sm.alive['modelV2'] and len(speeds) else None)
+      if car_moved and self.lead_departed_chime:
+        self.events.add(EventName.preapLeadDeparted)
+        self.chimes.done = True
+      elif check_light and self.check_light_chime:
+        self.events.add(EventName.preapCheckTheLight)
+        self.chimes.done = True
+    else:
+      self.chimes.reset()
+
     # GPS checks
     gps_ok = self.sm.recv_frame[self.gps_location_service] > 0 and (self.sm.frame - self.sm.recv_frame[self.gps_location_service]) * DT_CTRL < 2.0
     if not gps_ok and self.sm['deviceMotion'].inputsOK and (self.distance_traveled > 1500):
@@ -678,6 +697,8 @@ class SelfdriveD:
       self.steering_brake_behavior = self.params.get("NAPSteeringBrakeBehavior", return_default=True) or 0
       self.regen_alarm = read_regen_alarm(self.params)
       self.steering_pause_speed = self.params.get("NAPSteeringPauseSpeed", return_default=True) or 15
+      self.lead_departed_chime = self.params.get_bool(NAPParamKeys.LEAD_DEPARTED_ALERT)
+      self.check_light_chime = self.params.get_bool(NAPParamKeys.GREEN_LIGHT_ALERT)
       personality = self.params.get("LongitudinalPersonality", return_default=True)
       if personality != self._personality_param:
         self.personality = self._personality_param = personality

@@ -48,6 +48,7 @@ from openpilot.selfdrive.ui.mici.layouts.settings.initial_cruise_speed import Sp
 from openpilot.selfdrive.speedlimit import PARAM_STATUS
 from openpilot.selfdrive.ui.lib.speed_limit import can_request_map, map_status_text, request_map
 from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot.selfdrive.ui.lib.alert_volumes import ROUTINE_VOLUMES
 from openpilot.selfdrive.ui.lib.settings_backup import (
   BACKUP_PARAM, apply_backup, backup_keys, backup_summary, backup_to_text, make_backup, parse_backup,
 )
@@ -408,6 +409,15 @@ class NAPLayoutMici(NavScroller):
       icon = gui_app.texture("icons_mici/buttons/button_circle_red.png", 180, 180)
       gui_app.push_widget(BigConfirmationDialog("slide to put\nsettings back", icon, confirm, red=True))
 
+    lead_chime_btn = BigParamControl("car ahead\nmoved chime", NAPParamKeys.LEAD_DEPARTED_ALERT,
+                                     description="Off by default. Experimental.\nStanding behind a car, engaged:\na soft chime when it drives off.\n" +
+                                                 "Your car does nothing by itself.\nLook, then go. It can be late\nor stay silent.")
+    light_chime_btn = BigParamControl("check the\nlight chime", NAPParamKeys.GREEN_LIGHT_ALERT,
+                                      description="Off by default. Experimental.\nStanding still, engaged: a chime\nwhen the wait may be over.\n" +
+                                                  "It does not see the color of the\nlight and can be wrong. Look.\nYour car does nothing by itself.")
+    routine_volume_btn = BigMultiParamToggle("volume of\nroutine sounds", NAPParamKeys.ROUTINE_ALERT_VOLUME,
+                                             [f"{v:.0%}" for v in ROUTINE_VOLUMES],
+                                             description="Only the engage sound and the\ntwo chimes. Every other sound\nkeeps its volume.")
     rainbow_btn = BigParamControl("rainbow path", NAPParamKeys.RAINBOW_PATH,
                                   description="Experimental, not device-tested.\nDisplay only: fixed rainbow path\ninstead of green. No change to\nsteering or speed. Warnings keep\ntheir normal colors. Note: the\nnormal path turns green to red\nas the car slows; rainbow hides\nthat cue. Off by default.")
     save_settings_btn = BigButton("save settings copy", "experimental")
@@ -445,6 +455,9 @@ class NAPLayoutMici(NavScroller):
       wipers_btn,
       beams_btn,
       rainbow_btn,
+      lead_chime_btn,
+      light_chime_btn,
+      routine_volume_btn,
       save_settings_btn,
       restore_settings_btn,
       backup_epas_btn,

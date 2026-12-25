@@ -76,6 +76,7 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (
 )
 from openpilot.selfdrive.ui.widgets.driving_feel import HoldStepperAction, StepperAction, stepper_item
 from openpilot.selfdrive.ui.widgets.warning_dialog import WarningDialog
+from openpilot.selfdrive.ui.lib.alert_volumes import ROUTINE_VOLUMES, clamp_routine_volume
 from openpilot.selfdrive.ui.lib.settings_backup import (
   backup_keys,
   BACKUP_PARAM, apply_backup, backup_summary, backup_to_text, make_backup, parse_backup,
@@ -297,6 +298,30 @@ class NAPLayout(Widget):
       "normal path turns from green to red as the car slows, and the rainbow hides that cue. Off by default.",
     )
 
+    self._add_toggle(
+      NAPParamKeys.LEAD_DEPARTED_ALERT,
+      "Chime when the car ahead drives off (experimental)",
+      "Off by default. When you stand behind a car with steering or cruise on, a soft chime and \"Car Ahead Moved\" tell you "
+      "that it drove off. Your car does nothing by itself: look, then go. It can be late or stay silent.",
+    )
+    self._add_toggle(
+      NAPParamKeys.GREEN_LIGHT_ALERT,
+      "Chime to check the light (experimental)",
+      "Off by default. When you stand still with steering or cruise on and the driving model no longer expects to wait, a soft "
+      "chime and \"Check The Light\" ask you to look. It does not see the color of the light and it can be wrong. "
+      "Your car does nothing by itself.",
+    )
+    self._routine_volume_item = multiple_button_item(
+      "Volume of routine sounds",
+      "Only the sound when you engage and the two chimes above. Every other sound, like steering off or a brake warning, "
+      "keeps its volume.",
+      [f"{v:.0%}" for v in ROUTINE_VOLUMES],
+      clamp_routine_volume(self._params.get(NAPParamKeys.ROUTINE_ALERT_VOLUME, return_default=True)),
+      button_width=180,
+      callback=lambda i: self._params.put(NAPParamKeys.ROUTINE_ALERT_VOLUME, i),
+    )
+    self._all_items.append(self._routine_volume_item)
+
     self._all_items.append(section_header_item("Your settings"))
     self._settings_backup_item = button_item(
       "Save a copy of my settings (experimental)",
@@ -464,6 +489,8 @@ class NAPLayout(Widget):
     self._curve_strength_item.action_item.set_selected_button(
       max(0, min(2, self._params.get(NAPParamKeys.CURVE_SPEED_STRENGTH, return_default=True) or 0)))
     self._speed_limit_unknown_item.action_item.set_selected_button(self._saved_speed_limit_unknown())
+    self._routine_volume_item.action_item.set_selected_button(
+      clamp_routine_volume(self._params.get(NAPParamKeys.ROUTINE_ALERT_VOLUME, return_default=True)))
     self._speed_limit_offset_stepper.set_value(
       max(-10, min(15, self._params.get(NAPParamKeys.SPEED_LIMIT_OFFSET, return_default=True) or 0)))
 

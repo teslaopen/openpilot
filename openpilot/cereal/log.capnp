@@ -166,6 +166,8 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     preapBrakeSoon @138;
     preapSlowingForStop @139;
     preapSlowingForCar @140;
+    preapLeadDeparted @141;
+    preapCheckTheLight @142;
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;

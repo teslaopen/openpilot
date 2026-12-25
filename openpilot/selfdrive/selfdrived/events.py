@@ -1214,6 +1214,23 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       Priority.LOW, VisualAlert.none, AudibleAlert.none, .2),
   },
 
+  # chimes.py, off by default. There is no traffic light detection: never word it as "green"
+  EventName.preapLeadDeparted: {
+    ET.WARNING: Alert(
+      "Car Ahead Moved",
+      "Check before you go",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlert.preAlert, 2.5),
+  },
+
+  EventName.preapCheckTheLight: {
+    ET.WARNING: Alert(
+      "Check The Light",
+      "It may have changed",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlert.preAlert, 2.5),
+  },
+
   EventName.preapCruiseBack: {
     ET.WARNING: Alert(
       "Cruise Is Back On",
