@@ -102,8 +102,13 @@ class AugmentedRoadView(CameraView):
     self._hud_renderer.header_rect = self._side_view_hud.header_rect = picture
     rl.begin_scissor_mode(int(picture.x), int(picture.y), int(picture.width), int(picture.height))
 
-    # Render the base camera view
+    # Render the base camera view, not where a rail covers it
+    if self._side_view:
+      seen = self._side_view_hud.see_through(self._road_rect, picture)
+      rl.begin_scissor_mode(int(seen.x), int(seen.y), int(seen.width), int(seen.height))
     super()._render(self._road_rect)
+    if self._side_view:
+      rl.begin_scissor_mode(int(picture.x), int(picture.y), int(picture.width), int(picture.height))
 
     # Draw all UI overlays
     self.model_renderer.render(self._road_rect)

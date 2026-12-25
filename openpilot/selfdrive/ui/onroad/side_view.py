@@ -1,6 +1,6 @@
-import itertools
 import time
 
+import numpy as np
 import raylib_nb as rl
 from openpilot.cereal import log
 from openpilot.selfdrive.ui.lib.calm import LINE, RAIL, RAIL_ALPHA, Palette, calm, with_alpha
@@ -15,6 +15,7 @@ from openpilot.selfdrive.ui.onroad.speed_limit import MARGIN_LEFT
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import MousePos
 from openpilot.system.ui.lib.multilang import tr
+from openpilot.system.ui.lib.polygon import Gradient, draw_polygon
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 
 AlertSize = log.SelfdriveState.AlertSize
@@ -27,7 +28,7 @@ QUICK_BOTTOM = 741
 AHEAD_HEIGHT = 108
 STATE_WIDTH = 126
 AHEAD_Y = QUICK_BOTTOM + GAP
-RAIL_STRIPS = 24
+RAIL_CLEAR = 120           # see-through this far beside the road. Drawing it takes time
 STATE_Y = AHEAD_Y + AHEAD_HEIGHT + GAP
 C = Palette(
   RAIL=(rl.Color(20, 26, 32, 255), RAIL),
@@ -105,6 +106,14 @@ class SideViewHud(HudRenderer):
     )):
       self._draw_state(rl.Rectangle(right + i * (STATE_WIDTH + GAP), rect.y + STATE_Y, STATE_WIDTH, AHEAD_HEIGHT), label, state)
 
+  @staticmethod
+  def see_through(road: rl.Rectangle, picture: rl.Rectangle) -> rl.Rectangle:
+    """Where the camera picture can be seen: between the rails, and while the colors are calm a bit under them."""
+    if not calm.on:
+      return rl.Rectangle(road.x, picture.y, road.width, picture.height)
+    left, right = max(picture.x, road.x - RAIL_CLEAR), min(picture.x + picture.width, road.x + road.width + RAIL_CLEAR)
+    return rl.Rectangle(left, picture.y, right - left, picture.height)
+
   def _draw_calm_rails(self, road: rl.Rectangle) -> None:
     """The picture goes on under them: see-through beside the road, solid before the picture ends."""
     r = self.header_rect or self._rect
@@ -116,11 +125,11 @@ class SideViewHud(HudRenderer):
       outer, end, inner = int(outer), int(end), int(inner)
       if (inner - end) * (inner - outer) <= 0:  # no picture under it
         end = inner
+      end = max(end, inner - RAIL_CLEAR) if inner > outer else min(end, inner + RAIL_CLEAR)
       rl.draw_rectangle_rec(rl.Rectangle(min(outer, end), y, abs(end - outer), h), solid)
-      # flat strips, too fine to see: a gradient in x takes four times as long to draw
-      edges = [end + (inner - end) * i // RAIL_STRIPS for i in range(RAIL_STRIPS + 1)]
-      for i, (a, b) in enumerate(itertools.pairwise(edges)):
-        rl.draw_rectangle_rec(rl.Rectangle(min(a, b), y, abs(b - a), h), with_alpha(solid, 1 + (clear_alpha - 1) * (i + 0.5) / RAIL_STRIPS))
+      if end != inner:
+        corners = np.array([(end, y), (inner, y), (inner, y + h), (end, y + h)], dtype=np.float32)
+        draw_polygon(rl.Rectangle(end, y, inner - end, h), corners, gradient=Gradient((1.0, 0.0), (0.0, 0.0), [solid, with_alpha(solid, clear_alpha)], [0.0, 1.0]))
 
   def _draw_car_ahead(self, r: rl.Rectangle, now: float, car_known: bool) -> None:
     sm = ui_state.sm
