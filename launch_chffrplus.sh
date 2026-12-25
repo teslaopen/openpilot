@@ -21,7 +21,13 @@ start_diag_screen() {
   if [ -f /data/diag-screen.pid ] && kill -0 "$(cat /data/diag-screen.pid 2>/dev/null)" 2>/dev/null; then
     return 0
   fi
-  (cd "$DIR/openpilot/system/ui" && PYTHONPATH="$DIR" nohup ./diag.py >/data/diag-screen.log 2>&1 &)
+  (cd "$DIR/openpilot/system/ui" && PYTHONPATH="$DIR" nohup ./diag.py >>/data/diag-screen.log 2>&1 & echo $! >/data/diag-screen.pid)
+  sleep 1
+  if ! kill -0 "$(cat /data/diag-screen.pid 2>/dev/null)" 2>/dev/null; then
+    echo "[$(date +%H:%M:%S)] diagnostics screen died; last log lines:" >> /data/install-debug.log 2>/dev/null
+    tail -20 /data/diag-screen.log >> /data/install-debug.log 2>/dev/null
+    rm -f /data/diag-screen.pid
+  fi
 }
 install_log() {
   # Log only. Use after a diag_state/status_write/fail_screen call so the
@@ -206,6 +212,20 @@ function launch {
   install_step "launch: hardware init / AGNOS check"
   if [ -f /AGNOS ]; then
     agnos_init
+  fi
+
+  # Tesla Open: block comma 3 (tici) — this build requires comma 3X (tizi) or newer
+  if [ -f /sys/firmware/devicetree/base/model ]; then
+    DEVICE_TYPE=$(cat /sys/firmware/devicetree/base/model | tr -d '\0' | awk -F'comma ' '{print $2}')
+    if [ "$DEVICE_TYPE" = "tici" ]; then
+      start_diag_screen
+      diag_state --phase failed --step "This software needs a comma 3X or comma 4. This is a comma 3." \
+        --hint "Install a branch that supports comma 3, or use a comma 3X or comma 4."
+      install_log "launch: unsupported comma 3 (tici)"
+      # Never exit the launcher: the operating system may restart it in
+      # a loop. Stop on the plain error screen instead.
+      fail_screen "This software needs a comma 3X or comma 4. This device is a comma 3, which is not supported."
+    fi
   fi
 
   # write tmux scrollback to a file
