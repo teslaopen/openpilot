@@ -119,7 +119,7 @@ SCREEN = Group("Screen", "view, colors, units", (
             "developer heads-up display", K.DEVELOPER_HUD, words="hud debug"),
   )),
   Part("Directions", (
-    Setting("Navigation", "Directions to a place set in comma connect.", "", "navigation", "NavigationEnabled",
+    Setting("Navigation", "Directions to a place you send from your phone.", "Navigation", "navigation", "NavigationEnabled",
             experimental=True, words="map route directions"),
   )),
   Part("Colors and light", (

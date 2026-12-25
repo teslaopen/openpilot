@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import os
+import time
 
 import numpy as np
 import requests
@@ -10,13 +11,20 @@ from openpilot.common.params import Params
 from openpilot.common.realtime import Ratekeeper
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
+from openpilot.selfdrive.navigation.osm import get_route_steps
 from openpilot.selfdrive.navigation.route import along_path, local_meters
 
 REROUTE_DISTANCE = 25
 MANEUVER_TRANSITION_THRESHOLD = 10
+NEARER_STEP_MARGIN = 5  # meters
 REROUTE_COUNTER_MIN = 3
 ROUTE_RESEND_PERIOD = 10  # updates (seconds); a restarted mapsd gets the route within this
 RECOMPUTE_HOLD = 10  # updates (seconds) between route requests
+MAX_FAILURE_DOUBLINGS = 3  # each failed request in a row doubles the hold, up to 80 seconds
+MIN_BEARING_SPEED = 2  # m/s; the GPS bearing is noise in a parked car
+RESUME_SECONDS = 4 * 3600  # a saved destination outlives a stop or a restart this long
+RESAVE_SECONDS = 600
+ARRIVAL_DISTANCE = 200  # meters; the next drive doesn't start with a route back here
 
 
 def set_banner(instruction, banners, distance_to_maneuver):
@@ -41,6 +49,7 @@ class RouteEngine:
 
     self.last_position = None  # (longitude, latitude)
     self.last_bearing = None
+    self.last_speed = 0.0
 
     self.nav_destination = None
     self.step_idx = None
@@ -49,10 +58,37 @@ class RouteEngine:
 
     self.recompute_hold = 0
     self.reroute_counter = 0
+    self.requested_destination = None
+    self.failures = 0  # route requests failed in a row
 
     self.mapbox_token = os.environ.get("MAPBOX_TOKEN")
-    self.api = Api(self.params.get("DongleId")) if self.mapbox_token is None else None
+    # comma's route service is part of prime; without it, routes come from OpenStreetMap data
+    self.use_osm = self.mapbox_token is None and (self.params.get("PrimeType") or 0) <= 0
+    self.api = Api(self.params.get("DongleId")) if self.mapbox_token is None and not self.use_osm else None
     self.mapbox_host = "https://api.mapbox.com" if self.mapbox_token is not None else API_HOST.rstrip('/') + '/v1/nav'
+
+    self.resume_destination()
+
+  def resume_destination(self):
+    """Go on to the destination the phone sent if it was cleared since: the car was switched off on the way, or the device started up."""
+    saved = self.params.get("NavDestinationSaved")
+    if saved is None or self.params.get("NavDestination") is not None:
+      return
+    if time.time() - saved['time'] < RESUME_SECONDS:  # noqa: TID251 - compared across restarts
+      self.params.put("NavDestination", {'latitude': saved['latitude'], 'longitude': saved['longitude']}, block=True)
+    else:
+      self.params.remove("NavDestinationSaved")
+
+  def update_saved_destination(self, destination):
+    """Keep the saved destination fresh on a long drive, and drop it on arrival or when another destination replaced it."""
+    saved = self.params.get("NavDestinationSaved")
+    if saved is None:
+      return
+    same = (saved['longitude'], saved['latitude']) == destination
+    if not same or np.linalg.norm(local_meters(self.last_position, destination)) < ARRIVAL_DISTANCE:
+      self.params.remove("NavDestinationSaved")
+    elif time.time() - saved['time'] > RESAVE_SECONDS:  # noqa: TID251 - compared across restarts
+      self.params.put("NavDestinationSaved", saved | {'time': time.time()}, block=True)  # noqa: TID251
 
   def update(self):
     self.sm.update(0)
@@ -61,6 +97,7 @@ class RouteEngine:
     if source is not None:
       gps = self.sm[source]
       self.last_position, self.last_bearing = (gps.longitude, gps.latitude), gps.bearingDeg
+      self.last_speed = gps.speed
     route = self.route
     try:
       self.recompute_route(gps_ok=source is not None)
@@ -81,16 +118,40 @@ class RouteEngine:
       self.recompute_hold = 0
       return
     new_destination = (destination['longitude'], destination['latitude'])
+    if gps_ok:
+      self.update_saved_destination(new_destination)
+    if new_destination != self.requested_destination:  # a new destination doesn't wait for the last one's hold
+      self.requested_destination = new_destination
+      self.recompute_hold = 0
+      self.failures = 0
 
     # Don't recompute when GPS drifts in tunnels
     if not gps_ok and self.step_idx is not None:
       return
+    self.advance_after_turn()
 
     self.recompute_hold -= 1
     if (self.should_recompute() or new_destination != self.nav_destination) and self.recompute_hold <= 0:
-      self.recompute_hold = RECOMPUTE_HOLD
+      self.recompute_hold = RECOMPUTE_HOLD * 2**min(self.failures, MAX_FAILURE_DOUBLINGS)
+      self.failures += 1
       self.calculate_route(new_destination)
+      if self.route is not None:
+        self.failures = 0
+        self.recompute_hold = RECOMPUTE_HOLD
       self.reroute_counter = 0
+
+  def advance_after_turn(self):
+    """Go to the next step once the car is off this one and nearer to the next.
+
+    Right after a turn off a long straight road, the distance along that road barely grows, so waiting for it to pass the
+    maneuver takes until the car counts as off route."""
+    if self.step_idx is None or self.step_idx + 1 >= len(self.route):
+      return
+    off_this, off_next = (along_path(self.route_geometry[i], self.last_position)[1] for i in (self.step_idx, self.step_idx + 1))
+    if off_this > MANEUVER_TRANSITION_THRESHOLD and off_next < off_this - NEARER_STEP_MARGIN:
+      self.step_idx += 1
+      self.reroute_counter = 0
+      self.recompute_hold = 0
 
   def calculate_route(self, destination):
     assert self.last_position is not None
@@ -101,6 +162,25 @@ class RouteEngine:
     if lang is not None:
       lang = lang.replace('main_', '')
 
+    try:
+      steps = self.request_osm(destination, lang) if self.use_osm else self.request_mapbox(destination, lang)
+      if len(steps):
+        self.route = steps
+        self.route_geometry = [np.array(step['geometry']['coordinates'], dtype=np.float64).reshape((-1, 2)) for step in self.route]
+        self.step_idx = 0
+      else:
+        cloudlog.warning("Got empty route response")
+        self.clear_route()
+
+    except requests.exceptions.RequestException:
+      cloudlog.exception("failed to get route")
+      self.clear_route()
+
+  def request_osm(self, destination, lang):
+    bearing = self.last_bearing if self.last_speed > MIN_BEARING_SPEED else None
+    return get_route_steps(self.last_position, destination, bearing, lang)
+
+  def request_mapbox(self, destination, lang):
     token = self.mapbox_token
     if self.api is not None:
       token = self.api.get_token()
@@ -119,24 +199,13 @@ class RouteEngine:
 
     coords_str = ';'.join(f'{lon},{lat}' for lon, lat in (self.last_position, destination))
     url = self.mapbox_host + '/directions/v5/mapbox/driving-traffic/' + coords_str
-    try:
-      resp = requests.get(url, params=params, timeout=10)
-      if resp.status_code != 200:
-        cloudlog.event("API request failed", status_code=resp.status_code, text=resp.text, error=True)
-      resp.raise_for_status()
+    resp = requests.get(url, params=params, timeout=10)
+    if resp.status_code != 200:
+      cloudlog.event("API request failed", status_code=resp.status_code, text=resp.text, error=True)
+    resp.raise_for_status()
 
-      r = resp.json()
-      if len(r['routes']):
-        self.route = r['routes'][0]['legs'][0]['steps']
-        self.route_geometry = [np.array(step['geometry']['coordinates'], dtype=np.float64).reshape((-1, 2)) for step in self.route]
-        self.step_idx = 0
-      else:
-        cloudlog.warning("Got empty route response")
-        self.clear_route()
-
-    except requests.exceptions.RequestException:
-      cloudlog.exception("failed to get route")
-      self.clear_route()
+    routes = resp.json()['routes']
+    return routes[0]['legs'][0]['steps'] if len(routes) else []
 
   def send_instruction(self):
     msg = messaging.new_message('navInstruction', valid=True)
@@ -179,6 +248,7 @@ class RouteEngine:
         # Clear route if driving away from destination
         if np.linalg.norm(local_meters(self.last_position, self.nav_destination)) > REROUTE_DISTANCE:
           self.params.remove("NavDestination")
+          self.params.remove("NavDestinationSaved")
           self.clear_route()
 
   def send_route(self):

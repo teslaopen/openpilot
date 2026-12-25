@@ -1,13 +1,12 @@
-import itertools
 import numpy as np
 import raylib_nb as rl
 
 from msgq.visionipc import VisionIpcClient
 from openpilot.cereal.visionipc import VisionStreamType
-from openpilot.common.constants import CV
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
 from openpilot.selfdrive.navigation.renderer import EGO, ROUTE_INTENSITY, SIZE
 from openpilot.selfdrive.ui.lib.calm import TEXT, calm
+from openpilot.selfdrive.ui.lib.navigation import draw_maneuver_arrow, format_distance, format_remaining, routing
 from openpilot.selfdrive.ui.onroad.cameraview import CONNECTION_RETRY_INTERVAL
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import FontWeight, TextAlignmentVertical
@@ -24,13 +23,6 @@ MAP_COLORS = np.repeat(np.round(np.arange(256) * 0.45).astype(np.uint8)[:, None]
 MAP_COLORS[ROUTE_INTENSITY - 1:ROUTE_INTENSITY + 2] = (72, 235, 132)
 
 
-def format_distance(meters: float) -> str:
-  """m / ft under 1000 m / 300 m, km / mi beyond."""
-  if ui_state.is_metric:
-    return f'{round(meters / 10) * 10} m' if meters < 1000 else f'{meters / 1000:.1f} km'
-  return f'{round(meters * CV.METER_TO_FOOT / 50) * 50} ft' if meters < 300 else f'{meters * CV.METER_TO_MILE:.1f} mi'
-
-
 class NavigationPanel(Widget):
   """Turn instructions around the map frames mapsd publishes for the model."""
 
@@ -41,6 +33,7 @@ class NavigationPanel(Widget):
     self._frame_time = 0.0
     self._texture = None
     self._eta_label = UnifiedLabel('', 34, FontWeight.BOLD, rl.WHITE, scroll=True)
+    self._road_label = UnifiedLabel('', 28, FontWeight.BOLD, rl.WHITE, alignment_vertical=TextAlignmentVertical.MIDDLE)
     self._accent = rl.Color(155, 230, 185, 255)
     self._muted = rl.Color(162, 175, 185, 255)
 
@@ -62,7 +55,7 @@ class NavigationPanel(Widget):
 
   @property
   def routing(self):
-    return ui_state.sm.valid['navInstruction'] and ui_state.sm.alive['navInstruction']
+    return routing()
 
   @property
   def map_ready(self):
@@ -79,23 +72,18 @@ class NavigationPanel(Widget):
       gui_label(rl.Rectangle(rect.x + 10, rect.y + 12 + i * 28, rect.width - 20, 26), f'{name}: {"yes" if ok else "no"}', 22,
                 self._accent if ok else self._muted, FontWeight.MEDIUM, alignment_vertical=TextAlignmentVertical.TOP)
 
+  def _draw_next_road(self, rect, text):
+    """The road to turn onto, in place of the map, with the credit OpenStreetMap asks for."""
+    self._road_label.set_text(text)
+    self._road_label.render(rl.Rectangle(rect.x + 10, rect.y + 4, rect.width - 20, rect.height - 30))
+    gui_label(rl.Rectangle(rect.x + 10, rect.y + rect.height - 26, rect.width - 20, 22), 'Data: OpenStreetMap', 18, self._muted, FontWeight.MEDIUM)
+
   def _render(self, rect):
     x, y = rect.x, rect.y
     rl.draw_rectangle_rec(rect, rl.Color(7, 13, 18, 255))
     instruction = ui_state.sm['navInstruction']
     if self.routing:
-      direction = instruction.maneuverModifier
-      flip = -1 if 'left' in direction else 1
-      # The maneuver arrow on a 1.4x grid, centered in the header's icon box, with round joins for the thick stroke.
-      if direction in ('straight', ''):
-        shape = [(0, 14), (0, -12), (-6, -5), (0, -12), (6, -5)]
-      else:
-        shape = [(-flip*9, 14), (-flip*9, -4), (-flip*2, -9), (flip*9, -9), (flip*3, -15), (flip*9, -9), (flip*3, -3)]
-      points = [rl.Vector2(x + 31 + 1.4*px, y + 30 + 1.4*py) for px, py in shape]
-      for a, b in itertools.pairwise(points):
-        rl.draw_line_ex(a, b, 7, self._accent)
-      for point in points:
-        rl.draw_circle_v(point, 3.5, self._accent)
+      draw_maneuver_arrow(x + 31, y + 30, instruction.maneuverModifier, 1.4, self._accent)
       gui_label(rl.Rectangle(x+64, y+11, rect.width-72, 40), format_distance(max(0, instruction.maneuverDistance)), 34,
                 calm.tone(rl.WHITE, TEXT), FontWeight.BOLD, alignment_vertical=TextAlignmentVertical.TOP)
     else:
@@ -109,12 +97,12 @@ class NavigationPanel(Widget):
       source = rl.Rectangle((SIZE - width) // 2, min(SIZE - height, max(0, EGO[1] + MARKER_MARGIN - height)), width, height)
       target = rl.Rectangle(map_rect.x + (map_rect.width - width) / 2, map_rect.y + map_rect.height - height, width, height)
       rl.draw_texture_pro(self._texture, source, target, rl.Vector2(0, 0), 0, rl.WHITE)
+    elif self.routing and instruction.maneuverPrimaryText:
+      self._draw_next_road(map_rect, instruction.maneuverPrimaryText)
     else:
       self._draw_status(map_rect)
     if self.routing:
-      seconds = max(0, instruction.timeRemaining)
-      remaining = max(0, instruction.distanceRemaining)
-      self._eta_label.set_text(f'{max(1, round(seconds / 60))} min / {format_distance(remaining)}')
+      self._eta_label.set_text(format_remaining(instruction))
       self._eta_label.render(rl.Rectangle(x+9, y+rect.height-45, rect.width-18, 40))
 
   def _unload_texture(self):

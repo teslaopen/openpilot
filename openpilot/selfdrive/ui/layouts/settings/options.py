@@ -113,6 +113,8 @@ class OptionsLayout(Widget):
     self._choice(K.THEME, "Color of the driving path", text.THEME, list(THEME_LABELS), clamp_theme_index, 200)
     self._toggle(K.RAINBOW_PATH, "Rainbow driving path", text.RAINBOW)
 
+    self._toggle("NavigationEnabled", "Navigation", text.NAVIGATION)
+
     self._items.append(button_item("Driving model files", "Check", text.MODEL_FILES,
                                    callback=lambda: tell("Driving model files", "".join(f"<p>{line}</p>" for line in model_status()))))
 

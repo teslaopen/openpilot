@@ -1,0 +1,103 @@
+# Navigation from a phone, without comma prime
+
+Directions only: nothing here steers, slows or changes lanes. `navInstruction` and `navRoute` are read by the screen and the map picture, not by the driving model or controls.
+
+## What it does
+
+- **Route:** with prime, comma's service. With `MAPBOX_TOKEN` set, Mapbox. Otherwise (`PrimeType` 0, below, or unknown) `navigation/osm.py` asks [FOSSGIS's public Valhalla server](https://github.com/valhalla/valhalla#demo-server), which uses OpenStreetMap data.
+- **Destination:** from a phone, with the comma's own page, its app or a shortcut (`navigation/phone_page.py`, below), or over SSH (`navigation/send_destination.py`).
+- **Comma 4:** the next turn, its distance, the road, and the time and distance left. The map picture comes from comma's servers; without it the road's name takes its place.
+- **3X:** the same in a box under the lane position control, without a map. Alerts are drawn over it, and a full screen alert hides it.
+
+## Who sees what
+
+- The Valhalla server gets the car's position, its heading when it moves, and the destination, for every new route.
+- A place that arrives without coordinates, as Google Maps links often do, is looked up at OpenStreetMap's address search (Nominatim).
+
+Both services allow light use: at most one request a second, a client name (`openpilot-navd`), and credit to OpenStreetMap, whose map can be corrected at [openstreetmap.org/fixthemap](https://www.openstreetmap.org/fixthemap). navd asks once per route, and waits 10 s, then 20, 40 and 80 s between failed tries. Valhalla asks whoever publishes an app that uses its server to say so in its GitHub Discussions first.
+
+## Destinations and stops
+
+`NavDestination` is cleared when the car is switched off and when openpilot starts. The script also writes `NavDestinationSaved`, and navd brings the destination back at the start of the next drive if it was sent, or still being driven to, in the last 4 hours. It is dropped within 200 m of the destination, or by sending `stop`.
+
+So a place can be sent while the car is off, as long as the comma is on and reachable.
+
+## Phone page
+
+Off by default. On the comma: Settings, Screen, Directions. Turn on **Navigation** and **Send places from a phone**, and scan the code it shows with the phone's camera. The comma has to be on the phone's hotspot or on the same Wi-Fi.
+
+- **Page:** search a place or paste a map link, Home, Work, saved and recent places, the next turn, and **End directions**. In Safari, Share and then **Add to Home Screen** makes it open like an app.
+- **Address:** `comma-4.local:8080` and `comma-3x.local:8080`, whatever number the network hands out. `navigation/local_name.py` answers for that name (multicast DNS). If something else has the name, the comma takes `comma-4-2.local` and so on. The code opens the page by number, and the page moves to the name if the phone can reach it.
+- **Two commas:** each has its own page, places and phones. The icons are green for the comma 4 and blue for the 3X.
+
+### Who gets in
+
+- Only devices on the Wi-Fi network the comma is on. Nothing over a SIM card, nothing from beyond the network.
+- Only phones connected with the 6 digits on the comma's screen. A code ends after 10 minutes, after 10 wrong tries, or when the screen closes. The comma keeps only hashes of the phones' keys, at most 8 phones.
+- A connected phone can search, set or end the destination, keep places and read the directions. The page imports nothing that reaches the car, the settings, files or a shell, and a test compares all settings before and after.
+- Other web pages open on the phone can't use it: it only answers to its own address, only to its own page, and the key isn't sent along from other sites.
+- Switching **Send places from a phone** off forgets every phone.
+- Not encrypted: phones only accept a certificate for a public name. Somebody who knows the Wi-Fi's password and records its traffic could read places and a phone's key, and with that send places. Use it on your own hotspot or home Wi-Fi.
+
+It runs on the slow cores behind everything that drives, also while the car is off. If it dies, the drive goes on and it starts again.
+
+### Share button in Maps, with a shortcut
+
+On the page, tap **Send from Maps with the share button** and **Copy the link**. Then in the Shortcuts app:
+
+1. Tap **+**, add **Get Contents of URL**, and paste the link as its URL.
+2. Open that action's arrow. Method **POST**, Request Body **JSON**, and a Text field named `place` with **Shortcut Input** as its value.
+3. Add **Show Notification** with **Contents of URL** as its text.
+4. Open the details, turn on **Show in Share Sheet**, and name it "Send to comma 4".
+
+Sharing the text `stop` ends the directions. The link can send places to that one comma and nothing else, and **Disconnect this phone** on the page ends it.
+
+### For another program
+
+`POST /api/pair` with `{"code": "123456", "app": true}` answers with a key. Send it as `X-Phone-Key`. `GET /hello` says which comma it is, `GET /api/status` what it is doing. `POST /api/go`, `share`, `stop`, `search`, `save` and `forget` take JSON; `ACTIONS` in `phone_page.py` is the whole list.
+
+## iPhone Shortcut over SSH
+
+The older way. It keeps working and needs no phone page. On the comma, turn on SSH and navigation (alpha) in Settings, Developer. The phone's hotspot must be on, with the comma connected to it.
+
+1. In Shortcuts, tap **+**, and name the shortcut "Send to comma".
+2. Open its details and turn on **Show in Share Sheet**. A **Receive** action appears at the top. Let it accept **Maps links**, **Locations**, **URLs** and **Text**.
+3. Add the **Text** action and put the **Shortcut Input** variable in it.
+4. Add **Run Script Over SSH**:
+   - Script: `send`
+   - Host: the comma's address, Port: `22`, User: `comma`
+   - Authentication: **SSH Key**, type ed25519
+   - Input: the **Text** from step 3
+5. Add **Show Notification** and put the **Shell Script Result** in it.
+6. In step 4's SSH Key, tap **Copy Public Key**, get it onto the Mac's clipboard, and run this on the Mac:
+
+   ```bash
+   pbpaste | ssh comma@172.20.10.5 'python3 /data/openpilot/openpilot/selfdrive/navigation/send_destination.py --add-key'
+   ```
+
+The added key can run this one script and nothing else. Changing the GitHub user in the comma's Developer settings replaces every key, so add it again after that.
+
+## Two commas over SSH
+
+Each comma takes its own destination and holds its own keys.
+
+- **Key:** run the command in step 6 once for each comma, with that comma's address. It is the same key.
+- **Shortcut:** duplicate "Send to comma", name the copy "Send to 3X", and change only its Host.
+
+## When the comma's address changes
+
+The current address is in the comma's network settings. To give it a second address that stays the same on an iPhone hotspot, next to the one the phone hands out:
+
+```bash
+ssh comma@172.20.10.5 'sudo nmcli connection modify "$(nmcli -g GENERAL.CONNECTION device show wlan0)" +ipv4.addresses 172.20.10.14/28 && sudo ip address add 172.20.10.14/28 dev wlan0'
+```
+
+Then use `172.20.10.14` as the Host. With two commas on one hotspot, give the second one `172.20.10.13`. The same command with `-ipv4.addresses` and `ip address del` takes it back.
+
+## Checking the route service
+
+Between two public landmarks in San Francisco. It should answer with `"code":"Ok"` and `bannerInstructions`:
+
+```bash
+curl -sG -A openpilot-navd -H 'X-Client-Id: openpilot-navd' https://valhalla1.openstreetmap.de/route --data-urlencode 'json={"locations":[{"lat":37.7955,"lon":-122.3937},{"lat":37.8078,"lon":-122.4752}],"costing":"auto","format":"osrm","banner_instructions":true}' | head -c 600
+```

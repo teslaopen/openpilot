@@ -13,6 +13,7 @@ from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer
 from openpilot.selfdrive.ui.onroad.lane_position import LanePositionControl
 from openpilot.selfdrive.ui.onroad.mark_key import MarkKey
 from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer
+from openpilot.selfdrive.ui.onroad.navigation import NavigationPanel
 from openpilot.selfdrive.ui.onroad.quick_controls import BOTTOM, QuickControlsPanel
 from openpilot.selfdrive.ui.onroad.cameraview import CameraView
 from openpilot.selfdrive.ui.onroad.side_view import SideViewHud, on_a_rail, road_rect, side_view_on
@@ -65,6 +66,7 @@ class AugmentedRoadView(CameraView):
     self._lane_position = self._child(LanePositionControl())
     self._dev_hud = self._child(DeveloperHud())
     self._status_line = self._child(StatusLineView())
+    self._navigation = NavigationPanel()
     self.mark_key = self._child(MarkKey())
     self._quick_controls = self._child(QuickControlsPanel())
 
@@ -113,12 +115,14 @@ class AugmentedRoadView(CameraView):
     if not self._side_view:  # it has these in its right rail
       self._status_line.render(self._content_rect)
     self._dev_hud.render(dev_hud_rect(self._content_rect) if self._side_view else self._content_rect)
+    navigation_rect = self._navigation.place(self._content_rect, below_lane_position=self._lane_position.is_visible)
+    self._navigation.render(navigation_rect)
     self.alert_renderer.render(self._content_rect)
     self.driver_state_renderer.render(self._content_rect)
     with calm.fading(calm.controls):
       self.mark_key.render(self.mark_key.place(self._content_rect, self.driver_state_renderer.is_rhd))
       self._lane_position.render(self._lane_position.place(self._content_rect))
-      below = None
+      below = navigation_rect if self._navigation.is_visible else None
       self._quick_controls.render(self._quick_controls.place(self._content_rect, below, QUICK_BOTTOM if self._side_view else BOTTOM))
 
     # Custom UI extension point - add custom overlays here

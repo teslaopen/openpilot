@@ -104,6 +104,12 @@ DEVELOPER_HUD = " ".join((
 ))
 
 
+NAVIGATION = " ".join((
+  "Off by default. Directions on the driving screen to a place you set from a phone. Only a display: the car doesn't follow the route.",
+  "Without comma prime, OpenStreetMap's public servers find the route and see where the car is and where it's going.",
+))
+
+
 MODEL_FILES = "Shows whether the driving models were really downloaded to this comma. If not, it starts but never shows a path."
 
 

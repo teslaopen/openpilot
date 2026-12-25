@@ -10,6 +10,7 @@ from openpilot.selfdrive.ui.lib.side_view import OFF, ON, PAUSED, UNKNOWN, car_a
 from openpilot.selfdrive.ui.onroad import side_view
 from openpilot.selfdrive.ui.onroad.augmented_road_view import AugmentedRoadView
 from openpilot.selfdrive.ui.onroad.driver_state import BTN_SIZE
+from openpilot.selfdrive.ui.onroad.navigation import HEIGHT as NAVIGATION_HEIGHT
 from openpilot.selfdrive.ui.onroad.quick_controls import BOTTOM
 from openpilot.selfdrive.ui.onroad.side_view import QUICK_BOTTOM
 from openpilot.selfdrive.ui.onroad.side_view import AHEAD_HEIGHT, AHEAD_Y, STATE_WIDTH, STATE_Y, below_speed, on_a_rail, road_rect
@@ -75,7 +76,8 @@ class TestWhereItIs(OpenpilotTestCase):
 
   def test_nothing_overlaps_or_leaves_its_rail(self):
     for content in (FULL, WITH_SIDEBAR):
-      for navigation in (None,):
+      route = rl.Rectangle(content.x + content.width - 500, content.y + 181, 440, NAVIGATION_HEIGHT)
+      for navigation in (None, route):
         boxes = self.boxes(content, navigation)
         for (a, ra), (b, rb) in itertools.combinations(boxes.items(), 2):
           assert not overlap(ra, rb), (a, b)
