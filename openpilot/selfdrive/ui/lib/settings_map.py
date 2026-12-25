@@ -92,6 +92,8 @@ SCREEN = Group("Screen", "view, colors, units", (
             K.NEW_LOOK, words="new look layout design"),
     Setting("Quick controls", "One-tap keys beside the road.", "Quick controls on the driving screen", "quick controls beside the road",
             K.QUICK_CONTROLS, words="buttons keys shortcuts"),
+    Setting("Say what is on", "Steering, cruise and the real gap in one line.", "Say what is on", "say what is on", K.STATUS_LINE,
+            words="status line"),
     Setting("Show your speed", "In the upper right corner. An alert comes instead of it.", "", "show your speed", K.OWN_SPEED, words="mph km/h"),
     Setting("How long you have been standing", "Minutes and seconds, after 3 seconds at a stop.", "How long you have been standing",
             "how long you've been standing", K.STANDSTILL_TIMER, words="timer standstill stop"),

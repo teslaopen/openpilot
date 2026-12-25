@@ -30,6 +30,7 @@ class OptionKeys:
   MARK_KEY = "NAPMarkKey"  # comma 3X, see ui/onroad/mark_key.py
   NEW_LOOK = "NAPNewLook"  # comma 3X, see ui/onroad/side_view.py
   QUICK_CONTROLS = "NAPQuickControls"  # one-tap settings while driving, see ui/lib/quick_controls.py
+  STATUS_LINE = "NAPStatusLine"  # see ui/lib/status_line.py
 
   # Sounds and warnings
 
@@ -51,6 +52,7 @@ DEFAULTS = {
   K.MARK_KEY: False,
   K.NEW_LOOK: False,
   K.QUICK_CONTROLS: False,
+  K.STATUS_LINE: False,
 }
 
 

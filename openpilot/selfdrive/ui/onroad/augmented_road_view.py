@@ -16,6 +16,7 @@ from openpilot.selfdrive.ui.onroad.quick_controls import BOTTOM, QuickControlsPa
 from openpilot.selfdrive.ui.onroad.cameraview import CameraView
 from openpilot.selfdrive.ui.onroad.side_view import SideViewHud, on_a_rail, road_rect, side_view_on
 from openpilot.selfdrive.ui.onroad.side_view import QUICK_BOTTOM
+from openpilot.selfdrive.ui.onroad.status_line import StatusLineView
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.transformations.camera import DEVICE_CAMERAS, DeviceCameraConfig, view_frame_from_device_frame
 from openpilot.common.transformations.orientation import rot_from_euler
@@ -60,6 +61,7 @@ class AugmentedRoadView(CameraView):
     self.alert_renderer = AlertRenderer()
     self.driver_state_renderer = DriverStateRenderer()
     self._lane_position = self._child(LanePositionControl())
+    self._status_line = self._child(StatusLineView())
     self.mark_key = self._child(MarkKey())
     self._quick_controls = self._child(QuickControlsPanel())
 
@@ -105,6 +107,8 @@ class AugmentedRoadView(CameraView):
     if self._side_view:
       self._side_view_hud.picture_ends = self._picture_ends()
     (self._side_view_hud if self._side_view else self._hud_renderer).render(self._content_rect)
+    if not self._side_view:  # it has these in its right rail
+      self._status_line.render(self._content_rect)
     self.alert_renderer.render(self._content_rect)
     self.driver_state_renderer.render(self._content_rect)
     with calm.fading(calm.controls):

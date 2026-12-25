@@ -22,6 +22,12 @@ QUICK_CONTROLS = " ".join((
 ))
 
 
+STATUS_LINE = " ".join((
+  "Off by default. One line on the driving screen: is it steering, is the cruise on, and the real gap to the car ahead.",
+  "The real gap may be up to a second more or less. Text only.",
+))
+
+
 MARK_KEY = " ".join((
   "Off by default. A key in the lower right corner of the driving screen. When the car does something odd, tap it once: the moment",
   "is marked in the drive log and that part of the log is kept. The flag in the side bar does the same with two taps.",

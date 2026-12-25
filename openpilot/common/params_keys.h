@@ -163,4 +163,5 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPMarkKey", {PERSISTENT, BOOL}},  // comma 3X driving screen: one tap saves a bookmark in the drive log (ui/onroad/mark_key.py)
     {"NAPNewLook", {PERSISTENT, BOOL}},  // comma 3X: driving view with the numbers at the sides (ui/onroad/side_view.py)
     {"NAPQuickControls", {PERSISTENT, BOOL}},  // one-tap settings on the driving screen (ui/lib/quick_controls.py)
+    {"NAPStatusLine", {PERSISTENT, BOOL}},  // driving screen: steering, cruise and the real gap in words (ui/lib/status_line.py)
 };

@@ -71,6 +71,7 @@ class OptionsLayout(Widget):
 
     self._toggle(K.NEW_LOOK, "New driving screen, numbers at the sides", text.NEW_LOOK)
     self._toggle(K.QUICK_CONTROLS, "Quick controls on the driving screen", text.QUICK_CONTROLS)
+    self._toggle(K.STATUS_LINE, "Say what is on", text.STATUS_LINE)
     self._toggle(K.STANDSTILL_TIMER, "How long you have been standing", text.STANDSTILL_TIMER)
     self._toggle(K.MARK_KEY, "MARK key for the drive log", text.MARK_KEY)
 

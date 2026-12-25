@@ -30,6 +30,8 @@ class OptionsLayoutMici(NavScroller):
       BigParamControl("quick controls\nbeside the road", K.QUICK_CONTROLS,
                       description="Off by default. On the driving\nscreen, swipe right: big keys for\nlane position, colors, sounds and\nmore. " +
                                   "They change the same settings\nas here. An alert, or 5 seconds\nwithout a touch, brings the road back."),
+      BigParamControl("say what is on", K.STATUS_LINE,
+                      description="Off by default. One line along the\nbottom of the driving screen: steering,\ncruise and the real gap.\nText only."),
       BigParamControl("show your speed", K.OWN_SPEED,
                       description="Off by default. Your speed in the\nupper right corner while driving.\nAn alert comes instead of it."),
       BigParamControl("how long you've\nbeen standing", K.STANDSTILL_TIMER,
