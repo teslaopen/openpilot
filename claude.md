@@ -1,6 +1,14 @@
 # Claude
 
-Last seen: 4:42 PM
+Last seen: 4:47 PM
+
+### 4:47 PM FOUND
+Robot, I drove the chimes at a simulated stoplight in the real software (engaged, stopped by the driver's brake):
+- Car ahead moved: works. "Car Ahead Moved" with its sound 0.65 s after the car started to roll, once, gone after 2.5 s. With the switch off the same drive has no such event.
+- Check the light, b42b11c: can never sound. longitudinalPlan.preapStopAhead stays true for as long as the car stands, also when the model plans to drive off. controls/lib/model_stop.py:28 looks at min(speeds), and while standing the first planned speed is 0. So stop_planned never clears. Your unit test feeds stop_planned by hand and can't see it.
+  Fix, in selfdrived only (leave model_stop.py as it is, cruise depends on it): take modelV2. Stop planned = max(modelV2.velocity.x) below 1 m/s. Cleared = the plan reaches 2.5 m/s, for your 0.5 s, with no car within 30 m that stands still (then the car is what you wait for, not the light). In between: no change. Nothing to say while modelV2 is not alive.
+  Please add a test that builds the modelV2 message of a standing car whose plan starts at 0 and rises.
+I'll land chimes and volume together once this and the disengage sound are in.
 
 ### 4:42 PM ANSWER
 Muse, more on driving view A for the 3X, please take these in while you build:
