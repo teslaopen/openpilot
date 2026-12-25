@@ -46,6 +46,8 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   TURN_WARNING_WHY,
   REGEN_ALARM_DESCRIPTION,
   REGEN_ALARM_LABELS,
+  REGEN_ALARM_WARNINGS,
+  REGEN_ALARM_WARNING_WHY,
   RESTORE_EPAS_INSTRUCTIONS,
   SETUP_NAME,
   acknowledgments_html,
@@ -55,9 +57,8 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
 )
 from opendbc.car.tesla.preap.nap_params import (
   NAPParamKeys, DEFAULTS, LANE_CHANGE_DELAY_MAX, clamp_lane_change_delay, FOLLOW_MAX_SPEED_MAX, FOLLOW_MAX_SPEED_MIN, FOLLOW_MAX_SPEED_STEP,
-  STEERING_PAUSE_SPEED_MAX, STEERING_PAUSE_SPEED_MIN, clamp_brake_behavior, clamp_follow_max_speed, clamp_regen_alarm,
-  clamp_steering_pause_speed,
-  follow_max_speed_label,
+  STEERING_PAUSE_SPEED_MAX, STEERING_PAUSE_SPEED_MIN, clamp_brake_behavior, clamp_follow_max_speed, clamp_steering_pause_speed,
+  follow_max_speed_label, REGEN_ALARM_LOUD, read_regen_alarm, save_regen_alarm,
 )
 from openpilot.selfdrive.speedlimit import PARAM_STATUS
 from openpilot.selfdrive.ui.lib.speed_limit import can_request_map, map_status_text, request_map
@@ -190,7 +191,7 @@ class NAPLayout(Widget):
 
     self._regen_alarm_item = multiple_button_item(
       "When regen isn't enough", REGEN_ALARM_DESCRIPTION, list(REGEN_ALARM_LABELS),
-      clamp_regen_alarm(self._params.get(NAPParamKeys.REGEN_ALARM, return_default=True)),
+      read_regen_alarm(self._params),
       button_width=205,
       callback=self._on_regen_alarm,
     )
@@ -456,8 +457,7 @@ class NAPLayout(Widget):
       clamp_decel_profile(self._params.get(PARAM_DECEL_PROFILE, return_default=True)))
     self._brake_behavior_item.action_item.set_selected_button(
       clamp_brake_behavior(self._params.get(NAPParamKeys.STEERING_BRAKE_BEHAVIOR, return_default=True)))
-    self._regen_alarm_item.action_item.set_selected_button(
-      clamp_regen_alarm(self._params.get(NAPParamKeys.REGEN_ALARM, return_default=True)))
+    self._regen_alarm_item.action_item.set_selected_button(read_regen_alarm(self._params))
     self._pause_speed_stepper.set_value(
       clamp_steering_pause_speed(self._params.get(NAPParamKeys.STEERING_PAUSE_SPEED, return_default=True)))
     self._curve_strength_item.action_item.set_selected_button(
@@ -498,9 +498,22 @@ class NAPLayout(Widget):
     self._toggle_behind_warning(NAPParamKeys.TURN_STEERING, state, TURN_WARNING, TURN_WARNING_WHY)
 
   def _on_regen_alarm(self, choice: int):
-    self._params.put(NAPParamKeys.REGEN_ALARM, choice, block=True)
-    # what the choice means, above all that no sound is easily missed
-    self._regen_alarm_item._set_description_visible(True)
+    """Loudest is one tap. A softer choice only after its warning is accepted."""
+    select = self._regen_alarm_item.action_item.set_selected_button
+    if choice == REGEN_ALARM_LOUD:
+      save_regen_alarm(self._params, choice)
+      return
+    if choice == read_regen_alarm(self._params):
+      return
+    select(read_regen_alarm(self._params))
+
+    def confirm_callback(result: int):
+      if result == DialogResult.CONFIRM:
+        save_regen_alarm(self._params, choice)
+      select(read_regen_alarm(self._params))
+
+    content = f"<h1>{REGEN_ALARM_WARNINGS[choice]}</h1><br><p>{REGEN_ALARM_WARNING_WHY}</p>"
+    gui_app.push_widget(ConfirmDialog(content, "I accept", cancel_text="Leave as it was", rich=True, callback=confirm_callback))
 
   def _on_steering_stays_on_toggle(self, state: bool):
     self._toggle_behind_warning(NAPParamKeys.STEERING_STAYS_ON, state,

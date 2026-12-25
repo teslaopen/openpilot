@@ -9,7 +9,7 @@ import time
 
 from openpilot.common.params import Params
 import raylib_nb as rl
-from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
+from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.widgets.label import UnifiedLabel
 from openpilot.system.ui.widgets.slider import LargerSlider
 from openpilot.system.ui.widgets.scroller import NavScroller
@@ -31,7 +31,8 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   CURVE_STRENGTH_LABELS,
   REGEN_ALARM_DESCRIPTION,
   REGEN_ALARM_LABELS_MICI,
-  REGEN_ALARM_NO_SOUND_WARNING,
+  REGEN_ALARM_WARNINGS,
+  REGEN_ALARM_WARNING_WHY,
   STEERING_BRAKE_BEHAVIOR_LABELS,
   STEERING_STAYS_ON_WARNING,
   STEERING_STAYS_ON_WARNING_WHY,
@@ -52,8 +53,8 @@ from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.lib.settings_backup import (
   BACKUP_PARAM, apply_backup, backup_keys, backup_summary, backup_to_text, make_backup, parse_backup,
 )
-from opendbc.car.tesla.preap.nap_params import (LANE_CHANGE_DELAY_MAX, REGEN_ALARM_NO_SOUND, NAPParamKeys, clamp_brake_behavior, clamp_follow_max_speed,
-                                                clamp_lane_change_delay, clamp_regen_alarm, clamp_steering_pause_speed, follow_max_speed_choices,
+from opendbc.car.tesla.preap.nap_params import (LANE_CHANGE_DELAY_MAX, REGEN_ALARM_LOUD, NAPParamKeys, clamp_brake_behavior, clamp_follow_max_speed,
+                                                clamp_lane_change_delay, read_regen_alarm, save_regen_alarm, clamp_steering_pause_speed, follow_max_speed_choices,
                                                 follow_max_speed_label, follow_max_speed_units)
 
 
@@ -233,18 +234,36 @@ class LaneChangeDelayButton(BigButton):
     self.set_value(lane_change_delay_label(self._saved()))
 
 
-class RegenAlarmButton(BigMultiParamToggle):
-  """What is heard when regen won't be enough."""
+class RegenAlarmPage(NavScroller):
+  """The four sounds side by side, so that going back to the loudest never passes a warning."""
+  def __init__(self, on_select):
+    super().__init__()
+    check, now = gui_app.texture("icons_mici/settings/device/up_to_date.png", 64, 64), read_regen_alarm(ui_state.params)
+    for choice, label in enumerate(REGEN_ALARM_LABELS_MICI):
+      button = BigButton(label, "", check if choice == now else None)
+      button.set_click_callback(lambda choice=choice: self.dismiss(lambda: on_select(choice)))
+      self._scroller.add_widgets([button])
+
+
+class RegenAlarmButton(BigButton):
+  """What is heard when regen won't be enough. A softer sound only after its warning is accepted."""
   def __init__(self):
-    super().__init__("when regen\nisn't enough", NAPParamKeys.REGEN_ALARM, list(REGEN_ALARM_LABELS_MICI), description=REGEN_ALARM_DESCRIPTION)
+    super().__init__("when regen\nisn't enough", " ", description=REGEN_ALARM_DESCRIPTION)
+    self.set_click_callback(lambda: gui_app.push_widget(RegenAlarmPage(self._select)))
+    self.refresh()
 
-  def _load_value(self):
-    self.set_value(self._options[clamp_regen_alarm(self._params.get(self._param, return_default=True))])
+  def refresh(self):
+    self.set_value(REGEN_ALARM_LABELS_MICI[read_regen_alarm(ui_state.params)])
 
-  def _handle_mouse_release(self, mouse_pos: MousePos):
-    super()._handle_mouse_release(mouse_pos)
-    if self._options.index(self.value) == REGEN_ALARM_NO_SOUND:
-      gui_app.push_widget(BigDialog("no sound", REGEN_ALARM_NO_SOUND_WARNING))
+  def _select(self, choice: int):
+    if choice == REGEN_ALARM_LOUD:
+      self._save(choice)
+    elif choice != read_regen_alarm(ui_state.params):
+      gui_app.push_widget(RedWarning(lambda: self._save(choice), REGEN_ALARM_WARNINGS[choice], REGEN_ALARM_WARNING_WHY))
+
+  def _save(self, choice: int):
+    save_regen_alarm(ui_state.params, choice)
+    self.refresh()
 
 
 class NAPLayoutMici(NavScroller):

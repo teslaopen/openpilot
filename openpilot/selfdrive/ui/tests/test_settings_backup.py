@@ -106,7 +106,7 @@ class TestSettingsBackup(unittest.TestCase):
   def test_warned_features_never_restored(self):
     # Off until their warning is accepted in person; a restore is not that.
     self.assertTrue(WARNED_KEYS <= NEVER_BACKUP)
-    for key in ("NAPSignalLaneChange", "NAPTurnSteering", "NAPClosedCourseJoystick"):
+    for key in ("NAPSignalLaneChange", "NAPTurnSteering", "NAPClosedCourseJoystick", "NAPRegenAlarm", "NAPRegenAlarmAccepted"):
       self.assertIn(key, WARNED_KEYS)
       self.assertNotIn(key, allowed_keys(KEYS + [key]))
 

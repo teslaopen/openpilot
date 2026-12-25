@@ -45,12 +45,14 @@ NEVER_BACKUP = frozenset({
   # restore must never turn them on. Every new warned option goes here;
   # test_settings_backup fails if a WARNED_KEYS entry is missing.
   "NAPSignalLaneChange", "NAPTurnSteering", "NAPClosedCourseJoystick", "NAPRegenAlarm",
+  "NAPRegenAlarmAccepted",
 })
 
 # Options that may only be turned on after accepting their warning on the
 # screen. Restoring a backup is not accepting a warning.
 WARNED_KEYS = frozenset({
   "NAPSignalLaneChange", "NAPTurnSteering", "NAPClosedCourseJoystick", "NAPRegenAlarm",
+  "NAPRegenAlarmAccepted",
 })
 
 

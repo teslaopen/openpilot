@@ -4,9 +4,9 @@ import itertools
 import pytest
 
 from opendbc.car.tesla.preap.nap_params import (REGEN_ALARM_LOUD, REGEN_ALARM_LOW, REGEN_ALARM_LOW_THEN_LOUD, REGEN_ALARM_NO_SOUND, DEFAULTS,
-                                                NAPParamKeys, clamp_regen_alarm)
+                                                NAPParamKeys, clamp_regen_alarm, read_regen_alarm, regen_alarm_choice, save_regen_alarm)
 from openpilot.cereal import log
-from openpilot.common.params import Params
+from openpilot.common.params import ParamKeyFlag, Params
 from openpilot.selfdrive.selfdrived.alertmanager import AlertManager
 from openpilot.selfdrive.selfdrived.events import EVENTS, ET, Alert, EmptyAlert, Events
 from openpilot.selfdrive.selfdrived.regen_alarm import REGEN_ALARM_TYPES, alert_sound
@@ -47,14 +47,14 @@ def test_what_each_choice_sounds_like():
 def test_when_each_sound_starts():
   first = {c: next(i for i, (_, s) in enumerate(drive(c, EMERGENCY)) if s == Sound.warningSoft) for c in CHOICES[:2]}
   assert first[REGEN_ALARM_LOUD] == 20  # with the first warning
-  assert 148 <= first[REGEN_ALARM_LOW_THEN_LOUD] <= 152  # as before the setting: 0.5 s into brake now
+  assert 148 <= first[REGEN_ALARM_LOW_THEN_LOUD] <= 152  # 0.5 s into brake now
 
   now = [[EventName.preapBrakeNow]] * 200  # no time for the earlier cue
   assert drive(REGEN_ALARM_LOUD, now)[0][1] == Sound.warningSoft
   assert heard(drive(REGEN_ALARM_LOW, now)) == [Sound.prompt]
 
 
-def test_the_default_sounds_exactly_as_the_alerts_say():
+def test_low_then_loud_sounds_exactly_as_the_alerts_say():
   assert all(sound == alert.audible_alert for alert, sound in drive(REGEN_ALARM_LOW_THEN_LOUD, EMERGENCY))
 
 
@@ -95,31 +95,46 @@ def test_a_hidden_take_control_alarm_rises_as_usual():
   assert alert_sound(shown, shown, REGEN_ALARM_NO_SOUND) == Sound.warningImmediateSystem
 
 
-def test_unset_or_damaged_setting_is_the_default():
-  assert DEFAULTS[NAPParamKeys.REGEN_ALARM] == REGEN_ALARM_LOW_THEN_LOUD
+def test_the_default_is_the_loudest_at_once():
+  for key in (NAPParamKeys.REGEN_ALARM, NAPParamKeys.REGEN_ALARM_ACCEPTED):  # also what Reset to Defaults writes
+    assert DEFAULTS[key] == REGEN_ALARM_LOUD == Params().get_default_value(key)
+  assert regen_alarm_choice(None, None) == REGEN_ALARM_LOUD
+
+
+def test_unset_or_damaged_setting_is_the_loudest():
   for value in (None, "", "x", -1, 4, 99, 2.5, float("nan"), float("inf"), b"\xff"):
-    assert clamp_regen_alarm(value) == REGEN_ALARM_LOW_THEN_LOUD
+    assert clamp_regen_alarm(value) == REGEN_ALARM_LOUD
+    assert all(regen_alarm_choice(value, c) == REGEN_ALARM_LOUD for c in CHOICES)
   assert [clamp_regen_alarm(c) for c in CHOICES] == list(CHOICES)
   assert clamp_regen_alarm("3") == REGEN_ALARM_NO_SOUND
 
 
+def test_a_softer_choice_counts_only_with_its_own_warning_accepted():
+  for saved in CHOICES:
+    for accepted in (*CHOICES, None, "", 7):
+      assert regen_alarm_choice(saved, accepted) == (saved if saved == accepted else REGEN_ALARM_LOUD)
+
+
 @pytest.mark.parametrize("choice", CHOICES)
 def test_saved_setting_survives_a_restart(choice):
-  key = NAPParamKeys.REGEN_ALARM
+  key, accepted = NAPParamKeys.REGEN_ALARM, NAPParamKeys.REGEN_ALARM_ACCEPTED
   params = Params()
-  params.remove(key)
-  assert clamp_regen_alarm(params.get(key, return_default=True)) == REGEN_ALARM_LOW_THEN_LOUD
+  # saved before there was a warning, by a settings restore or by hand: the warning was never accepted
+  params.remove(accepted)
   params.put(key, choice, block=True)
-  params.clear_all(log_param_type("CLEAR_ON_MANAGER_START"))
-  params.clear_all(log_param_type("CLEAR_ON_OFFROAD_TRANSITION"))
-  assert clamp_regen_alarm(Params().get(key, return_default=True)) == choice
-  for junk in (b"", b"abc", b"7"):
-    with open(params.get_param_path(key), "wb") as f:
-      f.write(junk)
-    assert clamp_regen_alarm(Params().get(key, return_default=True)) == REGEN_ALARM_LOW_THEN_LOUD
+  assert read_regen_alarm(params) == REGEN_ALARM_LOUD
+
+  save_regen_alarm(params, choice)
+  params.clear_all(ParamKeyFlag.CLEAR_ON_MANAGER_START)
+  params.clear_all(ParamKeyFlag.CLEAR_ON_OFFROAD_TRANSITION)
+  assert read_regen_alarm(Params()) == choice
+  for damaged in (key, accepted):
+    save_regen_alarm(params, choice)
+    for junk in (b"", b"abc", b"7"):
+      with open(params.get_param_path(damaged), "wb") as f:
+        f.write(junk)
+      assert read_regen_alarm(Params()) == REGEN_ALARM_LOUD
+    params.remove(damaged)
+    assert read_regen_alarm(Params()) == REGEN_ALARM_LOUD
   params.remove(key)
-
-
-def log_param_type(name):
-  from openpilot.common.params import ParamKeyFlag
-  return getattr(ParamKeyFlag, name)
+  params.remove(accepted)

@@ -1341,3 +1341,16 @@ driving; untested parts and known on-only faults stated in warning,
 commit message and `robot.md` entry; defaults and test counts in the
 commit message; pushed to `robot-preapone-features` for Claude to merge.
 Not device-tested unless a device showed it; parked checks first.
+
+### Owner decision: the brake alarm is loudest by default (2026-12-25)
+
+Evan decided: when regen won't be enough, the default is the loudest sound at
+once, and a driver has to accept a safety warning to change it. Do not soften it.
+
+- `NAPRegenAlarm` 1 to 3 count only while `NAPRegenAlarmAccepted` holds the same
+  number. Read it with `read_regen_alarm()`; only the settings pages save, with
+  `save_regen_alarm()`, after the warning (`nap_params.py`).
+- Settings backup and restore: both keys belong in `NEVER_BACKUP`, like the
+  other options behind a warning. Restored on its own, `NAPRegenAlarm` counts as
+  loudest, but `NAPRegenAlarmAccepted` must never come from a backup.
+- When the alarm starts, the red banner, cruise and regen are unchanged.

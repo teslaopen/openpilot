@@ -4,6 +4,8 @@ Constants and user-facing text used by the NAP settings panels. Both UI trees
 import from here so the safety-critical instruction strings (EPAS flash,
 calibration, restore) have a single source.
 """
+from opendbc.car.tesla.preap.nap_params import REGEN_ALARM_LOW, REGEN_ALARM_LOW_THEN_LOUD, REGEN_ALARM_NO_SOUND
+
 
 # The step-by-step pages that lead up to the EPAS flash, then the pedal, following
 # and first drive. Named for the flash, so nobody takes it for setting up the comma.
@@ -240,10 +242,17 @@ STEERING_BRAKE_BEHAVIOR_LABELS = ["Keep steering", "Pause low", "Brake off"]
 # In the order of the REGEN_ALARM_* values. The comma 4 has room for more words
 REGEN_ALARM_LABELS = ["Loudest", "Low first", "Low only", "No sound"]
 REGEN_ALARM_LABELS_MICI = ["loudest at once", "low, then loudest", "low sound only", "no sound"]
-REGEN_ALARM_NO_SOUND_WARNING = "You hear nothing. Look away and you miss it."  # two lines on a comma 4
+# What the driver gives up with each softer choice, shown with REGEN_ALARM_WARNING_WHY before it counts.
+# Two lines and one line on a comma 4
+REGEN_ALARM_WARNINGS = {
+  REGEN_ALARM_LOW_THEN_LOUD: "The loud alarm comes later. You lose time to brake.",
+  REGEN_ALARM_LOW: "No loud alarm. It's easy to miss a soft beep.",
+  REGEN_ALARM_NO_SOUND: "You hear nothing. Look away and you can crash.",
+}
+REGEN_ALARM_WARNING_WHY = "This car can't brake by itself. You must."
 REGEN_ALARM_DESCRIPTION = " ".join((
   "When regen can't stop the car in time, a red banner tells you to brake. The banner is the same with every choice, this picks what you hear.",
-  "Loudest: the loudest sound from the first warning.",
+  "Loudest: the loudest sound from the first warning. The other three are softer and ask you to accept a safety warning first.",
   "Low first: a low beep, then the loudest sound if the car still isn't slowing enough.",
   "Low only: low beeps, never the loud sound.",
   "No sound: you hear nothing. If you are not looking at the screen, you miss the warning.",

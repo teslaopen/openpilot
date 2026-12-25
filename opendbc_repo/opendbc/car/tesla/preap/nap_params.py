@@ -75,7 +75,9 @@ def clamp_brake_behavior(value) -> int:
 
 
 # What is heard when regen won't be enough. The warnings themselves are the same.
-REGEN_ALARM_LOUD = 0           # the loudest sound from the first warning
+# Anything softer than the default counts only with the safety warning for that
+# same choice accepted (owner, 2026-12-25), see regen_alarm_choice().
+REGEN_ALARM_LOUD = 0           # default: the loudest sound from the first warning
 REGEN_ALARM_LOW_THEN_LOUD = 1
 REGEN_ALARM_LOW = 2
 REGEN_ALARM_NO_SOUND = 3       # on the screen only
@@ -85,9 +87,26 @@ def clamp_regen_alarm(value) -> int:
   try:
     number = float(value)
   except (TypeError, ValueError):
-    return REGEN_ALARM_LOW_THEN_LOUD
-  # not the nearest choice: a damaged setting must never end up as no sound
-  return int(number) if number in (REGEN_ALARM_LOUD, REGEN_ALARM_LOW, REGEN_ALARM_NO_SOUND) else REGEN_ALARM_LOW_THEN_LOUD
+    return REGEN_ALARM_LOUD
+  # not the nearest choice: a damaged setting must never end up softer
+  return int(number) if number in (REGEN_ALARM_LOW_THEN_LOUD, REGEN_ALARM_LOW, REGEN_ALARM_NO_SOUND) else REGEN_ALARM_LOUD
+
+
+def regen_alarm_choice(saved, accepted) -> int:
+  """The choice in force. A softer one that was saved, restored or written without its warning is the loudest."""
+  choice = clamp_regen_alarm(saved)
+  return choice if choice == clamp_regen_alarm(accepted) else REGEN_ALARM_LOUD
+
+
+def read_regen_alarm(params) -> int:
+  return regen_alarm_choice(params.get(NAPParamKeys.REGEN_ALARM), params.get(NAPParamKeys.REGEN_ALARM_ACCEPTED))
+
+
+def save_regen_alarm(params, choice: int):
+  """Only for the settings pages, and for a softer choice only once its warning is accepted."""
+  # cut off in between, the two differ and the alarm is the loudest
+  params.put(NAPParamKeys.REGEN_ALARM_ACCEPTED, choice, block=True)
+  params.put(NAPParamKeys.REGEN_ALARM, choice, block=True)
 
 
 def clamp_steering_pause_speed(value) -> int:
@@ -116,6 +135,7 @@ class NAPParamKeys:
   STEERING_BRAKE_BEHAVIOR = "NAPSteeringBrakeBehavior"
   STEERING_PAUSE_SPEED = "NAPSteeringPauseSpeed"  # mph
   REGEN_ALARM = "NAPRegenAlarm"  # what is heard when regen won't be enough
+  REGEN_ALARM_ACCEPTED = "NAPRegenAlarmAccepted"  # the choice whose safety warning was accepted. Never back up or restore
   DEVELOPER_HUD = "NAPDeveloperHud"
   CURVE_SPEED = "NAPCurveSpeed"
   CURVE_SPEED_STRENGTH = "NAPCurveSpeedStrength"
@@ -179,7 +199,8 @@ DEFAULTS = {
   NAPParamKeys.STEERING_STAYS_ON: True,  # on purpose: braking never ended steering on this car (owner, 2026-12-24)
   NAPParamKeys.STEERING_BRAKE_BEHAVIOR: BRAKE_KEEP_STEERING,
   NAPParamKeys.STEERING_PAUSE_SPEED: STEERING_PAUSE_SPEED_DEFAULT,
-  NAPParamKeys.REGEN_ALARM: REGEN_ALARM_LOW_THEN_LOUD,
+  NAPParamKeys.REGEN_ALARM: REGEN_ALARM_LOUD,
+  NAPParamKeys.REGEN_ALARM_ACCEPTED: REGEN_ALARM_LOUD,
   NAPParamKeys.DEVELOPER_HUD: False,
   NAPParamKeys.CURVE_SPEED: False,
   NAPParamKeys.CURVE_SPEED_STRENGTH: 1,

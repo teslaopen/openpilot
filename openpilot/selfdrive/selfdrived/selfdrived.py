@@ -7,7 +7,7 @@ import openpilot.cereal.messaging as messaging
 
 from openpilot.cereal import log
 from opendbc.car.structs import car
-from opendbc.car.tesla.preap.nap_params import NAPParamKeys, clamp_regen_alarm
+from opendbc.car.tesla.preap.nap_params import read_regen_alarm
 from openpilot.cereal.visionipc import VisionStreamType
 from msgq.visionipc import VisionIpcClient
 
@@ -107,7 +107,7 @@ class SelfdriveD:
     self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
     self.steering_stays_on = bool(self.params.get("NAPSteeringStaysOn", return_default=True))
     self.steering_brake_behavior = self.params.get("NAPSteeringBrakeBehavior", return_default=True) or 0
-    self.regen_alarm = clamp_regen_alarm(self.params.get(NAPParamKeys.REGEN_ALARM, return_default=True))
+    self.regen_alarm = read_regen_alarm(self.params)
     self.steering_pause_speed = self.params.get("NAPSteeringPauseSpeed", return_default=True) or 15
     self.chestnut_loading = self.params.get_bool("ChestnutLoading")
     self.chestnut_active = self.params.get("ChestnutActive")
@@ -676,7 +676,7 @@ class SelfdriveD:
       self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
       self.steering_stays_on = bool(self.params.get("NAPSteeringStaysOn", return_default=True))
       self.steering_brake_behavior = self.params.get("NAPSteeringBrakeBehavior", return_default=True) or 0
-      self.regen_alarm = clamp_regen_alarm(self.params.get(NAPParamKeys.REGEN_ALARM, return_default=True))
+      self.regen_alarm = read_regen_alarm(self.params)
       self.steering_pause_speed = self.params.get("NAPSteeringPauseSpeed", return_default=True) or 15
       personality = self.params.get("LongitudinalPersonality", return_default=True)
       if personality != self._personality_param:
