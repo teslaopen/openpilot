@@ -4,6 +4,7 @@ import raylib_nb as rl
 from dataclasses import dataclass, field
 from openpilot.selfdrive.locationd.calibrationd import HEIGHT_INIT
 from openpilot.selfdrive.ui.lib.rainbow_path import rainbow_stops
+from openpilot.selfdrive.ui.lib.theme_path import theme_stops
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.polygon import draw_polygon, Gradient
 from openpilot.system.ui.widgets import Widget
@@ -33,6 +34,20 @@ def _rainbow_gradient() -> Gradient:
 
 
 RAINBOW_PATH_GRADIENT = _rainbow_gradient()
+
+def _theme_gradients() -> dict:
+  # Experimental path color themes (NAPTheme, 0 stock default). Display
+  # only, stock alpha envelope; rainbow wins over a theme.
+  gradients = {}
+  for index in (1, 2, 3):
+    stops = theme_stops(index)
+    gradients[index] = Gradient(start=(0.0, 1.0), end=(0.0, 0.0),
+                                colors=[rl.Color(*rgba) for _stop, rgba in stops],
+                                stops=[stop for stop, _rgba in stops])
+  return gradients
+
+
+THEME_PATH_GRADIENTS = _theme_gradients()
 
 
 @dataclass

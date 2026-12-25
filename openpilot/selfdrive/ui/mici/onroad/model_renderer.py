@@ -7,7 +7,7 @@ from openpilot.selfdrive.locationd.calibrationd import HEIGHT_INIT
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.selfdrive.ui.mici.onroad import blend_colors
 from openpilot.selfdrive.ui.mici.onroad.status import StatusFade
-from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer as BaseModelRenderer, CLIP_MARGIN, MAX_DRAW_DISTANCE, RAINBOW_PATH_GRADIENT, STOCK_PATH_GRADIENT
+from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer as BaseModelRenderer, CLIP_MARGIN, MAX_DRAW_DISTANCE, RAINBOW_PATH_GRADIENT, STOCK_PATH_GRADIENT, THEME_PATH_GRADIENTS
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.polygon import Gradient, draw_polygon
 
@@ -259,6 +259,8 @@ class ModelRenderer(BaseModelRenderer):
 
     if ui_state.rainbow_path:
       draw_polygon(self._rect, path_pts, gradient=_faded(RAINBOW_PATH_GRADIENT, self._visible))
+    elif ui_state.theme in THEME_PATH_GRADIENTS:
+      draw_polygon(self._rect, path_pts, gradient=_faded(THEME_PATH_GRADIENTS[ui_state.theme], self._visible))
     elif not ui_state.has_longitudinal_control:
       draw_polygon(self._rect, path_pts, gradient=_faded(STOCK_PATH_GRADIENT, self._visible))
     elif len(self._path_gradient.colors) > 1:

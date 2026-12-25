@@ -427,6 +427,9 @@ class NAPLayoutMici(NavScroller):
     screen_dim_btn = BigMultiParamToggle("night screen\nbrightness", NAPParamKeys.SCREEN_DIM_CAP,
                                          ["stock", "dimmer", "dimmest"],
                                          description="Experimental, not device-tested.\nCaps screen brightness at night.\nStock is automatic, unchanged.\nAny warning instantly gets full\nstock brightness. No change to\nsteering or speed.")
+    theme_btn = BigMultiParamToggle("driving path\ncolor", NAPParamKeys.THEME,
+                                    ["stock", "frog", "blue", "holiday"],
+                                    description="Experimental, not device-tested.\nRecolors only the driving path.\nLane lines, lead car and warnings\nkeep normal colors. No steering\nor speed change. Note: normal\npath turns green to red slowing;\nfixed color hides that cue.\nRainbow wins. Stock unchanged.")
     rainbow_btn = BigParamControl("rainbow path", NAPParamKeys.RAINBOW_PATH,
                                   description="Experimental, not device-tested.\nDisplay only: fixed rainbow path\ninstead of green. No change to\nsteering or speed. Warnings keep\ntheir normal colors. Note: the\nnormal path turns green to red\nas the car slows; rainbow hides\nthat cue. Off by default.")
     save_settings_btn = BigButton("save settings copy", "experimental")
@@ -468,6 +471,7 @@ class NAPLayoutMici(NavScroller):
       light_chime_btn,
       routine_volume_btn,
       screen_dim_btn,
+      theme_btn,
       save_settings_btn,
       restore_settings_btn,
       backup_epas_btn,

@@ -335,6 +335,18 @@ class NAPLayout(Widget):
       callback=lambda i: self._params.put(NAPParamKeys.SCREEN_DIM_CAP, i),
     )
     self._all_items.append(self._screen_dim_item)
+    self._theme_item = multiple_button_item(
+      "Driving path color (experimental)",
+      "Experimental, not yet tested on a device. Recolors only the driving path on screen; lane lines, "
+      "the car in front and every warning keep their normal colors, and steering and speed do not change. "
+      "Note: the normal path turns from green to red as the car slows, and a fixed color hides that cue. "
+      "Rainbow path, if on, wins over this. Stock is unchanged.",
+      ["Stock", "Frog", "Blue", "Holiday"],
+      max(0, min(3, self._params.get(NAPParamKeys.THEME, return_default=True) or 0)),
+      button_width=200,
+      callback=lambda i: self._params.put(NAPParamKeys.THEME, i),
+    )
+    self._all_items.append(self._theme_item)
 
     self._all_items.append(section_header_item("Your settings"))
     self._settings_backup_item = button_item(
