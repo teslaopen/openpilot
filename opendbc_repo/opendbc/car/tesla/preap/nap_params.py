@@ -173,6 +173,7 @@ class NAPParamKeys:
   LEAD_DEPARTED_ALERT = "NAPLeadDepartedAlert"
   RAINBOW_PATH = "NAPRainbowPath"
   QUICK_CONTROLS = "NAPQuickControls"  # comma 3X driving screen, see ui/onroad/quick_controls.py
+  NEW_LOOK = "NAPNewLook"  # comma 3X driving screen, see ui/onroad/side_view.py
   SCREEN_NIGHT_DIM = "NAPScreenNightDim"  # 0-2, see ui/lib/screen_dim.py
   ROUTINE_ALERT_VOLUME = "NAPRoutineAlertVolume"  # 0-3: 25, 50, 75, 100%, see ui/lib/alert_volumes.py
   THEME = "NAPTheme"
@@ -245,6 +246,7 @@ DEFAULTS = {
   NAPParamKeys.ROUTINE_ALERT_VOLUME: 3,
   NAPParamKeys.SCREEN_NIGHT_DIM: 0,
   NAPParamKeys.QUICK_CONTROLS: False,
+  NAPParamKeys.NEW_LOOK: False,
   NAPParamKeys.RAINBOW_PATH: False,
   NAPParamKeys.THEME: 0,
   NAPParamKeys.CLOSED_COURSE_JOYSTICK: False,

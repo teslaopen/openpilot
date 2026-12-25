@@ -127,6 +127,7 @@ class UIState:
     self.CP: car.CarParams | None = None
     self.night_dim: int = 0
     self.quick_controls: bool = False
+    self.new_look: bool = False
     self.light_sensor: float = -1.0
 
     self._params_thread: threading.Thread | None = None
@@ -303,6 +304,7 @@ class UIState:
     self.rainbow_path = self.params.get_bool("NAPRainbowPath")
     self.theme = self.params.get("NAPTheme", return_default=True) or 0
     self.quick_controls = self.params.get_bool("NAPQuickControls")
+    self.new_look = self.params.get_bool("NAPNewLook")
     self.night_dim = self.params.get("NAPScreenNightDim", return_default=True) or 0
     self.speed_limit_assist = self.params.get_bool("NAPSpeedLimitAssist")
     self.speed_limit_offset = self.params.get("NAPSpeedLimitOffset", return_default=True) or 0

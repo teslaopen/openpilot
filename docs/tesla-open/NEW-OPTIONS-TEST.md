@@ -2,6 +2,7 @@
 
 None of these has been driven. They were tested in a simulated car and on simulated screens only.
 All are off by default, and with all of them off the car gets the same commands as before.
+One thing outside this table did change by default: a full push of the cruise stalk is 1 mph instead of 5 ("NAPStalkPush").
 
 Before each drive: check that the brake, the accelerator, a push on the stalk and firm steering
 end or override openpilot at once, as always. Switch on one new option at a time.
@@ -11,6 +12,7 @@ Settings are on the Steering page unless noted. "Out" is the fastest way to be r
 | Option | Parked check | First drive | Out |
 | --- | --- | --- | --- |
 | Quick controls on the driving screen (3X) | Switch it on, start the car. Press every key once, also MORE. Values match the settings page. | Quiet road: change the following distance by one step, see the gap follow. A finger beside a key must not open the menu. | Switch it off in the settings |
+| New driving screen, numbers at the sides (3X) | Switch it on, start the car. Speed, MAX and LIMIT left, quick controls right, the camera picture between them with the green path on the road. A tap beside a key does nothing, a tap on the road opens the menu. | CAR AHEAD: seconds and speed look right, "none" on an empty road. STEER and FOLLOW change with the stalk, FOLLOW says PAUSED under your foot. | Switch it off in the settings |
 | TRAFFIC (behind MORE) | ON shows 2.0 s and Quick. OFF brings back the former values. Restart while ON: former values are back. | Slow traffic only. The gap is short and this car has no braking of its own: foot ready. | Tap it again, or change the distance |
 | Pause steering while signalling | Its warning comes first. | Empty parking lot, below 20 mph: signal, the screen says "Steer Yourself, Signal On". Turn by hand. Steering returns with a sound about a second after the signal is off and the wheel is straight. Then hazard lights: no pause. | Firm steering or the stalk |
 | Chime when the car ahead drives off | - | Stand behind a car with steering on for 3 s. One chime after it rolls. | Tap CHIMES |

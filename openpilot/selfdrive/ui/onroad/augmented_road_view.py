@@ -12,8 +12,10 @@ from openpilot.selfdrive.ui.onroad.live_tune import LiveTuneButton, LiveTunePane
 from openpilot.selfdrive.ui.onroad.lane_position import LanePositionControl
 from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer
 from openpilot.selfdrive.ui.onroad.navigation import NavigationPanel
-from openpilot.selfdrive.ui.onroad.quick_controls import QuickControlsPanel
+from openpilot.selfdrive.ui.onroad.quick_controls import BOTTOM, QuickControlsPanel
 from openpilot.selfdrive.ui.onroad.cameraview import CameraView
+from openpilot.selfdrive.ui.onroad.side_view import (QUICK_BOTTOM, SideViewHud, below_speed, dev_hud_rect, on_a_rail, road_rect, side_view_on,
+                                                      tune_rect)
 from openpilot.selfdrive.ui.onroad.speed_limit import SpeedLimitButton
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.transformations.camera import DEVICE_CAMERAS, DeviceCameraConfig, view_frame_from_device_frame
@@ -48,9 +50,12 @@ class AugmentedRoadView(CameraView):
     self._matrix_cache_key = (0, 0.0, 0.0, stream_type)
     self._cached_matrix: np.ndarray | None = None
     self._content_rect = rl.Rectangle()
+    self._road_rect = rl.Rectangle()  # all of it, or what the side view's rails leave
+    self._side_view = False
 
     self.model_renderer = ModelRenderer()
     self._hud_renderer = HudRenderer()
+    self._side_view_hud = SideViewHud()
     self.alert_renderer = AlertRenderer()
     self.driver_state_renderer = DriverStateRenderer(tap_to_toggle=True)
     self._lane_position = self._child(LanePositionControl())
@@ -78,6 +83,8 @@ class AugmentedRoadView(CameraView):
       rect.width - 2 * UI_BORDER_SIZE,
       rect.height - 2 * UI_BORDER_SIZE,
     )
+    self._side_view = side_view_on()
+    self._road_rect = road_rect(self._content_rect) if self._side_view else self._content_rect
 
     # Enable scissor mode to clip all rendering within content rectangle boundaries
     # This creates a rendering viewport that prevents graphics from drawing outside the border
@@ -89,21 +96,22 @@ class AugmentedRoadView(CameraView):
     )
 
     # Render the base camera view
-    super()._render(self._content_rect)
+    super()._render(self._road_rect)
 
     # Draw all UI overlays
-    self.model_renderer.render(self._content_rect)
-    self._hud_renderer.render(self._content_rect)
-    self._dev_hud.render(self._content_rect)
+    self.model_renderer.render(self._road_rect)
+    (self._side_view_hud if self._side_view else self._hud_renderer).render(self._content_rect)
+    self._dev_hud.render(dev_hud_rect(self._content_rect) if self._side_view else self._content_rect)
     navigation_rect = self._navigation.place(self._content_rect, below_lane_position=self._lane_position.is_visible)
     self._navigation.render(navigation_rect)
     self.alert_renderer.render(self._content_rect)
     self.driver_state_renderer.render(self._content_rect)
     self._lane_position.render(self._lane_position.place(self._content_rect))
-    self._quick_controls.render(self._quick_controls.place(self._content_rect, navigation_rect if self._navigation.is_visible else None))
-    self._speed_limit.render(self._speed_limit.place(self._content_rect))
+    self._quick_controls.render(self._quick_controls.place(self._content_rect, navigation_rect if self._navigation.is_visible else None,
+                                                           QUICK_BOTTOM if self._side_view else BOTTOM))
+    self._speed_limit.render(self._speed_limit.place(below_speed(self._content_rect) if self._side_view else self._content_rect))
     self._live_tune.render(self._live_tune.place(self._content_rect))
-    self._live_tune_button.render(self._live_tune_button.place(self._content_rect))
+    self._live_tune_button.render(tune_rect(self._content_rect) if self._side_view else self._live_tune_button.place(self._content_rect))
 
     # Custom UI extension point - add custom overlays here
     # Use self._content_rect for positioning within camera bounds
@@ -117,6 +125,8 @@ class AugmentedRoadView(CameraView):
   def _handle_mouse_press(self, mouse_pos):
     if any(w.owns_touch(mouse_pos) for w in (self._lane_position, self._quick_controls, self._speed_limit, self._live_tune, self._live_tune_button, self.driver_state_renderer)):
       return  # lane control / quick controls / speed limit button / tuning / driver face icon own this tap; do not open the sidebar
+    if self._side_view and on_a_rail(self._content_rect, mouse_pos):
+      return
     if self._click_callback is not None:
       self._click_callback()
 
@@ -175,8 +185,8 @@ class AugmentedRoadView(CameraView):
     # Check if we can use cached matrix
     cache_key = (
       ui_state.sm.recv_frame['extrinsicsCalibration'],
-      self._content_rect.width,
-      self._content_rect.height,
+      self._road_rect.width,
+      self._road_rect.height,
       self.stream_type
     )
     if cache_key == self._matrix_cache_key and self._cached_matrix is not None:
@@ -194,8 +204,8 @@ class AugmentedRoadView(CameraView):
     kep = calib_transform @ INF_POINT
 
     # Calculate center points and dimensions
-    x, y = self._content_rect.x, self._content_rect.y
-    w, h = self._content_rect.width, self._content_rect.height
+    x, y = self._road_rect.x, self._road_rect.y
+    w, h = self._road_rect.width, self._road_rect.height
     cx, cy = intrinsic[0, 2], intrinsic[1, 2]
 
     # Ensure zoom views the whole area

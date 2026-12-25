@@ -68,7 +68,7 @@ def pages(items: tuple[Item, ...], rows: int) -> list[list[list[Item]]]:
 
 class QuickControlsPanel(Widget):
   """The settings that get changed most, one tap each, under the lane position control. Three rows, MORE for the rest.
-  Off by default (NAPQuickControls)."""
+  Off by default (NAPQuickControls). The side view (NAPNewLook) always has it."""
 
   def __init__(self, tune: LiveTune, tap_face_icon):
     super().__init__()
@@ -88,7 +88,7 @@ class QuickControlsPanel(Widget):
 
   @staticmethod
   def _should_show() -> bool:
-    if not ui_state.quick_controls or ui_state.CP is None or ui_state.CP.carFingerprint != 'TESLA_MODEL_S_PREAP':
+    if not (ui_state.quick_controls or ui_state.new_look) or ui_state.CP is None or ui_state.CP.carFingerprint != 'TESLA_MODEL_S_PREAP':
       return False
     ss = ui_state.sm['selfdriveState']
     return ss.alertSize in (AlertSize.none, AlertSize.small) and not is_banner(ss.alertType)  # the larger ones cover it
@@ -97,10 +97,10 @@ class QuickControlsPanel(Widget):
     super().show_event()
     self._page = 0
 
-  def place(self, content_rect: rl.Rectangle, navigation: rl.Rectangle | None) -> rl.Rectangle:
+  def place(self, content_rect: rl.Rectangle, navigation: rl.Rectangle | None, bottom: float = BOTTOM) -> rl.Rectangle:
     """Below the lane position control, or below the route while there is one. As many rows as fit."""
     y = MARGIN_TOP + LANE_POSITION_HEIGHT + GAP if navigation is None else navigation.y + navigation.height - content_rect.y + GAP
-    rows = max(1, min(ROWS, int((BOTTOM - y + GAP) // (ROW_HEIGHT + GAP))))
+    rows = max(1, min(ROWS, int((bottom - y + GAP) // (ROW_HEIGHT + GAP))))
     if rows != self._rows:
       self._rows, self._page = rows, 0
     return rl.Rectangle(content_rect.x + content_rect.width - MARGIN_RIGHT - WIDTH, content_rect.y + y, WIDTH, rows * (ROW_HEIGHT + GAP) - GAP)

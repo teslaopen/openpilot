@@ -360,6 +360,11 @@ class NAPLayout(Widget):
       "speed limit offset, traffic (shortest gap and quick to speed up) and more. They change the same settings as here, "
       "and what needs a safety warning asks for it first.",
     )
+    self._add_toggle(
+      NAPParamKeys.NEW_LOOK, "New driving screen, numbers at the sides",
+      "Off by default. The road in the middle. Left: your speed, MAX and LIMIT. Right: the quick controls, the car ahead and "
+      "whether steering and following are on. Warnings look the same as before.",
+    )
     self._night_dim_item = multiple_button_item(
       "Screen at night",
       "Makes the driving screen darker than normal when it is dark outside. While an alert shows, it is as bright as normal. "
