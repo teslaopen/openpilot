@@ -226,7 +226,7 @@ AUTO_BEAMS_DESCRIPTION = " ".join((
 # below it. Off: the brake turns steering and speed control off. Switching
 # it back on shows its warning.
 STEERING_STAYS_ON_WARNING = "The brake will not turn steering off."
-STEERING_STAYS_ON_WARNING_WHY = "Speed control drops, steering stays. Push the stalk away or steer firmly to turn it off."
+STEERING_STAYS_ON_WARNING_WHY = "The stalk or firm steering turns it off."
 STEERING_STAYS_ON_DESCRIPTION = " ".join((
   "On is normal: pressing the brake drops speed control only and steering stays on.",
   "Off: pressing the brake turns steering and speed control off.",

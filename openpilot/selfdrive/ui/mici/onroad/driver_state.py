@@ -7,13 +7,14 @@ from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.selfdrive.monitoring.toggle import (
   FIRST_TIME_LINES, FIRST_TIME_TITLE, ICON_BLOCKED_CRITICAL_ALERT, ICON_NEEDS_ACKNOWLEDGEMENT,
   ICON_TURNED_OFF, ICON_TURNED_ON, SMALL_ICON_SHIFT_WHEN_OFF, SMALL_LABEL_HEIGHT,
-  SMALL_NAV_COLUMN_WIDTH, SMALL_PANEL_WIDTH, toggle_from_icon,
+  SMALL_NAV_COLUMN_WIDTH, SMALL_PANEL_WIDTH, WARNING_MOVING, WARNING_MOVING_WHY, acknowledge_and_turn_off, toggle_from_icon,
 )
 from openpilot.system.ui.lib.application import FontWeight, MousePos, gui_app
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 from openpilot.selfdrive.ui.mici.onroad import glow_highlight_texture
 from openpilot.selfdrive.ui.mici.onroad.status import lerp_color
+from openpilot.selfdrive.ui.lib.warning_gate import driving_alert, may_accept
 from openpilot.selfdrive.ui.ui_state import ui_state
 
 
@@ -227,11 +228,21 @@ class DriverStateRenderer(Widget):
       self._show_toast(("Driver monitoring OFF", "Tap face icon to turn on"))
     elif outcome == ICON_BLOCKED_CRITICAL_ALERT:
       self._show_toast(("Alert first", "Driver monitoring stays on"))
+    elif outcome == ICON_NEEDS_ACKNOWLEDGEMENT and driving_alert():
+      self._show_toast(("Alert first", "Driver monitoring stays on"))
+    elif outcome == ICON_NEEDS_ACKNOWLEDGEMENT and may_accept():
+      from openpilot.selfdrive.ui.mici.widgets.red_warning import RedWarning
+      gui_app.push_widget(RedWarning(self._warning_accepted, WARNING_MOVING, WARNING_MOVING_WHY))
     elif outcome == ICON_NEEDS_ACKNOWLEDGEMENT:
       # Short first-time notice pointing at Settings while parked;
       # monitoring stays on, never off silently.
       from openpilot.selfdrive.ui.mici.widgets.dialog import SettingDescriptionDialog
       gui_app.push_widget(SettingDescriptionDialog(FIRST_TIME_TITLE, "\n".join(FIRST_TIME_LINES)))
+
+  def _warning_accepted(self):
+    acknowledge_and_turn_off(ui_state.params, source="icon")
+    ui_state.driver_monitoring_enabled = False
+    self._show_toast(("Driver monitoring OFF", "Tap face icon to turn on"))
 
   def _show_toast(self, lines: tuple[str, ...]):
     self._toast_lines = lines

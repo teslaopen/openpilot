@@ -75,6 +75,7 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (
   LANE_OFFSET_MAX_CM, LANE_OFFSET_MIN_CM, LANE_OFFSET_STEP_CM,
 )
 from openpilot.selfdrive.ui.widgets.driving_feel import HoldStepperAction, StepperAction, stepper_item
+from openpilot.selfdrive.ui.widgets.warning_dialog import WarningDialog
 from openpilot.selfdrive.ui.lib.settings_backup import (
   backup_keys,
   BACKUP_PARAM, apply_backup, backup_summary, backup_to_text, make_backup, parse_backup,
@@ -512,8 +513,7 @@ class NAPLayout(Widget):
         save_regen_alarm(self._params, choice)
       select(read_regen_alarm(self._params))
 
-    content = f"<h1>{REGEN_ALARM_WARNINGS[choice]}</h1><br><p>{REGEN_ALARM_WARNING_WHY}</p>"
-    gui_app.push_widget(ConfirmDialog(content, "I accept", cancel_text="Leave as it was", rich=True, callback=confirm_callback))
+    gui_app.push_widget(WarningDialog(REGEN_ALARM_WARNINGS[choice], REGEN_ALARM_WARNING_WHY, "Leave as it was", confirm_callback))
 
   def _on_steering_stays_on_toggle(self, state: bool):
     self._toggle_behind_warning(NAPParamKeys.STEERING_STAYS_ON, state,
@@ -531,8 +531,7 @@ class NAPLayout(Widget):
         self._params.put_bool(param, True, block=True)
       self._refresh_toggles()
 
-    content = f"<h1>{warning}</h1><br><p>{why}</p>"
-    gui_app.push_widget(ConfirmDialog(content, "I accept", cancel_text="Keep it off", rich=True, callback=confirm_callback))
+    gui_app.push_widget(WarningDialog(warning, why, "Keep it off", confirm_callback))
 
   # ── Script runner ──
 

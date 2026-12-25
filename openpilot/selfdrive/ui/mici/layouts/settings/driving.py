@@ -3,8 +3,9 @@ from openpilot.cereal import log
 from openpilot.system.ui.widgets.scroller import NavScroller
 from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigParamControl, BigMultiParamToggle
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, SettingDescriptionDialog
+from openpilot.selfdrive.ui.mici.widgets.red_warning import RedWarning
 from openpilot.selfdrive.monitoring.toggle import (
-  PARAM_DRIVER_MONITORING_ENABLED, WARNING_LINES, WARNING_TITLE,
+  PARAM_DRIVER_MONITORING_ENABLED, WARNING_LINES, WARNING_MOVING, WARNING_MOVING_WHY, WARNING_TITLE,
   acknowledge_and_turn_off, driver_monitoring_enabled,
   driver_monitoring_off_acknowledged, reset_acknowledgement,
   set_driver_monitoring,
@@ -27,7 +28,7 @@ class DriverMonitoringControl(BigParamControl):
   def __init__(self):
     super().__init__("driver monitoring\n(testing off switch)", PARAM_DRIVER_MONITORING_ENABLED,
                      description="On is normal. Off is testing only.\n" +
-                                 "First time off asks for the safety\nwarning here, while parked.\n" +
+                                 "First time off asks for the\nsafety warning.\n" +
                                  "After that, tap the face icon on the\ndriving screen to toggle in one tap.\n" +
                                  "Turning on is always one tap.")
     self._warning_seen = False
@@ -47,18 +48,21 @@ class DriverMonitoringControl(BigParamControl):
       set_driver_monitoring(self.params, False, source="settings")
       return
     # First time off: do not flip the switch or write the setting yet.
+    if not ui_state.is_offroad():
+      gui_app.push_widget(RedWarning(self._accept, WARNING_MOVING, WARNING_MOVING_WHY))
+      return
     if not self._warning_seen:
       self._warning_seen = True
       gui_app.push_widget(SettingDescriptionDialog(WARNING_TITLE, "\n".join(WARNING_LINES)))
       return
 
-    def confirm():
-      self._warning_seen = False
-      self.set_checked(False)
-      acknowledge_and_turn_off(self.params, source="settings")
-
     icon = gui_app.texture("icons_mici/buttons/button_circle_red.png", 180, 180)
-    gui_app.push_widget(BigConfirmationDialog("slide to turn\ndriver monitor off", icon, confirm, red=True))
+    gui_app.push_widget(BigConfirmationDialog("slide to turn\ndriver monitor off", icon, self._accept, red=True))
+
+  def _accept(self):
+    self._warning_seen = False
+    self.set_checked(False)
+    acknowledge_and_turn_off(self.params, source="settings")
 
   def refresh(self):
     # Do not clear _warning_seen here: returning from the warning cards

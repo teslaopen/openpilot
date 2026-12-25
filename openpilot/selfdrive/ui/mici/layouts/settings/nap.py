@@ -8,10 +8,7 @@ Subsequent phases add the rest.
 import time
 
 from openpilot.common.params import Params
-import raylib_nb as rl
-from openpilot.system.ui.lib.application import gui_app, FontWeight
-from openpilot.system.ui.widgets.label import UnifiedLabel
-from openpilot.system.ui.widgets.slider import LargerSlider
+from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.widgets.scroller import NavScroller
 from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigMultiParamToggle, BigMultiToggle, BigParamControl
 from openpilot.selfdrive.controls.lib.driving_prefs import (
@@ -20,7 +17,8 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (
   FOLLOW_DISTANCE_MAX, FOLLOW_DISTANCE_MIN,
   clamp_follow_distance, clamp_lane_offset_cm, preap_follow_seconds, lane_offset_label,
 )
-from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog, BigDialogBase
+from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog
+from openpilot.selfdrive.ui.mici.widgets.red_warning import RedWarning
 from openpilot.common.extra_cameras import check_extra_cameras
 from openpilot.selfdrive.ui.mici.layouts.settings.nap_script import launch_script
 from openpilot.selfdrive.ui.layouts.settings.nap_content import (
@@ -107,32 +105,6 @@ class FollowMaxSpeedButton(BigButton):
 
   def refresh(self):
     self.set_value(follow_max_speed_label(self._saved(), ui_state.is_metric))
-
-
-class RedWarning(BigDialogBase):
-  """Red page with a warning. Sliding accepts it, swiping down does not."""
-  RED = rl.Color(190, 0, 16, 255)
-
-  def __init__(self, accept, warning: str = LANE_CHANGE_WARNING, why: str = LANE_CHANGE_WARNING_WHY):
-    super().__init__()
-    self._warning = self._child(UnifiedLabel(warning, font_size=38, font_weight=FontWeight.BOLD, text_color=rl.WHITE,
-                                              line_height=0.9, elide=False))
-    self._why = self._child(UnifiedLabel(why, font_size=24, font_weight=FontWeight.MEDIUM, text_color=rl.WHITE))
-    self._slider = self._child(LargerSlider("slide to accept", lambda: self.dismiss(accept), green=False))
-    self._slider.set_enabled(lambda: self.enabled and not self.is_dismissing)
-
-  def _update_state(self):
-    super()._update_state()
-    if self.is_dismissing and not self._slider.confirmed:
-      self._slider.reset()
-
-  def _render(self, _):
-    x, y, w, h = self._rect.x, self._rect.y, self._rect.width, self._rect.height
-    rl.draw_rectangle_rec(self._rect, self.RED)
-    self._warning.render(rl.Rectangle(x + 20, y + 12, w - 40, 82))
-    self._why.render(rl.Rectangle(x + 20, y + 93, w - 40, 28))
-    slider = self._slider.rect
-    self._slider.render(rl.Rectangle(x + (w - slider.width) / 2, y + h - slider.height - 2, slider.width, slider.height))
 
 
 class WarnedParamControl(BigParamControl):

@@ -1,7 +1,9 @@
 """Driver monitoring switch and face-icon tap-to-toggle.
 
-Default on. Turning it off the first time takes the safety warning in
-Settings, while parked; that acknowledgement is stored. After that,
+Default on. Turning it off the first time takes the safety warning, in
+Settings or on the driving screen; that acknowledgement is stored. Where
+warnings are set to parked only (ui/lib/warning_gate.py), the icon sends
+the driver to Settings instead. After that,
 tapping the driver face icon on the driving screen turns monitoring
 off or on in one tap, with no menu to read while driving. Turning it
 back on is always one tap, even during an alert and even if the
@@ -45,11 +47,15 @@ RESET_ACK_TITLE = "Ask again before turning driver monitoring off"
 RESET_ACK_DESCRIPTION = (
   "Forget the safety-warning acknowledgement. The next time you turn "
   "driver monitoring off, in Settings or by tapping the face icon, "
-  "the warning must be accepted in Settings first. Turning it on "
+  "the warning must be accepted first. Turning it on "
   "stays one tap either way."
 )
 
 WARNING_TITLE = "Turn driver monitoring off?"
+
+# The same warning while the car is on: two short lines, big.
+WARNING_MOVING = "Monitoring off: no warning if you look away."
+WARNING_MOVING_WHY = "Testing only. You must watch the road."
 
 WARNING_TEXT = (
   "Driver monitoring watches your face and warns you, then turns "
@@ -79,7 +85,7 @@ SETTING_DESCRIPTION = (
   "On is normal: the cabin camera watches your face and openpilot warns you, "
   "then turns off, if you look away or stop responding. "
   "Off is for testing only. The first time, turning it off asks for the "
-  "safety warning here, while parked; after that, tap the driver face icon "
+  "safety warning; after that, tap the driver face icon "
   "on the driving screen to turn it off and on in one tap. Turning it on "
   "is always one tap. Steering and speed help stay the same either way."
 )
@@ -150,8 +156,8 @@ def toggle_from_icon(params, critical_alert=False):
   On is always instant, including during a critical alert: it is the
   safe direction and needs no dialog ever. Off is instant only after
   the stored acknowledgement; before that the icon must not turn it
-  off silently, so the caller shows the short first-time notice
-  pointing at Settings while parked. During a critical alert an
+  off silently, so the caller shows the safety warning, or the short
+  first-time notice pointing at Settings where warnings are parked only. During a critical alert an
   off-tap is refused (the alert owns the driver's attention and its
   touches); the icon target itself sits in a corner away from alert
   text on both screens.

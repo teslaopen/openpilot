@@ -7,13 +7,15 @@ from dataclasses import dataclass
 from openpilot.selfdrive.monitoring.toggle import (
   FIRST_TIME_TEXT, FIRST_TIME_TITLE, ICON_BLOCKED_CRITICAL_ALERT, ICON_NEEDS_ACKNOWLEDGEMENT,
   ICON_TURNED_OFF, ICON_TURNED_ON, LARGE_LABEL_HEIGHT, LARGE_LABEL_WIDTH,
-  TOAST_ON, toggle_from_icon,
+  TOAST_ON, WARNING_MOVING, WARNING_MOVING_WHY, acknowledge_and_turn_off, toggle_from_icon,
 )
 from openpilot.selfdrive.ui import UI_BORDER_SIZE
+from openpilot.selfdrive.ui.lib.warning_gate import driving_alert, may_accept
 from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot.selfdrive.ui.widgets.warning_dialog import WarningDialog
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
 from openpilot.system.ui.lib.text_measure import measure_text_cached
-from openpilot.system.ui.widgets import Widget
+from openpilot.system.ui.widgets import DialogResult, Widget
 from openpilot.system.ui.widgets.confirm_dialog import ConfirmDialog
 
 AlertSize = log.SelfdriveState.AlertSize
@@ -188,6 +190,10 @@ class DriverStateRenderer(Widget):
       self._show_toast(("Driver monitoring OFF", "Tap the face icon to turn it on"))
     elif outcome == ICON_BLOCKED_CRITICAL_ALERT:
       self._show_toast(("Alert first", "Driver monitoring stays on"))
+    elif outcome == ICON_NEEDS_ACKNOWLEDGEMENT and driving_alert():
+      self._show_toast(("Alert first", "Driver monitoring stays on"))
+    elif outcome == ICON_NEEDS_ACKNOWLEDGEMENT and may_accept():
+      gui_app.push_widget(WarningDialog(WARNING_MOVING, WARNING_MOVING_WHY, "Keep it on", self._warning_answered, "Turn it off"))
     elif outcome == ICON_NEEDS_ACKNOWLEDGEMENT:
       # Never turn off silently before the safety warning is accepted
       # in Settings while parked. Short notice, stays on, no menu to
@@ -195,6 +201,12 @@ class DriverStateRenderer(Widget):
       content = f"<h1>{FIRST_TIME_TITLE}</h1><br>" + "".join(
         f"<p>{paragraph}</p><br>" for paragraph in FIRST_TIME_TEXT.split("\n\n"))
       gui_app.push_widget(ConfirmDialog(content, "Keep it on", cancel_text="", rich=True))
+
+  def _warning_answered(self, result: DialogResult):
+    if result == DialogResult.CONFIRM:
+      acknowledge_and_turn_off(ui_state.params, source="icon")
+      ui_state.driver_monitoring_enabled = False
+      self._show_toast(("Driver monitoring OFF", "Tap the face icon to turn it on"))
 
   def _show_toast(self, lines: tuple[str, ...]):
     self._toast_lines = lines

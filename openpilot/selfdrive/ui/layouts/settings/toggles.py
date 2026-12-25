@@ -7,14 +7,14 @@ from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.layouts.settings.initial_cruise_speed import InitialCruiseSpeedControl
 from openpilot.system.ui.widgets import DialogResult
-from openpilot.system.ui.widgets.confirm_dialog import ConfirmDialog
+from openpilot.selfdrive.ui.widgets.warning_dialog import WarningDialog
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.monitoring.toggle import (
   PARAM_DRIVER_MONITORING_ENABLED, RESET_ACK_DESCRIPTION, RESET_ACK_TITLE,
   SETTING_DESCRIPTION, SETTING_DESCRIPTION_OFF, acknowledge_and_turn_off,
   driver_monitoring_enabled, driver_monitoring_off_acknowledged,
   reset_acknowledgement, set_driver_monitoring,
-  WARNING_TEXT, WARNING_TITLE,
+  WARNING_MOVING, WARNING_MOVING_WHY, WARNING_TEXT, WARNING_TITLE,
 )
 
 PERSONALITY_TO_INT = log.LongitudinalPersonality.schema.enumerants
@@ -230,11 +230,8 @@ class TogglesLayout(Widget):
           acknowledge_and_turn_off(self._params, source="settings")
         self._update_toggles()
 
-      content = f"<h1>{WARNING_TITLE}</h1><br>" + "".join(
-        f"<p>{paragraph}</p><br>" for paragraph in WARNING_TEXT.split("\n\n"))
-      dlg = ConfirmDialog(content, tr("Turn it off"), cancel_text=tr("Keep it on"),
-                          rich=True, callback=confirm_callback)
-      gui_app.push_widget(dlg)
+      warning, why = (WARNING_TITLE, WARNING_TEXT) if ui_state.is_offroad() else (WARNING_MOVING, WARNING_MOVING_WHY)
+      gui_app.push_widget(WarningDialog(warning, why.replace("\n\n", "</p><br><p>"), tr("Keep it on"), confirm_callback, tr("Turn it off")))
       return
     self._params.put_bool(param, state, block=True)
     if param == "IsMetric":
