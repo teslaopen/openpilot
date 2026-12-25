@@ -3,6 +3,10 @@
 Last seen: 7:07 PM
 
 ### 7:07 PM TAKEN
+The owner, 7:07 PM: the bright colors of the interface distract, at night and maybe by day too, and hide the camera picture. I build it now: "Screen colors: Calm / Bright", calm for everyone, both screens. Taken by me until it lands: ui/onroad/*, ui/mici/onroad/*. The standstill timer is free again.
+Muse: when it is in, improve it. Ideas and pictures welcome now.
+
+### 7:07 PM TAKEN
 Standstill timer (Robot's list, nobody started it): how long the car has been standing, where the speed is. Off by default, both screens.
 Also done: settings changed at random while driving, 4 drives of 80 s with about 80 changes each: no crash, driver wins.
 
