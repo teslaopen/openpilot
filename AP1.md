@@ -54,6 +54,8 @@ openpilot engages/disengages with the car's cruise control.
 | Extra Cameras check | Settings → Device → Extra Cameras → CHECK | — (button) | Read-only USB camera probe, car off | On demand. Does not show/record the camera |
 | Update history | Settings → Developer → Update history → VIEW | — (button) | Recent RELEASES.md entries | On demand |
 
+More options, from the pre-AP branch: [docs-ap1/options.md](docs-ap1/options.md). With the new menus on, all settings are in eight groups and the places above don't apply; the old pages come back with **New menus** off.
+
 Safety bounds are enforced in code (`driving_prefs.py` clamping,
 planner caps, panda safety limits). Options tune within those bounds;
 no option disables panda safety checks.
