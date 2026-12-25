@@ -1,8 +1,5 @@
 import os
 
-from openpilot.common.hardware import PC
-from openpilot.common.hardware.hw import Paths
-
 PARAM_ASSIST = "NAPSpeedLimitAssist"
 PARAM_OFFSET = "NAPSpeedLimitOffset"
 PARAM_UNKNOWN = "NAPSpeedLimitUnknown"
@@ -13,4 +10,10 @@ PARAM_STATUS = "SpeedLimitMapStatus"      # what the settings say about the map
 
 
 def maps_folder() -> str:
+  from openpilot.common.hardware import PC  # not at the top: make_tiles.py runs on GitHub's computers, where openpilot isn't built
+  from openpilot.common.hardware.hw import Paths
   return os.path.join(Paths.comma_home(), "speed_limits") if PC else "/data/media/0/speed_limits"
+
+
+def tiles_folder() -> str:
+  return os.path.join(maps_folder(), "tiles")

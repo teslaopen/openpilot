@@ -190,10 +190,10 @@ class LaneChangeDelayPicker(SpeedPicker):
 
 
 class SpeedLimitMapButton(BigButton):
-  """Which state's speed limit map is on the comma. A tap gets it now, also over a phone's hotspot."""
+  """The speed limit map on the comma. A tap gets it now, also over a phone's hotspot."""
   def __init__(self, params: Params):
-    super().__init__("speed limit map", " ", description="Speed limits for the state you last\ndrove in, 20 MB to 1.2 GB. Comes by\nitself while parked on Wi-Fi. " +
-                                                          "Tap to\nuse a phone's hotspot.\nMap data: OpenStreetMap contributors")
+    super().__init__("speed limit map", " ", description="Speed limits around you, up to\n10 MB. Comes by itself, also over\na phone's hotspot. " +
+                                                          "Outside the US,\na whole state, while parked.\nMap data: OpenStreetMap contributors")
     self._params = params
     self._status: dict | None = None
     self._read_at = 0.0

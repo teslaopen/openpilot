@@ -20,7 +20,7 @@ def cell_of(latitude, longitude):
   return (np.asarray(latitude, dtype=np.int64) // CELL + 20_000) * COLUMNS + np.asarray(longitude, dtype=np.int64) // CELL + 40_000
 
 
-def _pieces(roads: Roads) -> tuple[np.ndarray, np.ndarray]:
+def road_pieces(roads: Roads) -> tuple[np.ndarray, np.ndarray]:
   """(latitude, longitude, latitude, longitude) from one point of a way to the next, and which way it is."""
   n = len(roads.latitude)
   way = np.repeat(np.arange(len(roads.kind), dtype=np.int32), np.diff(roads.offsets))
@@ -39,15 +39,20 @@ def _pieces(roads: Roads) -> tuple[np.ndarray, np.ndarray]:
   return np.concatenate([pieces[whole], cut]), np.concatenate([way[whole], np.repeat(way[~whole], long_cuts)])
 
 
-def save(roads: Roads, folder: str, meta: dict) -> None:
-  """Written next to it first and then swapped in, so a map is always complete."""
-  pieces, way = _pieces(roads)
+def grid(roads: Roads) -> dict[str, np.ndarray]:
+  """ARRAYS: the road pieces by cell."""
+  pieces, way = road_pieces(roads)
   middle = pieces[:, :2].astype(np.int64) + pieces[:, 2:]
   cell = cell_of(middle[:, 0] // 2, middle[:, 1] // 2)
   order = np.argsort(cell, kind='stable')
   cells, cell_start = np.unique(cell[order], return_index=True)
-  arrays = {'pieces': pieces[order], 'piece_way': way[order], 'cells': cells, 'cell_start': np.r_[cell_start, len(order)].astype(np.int64),
-            'forward': roads.forward, 'backward': roads.backward, 'oneway': roads.oneway, 'kind': roads.kind, 'road': roads.road}
+  return {'pieces': pieces[order], 'piece_way': way[order], 'cells': cells, 'cell_start': np.r_[cell_start, len(order)].astype(np.int64),
+          'forward': roads.forward, 'backward': roads.backward, 'oneway': roads.oneway, 'kind': roads.kind, 'road': roads.road}
+
+
+def save(roads: Roads, folder: str, meta: dict) -> None:
+  """Written next to it first and then swapped in, so a map is always complete."""
+  arrays = grid(roads)
   new, old = folder + '.new', folder + '.old'
   for path in (new, old):
     shutil.rmtree(path, ignore_errors=True)
@@ -99,10 +104,11 @@ def inside(polygons: list, longitude: float, latitude: float) -> bool:
 
 
 class RoadMap:
-  def __init__(self, folder: str, meta: dict):
+  def __init__(self, folder: str, meta: dict, arrays: dict[str, np.ndarray] | None = None):
+    """arrays: one that is in memory already, and not in a folder."""
     self.meta = meta
     for name in ARRAYS:
-      setattr(self, name, np.load(os.path.join(folder, name + '.npy'), mmap_mode='r', allow_pickle=False))
+      setattr(self, name, np.load(os.path.join(folder, name + '.npy'), mmap_mode='r', allow_pickle=False) if arrays is None else arrays[name])
 
   def covers(self, longitude: float, latitude: float) -> bool:
     return inside(self.meta['area'], longitude, latitude)

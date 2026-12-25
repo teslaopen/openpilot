@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Gets the speed limit map for the state the car is in, while parked, and packs it for speedlimitd.
+"""Gets the speed limit map for where the car is, for speedlimitd.
 
-The map is OpenStreetMap's, cut into states by Geofabrik, which offers the files to everyone for free. They are 20 MB to
-1.2 GB, so a normal Wi-Fi is needed, or a tap in the settings to use a phone's hotspot. Only the roads are kept.
-The one thing Geofabrik learns is which state's file is asked for."""
+First the small ready-made tiles around the car (tile_download.py): a few MB, by themselves over any connection, also in a
+drive. Where there are none, the whole state, while parked: OpenStreetMap's map cut into states by Geofabrik, which offers
+the files to everyone for free. They are 20 MB to 1.2 GB, so a normal Wi-Fi is needed, or a tap in the settings to use a
+phone's hotspot. Only the roads are kept. The one thing Geofabrik learns is which state's file is asked for."""
 import hashlib
 import json
 import os
@@ -11,6 +12,7 @@ import shutil
 import socket
 import time
 import zlib
+from collections.abc import Callable
 from urllib.parse import urlsplit
 
 import requests
@@ -19,9 +21,10 @@ import openpilot.cereal.messaging as messaging
 from openpilot.cereal import log
 from openpilot.common.params import Params
 from openpilot.common.swaglog import cloudlog
-from openpilot.selfdrive.speedlimit import PARAM_ASSIST, PARAM_POSITION, PARAM_REQUEST, PARAM_STATUS, maps_folder
+from openpilot.selfdrive.speedlimit import PARAM_ASSIST, PARAM_POSITION, PARAM_REQUEST, PARAM_STATUS, maps_folder, tiles_folder
 from openpilot.selfdrive.speedlimit.osm_pbf import BadExtract, Extract
 from openpilot.selfdrive.speedlimit.road_map import inside, installed, save
+from openpilot.selfdrive.speedlimit.tile_download import Damaged, NotThere, PhoneLimit, TileDownload
 
 HOST = 'download.geofabrik.de'
 INDEX_URL = f'https://{HOST}/index-v1.json'
@@ -34,6 +37,9 @@ FREE_SPACE = 1 << 30     # left over on the device
 MAX_SIZE = 4 << 30
 RETRY_S = (60, 300, 1800, 3 * 3600)
 RETRY_BAD_FILE_S = 12 * 3600
+RETRY_TILES_S = (30, 60, 120, 300)  # in a drive the connection comes back at any time
+RETRY_DAMAGED_S = 1800   # it would come the same way again, and cost the phone's data
+TILE_TRIES = 4           # then a whole state is the way to get a map at all
 IPHONE_HOTSPOT = '172.20.10.'  # every iPhone's hotspot, which looks like normal Wi-Fi otherwise
 
 # Whatever a file with wrong bytes in it can lead to
@@ -48,6 +54,17 @@ class Problem(Exception):
 
 class BadFile(Problem):
   """The whole file came and is no use: getting it again at once would only load the server."""
+
+
+class Later(Problem):
+  """The small tiles didn't come this time."""
+  def __init__(self, why: str, wait: float):
+    super().__init__(why)
+    self.wait = wait
+
+
+class DriveStarted(Exception):
+  """A whole state is only fetched and unpacked while parked. It goes on where it was."""
 
 
 def on_phone_hotspot() -> bool:
@@ -103,8 +120,14 @@ class MapDownload:
     self.params = params
     self.folder = folder
     self.status: dict = {}
+    self.tiles = TileDownload(os.path.join(folder, os.path.basename(tiles_folder())))
+    self.tile_failures = 0
+    self.wait_s = 5.0  # until the next look, after one that went well
+    self.driving: Callable[[], bool] = lambda: False
 
   def say(self, state: str, **details) -> None:
+    if state in ('downloading', 'packing') and self.driving():
+      raise DriveStarted
     status = {'state': state} | details
     if status != self.status:
       self.status = status
@@ -221,6 +244,12 @@ class MapDownload:
     if position is None:
       self.say('noPosition')
       return
+    if self.update_tiles(network, position, asked):
+      return
+    if self.driving() and network != 'none':
+      if self.installed_for(position) is None:
+        self.say('parked')
+      return
     have = self.installed_for(position)
     old = have is not None and time.time() - have['made'] > MAP_AGE  # noqa: TID251 - compared across restarts
     if have is not None and not asked and not (old and network == 'wifi'):
@@ -235,10 +264,46 @@ class MapDownload:
       self.pack(region, path)
     except CANT_READ as e:
       cloudlog.exception("speed limit map can't be packed")
-      raise BadFile("The map file can't be read") from e
-    finally:
       self._forget(path)
+      raise BadFile("The map file can't be read") from e
+    self._forget(path)
     self.params.remove(PARAM_REQUEST)
+
+  def update_tiles(self, network: str, position: tuple[float, float], asked: bool) -> bool:
+    """The small tiles around the car. False where a whole state's map is the only way."""
+    def ready() -> bool:
+      if (day := self.tiles.has(position)) is None:
+        return False
+      self.say('ready', name="This area", made=int(time.mktime(time.strptime(day, '%Y%m%d'))) + DAY // 2)
+      return True
+
+    self.wait_s = 5.0
+    if network == 'none':
+      return ready()
+    try:
+      self.tiles.update(position, network == 'phone', asked, lambda done, size: self.say('area', done=done, size=size))
+    except NotThere:
+      self.tile_failures = 0
+      return False
+    except PhoneLimit:
+      if not ready():
+        self.say('phoneLimit')
+      return True
+    except (Damaged, ValueError, requests.RequestException) as e:
+      cloudlog.exception("speed limit tiles failed")
+      self.tile_failures += 1
+      damaged = not isinstance(e, requests.RequestException)
+      self.wait_s = RETRY_DAMAGED_S if damaged else RETRY_TILES_S[min(self.tile_failures, len(RETRY_TILES_S)) - 1]
+      if self.tiles.has(position) is None:
+        if (state := self.installed_for(position)) is not None:
+          self.say('ready', name=state['name'], made=state['made'])
+          return True
+        if self.tile_failures >= TILE_TRIES and network == 'wifi' and not self.driving():
+          return False
+      raise Later("The map came damaged" if damaged else "No connection to the map server", self.wait_s) from e
+    self.tile_failures = 0
+    self.params.remove(PARAM_REQUEST)
+    return ready()
 
 
 def network_now(sm) -> str:
@@ -256,6 +321,11 @@ def main():
   os.makedirs(folder, exist_ok=True)
   download = MapDownload(params, folder)
   sm = messaging.SubMaster(['deviceState'])
+
+  def driving() -> bool:
+    sm.update(0)
+    return not sm.seen['deviceState'] or sm['deviceState'].started
+  download.driving = driving
   failures, wait_until = 0, 0.0
   while True:
     sm.update(1000)
@@ -267,7 +337,13 @@ def main():
     try:
       download.update(network_now(sm))
       failures = 0
+      wait_until = time.monotonic() + download.wait_s
+    except DriveStarted:
       wait_until = time.monotonic() + 5
+    except Later as e:
+      if download.tiles.has(last_position(params) or (0.0, 0.0)) is None:
+        download.say('failed', why=str(e))
+      wait_until = time.monotonic() + e.wait
     except (Problem, requests.RequestException, OSError, ValueError, KeyError) as e:
       cloudlog.exception("speed limit map failed")
       download.say('failed', why=str(e) if isinstance(e, Problem) else "No connection to the map server")

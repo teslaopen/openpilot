@@ -73,7 +73,7 @@ SPEED = Group("Speed", "gap, limits, curves", (
             needs="Speed limit assist", words="over under plus"),
     Setting("Where the limit isn't known", "Keep the last limit, or go by your MAX.", "Where the limit isn't known", "if the limit isn't known",
             K.SPEED_LIMIT_UNKNOWN, needs="Speed limit assist", words="hold held"),
-    Setting("Speed limit map", "For the state you last drove in.", "Speed limit map", "speed limit map", words="download openstreetmap"),
+    Setting("Speed limit map", "For the area around you.", "Speed limit map", "speed limit map", words="download openstreetmap"),
   )),
   Part("Curves", (
     Setting("Curve speed", "Slows before a sharp curve, with regen only.", "Curve speed", "curve speed", K.CURVE_SPEED, words="bend turn slow"),

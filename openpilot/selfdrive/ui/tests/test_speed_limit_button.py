@@ -74,7 +74,15 @@ class TestSpeedLimitButton(OpenpilotTestCase):
     assert map_status_text(down, True, False) == "Ohio: 40% of 317 MB" and map_status_text(down, True, True) == "Goes on when parked"
     assert map_status_text({"state": "waiting", "phone": True}, True, False) == "Phone hotspot: tap to use it"
     assert map_status_text({"state": "ready", "name": "Ohio", "made": 1798156800}, True, False).startswith("Ohio, Dec 2")
-    for status in (down, {"state": "waiting", "phone": True}, {"state": "waiting", "phone": False}, {"state": "noPosition"},
+    area = {"state": "area", "done": 1_200_000, "size": 6_700_000}
+    assert map_status_text(area, True, False) == map_status_text(area, True, True) == "Getting this area: 1.2 of 6.7 MB"
+    assert map_status_text({"state": "parked"}, True, True) == "Comes when parked"
+    here = {"state": "ready", "name": "This area", "made": 1798156800}
+    for started in (False, True):
+      for status in (area, here, {"state": "parked"}):
+        assert len(map_status_text(status, True, started, small=True)) <= 19
+    assert not can_request_map(area, False)
+    for status in (down, area, here, {"state": "phoneLimit"}, {"state": "waiting", "phone": True}, {"state": "waiting", "phone": False}, {"state": "noPosition"},
                    {"state": "failed", "why": "x" * 50}, {"state": "packing", "name": "Ohio", "percent": 100}):
       assert len(map_status_text(status, True, False, small=True)) <= 19
     assert can_request_map(None, False) and not can_request_map(None, True) and not can_request_map(down, False)

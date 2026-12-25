@@ -9,10 +9,11 @@ from openpilot.common.realtime import Ratekeeper
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.controls.lib.enjoyment_long import clamp_speed_limit_offset_mph
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
-from openpilot.selfdrive.speedlimit import HOLD_LAST, PARAM_ASSIST, PARAM_OFFSET, PARAM_POSITION, PARAM_UNKNOWN, maps_folder
+from openpilot.selfdrive.speedlimit import HOLD_LAST, PARAM_ASSIST, PARAM_OFFSET, PARAM_POSITION, PARAM_UNKNOWN, maps_folder, tiles_folder
 from openpilot.selfdrive.speedlimit.hold import Driver, Hold
 from openpilot.selfdrive.speedlimit.matcher import SpeedLimit
 from openpilot.selfdrive.speedlimit.road_map import RoadMap, installed
+from openpilot.selfdrive.speedlimit.tile_map import TileMap
 
 RATE = 2.0  # Hz
 SAVE_POSITION_S = 60.0
@@ -29,7 +30,7 @@ def load_maps() -> list[RoadMap]:
 
 
 class PositionSaver:
-  """The state the car is in, for the map download. Rounded to about a kilometer, only kept on the device."""
+  """Where the car is, for the map download. Rounded to about a kilometer, only kept on the device."""
 
   def __init__(self, params: Params):
     self.params = params
@@ -58,7 +59,7 @@ def main():
   sm = messaging.SubMaster(['gpsLocation', 'gpsLocationExternal', 'carState'])
   params = Params()
   hold = Hold()
-  limit = SpeedLimit(load_maps())
+  limit = SpeedLimit(load_maps(), TileMap(tiles_folder()))
   position = PositionSaver(params)
   rk = Ratekeeper(RATE, print_delay_threshold=None)
   while True:

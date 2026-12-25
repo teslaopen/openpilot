@@ -6,6 +6,7 @@ import numpy as np
 
 from openpilot.selfdrive.speedlimit.osm_pbf import ROADS
 from openpilot.selfdrive.speedlimit.road_map import RoadMap
+from openpilot.selfdrive.speedlimit.tile_map import TileMap
 
 MAX_OFF_ROAD = 25.0       # m from the middle of the road as drawn: half a wide highway, and GPS that is off
 MAX_ACCURACY = 20.0       # m, GPS worse than this says nothing
@@ -33,7 +34,7 @@ class Status(Enum):
 
 @dataclass(frozen=True)
 class Match:
-  way: tuple[int, int]  # map, way
+  way: tuple[int | str, int]  # map or tile, way
   road: int
   limit: float          # m/s, 0 = the map doesn't have it
   ramp: bool = False
@@ -44,14 +45,18 @@ class RoadMatcher:
     self.maps = maps
     self.current: Match | None = None
 
-  def match(self, longitude: float, latitude: float, bearing: float) -> Match | None:
+  def match(self, longitude: float, latitude: float, bearing: float, tiles: list[tuple[str, RoadMap]] | None = None) -> Match | None:
+    """tiles: the small ones around this place. They go before a whole state, and each holds only its own part of the roads."""
+    if tiles is not None:
+      found = [c for name, tile in tiles for c in self._candidates(name, tile, longitude, latitude, bearing)]
+      return self._choose(found) if found else None
     for index, road_map in enumerate(self.maps):
       best = self._candidates(index, road_map, longitude, latitude, bearing)
       if best:
         return self._choose(best)
     return None
 
-  def _candidates(self, index: int, road_map: RoadMap, longitude: float, latitude: float, bearing: float) -> list[tuple[float, Match]]:
+  def _candidates(self, index: int | str, road_map: RoadMap, longitude: float, latitude: float, bearing: float) -> list[tuple[float, Match]]:
     """(how far off, road) of every road the car could be on, nearest first."""
     pieces, ways = road_map.near(longitude, latitude)
     if not len(ways):
@@ -95,20 +100,26 @@ class RoadMatcher:
 class SpeedLimit:
   """The limit that counts, from one GPS fix after another."""
 
-  def __init__(self, maps: list[RoadMap]):
+  def __init__(self, maps: list[RoadMap], tiles: TileMap | None = None):
     self.maps = maps
+    self.tiles = tiles
     self.matcher = RoadMatcher(maps)
     self.limit = 0.0
-    self.status = Status.noMap if not maps else Status.noGps
+    self.status = Status.noGps if self._any_map() else Status.noMap
     self._road: Match | None = None      # the one that limit is from
     self._new: tuple[Status, float] | None = None
     self._new_since = 0.0
     self._last_match = -np.inf
     self._last_known = -np.inf           # when the car was last on a road with a limit
 
+  def _any_map(self) -> bool:
+    if self.tiles is not None:
+      self.tiles.look()  # the first ones can come during the drive
+    return bool(self.maps or (self.tiles is not None and self.tiles.tiles))
+
   def update(self, now: float, fix) -> None:
     """fix: a GpsLocationData, or None without one."""
-    if not self.maps:
+    if not self._any_map():
       self.limit, self.status = 0.0, Status.noMap
       return
     # One of the two GPS receivers only says how good the height is, which is about twice as bad
@@ -119,10 +130,11 @@ class SpeedLimit:
       if self.status == Status.known:
         self._last_match = now
       return
-    if not any(m.covers(fix.longitude, fix.latitude) for m in self.maps):
+    tiles = self.tiles.near(fix.longitude, fix.latitude) if self.tiles is not None else None
+    if tiles is None and not any(m.covers(fix.longitude, fix.latitude) for m in self.maps):
       self._lost(now, Status.noMap)
       return
-    match = self.matcher.match(fix.longitude, fix.latitude, fix.bearingDeg)
+    match = self.matcher.match(fix.longitude, fix.latitude, fix.bearingDeg, tiles)
     if match is None:
       self._new = None
       self._lost(now, Status.noRoad)

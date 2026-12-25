@@ -349,10 +349,10 @@ SPEED_LIMIT_UNKNOWN_DESCRIPTION = " ".join((
   "Go to my MAX: cruise climbs back up to your set maximum, also on a small street the map has no limit for.",
 ))
 SPEED_LIMIT_MAP_DESCRIPTION = " ".join((
-  "The speed limits for the state you last drove in: 20 MB to 1.2 GB to download, while parked with the comma on.",
-  "It starts by itself on normal Wi-Fi once Speed limit assist is on. Over a phone's hotspot it waits for your tap, because it uses your phone's data.",
-  "A newer map is fetched every two months, over Wi-Fi only.",
-  "Map data: OpenStreetMap contributors (openstreetmap.org/copyright), extract by Geofabrik.",
+  "The speed limits around you, in small parts. They come by themselves once Speed limit assist is on, also while driving, over Wi-Fi or your phone's hotspot.",
+  "Around a big city that is up to 10 MB, elsewhere mostly under 2 MB, and a little more as you drive on.",
+  "Outside the US, or if the small parts can't be reached, it gets the whole state while parked: 20 MB to 1.2 GB, on Wi-Fi by itself, over a hotspot after your tap.",
+  "Map data: OpenStreetMap contributors (openstreetmap.org/copyright), extracts by Geofabrik.",
 ))
 CONDITIONAL_EXPERIMENTAL_DESCRIPTION = " ".join((
   "Off by default. On: normal calm speed control, except the experimental model speed behaviour switches on only for the triggers you choose below, then back to calm.",

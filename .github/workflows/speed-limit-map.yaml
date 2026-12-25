@@ -1,0 +1,55 @@
+name: speed limit map
+
+# Makes the small speed limit tiles of the US from OpenStreetMap once a month, and puts them on the release "speed-limit-map",
+# where the commas get only the ones around them. GitHub runs it by itself only from the default branch.
+# How it works: docs-nap/speed-limits.md.
+
+on:
+  schedule:
+    - cron: "17 9 3 * *"  # the 3rd of the month
+  workflow_dispatch:
+
+permissions:
+  contents: write  # for the release's files
+
+concurrency:
+  group: speed-limit-map
+
+env:
+  TAG: speed-limit-map
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  make:
+    if: github.repository == 'teslaopen/openpilot'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: preapone
+          sparse-checkout: openpilot/selfdrive/speedlimit
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install "numpy>=2,<3"
+
+      - name: the map before
+        run: gh release download "$TAG" --pattern speed-limits.json --output before.json || echo "none yet"
+
+      - name: make the tiles
+        run: PYTHONPATH=. python openpilot/selfdrive/speedlimit/make_tiles.py out --previous before.json
+
+      - name: publish
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --prerelease --latest=false --title "Speed limit map" \
+            --notes-file openpilot/selfdrive/speedlimit/MAP_NOTICE.md --target "$(git rev-parse HEAD)"
+          new=$(jq -r .file out/speed-limits.json)
+          gh release upload "$TAG" "out/$new" --clobber
+          # commas find the new file through this note, so it comes after the file
+          gh release upload "$TAG" out/speed-limits.json --clobber
+          # the file of the month before stays, for commas that still have its index
+          gh release view "$TAG" --json assets --jq '.assets[].name | select(endswith(".map"))' | sort -r | tail -n +3 |
+            while read -r old; do gh release delete-asset "$TAG" "$old" --yes; done

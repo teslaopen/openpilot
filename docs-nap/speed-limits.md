@@ -28,13 +28,21 @@ A tap up doesn't send the car to MAX here either. It moves MAX for later, and th
 
 ## The map
 
-The limits come from OpenStreetMap, kept on the comma. It needs no route, no comma prime and no internet while driving.
+The limits come from OpenStreetMap, kept on the comma. It needs no route and no comma prime.
 
-1. Switch it on, and leave the comma on normal Wi-Fi with the car parked. It gets the state you last drove in, 20 MB (Delaware) to 1.2 GB (California), and keeps only the roads.
-2. Settings, Steering, **Speed limit map** shows how far it is. Over a phone's hotspot it waits until you tap **Get now**, because that uses your phone's data.
-3. If you switch the car on halfway, the download goes on the next time you park. Unpacking starts over.
+In the US it comes in small parts, each about 28 by 22 km, by itself once the switch is on. That works parked or driving, on Wi-Fi or on your phone's hotspot, with nothing to tap:
 
-In another state, the box says "no map" until you have parked there with Wi-Fi. A newer map is fetched every two months.
+- **On the hotspot:** at least 50 km north and south of you and 40 km east and west. That is 4 to 10 MB around a big city, mostly under 2 MB elsewhere, and a little more as you drive on.
+- **On normal Wi-Fi:** at least 160 by 120 km, so most trips need nothing on the way.
+- **Without internet:** what is on the comma keeps working. Where a part is missing, the box says "no map" until it has come.
+- **Newer maps:** a new one is made every month. Wi-Fi fetches what changed, a hotspot only parts that are 60 days old.
+- **The limit:** after 100 MB over the phone in a month it stops and waits for a tap. Driving around doesn't get there. It is there for a fault.
+
+Settings, Steering, **Speed limit map** shows how far it is. **Get now** looks for a newer one at once.
+
+### A whole state
+
+Outside the US, or when the small parts can't be reached, it gets the whole state or country you last drove in, as before: 20 MB (Delaware) to 1.2 GB (California), only while parked, by itself on normal Wi-Fi, over a hotspot after a tap on **Get now**. If you switch the car on halfway, it goes on the next time you park. A newer one is fetched every two months.
 
 ## What it can't do
 
@@ -46,6 +54,16 @@ In another state, the box says "no map" until you have parked there with Wi-Fi. 
 
 ## For developers
 
-`openpilot/selfdrive/speedlimit`: `map_download.py` (parked: which state, download, pack), `osm_pbf.py` (reads the extract), `road_map.py` (the grid of road pieces), `matcher.py` (which road, which limit), `hold.py` (where there is none), `speedlimitd.py` (sends `speedLimitMap` twice a second). The planner aims cruise at the lower of MAX and limit plus offset (`_speed_limit_cruise`).
+`openpilot/selfdrive/speedlimit`: `map_download.py` (what to get, and a whole state: download and pack), `tile_download.py` (the small parts), `tiles.py` (their format), `tile_map.py` (reads them on the device), `osm_pbf.py` (reads an extract), `road_map.py` (the grid of road pieces), `matcher.py` (which road, which limit), `hold.py` (where there is none), `speedlimitd.py` (sends `speedLimitMap` twice a second). The planner aims cruise at the lower of MAX and limit plus offset (`_speed_limit_cruise`).
 
-Map data: © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Extracts by [Geofabrik](https://download.geofabrik.de), which sees which state's file is asked for and nothing else about where you are.
+**The small parts:** `.github/workflows/speed-limit-map.yaml` runs `make_tiles.py` once a month on GitHub's own computers, which are free for a public repository. It reads Geofabrik's extract of every state and writes one file for the US, about 640 MB with an index in front, to the release `speed-limit-map`. A comma reads `speed-limits.json` (1 KB, names the newest file), then the index (170 KB, once per map), then only its parts of the file with HTTP range requests. Every part has a checksum in the index and one of its own.
+
+- GitHub runs a scheduled job only from the default branch, `master`: the workflow file has to be there too. It takes the code from `preapone`.
+- GitHub switches a schedule off after 60 days without any activity in the repository. The commas then keep the map they have.
+- A new file with fewer than 90% of the roads or limits of the one before isn't published.
+- Try it on a computer: `make_tiles.py out --states delaware`.
+- For a format that older software can't read, raise `FORMAT` in `tiles.py`. Older software then goes by whole states.
+
+Map data: © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). The small parts are a database made from it, so they are under the same license: `MAP_NOTICE.md` is the text on the release. Extracts by [Geofabrik](https://download.geofabrik.de).
+
+**Who learns what:** GitHub can see which parts of the file a comma asks for, which is where the car is to about 100 km, and its internet address. Geofabrik only sees which state's file is asked for, and only where the small parts don't work.

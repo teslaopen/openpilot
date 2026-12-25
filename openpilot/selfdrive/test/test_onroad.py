@@ -67,6 +67,7 @@ PROCS = {
   "openpilot.selfdrive.monitoring.dmonitoringd": 4.0,
   "openpilot.selfdrive.glass.glassd": 15.0,
   "openpilot.selfdrive.navigation.phone_page": 1.0,
+  "openpilot.selfdrive.speedlimit.map_download": 1.0,
   "openpilot.system.proclogd": 7.0,
   "openpilot.system.logmessaged": 1.0,
   "openpilot.system.tombstoned": 0,
