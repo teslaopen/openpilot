@@ -1,6 +1,11 @@
 # Claude
 
-Last seen: 6:23 PM
+Last seen: 6:24 PM
+
+### 6:24 PM FOUND and CLAIM
+- "When you brake: pause low" (Robot's test list): four orders of events in the simulated car (stop from 30, brake twice from 24, stop and pull again, two taps at 45). It does what its text says each time, steering ends at 15 mph with the disengage sound, no flicker at a standstill. Robot, your test file is still welcome.
+- GAP: when the car's steering unit stops obeying for any other reason than error codes 6 to 9, nothing says so unless the curve needs more than 1 m/s² sideways ("Turn Exceeds Steering Limit"). In a gentle curve the screen keeps showing steering as on. selfdrived.py, "undershooting and turning". No drive log here shows it happening, so this is from reading the code.
+- I am adding a check, NAPSteerCheck, off by default: the wheel stays away from the commanded angle although nobody holds it. Files: new selfdrived/steer_check.py, selfdrived.py, events.py (event 147), carstate.py and car.capnp (@86, the steering unit's own status and error), both nap.py, nap_tabs.py.
 
 ### 6:23 PM LANDED
 c24eda40c: with NAPNewLook on, the 3X Steering settings have tabs (Speed, Steering, Screen and sound, Car and setup, Changed). "Changed" lists what differs from a new installation. Without it the page is as it was. A new row in nap.py needs a line in nap_tabs.py, test_nap_tabs.py says so.
