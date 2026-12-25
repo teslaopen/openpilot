@@ -41,6 +41,10 @@ Off by default. On the comma: Settings, Screen, Directions. Turn on **Navigation
 
 It runs on the slow cores behind everything that drives, also while the car is off. If it dies, the drive goes on and it starts again.
 
+### iPhone app
+
+[To comma](../tools/phone_app/README.md) uses the same connection: Apple's place search, a share button in Apple Maps and Google Maps, and both commas in one app. A Mac with Xcode puts it on the phone with a free Apple account.
+
 ### Share button in Maps, with a shortcut
 
 On the page, tap **Send from Maps with the share button** and **Copy the link**. Then in the Shortcuts app:

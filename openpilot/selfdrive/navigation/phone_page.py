@@ -326,8 +326,8 @@ class Navigation:
     return 'No destination.' if going is None else f"{going['name']}. {going['state']}"
 
   def status(self) -> dict:
-    self.position()
-    return {'going': self.going(), 'places': self.places()}
+    near = self.position()  # for the app's own search
+    return {'going': self.going(), 'places': self.places(), 'near': {'longitude': near[0], 'latitude': near[1]} if near else None}
 
 
 @cache
