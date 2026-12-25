@@ -1,4 +1,5 @@
 import math
+import time
 import numpy as np
 import raylib_nb as rl
 from dataclasses import dataclass
@@ -9,6 +10,8 @@ from openpilot.selfdrive.ui.mici.onroad.status import StatusFade, lerp_color
 from openpilot.selfdrive.ui.mici.onroad.torque_bar import TorqueBar
 from openpilot.selfdrive.ui.lib.calm import FACE, TEXT, calm
 from openpilot.selfdrive.ui.lib.car_set_speed import car_set_speed, car_set_text, stalk_push_note, why_slower
+from openpilot.selfdrive.ui.lib.side_view import CAR_MAX_AGE_S, fresh
+from openpilot.selfdrive.ui.lib.standstill import StandstillTimer
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus, ChestnutState
 from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.multilang import tr
@@ -99,6 +102,9 @@ class HudRenderer(Widget):
     self._why_slower = ''
     self.push_note: str | None = None
     self.speed: float = 0.0
+    self.speed_known: bool = False  # the car's messages are fresh
+    self.standing: str | None = None  # how long, when that is chosen
+    self._standstill = StandstillTimer()
     self.v_ego_cluster_seen: bool = False
     self._engaged: bool = False
     self._chestnut_fade_time: float = 0
@@ -154,7 +160,7 @@ class HudRenderer(Widget):
     if not ui_state.received_since_started("carState"):
       self.is_cruise_set = False
       self.set_speed = SET_SPEED_NA
-      self.speed = 0.0
+      self.speed, self.speed_known, self.standing = 0.0, False, None
       return
 
     car_state = sm['carState']
@@ -170,10 +176,12 @@ class HudRenderer(Widget):
       self._chestnut_fade_time = rl.get_time() if engaged else 0
     self._engaged = engaged
     self.set_speed = set_speed
-    self.is_cruise_set = 0 < self.set_speed < SET_SPEED_NA
+    now = time.monotonic()
+    self.speed_known = fresh(now, sm.recv_time['carState'], CAR_MAX_AGE_S)
+    self.is_cruise_set = self.speed_known and 0 < self.set_speed < SET_SPEED_NA  # an old number is not what is set now
     self.is_cruise_available = self.set_speed != -1
 
-    self.car_set_speed = car_set_speed(ui_state.CP, car_state, ui_state.is_metric)
+    self.car_set_speed = car_set_speed(ui_state.CP, car_state, ui_state.is_metric) if self.speed_known else None
     why = why_slower(sm) if engaged and self.car_set_speed is not None else ''
     if why and why != self._why_slower:  # MAX comes up for a moment, with the reason
       self._set_speed_changed_time = rl.get_time()
@@ -186,6 +194,8 @@ class HudRenderer(Widget):
     v_ego = v_ego_cluster if self.v_ego_cluster_seen else car_state.vEgo
     speed_conversion = CV.MS_TO_KPH if ui_state.is_metric else CV.MS_TO_MPH
     self.speed = max(0.0, v_ego * speed_conversion)
+    self._standstill.update(now, self.speed_known, car_state.vEgo, car_state.standstill)
+    self.standing = self._standstill.text(now) if ui_state.standstill_timer else None
 
   def _render(self, rect: rl.Rectangle) -> None:
     """Render HUD elements to the screen."""

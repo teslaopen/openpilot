@@ -10,13 +10,13 @@ from openpilot.selfdrive.ui.mici.layouts import offroad_alerts
 from openpilot.selfdrive.ui.mici.layouts.offroad_alerts import MiciOffroadAlerts
 from openpilot.selfdrive.ui.mici.layouts.settings import software
 from openpilot.selfdrive.ui.mici.layouts.settings.nap import NAPLayoutMici
-from openpilot.selfdrive.ui.mici.layouts.settings.nap_groups import key_of, title_of
+from openpilot.selfdrive.ui.mici.layouts.settings.nap_groups import OTHER, key_of, title_of
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import MousePos, gui_app
 
 # In the rest group on purpose: no setting behind them, or none on the 3X
 NO_KEY = {"speed limit map", "driving model files", "save settings copy", "put settings back", "save steering copy", "update steering",
-          "undo steering", "extra cameras"}
+          "undo steering", "extra cameras", "show settings as a code"}
 
 
 class TestGroups(OpenpilotTestCase):
@@ -41,7 +41,7 @@ class TestGroups(OpenpilotTestCase):
     page = NAPLayoutMici()
     known = {key for tab in TABS.values() for key in tab.values() if key}
     for button in page._buttons:
-      assert key_of(button) in known or (key_of(button) is None and title_of(button) in NO_KEY), title_of(button)
+      assert key_of(button) in known or title_of(button) in OTHER or (key_of(button) is None and title_of(button) in NO_KEY), title_of(button)
     grouped = [b for name in TABS for b in page._in_group(name)]
     assert len(grouped) == len(page._buttons) and set(map(id, grouped)) == set(map(id, page._buttons))
     assert [title_of(b) for b in page._in_group("Speed")][:3] == ["follow the car in front", "following gap", "top speed"]

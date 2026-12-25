@@ -201,6 +201,8 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPQuickControls", {PERSISTENT, BOOL}},  // comma 3X: one-tap settings on the driving screen, off by default
     {"NAPNewLook", {PERSISTENT, BOOL}},  // comma 3X: driving view with the numbers at the sides, off by default (ui/onroad/side_view.py)
     {"NAPStatusLine", {PERSISTENT, BOOL}},  // driving screen: steering, following, real and chosen gap in words, off by default (ui/lib/status_line.py)
+    {"NAPOwnSpeed", {PERSISTENT, BOOL}},  // comma 4 driving screen: the car's speed, off by default (ui/mici/onroad/own_speed.py)
+    {"NAPStandstillTimer", {PERSISTENT, BOOL}},  // how long the car has been standing, off by default (ui/lib/standstill.py)
     {"NAPMarkKey", {PERSISTENT, BOOL}},  // comma 3X driving screen: one tap saves a bookmark in the drive log, off by default (ui/onroad/mark_key.py)
     {"NAPTrafficBefore", {PERSISTENT, JSON}},  // what TRAFFIC replaced, to put back when it ends (ui/lib/quick_controls.py)
     {"NAPTheme", {PERSISTENT, INT, "0"}},  // 0 stock, 1 frog, 2 tesla, 3 holiday

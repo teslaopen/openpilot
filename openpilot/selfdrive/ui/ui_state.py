@@ -131,6 +131,8 @@ class UIState:
     self.new_look: bool = False
     self.status_line: bool = False
     self.mark_key: bool = False
+    self.own_speed: bool = False
+    self.standstill_timer: bool = False
     self.screen_colors: int = 0  # lib/calm.py
     self.light_sensor: float = -1.0
 
@@ -311,6 +313,8 @@ class UIState:
     self.new_look = self.params.get_bool("NAPNewLook")
     self.status_line = self.params.get_bool("NAPStatusLine")
     self.mark_key = self.params.get_bool("NAPMarkKey")
+    self.own_speed = self.params.get_bool("NAPOwnSpeed")
+    self.standstill_timer = self.params.get_bool("NAPStandstillTimer")
     self.screen_colors = clamp_screen_colors(self.params.get("NAPScreenColors", return_default=True))
     self.night_dim = self.params.get("NAPScreenNightDim", return_default=True) or 0
     self.speed_limit_assist = self.params.get_bool("NAPSpeedLimitAssist")

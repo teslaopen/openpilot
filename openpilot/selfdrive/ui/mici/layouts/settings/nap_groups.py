@@ -13,7 +13,7 @@ KEYS = {
   "speed limit offset": K.SPEED_LIMIT_OFFSET, "lane position": PARAM_LANE_OFFSET_CM, "following gap": PARAM_FOLLOW_DISTANCE,
 }
 SPEED = next(iter(TABS))
-OTHER = {"speed limit map": SPEED}
+OTHER = {"speed limit map": SPEED, "show your speed": "Screen and sound"}  # not on the 3X
 
 
 def title_of(button) -> str:
@@ -29,7 +29,7 @@ def sort_buttons(buttons: list) -> dict[str, list]:
   tab_of = {key: tab for tab, titles in TABS.items() for key in titles.values() if key}
   groups: dict[str, list] = {tab: [] for tab in TABS}
   for button in buttons:
-    groups[tab_of.get(key_of(button), OTHER.get(title_of(button), REST))].append(button)
+    groups[OTHER.get(title_of(button)) or tab_of.get(key_of(button), REST)].append(button)
   for tab in groups:
     groups[tab].sort(key=lambda b: order.index(key_of(b)) if key_of(b) in order else len(order))
   return groups

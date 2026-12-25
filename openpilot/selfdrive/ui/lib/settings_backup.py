@@ -21,6 +21,11 @@ no process reads it while driving.
 """
 import datetime
 import json
+import os
+
+from openpilot.common.hardware.hw import Paths
+from openpilot.common.swaglog import cloudlog
+from openpilot.common.utils import atomic_write
 
 BACKUP_PARAM = "NAPSettingsBackup"
 BACKUP_FORMAT = "teslaopen-settings-backup"
@@ -178,3 +183,52 @@ def backup_summary(backup) -> str:
   count = len(backup.get("settings", {}))
   when = str(backup.get("saved_at", ""))[:16].replace("T", " ")
   return f"Copy saved {when} UTC, {count} setting{'s' if count != 1 else ''}."
+
+
+# ---- To take along: a file and a code for a phone ----
+
+COPY_FILE = "my_settings.json"
+
+
+def copy_path() -> str:
+  """/data/media/0/my_settings.json, next to the drives. A factory reset deletes it too: copy it to a computer to keep it."""
+  return os.path.join(os.path.dirname(Paths.log_root().rstrip("/")), COPY_FILE)
+
+
+def store_copy(params, backup: dict) -> bool:
+  """In the settings and as a file. True if the file was written too."""
+  text = backup_to_text(backup)
+  params.put(BACKUP_PARAM, text, block=True)
+  try:
+    os.makedirs(os.path.dirname(copy_path()), exist_ok=True)
+    with atomic_write(copy_path(), "w", overwrite=True) as f:
+      f.write(text)
+    return True
+  except OSError:
+    cloudlog.exception("could not write the settings file")
+    return False
+
+
+def saved_copy(params) -> tuple[dict | None, list, bool]:
+  """(copy, what is wrong with it, does it come from the file). Saving writes both, so a file that differs was put there by
+  somebody, from another comma or from before a reset: that one is meant."""
+  own = params.get(BACKUP_PARAM)
+  try:
+    with open(copy_path(), "rb") as f:
+      text = f.read(MAX_BACKUP_BYTES + 1).decode("utf-8").strip()
+  except (OSError, UnicodeDecodeError):
+    text = ""
+  if text and text != own:
+    backup, errors = parse_backup(text)
+    if backup is not None or not own:
+      return backup, errors, True
+  return *parse_backup(own), False
+
+
+def share_text(params, keys, defaults) -> str:
+  """What differs from a new installation, as short as it goes: for a code on the screen. defaults: key -> value as installed.
+  It has the form of the file, so the text can be put back as my_settings.json."""
+  backup = make_backup(params, keys)
+  changed = {k: v for k, v in backup["settings"].items() if v != defaults(k)}
+  return json.dumps({"format": BACKUP_FORMAT, "version": BACKUP_VERSION, "saved_at": backup["saved_at"][:16], "settings": changed},
+                    separators=(",", ":"))
