@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2160 1080" width="2160" height="1080">
+<rect width="2160" height="1080" fill="#0a0e12"/>
+<rect x="0" y="0" width="2160" height="453" rx="0" fill="#7fb2d9"/>
+<rect x="0" y="453" width="2160" height="627" rx="0" fill="#5c804a"/>
+<polygon points="961.2,453 1198.8,453 2073.6,1080 86.39999999999998,1080" fill="#46484e"/>
+<polygon points="1036.8,453 1123.2,453 1555.2,1080 604.8,1080" fill="#46dc96" fill-opacity="0.45"/>
+<rect x="955.8" y="473.52" width="248.4" height="146.88000000000002" rx="24" fill="#343a46"/>
+<rect x="990.5759999999999" y="404.4" width="178.84799999999998" height="97.2" rx="22" fill="#343a46"/>
+<rect x="1005.48" y="421.67999999999995" width="149.04" height="56.160000000000004" rx="8" fill="#78a0be"/>
+<rect x="0" y="0" width="470" height="1080" rx="0" fill="#080c10" fill-opacity="0.88"/>
+<rect x="1690" y="0" width="470" height="1080" rx="0" fill="#080c10" fill-opacity="0.88"/>
+<text x="235" y="300" font-family="Inter,DejaVu Sans,sans-serif" font-size="220" font-weight="700" fill="#fff" text-anchor="middle">58</text>
+<text x="235" y="380" font-family="Inter,DejaVu Sans,sans-serif" font-size="58" font-weight="400" fill="#b2c0ca" text-anchor="middle">mph</text>
+<rect x="70" y="470" width="330" height="250" rx="40" fill="#1e2730" stroke="#40e096" stroke-width="6"/>
+<text x="235" y="545" font-family="Inter,DejaVu Sans,sans-serif" font-size="44" font-weight="700" fill="#40e096" text-anchor="middle">MAX</text>
+<text x="235" y="680" font-family="Inter,DejaVu Sans,sans-serif" font-size="130" font-weight="700" fill="#fff" text-anchor="middle">65</text>
+<rect x="40" y="790" width="390" height="100" rx="50" fill="#103c2a" stroke="#40e096" stroke-width="4"/>
+<circle cx="92" cy="840" r="30" stroke="#40e096" stroke-width="10" fill="none"/>
+<line x1="62" y1="840" x2="122" y2="840" stroke="#40e096" stroke-width="10"/>
+<line x1="92" y1="840" x2="92" y2="870" stroke="#40e096" stroke-width="10"/>
+<text x="272" y="853" font-family="Inter,DejaVu Sans,sans-serif" font-size="37" font-weight="700" fill="#40e096" text-anchor="middle">STEERING ON</text>
+<rect x="1760" y="90" width="330" height="330" rx="40" fill="#1e2730" stroke="#465664" stroke-width="5"/>
+<rect x="1820" y="120" width="210" height="190" rx="24" fill="#fff"/>
+<text x="1925" y="178" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="700" fill="#141414" text-anchor="middle">LIMIT</text>
+<text x="1925" y="282" font-family="Inter,DejaVu Sans,sans-serif" font-size="96" font-weight="700" fill="#141414" text-anchor="middle">60</text>
+<text x="1925" y="376" font-family="Inter,DejaVu Sans,sans-serif" font-size="34" font-weight="700" fill="#40e096" text-anchor="middle">tap: follow  ON</text>
+<text x="1925" y="565" font-family="Inter,DejaVu Sans,sans-serif" font-size="46" font-weight="700" fill="#fff" text-anchor="middle">Car ahead</text>
+<text x="1925" y="672" font-family="Inter,DejaVu Sans,sans-serif" font-size="96" font-weight="700" fill="#fff" text-anchor="middle">2.1 s</text>
+<text x="1925" y="735" font-family="Inter,DejaVu Sans,sans-serif" font-size="48" font-weight="700" fill="#b2c0ca" text-anchor="middle">57 mph</text>
+<rect x="1750" y="790" width="350" height="100" rx="50" fill="#103c2a" stroke="#40e096" stroke-width="4"/>
+<text x="1925" y="853" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="700" fill="#40e096" text-anchor="middle">FOLLOWING ON</text>
+</svg>

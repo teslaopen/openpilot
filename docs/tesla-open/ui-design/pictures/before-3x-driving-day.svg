@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2160 1080" width="2160" height="1080">
+<rect width="2160" height="1080" fill="#0a0e12"/>
+<rect x="0" y="0" width="2160" height="453" rx="0" fill="#7fb2d9"/>
+<rect x="0" y="453" width="2160" height="627" rx="0" fill="#5c804a"/>
+<polygon points="961.2,453 1198.8,453 2073.6,1080 86.39999999999998,1080" fill="#46484e"/>
+<polygon points="1036.8,453 1123.2,453 1555.2,1080 604.8,1080" fill="#46dc96" fill-opacity="0.45"/>
+<rect x="955.8" y="473.52" width="248.4" height="146.88000000000002" rx="24" fill="#343a46"/>
+<rect x="990.5759999999999" y="404.4" width="178.84799999999998" height="97.2" rx="22" fill="#343a46"/>
+<rect x="1005.48" y="421.67999999999995" width="149.04" height="56.160000000000004" rx="8" fill="#78a0be"/>
+<rect x="0" y="0" width="2160" height="300" rx="0" fill="#000" fill-opacity="0.4"/>
+<rect x="60" y="45" width="172" height="204" rx="60" fill="#000" stroke="#465664" stroke-width="6"/>
+<text x="146" y="112" font-family="Inter,DejaVu Sans,sans-serif" font-size="40" font-weight="700" fill="#80d8a6" text-anchor="middle">MAX</text>
+<text x="146" y="200" font-family="Inter,DejaVu Sans,sans-serif" font-size="90" font-weight="700" fill="#fff" text-anchor="middle">65</text>
+<rect x="60" y="273" width="172" height="204" rx="60" fill="#000" stroke="#80d8a6" stroke-width="6"/>
+<text x="146" y="322" font-family="Inter,DejaVu Sans,sans-serif" font-size="36" font-weight="700" fill="#80d8a6" text-anchor="middle">LIMIT</text>
+<text x="146" y="402" font-family="Inter,DejaVu Sans,sans-serif" font-size="80" font-weight="700" fill="#fff" text-anchor="middle">60</text>
+<text x="146" y="452" font-family="Inter,DejaVu Sans,sans-serif" font-size="30" font-weight="700" fill="#80d8a6" text-anchor="middle">FOLLOW</text>
+<text x="1080" y="245" font-family="Inter,DejaVu Sans,sans-serif" font-size="176" font-weight="700" fill="#fff" text-anchor="middle">58</text>
+<text x="1080" y="312" font-family="Inter,DejaVu Sans,sans-serif" font-size="66" font-weight="400" fill="#b2c0ca" text-anchor="middle">mph</text>
+</svg>

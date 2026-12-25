@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 536 240" width="536" height="240">
+<rect width="536" height="240" fill="#0a0e12"/>
+<text x="18" y="46" font-family="Inter,DejaVu Sans,sans-serif" font-size="32" font-weight="700" fill="#fff" text-anchor="start">Why won&#x27;t it engage?</text>
+<text x="24" y="94" font-family="Inter,DejaVu Sans,sans-serif" font-size="30" font-weight="700" fill="#40e096" text-anchor="start">✓</text>
+<text x="64" y="94" font-family="Inter,DejaVu Sans,sans-serif" font-size="27" font-weight="400" fill="#fff" text-anchor="start">Car recognized</text>
+<text x="24" y="142" font-family="Inter,DejaVu Sans,sans-serif" font-size="30" font-weight="700" fill="#40e096" text-anchor="start">✓</text>
+<text x="64" y="142" font-family="Inter,DejaVu Sans,sans-serif" font-size="27" font-weight="400" fill="#fff" text-anchor="start">Steering ready (EPAS)</text>
+<text x="24" y="190" font-family="Inter,DejaVu Sans,sans-serif" font-size="30" font-weight="700" fill="#ff5454" text-anchor="start">✗</text>
+<text x="64" y="190" font-family="Inter,DejaVu Sans,sans-serif" font-size="27" font-weight="400" fill="#ffb040" text-anchor="start">Cruise set on stalk</text>
+<text x="18" y="224" font-family="Inter,DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#b2c0ca" text-anchor="start">Fix: set cruise on the stalk, pull twice.</text>
+</svg>

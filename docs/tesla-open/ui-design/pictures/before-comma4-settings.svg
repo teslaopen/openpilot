@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 536 240" width="536" height="240">
+<rect width="536" height="240" fill="#141414"/>
+<text x="24" y="48" font-family="Inter,DejaVu Sans,sans-serif" font-size="30" font-weight="700" fill="#fff" text-anchor="start">driving</text>
+<text x="496" y="52" font-family="Inter,DejaVu Sans,sans-serif" font-size="36" font-weight="700" fill="#a6a6a6" text-anchor="middle">›</text>
+<text x="24" y="104" font-family="Inter,DejaVu Sans,sans-serif" font-size="30" font-weight="700" fill="#fff" text-anchor="start">safety</text>
+<text x="496" y="108" font-family="Inter,DejaVu Sans,sans-serif" font-size="36" font-weight="700" fill="#a6a6a6" text-anchor="middle">›</text>
+<text x="24" y="160" font-family="Inter,DejaVu Sans,sans-serif" font-size="30" font-weight="700" fill="#fff" text-anchor="start">screen</text>
+<text x="496" y="164" font-family="Inter,DejaVu Sans,sans-serif" font-size="36" font-weight="700" fill="#a6a6a6" text-anchor="middle">›</text>
+<text x="24" y="216" font-family="Inter,DejaVu Sans,sans-serif" font-size="30" font-weight="700" fill="#fff" text-anchor="start">developer</text>
+<text x="496" y="220" font-family="Inter,DejaVu Sans,sans-serif" font-size="36" font-weight="700" fill="#a6a6a6" text-anchor="middle">›</text>
+</svg>

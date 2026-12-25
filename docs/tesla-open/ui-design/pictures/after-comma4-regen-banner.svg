@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 536 240" width="536" height="240">
+<rect width="536" height="240" fill="#0a0e12"/>
+<rect x="0" y="0" width="536" height="100" rx="0" fill="#7fb2d9"/>
+<rect x="0" y="100" width="536" height="140" rx="0" fill="#5c804a"/>
+<polygon points="238.52,100 297.48,100 514.56,240 21.439999999999998,240" fill="#46484e"/>
+<polygon points="257.28,100 278.72,100 385.92,240 150.07999999999998,240" fill="#46dc96" fill-opacity="0.45"/>
+<rect x="237.18" y="104.55999999999999" width="61.64" height="32.64" rx="6" fill="#343a46"/>
+<rect x="245.80960000000002" y="89.19999999999999" width="44.3808" height="21.6" rx="5" fill="#343a46"/>
+<rect x="249.508" y="93.03999999999999" width="36.984" height="12.48" rx="8" fill="#78a0be"/>
+<rect x="14" y="10" width="198" height="44" rx="22" fill="#103c2a" stroke="#40e096" stroke-width="4"/>
+<circle cx="40" cy="32" r="15" stroke="#40e096" stroke-width="5" fill="none"/>
+<line x1="25" y1="32" x2="55" y2="32" stroke="#40e096" stroke-width="5"/>
+<line x1="40" y1="32" x2="40" y2="47" stroke="#40e096" stroke-width="5"/>
+<text x="128" y="40" font-family="Inter,DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#40e096" text-anchor="middle">STEER ON</text>
+<rect x="330" y="10" width="192" height="44" rx="22" fill="#103c2a" stroke="#40e096" stroke-width="4"/>
+<text x="426" y="41" font-family="Inter,DejaVu Sans,sans-serif" font-size="24" font-weight="700" fill="#40e096" text-anchor="middle">FOLLOW ON</text>
+<rect x="184" y="58" width="234" height="94" rx="26" fill="#080c10" fill-opacity="0.68"/>
+<text x="262" y="132" font-family="Inter,DejaVu Sans,sans-serif" font-size="80" font-weight="700" fill="#fff" text-anchor="middle">58</text>
+<text x="334" y="132" font-family="Inter,DejaVu Sans,sans-serif" font-size="28" font-weight="700" fill="#fff" text-anchor="start">mph</text>
+<rect x="14" y="66" width="104" height="84" rx="18" fill="#12181e" stroke="#40e096" stroke-width="4"/>
+<text x="66" y="92" font-family="Inter,DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#40e096" text-anchor="middle">MAX</text>
+<text x="66" y="140" font-family="Inter,DejaVu Sans,sans-serif" font-size="48" font-weight="700" fill="#fff" text-anchor="middle">65</text>
+<rect x="418" y="66" width="104" height="84" rx="18" fill="#12181e" stroke="#465664" stroke-width="3"/>
+<text x="470" y="92" font-family="Inter,DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">LIMIT</text>
+<text x="470" y="140" font-family="Inter,DejaVu Sans,sans-serif" font-size="48" font-weight="700" fill="#fff" text-anchor="middle">60</text>
+<rect x="0" y="148" width="536" height="92" rx="0" fill="#be1824" fill-opacity="0.62"/>
+<rect x="0" y="148" width="536" height="6" rx="0" fill="#ff5454"/>
+<text x="268" y="204" font-family="Inter,DejaVu Sans,sans-serif" font-size="44" font-weight="700" fill="#fff" text-anchor="middle">BRAKE NOW</text>
+<text x="268" y="232" font-family="Inter,DejaVu Sans,sans-serif" font-size="24" font-weight="700" fill="False" text-anchor="middle">Regen won&#x27;t stop in time</text>
+</svg>

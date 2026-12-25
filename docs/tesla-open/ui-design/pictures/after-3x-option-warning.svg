@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2160 1080" width="2160" height="1080">
+<rect width="2160" height="1080" fill="#0a0e12"/>
+<text x="96" y="112" font-family="Inter,DejaVu Sans,sans-serif" font-size="46" font-weight="700" fill="#b2c0ca" text-anchor="start">‹  Driving</text>
+<text x="96" y="238" font-family="Inter,DejaVu Sans,sans-serif" font-size="92" font-weight="700" fill="#fff" text-anchor="start">Curve speed</text>
+<rect x="900" y="168" width="400" height="76" rx="38" fill="#46300e" stroke="#ffb040" stroke-width="4"/>
+<text x="1100" y="218" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="700" fill="#ffb040" text-anchor="middle">EXPERIMENTAL</text>
+<text x="96" y="348" font-family="Inter,DejaVu Sans,sans-serif" font-size="46" font-weight="400" fill="#b2c0ca" text-anchor="start">Slows down for sharp curves ahead, using cruise taps and regen only.</text>
+<text x="96" y="412" font-family="Inter,DejaVu Sans,sans-serif" font-size="46" font-weight="400" fill="#b2c0ca" text-anchor="start">It cannot use the brakes, so it cannot promise any curve speed.</text>
+<text x="96" y="476" font-family="Inter,DejaVu Sans,sans-serif" font-size="46" font-weight="400" fill="#b2c0ca" text-anchor="start">You still brake whenever the curve needs it. Following and steering</text>
+<text x="96" y="540" font-family="Inter,DejaVu Sans,sans-serif" font-size="46" font-weight="400" fill="#b2c0ca" text-anchor="start">keep working the same; turn this off any time, it applies right away.</text>
+<rect x="96" y="586" width="1968" height="238" rx="36" fill="#34240e" stroke="#ffb040" stroke-width="4"/>
+<text x="150" y="680" font-family="Inter,DejaVu Sans,sans-serif" font-size="52" font-weight="700" fill="#ffb040" text-anchor="start">⚠  Before you turn it on</text>
+<text x="150" y="742" font-family="Inter,DejaVu Sans,sans-serif" font-size="44" font-weight="700" fill="#fff" text-anchor="start">Not tested on every road. First drives: daylight, foot ready,</text>
+<text x="150" y="796" font-family="Inter,DejaVu Sans,sans-serif" font-size="44" font-weight="700" fill="#fff" text-anchor="start">and cancel with the stalk if it slows too late or too much.</text>
+<rect x="96" y="856" width="914" height="144" rx="40" fill="#1e2730" stroke="#465664" stroke-width="3"/>
+<text x="553" y="946" font-family="Inter,DejaVu Sans,sans-serif" font-size="54" font-weight="700" fill="#fff" text-anchor="middle">Keep it off</text>
+<rect x="1060" y="856" width="1004" height="144" rx="40" fill="#8c4a12" stroke="#ffb040" stroke-width="4"/>
+<text x="1562" y="946" font-family="Inter,DejaVu Sans,sans-serif" font-size="54" font-weight="700" fill="#fff" text-anchor="middle">I understand — turn on</text>
+</svg>

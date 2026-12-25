@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2160 1080" width="2160" height="1080">
+<rect width="2160" height="1080" fill="#0a0e12"/>
+<text x="1080" y="180" font-family="Inter,DejaVu Sans,sans-serif" font-size="84" font-weight="700" fill="#fff" text-anchor="middle">Welcome — 3 quick checks</text>
+<rect x="120" y="300" width="600" height="460" rx="40" fill="#1e2730" stroke="#40e096" stroke-width="5"/>
+<circle cx="224" cy="404" r="60" stroke="#40e096" stroke-width="4" fill="none"/>
+<text x="224" y="430" font-family="Inter,DejaVu Sans,sans-serif" font-size="72" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+<text x="164" y="565" font-family="Inter,DejaVu Sans,sans-serif" font-size="56" font-weight="700" fill="#fff" text-anchor="start">Your car</text>
+<text x="164" y="624" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="400" fill="#b2c0ca" text-anchor="start">2013 Model S, before</text>
+<text x="164" y="674" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="400" fill="#b2c0ca" text-anchor="start">Autopilot. Steering help</text>
+<text x="164" y="724" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="400" fill="#b2c0ca" text-anchor="start">only until following is on.</text>
+<rect x="780" y="300" width="600" height="460" rx="40" fill="#1e2730" stroke="#465664" stroke-width="2"/>
+<circle cx="884" cy="404" r="60" stroke="#40e096" stroke-width="4" fill="none"/>
+<text x="884" y="430" font-family="Inter,DejaVu Sans,sans-serif" font-size="72" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+<text x="824" y="565" font-family="Inter,DejaVu Sans,sans-serif" font-size="56" font-weight="700" fill="#fff" text-anchor="start">Parked checks</text>
+<text x="824" y="624" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="400" fill="#b2c0ca" text-anchor="start">Stalk cancel, firm</text>
+<text x="824" y="674" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="400" fill="#b2c0ca" text-anchor="start">steering, brake. We walk</text>
+<text x="824" y="724" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="400" fill="#b2c0ca" text-anchor="start">you through each, parked.</text>
+<rect x="1440" y="300" width="600" height="460" rx="40" fill="#1e2730" stroke="#465664" stroke-width="2"/>
+<circle cx="1544" cy="404" r="60" stroke="#40e096" stroke-width="4" fill="none"/>
+<text x="1544" y="430" font-family="Inter,DejaVu Sans,sans-serif" font-size="72" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+<text x="1484" y="565" font-family="Inter,DejaVu Sans,sans-serif" font-size="56" font-weight="700" fill="#fff" text-anchor="start">First drive</text>
+<text x="1484" y="624" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="400" fill="#b2c0ca" text-anchor="start">Daylight, empty road,</text>
+<text x="1484" y="674" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="400" fill="#b2c0ca" text-anchor="start">hands on. Following can&#x27;t</text>
+<text x="1484" y="724" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="400" fill="#b2c0ca" text-anchor="start">brake or stop — you brake.</text>
+<rect x="660" y="850" width="840" height="140" rx="70" fill="#185ac8" stroke="#6ebeFF" stroke-width="4"/>
+<text x="1080" y="940" font-family="Inter,DejaVu Sans,sans-serif" font-size="56" font-weight="700" fill="#fff" text-anchor="middle">Start parked checks</text>
+</svg>

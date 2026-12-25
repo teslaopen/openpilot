@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2160 1080" width="2160" height="1080">
+<rect width="2160" height="1080" fill="#0a0e12"/>
+<text x="64" y="118" font-family="Inter,DejaVu Sans,sans-serif" font-size="76" font-weight="700" fill="#fff" text-anchor="start">Settings</text>
+<rect x="760" y="44" width="1336" height="106" rx="53" fill="#1e2730" stroke="#465664" stroke-width="3"/>
+<text x="896" y="112" font-family="Inter,DejaVu Sans,sans-serif" font-size="44" font-weight="400" fill="#82929e" text-anchor="start">Search settings — parked only</text>
+<rect x="48" y="196" width="512" height="124" rx="32" fill="#163428" stroke="#40e096" stroke-width="4"/>
+<text x="92" y="254" font-family="Inter,DejaVu Sans,sans-serif" font-size="50" font-weight="700" fill="#40e096" text-anchor="start">Driving</text>
+<text x="92" y="302" font-family="Inter,DejaVu Sans,sans-serif" font-size="34" font-weight="400" fill="#b2c0ca" text-anchor="start">Steering, following, speed</text>
+<rect x="48" y="338" width="512" height="124" rx="32" fill="#1e2730" stroke="#465664" stroke-width="2"/>
+<text x="92" y="396" font-family="Inter,DejaVu Sans,sans-serif" font-size="50" font-weight="700" fill="#fff" text-anchor="start">Safety</text>
+<text x="92" y="444" font-family="Inter,DejaVu Sans,sans-serif" font-size="34" font-weight="400" fill="#b2c0ca" text-anchor="start">Warnings, driver watch</text>
+<rect x="48" y="480" width="512" height="124" rx="32" fill="#1e2730" stroke="#465664" stroke-width="2"/>
+<text x="92" y="538" font-family="Inter,DejaVu Sans,sans-serif" font-size="50" font-weight="700" fill="#fff" text-anchor="start">Screen &amp; sound</text>
+<text x="92" y="586" font-family="Inter,DejaVu Sans,sans-serif" font-size="34" font-weight="400" fill="#b2c0ca" text-anchor="start">Brightness, chimes</text>
+<rect x="48" y="622" width="512" height="124" rx="32" fill="#1e2730" stroke="#465664" stroke-width="2"/>
+<text x="92" y="680" font-family="Inter,DejaVu Sans,sans-serif" font-size="50" font-weight="700" fill="#fff" text-anchor="start">Car setup</text>
+<text x="92" y="728" font-family="Inter,DejaVu Sans,sans-serif" font-size="34" font-weight="400" fill="#b2c0ca" text-anchor="start">Pedal, radar, EPAS</text>
+<rect x="48" y="764" width="512" height="124" rx="32" fill="#1e2730" stroke="#465664" stroke-width="2"/>
+<text x="92" y="822" font-family="Inter,DejaVu Sans,sans-serif" font-size="50" font-weight="700" fill="#fff" text-anchor="start">Software</text>
+<text x="92" y="870" font-family="Inter,DejaVu Sans,sans-serif" font-size="34" font-weight="400" fill="#b2c0ca" text-anchor="start">Updates, version</text>
+<rect x="48" y="906" width="512" height="124" rx="32" fill="#1e2730" stroke="#465664" stroke-width="2"/>
+<text x="92" y="964" font-family="Inter,DejaVu Sans,sans-serif" font-size="50" font-weight="700" fill="#fff" text-anchor="start">Developer</text>
+<text x="92" y="1012" font-family="Inter,DejaVu Sans,sans-serif" font-size="34" font-weight="400" fill="#b2c0ca" text-anchor="start">Tests, logs, tuning</text>
+<text x="640" y="256" font-family="Inter,DejaVu Sans,sans-serif" font-size="62" font-weight="700" fill="#fff" text-anchor="start">Driving</text>
+<text x="640" y="304" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="400" fill="#b2c0ca" text-anchor="start">Changes apply right away. Warnings ask first.</text>
+<rect x="640" y="340" width="1464" height="128" rx="30" fill="#1e2730" stroke="#465664" stroke-width="2"/>
+<text x="692" y="402" font-family="Inter,DejaVu Sans,sans-serif" font-size="50" font-weight="700" fill="#fff" text-anchor="start">Follow the car in front</text>
+<text x="692" y="450" font-family="Inter,DejaVu Sans,sans-serif" font-size="36" font-weight="400" fill="#b2c0ca" text-anchor="start">Slows with cruise taps + regen. Never brakes.</text>
+<rect x="1860" y="370" width="172" height="78" rx="39" fill="#127850" stroke="#40e096" stroke-width="4"/>
+<circle cx="1991" cy="409" r="29" fill="#fff"/>
+<text x="1906" y="421" font-family="Inter,DejaVu Sans,sans-serif" font-size="34" font-weight="700" fill="#fff" text-anchor="middle">ON</text>
+<rect x="640" y="486" width="1464" height="128" rx="30" fill="#1e2730" stroke="#465664" stroke-width="2"/>
+<text x="692" y="548" font-family="Inter,DejaVu Sans,sans-serif" font-size="50" font-weight="700" fill="#fff" text-anchor="start">Following gap</text>
+<text x="692" y="596" font-family="Inter,DejaVu Sans,sans-serif" font-size="36" font-weight="400" fill="#b2c0ca" text-anchor="start">How much space to leave. 1.5 s now.</text>
+<text x="2010" y="570" font-family="Inter,DejaVu Sans,sans-serif" font-size="76" font-weight="700" fill="#b2c0ca" text-anchor="middle">›</text>
+<rect x="640" y="632" width="1464" height="128" rx="30" fill="#1e2730" stroke="#465664" stroke-width="2"/>
+<text x="692" y="694" font-family="Inter,DejaVu Sans,sans-serif" font-size="50" font-weight="700" fill="#fff" text-anchor="start">Lane position</text>
+<text x="692" y="742" font-family="Inter,DejaVu Sans,sans-serif" font-size="36" font-weight="400" fill="#b2c0ca" text-anchor="start">Ride left / center / right in the lane.</text>
+<text x="2010" y="716" font-family="Inter,DejaVu Sans,sans-serif" font-size="76" font-weight="700" fill="#b2c0ca" text-anchor="middle">›</text>
+<rect x="640" y="778" width="1464" height="128" rx="30" fill="#1e2730" stroke="#465664" stroke-width="2"/>
+<text x="692" y="840" font-family="Inter,DejaVu Sans,sans-serif" font-size="50" font-weight="700" fill="#fff" text-anchor="start">Speed limit assist</text>
+<text x="692" y="888" font-family="Inter,DejaVu Sans,sans-serif" font-size="36" font-weight="400" fill="#b2c0ca" text-anchor="start">Follow the road limit, never above your MAX.</text>
+<rect x="1860" y="808" width="172" height="78" rx="39" fill="#127850" stroke="#40e096" stroke-width="4"/>
+<circle cx="1991" cy="847" r="29" fill="#fff"/>
+<text x="1906" y="859" font-family="Inter,DejaVu Sans,sans-serif" font-size="34" font-weight="700" fill="#fff" text-anchor="middle">ON</text>
+<rect x="640" y="924" width="1464" height="128" rx="30" fill="#1e2730" stroke="#465664" stroke-width="2"/>
+<text x="692" y="986" font-family="Inter,DejaVu Sans,sans-serif" font-size="50" font-weight="700" fill="#fff" text-anchor="start">Curve speed</text>
+<text x="692" y="1034" font-family="Inter,DejaVu Sans,sans-serif" font-size="36" font-weight="400" fill="#b2c0ca" text-anchor="start">Slow for sharp curves ahead. Experimental.</text>
+<rect x="1860" y="954" width="172" height="78" rx="39" fill="#46505a" stroke="#465664" stroke-width="4"/>
+<circle cx="1901" cy="993" r="29" fill="#fff"/>
+<text x="1986" y="1005" font-family="Inter,DejaVu Sans,sans-serif" font-size="34" font-weight="700" fill="#fff" text-anchor="middle">OFF</text>
+</svg>

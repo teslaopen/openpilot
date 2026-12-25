@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2160 1080" width="2160" height="1080">
+<rect width="2160" height="1080" fill="#292929"/>
+<rect x="0" y="0" width="500" height="1080" rx="0" fill="#000"/>
+<text x="60" y="112" font-family="Inter,DejaVu Sans,sans-serif" font-size="54" font-weight="400" fill="#808080" text-anchor="start">Device</text>
+<text x="60" y="222" font-family="Inter,DejaVu Sans,sans-serif" font-size="54" font-weight="400" fill="#808080" text-anchor="start">Network</text>
+<text x="60" y="332" font-family="Inter,DejaVu Sans,sans-serif" font-size="54" font-weight="400" fill="#808080" text-anchor="start">Preferences</text>
+<text x="60" y="442" font-family="Inter,DejaVu Sans,sans-serif" font-size="54" font-weight="400" fill="#808080" text-anchor="start">Software</text>
+<rect x="0" y="486" width="500" height="106" rx="0" fill="#292929"/>
+<text x="60" y="552" font-family="Inter,DejaVu Sans,sans-serif" font-size="54" font-weight="400" fill="#fff" text-anchor="start">Steering</text>
+<text x="60" y="662" font-family="Inter,DejaVu Sans,sans-serif" font-size="54" font-weight="400" fill="#808080" text-anchor="start">Data</text>
+<text x="60" y="772" font-family="Inter,DejaVu Sans,sans-serif" font-size="54" font-weight="400" fill="#808080" text-anchor="start">Developer</text>
+<text x="600" y="138" font-family="Inter,DejaVu Sans,sans-serif" font-size="52" font-weight="700" fill="#fff" text-anchor="start">Follow the car in front</text>
+<rect x="1860" y="84" width="135" height="61" rx="30" fill="#127850" stroke="#40e096" stroke-width="4"/>
+<circle cx="1963" cy="114" r="23" fill="#fff"/>
+<text x="1896" y="123" font-family="Inter,DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#fff" text-anchor="middle">ON</text>
+<text x="600" y="276" font-family="Inter,DejaVu Sans,sans-serif" font-size="52" font-weight="700" fill="#fff" text-anchor="start">Following gap</text>
+<rect x="1860" y="222" width="135" height="61" rx="30" fill="#46505a" stroke="#465664" stroke-width="4"/>
+<circle cx="1892" cy="252" r="23" fill="#fff"/>
+<text x="1959" y="261" font-family="Inter,DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#fff" text-anchor="middle">OFF</text>
+<text x="600" y="414" font-family="Inter,DejaVu Sans,sans-serif" font-size="52" font-weight="700" fill="#fff" text-anchor="start">Lane position</text>
+<rect x="1860" y="360" width="135" height="61" rx="30" fill="#127850" stroke="#40e096" stroke-width="4"/>
+<circle cx="1963" cy="390" r="23" fill="#fff"/>
+<text x="1896" y="399" font-family="Inter,DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#fff" text-anchor="middle">ON</text>
+<text x="600" y="552" font-family="Inter,DejaVu Sans,sans-serif" font-size="52" font-weight="700" fill="#fff" text-anchor="start">Speed limit assist</text>
+<rect x="1860" y="498" width="135" height="61" rx="30" fill="#46505a" stroke="#465664" stroke-width="4"/>
+<circle cx="1892" cy="528" r="23" fill="#fff"/>
+<text x="1959" y="537" font-family="Inter,DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#fff" text-anchor="middle">OFF</text>
+<text x="600" y="690" font-family="Inter,DejaVu Sans,sans-serif" font-size="52" font-weight="700" fill="#fff" text-anchor="start">Curve speed (experimental)</text>
+<rect x="1860" y="636" width="135" height="61" rx="30" fill="#127850" stroke="#40e096" stroke-width="4"/>
+<circle cx="1963" cy="666" r="23" fill="#fff"/>
+<text x="1896" y="675" font-family="Inter,DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#fff" text-anchor="middle">ON</text>
+<text x="600" y="828" font-family="Inter,DejaVu Sans,sans-serif" font-size="52" font-weight="700" fill="#fff" text-anchor="start">Driver Monitoring (testing off switch)</text>
+<rect x="1860" y="774" width="135" height="61" rx="30" fill="#46505a" stroke="#465664" stroke-width="4"/>
+<circle cx="1892" cy="804" r="23" fill="#fff"/>
+<text x="1959" y="813" font-family="Inter,DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#fff" text-anchor="middle">OFF</text>
+<text x="600" y="966" font-family="Inter,DejaVu Sans,sans-serif" font-size="52" font-weight="700" fill="#fff" text-anchor="start">Rainbow driving path</text>
+<rect x="1860" y="912" width="135" height="61" rx="30" fill="#127850" stroke="#40e096" stroke-width="4"/>
+<circle cx="1963" cy="942" r="23" fill="#fff"/>
+<text x="1896" y="951" font-family="Inter,DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#fff" text-anchor="middle">ON</text>
+</svg>

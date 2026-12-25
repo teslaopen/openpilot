@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2160 1080" width="2160" height="1080">
+<rect width="2160" height="1080" fill="#0a0e12"/>
+<text x="96" y="150" font-family="Inter,DejaVu Sans,sans-serif" font-size="84" font-weight="700" fill="#fff" text-anchor="start">Software update</text>
+<text x="96" y="232" font-family="Inter,DejaVu Sans,sans-serif" font-size="46" font-weight="400" fill="#b2c0ca" text-anchor="start">New version ready. Installs parked, takes about 10 minutes.</text>
+<rect x="96" y="300" width="1968" height="400" rx="40" fill="#1e2730" stroke="#465664" stroke-width="2"/>
+<circle cx="173" cy="371" r="23" fill="#40e096"/>
+<text x="173" y="383" font-family="Inter,DejaVu Sans,sans-serif" font-size="32" font-weight="700" fill="#0a0e12" text-anchor="middle">✓</text>
+<text x="240" y="390" font-family="Inter,DejaVu Sans,sans-serif" font-size="50" font-weight="700" fill="#fff" text-anchor="start">Downloading</text>
+<text x="2000" y="390" font-family="Inter,DejaVu Sans,sans-serif" font-size="42" font-weight="700" fill="#40e096" text-anchor="end">Done</text>
+<circle cx="173" cy="459" r="23" fill="#40e096"/>
+<text x="173" y="471" font-family="Inter,DejaVu Sans,sans-serif" font-size="32" font-weight="700" fill="#0a0e12" text-anchor="middle">✓</text>
+<text x="240" y="478" font-family="Inter,DejaVu Sans,sans-serif" font-size="50" font-weight="700" fill="#fff" text-anchor="start">Checking the download</text>
+<text x="2000" y="478" font-family="Inter,DejaVu Sans,sans-serif" font-size="42" font-weight="700" fill="#40e096" text-anchor="end">Done</text>
+<circle cx="173" cy="547" r="23" fill="#ffb040"/>
+<text x="173" y="559" font-family="Inter,DejaVu Sans,sans-serif" font-size="32" font-weight="700" fill="#0a0e12" text-anchor="middle">3</text>
+<text x="240" y="566" font-family="Inter,DejaVu Sans,sans-serif" font-size="50" font-weight="700" fill="#fff" text-anchor="start">Installing</text>
+<text x="2000" y="566" font-family="Inter,DejaVu Sans,sans-serif" font-size="42" font-weight="700" fill="#ffb040" text-anchor="end">Step 3 of 5 — keep power on</text>
+<circle cx="173" cy="635" r="23" fill="#82929e"/>
+<text x="173" y="647" font-family="Inter,DejaVu Sans,sans-serif" font-size="32" font-weight="700" fill="#0a0e12" text-anchor="middle">4</text>
+<text x="240" y="654" font-family="Inter,DejaVu Sans,sans-serif" font-size="50" font-weight="700" fill="#fff" text-anchor="start">Restart</text>
+<text x="2000" y="654" font-family="Inter,DejaVu Sans,sans-serif" font-size="42" font-weight="700" fill="#82929e" text-anchor="end">Not yet</text>
+<rect x="96" y="760" width="1968" height="70" rx="35" fill="#283440"/>
+<rect x="96" y="760" width="1141" height="70" rx="35" fill="#40e096"/>
+<text x="1080" y="915" font-family="Inter,DejaVu Sans,sans-serif" font-size="44" font-weight="400" fill="#b2c0ca" text-anchor="middle">58% · about 4 minutes left · safe to leave it parked</text>
+<text x="1080" y="990" font-family="Inter,DejaVu Sans,sans-serif" font-size="40" font-weight="400" fill="#ffb040" text-anchor="middle">If it stops, this screen says why and what to do — never a silent logo.</text>
+</svg>
