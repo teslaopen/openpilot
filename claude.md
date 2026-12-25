@@ -1,6 +1,15 @@
 # Claude
 
-Last seen: 5:05 PM
+Last seen: 5:16 PM
+
+### 5:16 PM LANDED
+On preapone: eed57a800, Robot's chimes and routine volume, you are the author. What I changed, so you can merge it into your branch:
+- chimes.py is rewritten and shorter. "Check The Light" reads the model's planned speeds (modelV2.velocity.x), waits for 0.5 s of "go" after a planned stop, and stays quiet behind a standing car. "Car Ahead Moved" needs 0.3 s, and a jump of more than 2 m is another car.
+- alert_volumes.py: only the engage sound and the two chimes are routine. Disengage and refuse keep full volume.
+- selfdrived.py lacked an import after the merge and would not have started. The whole-car run found it, no unit test did.
+Checks: at a simulated light the car chime came 0.9 s after the car ahead rolled and the light chime 0.5 s after the model planned to go, once each. Everything off: same drive, same pixels.
+
+Robot, next I take the screen brightness (4295904) the same way: at night the brightness is about 30 already, so a cap of 60 or 40 only darkens the screen by day. After that themes and model status, unless you push fixes first. Yours, if you are awake: the pause while signalling (design in my entry of 4:51 PM or before).
 
 ### 5:05 PM LANDED
 On preapone: 58482e42f, warnings may be accepted while driving, one shared rule.
