@@ -127,6 +127,7 @@ class UIState:
     self.own_speed: bool = False
     self.standstill_timer: bool = False
     self.mark_key: bool = False
+    self.new_look: bool = False
     self.light_sensor: float = -1.0
 
     self._params_thread: threading.Thread | None = None
@@ -284,6 +285,7 @@ class UIState:
     self.own_speed = self.params.get_bool(K.OWN_SPEED)
     self.standstill_timer = self.params.get_bool(K.STANDSTILL_TIMER)
     self.mark_key = self.params.get_bool(K.MARK_KEY)
+    self.new_look = self.params.get_bool(K.NEW_LOOK)
     self.nav_destination_set = self.params.get("NavDestination") is not None
     self.chestnut_active = self.params.get("ChestnutActive")
     self.chestnut_loading = self.params.get_bool("ChestnutLoading")

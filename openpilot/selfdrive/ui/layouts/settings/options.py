@@ -68,6 +68,8 @@ class OptionsLayout(Widget):
 
   def _build(self):
     self._toggle(K.NEW_MENUS, "New menus", text.NEW_MENUS)
+
+    self._toggle(K.NEW_LOOK, "New driving screen, numbers at the sides", text.NEW_LOOK)
     self._toggle(K.STANDSTILL_TIMER, "How long you have been standing", text.STANDSTILL_TIMER)
     self._toggle(K.MARK_KEY, "MARK key for the drive log", text.MARK_KEY)
 

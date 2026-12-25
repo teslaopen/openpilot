@@ -23,6 +23,12 @@ MARK_KEY = " ".join((
 STANDSTILL_TIMER = "Off by default. After 3 seconds at a stop, minutes and seconds take the place of the 0. A display only."
 
 
+NEW_LOOK = " ".join((
+  "Off by default. The road in the middle. Left: your speed and MAX. Right: the quick controls, the car ahead and",
+  "whether steering and cruise are on. Warnings look the same as before.",
+))
+
+
 SCREEN_COLORS = " ".join((
   "Calm: the path, lines, buttons and numbers on the driving screen are softer, more so at night, so you see more of the camera",
   "picture. The buttons fade after 5 seconds without a touch, a tap still works at once. Bright: the strong colors from before.",

@@ -88,6 +88,8 @@ WARNINGS = Group("Warnings", "alarms, sounds", (
 
 SCREEN = Group("Screen", "view, colors, units", (
   Part("Driving view", (
+    Setting("Numbers at the sides", "The road in the middle, your speed left, controls right.", "New driving screen, numbers at the sides", "",
+            K.NEW_LOOK, words="new look layout design"),
     Setting("Show your speed", "In the upper right corner. An alert comes instead of it.", "", "show your speed", K.OWN_SPEED, words="mph km/h"),
     Setting("How long you have been standing", "Minutes and seconds, after 3 seconds at a stop.", "How long you have been standing",
             "how long you've been standing", K.STANDSTILL_TIMER, words="timer standstill stop"),

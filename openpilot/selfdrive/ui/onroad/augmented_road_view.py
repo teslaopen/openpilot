@@ -13,6 +13,7 @@ from openpilot.selfdrive.ui.onroad.lane_position import LanePositionControl
 from openpilot.selfdrive.ui.onroad.mark_key import MarkKey
 from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer
 from openpilot.selfdrive.ui.onroad.cameraview import CameraView
+from openpilot.selfdrive.ui.onroad.side_view import SideViewHud, on_a_rail, road_rect, side_view_on
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.transformations.camera import DEVICE_CAMERAS, DeviceCameraConfig, view_frame_from_device_frame
 from openpilot.common.transformations.orientation import rot_from_euler
@@ -47,10 +48,13 @@ class AugmentedRoadView(CameraView):
     self._matrix_cache_key = (0, 0.0, 0.0, stream_type)
     self._cached_matrix: np.ndarray | None = None
     self._content_rect = rl.Rectangle()
+    self._road_rect = rl.Rectangle()  # all of it, or what the side view's rails leave
+    self._side_view = False
 
     self._calm_screen = CalmScreen()
     self.model_renderer = ModelRenderer()
     self._hud_renderer = HudRenderer()
+    self._side_view_hud = SideViewHud()
     self.alert_renderer = AlertRenderer()
     self.driver_state_renderer = DriverStateRenderer()
     self._lane_position = self._child(LanePositionControl())
@@ -74,20 +78,30 @@ class AugmentedRoadView(CameraView):
       rect.width - 2 * UI_BORDER_SIZE,
       rect.height - 2 * UI_BORDER_SIZE,
     )
+    self._side_view = side_view_on()
+    self._road_rect = road_rect(self._content_rect) if self._side_view else self._content_rect
 
     # Enable scissor mode to clip all rendering within content rectangle boundaries
     # This creates a rendering viewport that prevents graphics from drawing outside the border
     border = self._border_size()  # a thinner one leaves more of the picture, everything on it stays in its place
     picture = rl.Rectangle(rect.x + border, rect.y + border, rect.width - 2 * border, rect.height - 2 * border)
     self._hud_renderer.header_rect = picture
+    self._side_view_hud.header_rect = picture
     rl.begin_scissor_mode(int(picture.x), int(picture.y), int(picture.width), int(picture.height))
 
     # Render the base camera view
-    super()._render(self._content_rect)
+    if self._side_view:  # not where a rail covers it
+      seen = self._side_view_hud.see_through(self._road_rect, picture)
+      rl.begin_scissor_mode(int(seen.x), int(seen.y), int(seen.width), int(seen.height))
+    super()._render(self._road_rect)
+    if self._side_view:
+      rl.begin_scissor_mode(int(picture.x), int(picture.y), int(picture.width), int(picture.height))
 
     # Draw all UI overlays
-    self.model_renderer.render(self._content_rect)
-    self._hud_renderer.render(self._content_rect)
+    self.model_renderer.render(self._road_rect)
+    if self._side_view:
+      self._side_view_hud.picture_ends = self._picture_ends()
+    (self._side_view_hud if self._side_view else self._hud_renderer).render(self._content_rect)
     self.alert_renderer.render(self._content_rect)
     self.driver_state_renderer.render(self._content_rect)
     with calm.fading(calm.controls):
@@ -110,6 +124,8 @@ class AugmentedRoadView(CameraView):
     )
     if any(control.owns_touch(mouse_pos) for control in controls):
       return  # their tap: the side bar stays closed
+    if self._side_view and on_a_rail(self._content_rect, mouse_pos):
+      return
     if self._click_callback is not None:
       self._click_callback()
 
@@ -126,6 +142,15 @@ class AugmentedRoadView(CameraView):
     if size < UI_BORDER_SIZE:  # the picture's corners would show outside a thin line
       rl.draw_rectangle_rounded_lines_ex(border_rect, border_roundness, 10, 2 * UI_BORDER_SIZE, rl.BLACK)
     rl.draw_rectangle_rounded_lines_ex(border_rect, border_roundness, 10, size, border_color)
+
+  def _picture_ends(self) -> tuple[float, float]:
+    """Where the camera picture ends left and right: it is wider than the road's part of the screen. Without a picture there is
+    nothing beyond that part."""
+    road, matrix = self._road_rect, self._cached_matrix
+    if self.frame is None or matrix is None:
+      return road.x, road.x + road.width
+    middle, half = road.x + road.width * (1 + matrix[0, 2]) / 2, road.width * matrix[0, 0] / 2
+    return middle - half, middle + half
 
   @staticmethod
   def _border_size() -> int:
@@ -174,8 +199,8 @@ class AugmentedRoadView(CameraView):
     # Check if we can use cached matrix
     cache_key = (
       ui_state.sm.recv_frame['extrinsicsCalibration'],
-      self._content_rect.width,
-      self._content_rect.height,
+      self._road_rect.width,
+      self._road_rect.height,
       self.stream_type
     )
     if cache_key == self._matrix_cache_key and self._cached_matrix is not None:
@@ -193,8 +218,8 @@ class AugmentedRoadView(CameraView):
     kep = calib_transform @ INF_POINT
 
     # Calculate center points and dimensions
-    x, y = self._content_rect.x, self._content_rect.y
-    w, h = self._content_rect.width, self._content_rect.height
+    x, y = self._road_rect.x, self._road_rect.y
+    w, h = self._road_rect.width, self._road_rect.height
     cx, cy = intrinsic[0, 2], intrinsic[1, 2]
 
     # Ensure zoom views the whole area
