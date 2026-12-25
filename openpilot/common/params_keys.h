@@ -169,6 +169,8 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPRegenAlarm", {PERSISTENT, INT, "0"}},  // regen won't be enough: 0 loudest at once, 1 low then loudest, 2 low only, 3 no sound
     {"NAPRegenAlarmAccepted", {PERSISTENT, INT, "0"}},  // the softer choice whose safety warning was accepted. Without it NAPRegenAlarm counts as 0
     {"NAPSteeringBrakeBehavior", {PERSISTENT, INT, "0"}},  // with steering-stays-on: 0 keep steering, 1 pause below speed, 2 brake turns steering off
+    {"NAPSignalPause", {PERSISTENT, BOOL}},  // steering waits while the driver signals and drives slowly, off by default
+    {"NAPSignalPauseSpeed", {PERSISTENT, INT, "20"}},  // mph, 5 to 20
     {"NAPSteeringPauseSpeed", {PERSISTENT, INT, "15"}},  // mph, 5-35: pause-below speed for brake behavior 1
     {"NAPDeveloperHud", {PERSISTENT, BOOL}},  // developer heads-up display overlay: lead, gap, state, blocker in plain words
     {"NAPCurveSpeed", {PERSISTENT, BOOL}},  // slow for curves (vision): off by default

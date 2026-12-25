@@ -64,6 +64,8 @@ BRAKE_STEERING_OFF = 2
 STEERING_PAUSE_SPEED_MIN = 5
 STEERING_PAUSE_SPEED_MAX = 35
 STEERING_PAUSE_SPEED_DEFAULT = 15
+# mph: steering waits below this while the driver signals. Lane changes start above 20
+SIGNAL_PAUSE_SPEEDS = (5, 10, 15, 20)
 
 
 def clamp_brake_behavior(value) -> int:
@@ -109,6 +111,10 @@ def save_regen_alarm(params, choice: int):
   params.put(NAPParamKeys.REGEN_ALARM, choice, block=True)
 
 
+def clamp_signal_pause_speed(value) -> int:
+  return value if value in SIGNAL_PAUSE_SPEEDS else SIGNAL_PAUSE_SPEEDS[-1]
+
+
 def clamp_steering_pause_speed(value) -> int:
   try:
     value = float(value)
@@ -134,6 +140,8 @@ class NAPParamKeys:
   STEERING_STAYS_ON = "NAPSteeringStaysOn"
   STEERING_BRAKE_BEHAVIOR = "NAPSteeringBrakeBehavior"
   STEERING_PAUSE_SPEED = "NAPSteeringPauseSpeed"  # mph
+  SIGNAL_PAUSE = "NAPSignalPause"  # steering waits while signalling, see controls/lib/signal_pause.py
+  SIGNAL_PAUSE_SPEED = "NAPSignalPauseSpeed"  # mph
   REGEN_ALARM = "NAPRegenAlarm"  # what is heard when regen won't be enough
   REGEN_ALARM_ACCEPTED = "NAPRegenAlarmAccepted"  # the choice whose safety warning was accepted. Never back up or restore
   DEVELOPER_HUD = "NAPDeveloperHud"
@@ -201,6 +209,8 @@ DEFAULTS = {
   NAPParamKeys.STEERING_STAYS_ON: True,  # on purpose: braking never ended steering on this car (owner, 2026-12-24)
   NAPParamKeys.STEERING_BRAKE_BEHAVIOR: BRAKE_KEEP_STEERING,
   NAPParamKeys.STEERING_PAUSE_SPEED: STEERING_PAUSE_SPEED_DEFAULT,
+  NAPParamKeys.SIGNAL_PAUSE: False,
+  NAPParamKeys.SIGNAL_PAUSE_SPEED: SIGNAL_PAUSE_SPEEDS[-1],
   NAPParamKeys.REGEN_ALARM: REGEN_ALARM_LOUD,
   NAPParamKeys.REGEN_ALARM_ACCEPTED: REGEN_ALARM_LOUD,
   NAPParamKeys.DEVELOPER_HUD: False,

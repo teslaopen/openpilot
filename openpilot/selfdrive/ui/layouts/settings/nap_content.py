@@ -258,6 +258,14 @@ REGEN_ALARM_DESCRIPTION = " ".join((
   "No sound: you hear nothing. If you are not looking at the screen, you miss the warning.",
   "Other alerts keep their sounds.",
 ))
+SIGNAL_PAUSE_WARNING = "The car will not steer while you signal."
+SIGNAL_PAUSE_WARNING_WHY = "Only at low speed. Hands on the wheel."
+SIGNAL_PAUSE_DESCRIPTION = " ".join((
+  "Off by default. For turning by hand: while the turn signal is on at low speed, the car does not steer and the screen says so.",
+  "Cruise stays as it is. Steering returns about a second after the signal is off and the wheel is straight.",
+  "Hazard lights do not count. No effect while Steer turns is on.",
+))
+SIGNAL_PAUSE_SPEED_DESCRIPTION = "Steering waits while you signal below this speed."
 STEERING_PAUSE_SPEED_DESCRIPTION = "Only counts for Pause low. Brake held at or below this speed turns steering off too."
 
 

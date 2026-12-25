@@ -31,6 +31,8 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   REGEN_ALARM_LABELS_MICI,
   REGEN_ALARM_WARNINGS,
   REGEN_ALARM_WARNING_WHY,
+  SIGNAL_PAUSE_WARNING,
+  SIGNAL_PAUSE_WARNING_WHY,
   STEERING_BRAKE_BEHAVIOR_LABELS,
   STEERING_STAYS_ON_WARNING,
   STEERING_STAYS_ON_WARNING_WHY,
@@ -55,7 +57,8 @@ from openpilot.selfdrive.ui.lib.settings_backup import (
   BACKUP_PARAM, apply_backup, backup_keys, backup_summary, backup_to_text, make_backup, parse_backup,
 )
 from openpilot.selfdrive.ui.lib.theme_path import THEME_LABELS
-from opendbc.car.tesla.preap.nap_params import (LANE_CHANGE_DELAY_MAX, REGEN_ALARM_LOUD, NAPParamKeys, clamp_brake_behavior, clamp_follow_max_speed,
+from opendbc.car.tesla.preap.nap_params import (LANE_CHANGE_DELAY_MAX, REGEN_ALARM_LOUD, SIGNAL_PAUSE_SPEEDS, NAPParamKeys, clamp_follow_max_speed,
+                                                clamp_signal_pause_speed,
                                                 clamp_lane_change_delay, read_regen_alarm, save_regen_alarm, clamp_steering_pause_speed, follow_max_speed_choices,
                                                 follow_max_speed_label, follow_max_speed_units)
 
@@ -148,6 +151,16 @@ class TurnControl(WarnedParamControl):
                                  "Signal, then push the wheel gently toward the turn while moving. Never from a stop.\n" +
                                  "It can run wide or go straight. It never checks for cars, people or lights.\n" +
                                  "Push the wheel or press the brake and you are steering at once.")
+
+
+class SignalPauseControl(WarnedParamControl):
+  """Steering waits while the driver signals and drives slowly."""
+  WARNING = (SIGNAL_PAUSE_WARNING, SIGNAL_PAUSE_WARNING_WHY)
+
+  def __init__(self):
+    super().__init__("pause steering\nwhile signalling", NAPParamKeys.SIGNAL_PAUSE,
+                     description="Off by default. For turning by hand:\nwhile you signal at low speed\nthe car does not steer.\n" +
+                                 "Steering returns when the signal\nis off and the wheel is straight.\nNo effect while steer turns is on.")
 
 
 class SteeringStaysOnControl(WarnedParamControl):
@@ -311,6 +324,13 @@ class NAPLayoutMici(NavScroller):
     self._lane_change_btn = LaneChangeControl()
     self._lane_change_delay_btn = LaneChangeDelayButton()
     self._turn_btn = TurnControl()
+    self._signal_pause_btn = SignalPauseControl()
+    signal_pause_labels = [steering_pause_speed_label(v, ui_state.is_metric) for v in SIGNAL_PAUSE_SPEEDS]
+    signal_pause_speed_btn = BigMultiToggle("signalling\npause below", signal_pause_labels,
+                                            select_callback=lambda label: self._params.put(
+                                              NAPParamKeys.SIGNAL_PAUSE_SPEED, SIGNAL_PAUSE_SPEEDS[signal_pause_labels.index(label)]))
+    signal_pause_speed_btn.set_value(steering_pause_speed_label(
+      clamp_signal_pause_speed(self._params.get(NAPParamKeys.SIGNAL_PAUSE_SPEED, return_default=True)), ui_state.is_metric))
     self._steering_stays_on_btn = SteeringStaysOnControl()
     brake_behavior_btn = BigMultiParamToggle("when you brake", NAPParamKeys.STEERING_BRAKE_BEHAVIOR,
                                              list(STEERING_BRAKE_BEHAVIOR_LABELS))
@@ -443,6 +463,8 @@ class NAPLayoutMici(NavScroller):
       self._lane_change_btn,
       self._lane_change_delay_btn,
       self._turn_btn,
+      self._signal_pause_btn,
+      signal_pause_speed_btn,
       self._steering_stays_on_btn,
       brake_behavior_btn,
       pause_btn,

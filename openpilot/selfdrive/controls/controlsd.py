@@ -24,6 +24,7 @@ from openpilot.selfdrive.controls.lib.latcontrol_angle import LatControlAngle, S
 from openpilot.selfdrive.controls.lib.latcontrol_curvature import LatControlCurvature
 from openpilot.selfdrive.controls.lib.latcontrol_torque import LatControlTorque
 from openpilot.selfdrive.controls.lib.longcontrol import LongControl
+from openpilot.selfdrive.controls.lib.signal_pause import SignalPause, read_pause_speed
 from openpilot.selfdrive.controls.lib.turn_helper import TurnTakeover
 from openpilot.selfdrive.modeld.modeld import LAT_SMOOTH_SECONDS
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
@@ -73,6 +74,7 @@ class Controls:
     self.LoC = LongControl(self.CP)
     self.VM = VehicleModel(self.CP)
     self.turn_takeover = TurnTakeover()
+    self.signal_pause = SignalPause()
     self.LaC: LatControl
     if self.CP.steerControlType == car.CarParams.SteerControlType.angle:
       self.LaC = LatControlAngle(self.CP, self.CI, DT_CTRL)
@@ -144,7 +146,13 @@ class Controls:
     # Pre-AP turns: the driver's hand or foot takes the steering at once, the same way
     CC.preapTurnPaused = self.turn_takeover.update(self.sm['selfdriveState'].active, model_v2.meta.turnState == log.TurnState.turning,
                                                    CS, self.curvature)
-    if CC.preapTurnPaused:
+    # Pre-AP option: steering waits while the driver signals and drives slowly, the same way
+    if self.CP.carFingerprint == 'TESLA_MODEL_S_PREAP':
+      if self._frame % 100 == 0:
+        self.signal_pause.max_speed = read_pause_speed(self.params)
+      CC.preapSignalPaused = self.signal_pause.update(self.sm['selfdriveState'].active, model_v2.meta.laneChangeState == LaneChangeState.laneChangeStarting,
+                                                      CS, self.curvature)
+    if CC.preapTurnPaused or CC.preapSignalPaused:
       CC.latActive = False
     CC.longActive = CC.enabled and not any(e.overrideLongitudinal for e in self.sm['onroadEvents']) and self.CP.openpilotLongitudinalControl
 

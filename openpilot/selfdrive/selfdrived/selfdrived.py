@@ -113,6 +113,7 @@ class SelfdriveD:
     self.lead_departed_chime = self.params.get_bool(NAPParamKeys.LEAD_DEPARTED_ALERT)
     self.check_light_chime = self.params.get_bool(NAPParamKeys.GREEN_LIGHT_ALERT)
     self.chimes = ChimeDetector()
+    self.signal_paused = False
     self.chestnut_loading = self.params.get_bool("ChestnutLoading")
     self.chestnut_active = self.params.get("ChestnutActive")
     openpilot_enabled = self.params.get_bool("OpenpilotEnabledToggle")
@@ -409,6 +410,14 @@ class SelfdriveD:
       self.events.add(EventName.preapTurning)
     elif self.sm['modelV2'].meta.turnState == log.TurnState.waiting:
       self.events.add(EventName.preapTurnReady)
+
+    # Pre-AP option: steering waits while the driver signals
+    signal_paused = self.sm['carControl'].preapSignalPaused
+    if signal_paused:
+      self.events.add(EventName.preapSignalPaused)
+    elif self.signal_paused and self.enabled:
+      self.events.add(EventName.preapSignalPauseOver)
+    self.signal_paused = signal_paused
 
     for i, pandaState in enumerate(self.sm['pandaStates']):
       # All pandas must match the list of safetyConfigs, and if outside this list, must be silent or noOutput

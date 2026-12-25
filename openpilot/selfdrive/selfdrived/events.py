@@ -1310,6 +1310,22 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       Priority.MID, VisualAlert.steerRequired, AudibleAlert.disengage, .2),
   },
 
+  EventName.preapSignalPaused: {
+    ET.WARNING: Alert(
+      "Steer Yourself, Signal On",
+      "It steers again after the turn",
+      AlertStatus.userPrompt, AlertSize.mid,
+      Priority.MID, VisualAlert.steerRequired, AudibleAlert.disengage, .2),
+  },
+
+  EventName.preapSignalPauseOver: {
+    ET.WARNING: Alert(
+      "Steering Is Back On",
+      "",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlert.engage, 2.),
+  },
+
   # Open road speed test (preap/speed_test.py). Low priority: any warning about
   # driving is shown and heard instead. Not the disengage sound, steering stays on.
   EventName.preapSpeedTestReady: {

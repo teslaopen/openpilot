@@ -442,6 +442,7 @@ struct CarControl {
   preapStopTargets @23 :List(Float32);  # pre-AP stalk following: what to slow for, four numbers each (LongitudinalPlan)
   preapWipeCount @20 :UInt8;  # pre-AP: goes up by one for each single wipe wanted
   preapTurnPaused @22 :Bool;  # pre-AP: the driver stepped in during a turn, steering waits
+  preapSignalPaused @24 :Bool;  # pre-AP: the driver signals at low speed, steering waits
   preapBeams @21 :PreapBeams;  # pre-AP: what the camera says about high beams
 
   enum PreapBeams {

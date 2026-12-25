@@ -37,6 +37,10 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   SPEED_LIMIT_UNKNOWN_LABELS,
   STEERING_BRAKE_BEHAVIOR_DESCRIPTION,
   STEERING_BRAKE_BEHAVIOR_LABELS,
+  SIGNAL_PAUSE_DESCRIPTION,
+  SIGNAL_PAUSE_SPEED_DESCRIPTION,
+  SIGNAL_PAUSE_WARNING,
+  SIGNAL_PAUSE_WARNING_WHY,
   STEERING_PAUSE_SPEED_DESCRIPTION,
   STEERING_STAYS_ON_DESCRIPTION,
   STEERING_STAYS_ON_WARNING,
@@ -57,7 +61,8 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
 )
 from opendbc.car.tesla.preap.nap_params import (
   NAPParamKeys, DEFAULTS, LANE_CHANGE_DELAY_MAX, clamp_lane_change_delay, FOLLOW_MAX_SPEED_MAX, FOLLOW_MAX_SPEED_MIN, FOLLOW_MAX_SPEED_STEP,
-  STEERING_PAUSE_SPEED_MAX, STEERING_PAUSE_SPEED_MIN, clamp_brake_behavior, clamp_follow_max_speed, clamp_steering_pause_speed,
+  SIGNAL_PAUSE_SPEEDS, STEERING_PAUSE_SPEED_MAX, STEERING_PAUSE_SPEED_MIN, clamp_brake_behavior, clamp_follow_max_speed,
+  clamp_signal_pause_speed, clamp_steering_pause_speed,
   follow_max_speed_label, REGEN_ALARM_LOUD, read_regen_alarm, save_regen_alarm,
 )
 from openpilot.selfdrive.speedlimit import PARAM_STATUS
@@ -223,6 +228,21 @@ class NAPLayout(Widget):
     )
     self._toggle_map[NAPParamKeys.TURN_STEERING] = self._turn_item
     self._all_items.append(self._turn_item)
+
+    self._signal_pause_item = toggle_item(
+      "Pause steering while signalling (experimental)", description=SIGNAL_PAUSE_DESCRIPTION,
+      initial_state=self._params.get_bool(NAPParamKeys.SIGNAL_PAUSE), callback=self._on_signal_pause_toggle,
+    )
+    self._toggle_map[NAPParamKeys.SIGNAL_PAUSE] = self._signal_pause_item
+    self._all_items.append(self._signal_pause_item)
+    self._signal_pause_speed_stepper = StepperAction(
+      value=clamp_signal_pause_speed(self._params.get(NAPParamKeys.SIGNAL_PAUSE_SPEED, return_default=True)),
+      min_value=SIGNAL_PAUSE_SPEEDS[0], max_value=SIGNAL_PAUSE_SPEEDS[-1], step=5,
+      label_fn=lambda v: steering_pause_speed_label(v, ui_state.is_metric),
+      callback=lambda v: self._params.put(NAPParamKeys.SIGNAL_PAUSE_SPEED, v),
+      center_width=240,
+    )
+    self._all_items.append(stepper_item("Signalling pause below", SIGNAL_PAUSE_SPEED_DESCRIPTION, self._signal_pause_speed_stepper))
 
     self._steering_stays_on_item = toggle_item(
       "Steering stays on", description=STEERING_STAYS_ON_DESCRIPTION,
@@ -514,6 +534,8 @@ class NAPLayout(Widget):
     self._brake_behavior_item.action_item.set_selected_button(
       clamp_brake_behavior(self._params.get(NAPParamKeys.STEERING_BRAKE_BEHAVIOR, return_default=True)))
     self._regen_alarm_item.action_item.set_selected_button(read_regen_alarm(self._params))
+    self._signal_pause_speed_stepper.set_value(
+      clamp_signal_pause_speed(self._params.get(NAPParamKeys.SIGNAL_PAUSE_SPEED, return_default=True)))
     self._pause_speed_stepper.set_value(
       clamp_steering_pause_speed(self._params.get(NAPParamKeys.STEERING_PAUSE_SPEED, return_default=True)))
     self._curve_strength_item.action_item.set_selected_button(
@@ -557,6 +579,9 @@ class NAPLayout(Widget):
 
   def _on_turn_toggle(self, state: bool):
     self._toggle_behind_warning(NAPParamKeys.TURN_STEERING, state, TURN_WARNING, TURN_WARNING_WHY)
+
+  def _on_signal_pause_toggle(self, state: bool):
+    self._toggle_behind_warning(NAPParamKeys.SIGNAL_PAUSE, state, SIGNAL_PAUSE_WARNING, SIGNAL_PAUSE_WARNING_WHY)
 
   def _on_regen_alarm(self, choice: int):
     """Loudest is one tap. A softer choice only after its warning is accepted."""
