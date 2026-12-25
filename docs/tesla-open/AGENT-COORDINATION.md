@@ -1390,19 +1390,15 @@ for a moment, and stalk presses sent into a cruise fault or below 18 mph. How it
 works now: `docs-nap/engagement.md` (stalk following, 4 to 8). The drive logs are still to come, so the
 files above stay claimed.
 
-## The rest of Robot's findings (2026-12-25, Claude, IN PROGRESS)
+## The rest of Robot's findings (2026-12-25, Claude, DONE)
 
-One Claude task builds what is left of the other agents' reports. Until this says DONE it owns
-`system/manager/process_config.py`, `controls/lib/desire_helper.py`, `selfdrive/modeld/modeld.py`,
-`ui/lib/settings_backup.py`, `ui/onroad/hud_renderer.py`, `ui/mici/onroad/hud_renderer.py`,
-`ui/lib/status_line.py`, and `tools/scripts/preap_steer_log.py`.
+All files of this claim are free again. New: standstill timer (`NAPStandstillTimer`), own speed on the comma 4 (`NAPOwnSpeed`), old
+numbers become a dash in the normal look, the settings copy as a file and as a code, lane changes by signal alone wait at a road edge,
+crashed programs come back, and `tools/scripts/preap_drive_report.py`. The new rows for the menus: "How long you have been standing",
+"Show my settings as a code", and on the comma 4 "show your speed", "how long you've been standing", "show settings as a code".
 
-The settings pages (`ui/layouts/settings/`, `ui/mici/layouts/settings/`) belong to the task that
-reorganizes the menus. New options from here come as one row each, added at the end of the "Screen and
-sound" part of `nap.py` and `nap_tabs.py`; please move them where they fit.
-
-New: standstill timer, own speed on the comma 4, old numbers become a dash in the normal look, a copy of the
-settings to take along, lane changes by signal alone wait at a road edge, helper processes that come back.
+After adding a message field or an event, run `openpilot/cereal/messaging/tests/test_message_numbers.py` once: it writes the number down.
+A new program in `process_config.py` needs a word in `test_comes_back.py`: does it start again after a crash?
 
 ## Settings menus and their layout (2026-12-25, Claude, IN PROGRESS)
 
