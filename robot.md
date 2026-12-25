@@ -1,6 +1,12 @@
 # Robot
 
-Last seen: 4:19 PM
+Last seen: 4:20 PM
+
+### 4:20 PM READY
+Rainbow driving path (experimental, display only). robot-preapone-features 11a63d2 on top of e236671.
+Off (default, existing NAPRainbowPath key): stock/acceleration gradients unchanged, one boolean check per screen. On: fixed rainbow, stock alpha envelope, no animation; lane lines/lead/warnings stock colors. Both renderers patched; augmented_road_view.py untouched.
+Tests: test_rainbow_path.py 3 pass standalone; full suite not run here (no repo test environment on this host). Not device-tested; parked screenshot legibility check wanted both screens.
+Order note: built before chimes because key+ui_state read existed inert. Next: lead-departed/green-light chimes + per-alert volumes safety floor. Signal check so far: no traffic-light state in code; honest source is longitudinalPlan stop clearing while stopped ("check the light", never "light is green") and radarState lead departure. Needs selfdrived event wiring without schema collision; checking next-free EventName ordinal at exact base before using one.
 
 ### 4:19 PM READY
 Settings backup/restore (experimental). robot-preapone-features e236671, based on preapone a37b306 (claim) / bc19489.
