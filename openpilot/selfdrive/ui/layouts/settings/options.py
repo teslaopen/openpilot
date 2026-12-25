@@ -6,6 +6,7 @@ from openpilot.common.params import Params
 from openpilot.selfdrive.controls.lib.driving_prefs import PARAM_ACCEL_PROFILE, PARAM_DECEL_PROFILE, PARAM_FOLLOW_DISTANCE, PARAM_LANE_OFFSET_CM
 from openpilot.selfdrive.ui.layouts.settings import options_text as text
 from openpilot.selfdrive.ui.lib.calm import LABELS as SCREEN_COLOR_LABELS, clamp_screen_colors
+from openpilot.selfdrive.ui.lib.model_status import model_status
 from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS, clamp_night_dim
 from openpilot.selfdrive.ui.lib.settings_backup import BACKUP_PARAM, apply_backup, backup_summary, copy_path, make_backup, parse_backup, saved_copy
 from openpilot.selfdrive.ui.lib.settings_backup import option_keys, share_text, store_copy
@@ -74,6 +75,9 @@ class OptionsLayout(Widget):
     self._choice(K.SCREEN_NIGHT_DIM, "Screen at night", text.NIGHT_DIM, list(NIGHT_DIM_LABELS), clamp_night_dim, 240)
     self._choice(K.THEME, "Color of the driving path", text.THEME, list(THEME_LABELS), clamp_theme_index, 200)
     self._toggle(K.RAINBOW_PATH, "Rainbow driving path", text.RAINBOW)
+
+    self._items.append(button_item("Driving model files", "Check", text.MODEL_FILES,
+                                   callback=lambda: tell("Driving model files", "".join(f"<p>{line}</p>" for line in model_status()))))
 
     save = button_item("Save a copy of my settings", "Save a copy", text.SAVE_COPY, callback=self._save_copy)
     save.action_item.set_value(lambda: backup_summary(parse_backup(self._params.get(BACKUP_PARAM))[0]))

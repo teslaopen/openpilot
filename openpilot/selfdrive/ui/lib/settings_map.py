@@ -124,6 +124,8 @@ CAR = Group("Car and updates", "updates, faults, setup", (
     Setting("Current version", "Tap for what is new in it.", "Current Version", "version", words="software release notes"),
     Setting("Update history", "The last few updates in short.", "Update history", "", words="release notes changes"),
     Setting("Branch", "Which software it downloads.", "Branch", "branch", words="software ap1 apone"),
+    Setting("Driving model files", "Were the driving models really downloaded?", "Driving model files", "driving model files",
+            words="check path missing"),
   )),
   Part("Setup", (
     Setting("Reset calibration", "After you moved the comma on the windshield.", "Reset Calibration", "reset calibration",

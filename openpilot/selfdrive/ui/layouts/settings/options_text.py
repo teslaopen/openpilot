@@ -42,6 +42,9 @@ RAINBOW = " ".join((
 ))
 
 
+MODEL_FILES = "Shows whether the driving models were really downloaded to this comma. If not, it starts but never shows a path."
+
+
 SAVE_COPY = " ".join((
   "Saves one copy of your settings on this comma, so a reset or a bad experiment can be undone. What you chose behind a safety",
   "warning, driver monitoring and calibration are never copied: you accept warnings again in person.",

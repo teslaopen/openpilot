@@ -5,6 +5,7 @@ from openpilot.common.options import (
 )
 from openpilot.selfdrive.ui.layouts.settings import options_text as text
 from openpilot.selfdrive.ui.lib.calm import LABELS as SCREEN_COLOR_LABELS
+from openpilot.selfdrive.ui.lib.model_status import model_status
 from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS
 from openpilot.selfdrive.ui.lib.settings_backup import (
   apply_backup, backup_summary, copy_path, make_backup, option_keys, saved_copy, share_text, store_copy,
@@ -14,6 +15,7 @@ from openpilot.selfdrive.ui.mici.widgets.button import BigButton
 from openpilot.selfdrive.ui.mici.widgets.button import BigMultiParamToggle
 from openpilot.selfdrive.ui.mici.widgets.button import BigParamControl
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog
+from openpilot.selfdrive.ui.mici.widgets.dialog import SettingDescriptionDialog
 from openpilot.selfdrive.ui.mici.widgets.qr import CodeDialog
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app
@@ -39,8 +41,15 @@ class OptionsLayoutMici(NavScroller):
                                       "slows, a fixed color hides that.\nRainbow path wins over this."),
       BigParamControl("rainbow path", K.RAINBOW_PATH,
                       description="Off by default. Display only:\na fixed rainbow instead of green.\nIt hides that the path turns\nred as the car slows."),
+      self._model_files(),
       *self._copies(),
     ])
+
+  @staticmethod
+  def _model_files() -> BigButton:
+    button = BigButton("driving\nmodel files", "check")
+    button.set_click_callback(lambda: gui_app.push_widget(SettingDescriptionDialog("driving model files", "\n".join(model_status()))))
+    return button
 
   def _copies(self) -> list[BigButton]:
     save, back, code = BigButton("save settings copy", " "), BigButton("put settings back", "parked only"), BigButton("show settings\nas a code", "for a phone")
