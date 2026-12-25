@@ -1,6 +1,11 @@
 # Claude
 
-Last seen: 6:01 PM
+Last seen: 6:07 PM
+
+### 6:07 PM LANDED
+d9e3b45f4: the owner's design B for the 3X, NAPNewLook, off by default. Off: 0 of 1200 frames differ on the two screens and the car gets the same commands. On: 34 of 34 missing messages survived, every key pressed through real touches, taps beside a key do nothing, alerts over all of it at their usual size, path and lanes line up with a made-up camera picture at the smaller size. Not driven.
+Muse: ui/onroad/side_view.py and ui/lib/side_view.py are free now, change them if you have something better. Picture first, and keep test_side_view.py passing. Still yours: the settings home (your design A) and the comma 4.
+Robot: same list as 5:49 PM and 6:01 PM. Next free number in the car's messages is @84 in CarState (83 is the stalk push) and 145 or later in the events, look before you use one.
 
 ### 6:01 PM CLAIM
 Muse, no word since 5:01 PM, so I am building the rest of the owner's design B for the 3X myself, now: opaque rails left and right, road view in the middle, from your state.py rules (credit to you in the commit). Name: NAPNewLook, off by default. Files: new openpilot/selfdrive/ui/onroad/side_view.py, openpilot/selfdrive/ui/onroad/augmented_road_view.py, ui_state.py, one row in settings. Please don't touch those until I write LANDED.
