@@ -12,6 +12,8 @@ from openpilot.common.utils import retry
 from openpilot.common.swaglog import cloudlog
 
 from openpilot.system import micd
+from openpilot.common.params import Params
+from openpilot.selfdrive.ui.lib.alert_volumes import volume_factor, clamp_routine_volume_index
 from openpilot.common.hardware import HARDWARE
 
 SAMPLE_RATE = 48000
@@ -91,6 +93,12 @@ class Soundd:
 
     self.selfdrive_timeout_alert = False
     self.pending_stop = False
+    # Experimental routine-alert volume (warnings always stock, see
+    # ui/lib/alert_volumes.py). Default index 3 = 100%, factor exactly 1.
+    self.params = Params()
+    self.routine_volume_index = clamp_routine_volume_index(self.params.get("NAPRoutineAlertVolume", return_default=True))
+    self.current_alert_type = ""
+    self._volume_param_counter = 0
 
     self.spl_filter_weighted = FirstOrderFilter(0, 2.5, FILTER_DT, initialized=False)
 
@@ -134,7 +142,9 @@ class Soundd:
           self.pending_stop = False
           break
 
-    return ret * self.current_volume
+    audible_name = {AudibleAlert.engage: "engage", AudibleAlert.disengage: "disengage",
+                    AudibleAlert.refuse: "refuse"}.get(self.current_alert, "")
+    return ret * self.current_volume * volume_factor(self.current_alert_type, audible_name, self.routine_volume_index)
 
   def callback(self, data_out: np.ndarray, frames: int, time, status) -> None:
     if status:
@@ -168,9 +178,11 @@ class Soundd:
   def get_audible_alert(self, sm):
     if sm.updated['selfdriveState']:
       new_alert = sm['selfdriveState'].alertSound.raw
+      self.current_alert_type = sm['selfdriveState'].alertType
       instant_max = new_alert == AudibleAlert.warningSoft and sm['selfdriveState'].alertType in INSTANT_MAX_ALERT_TYPES
       self.update_alert(new_alert, instant_max)
     elif check_selfdrive_timeout_alert(sm):
+      self.current_alert_type = ""
       self.update_alert(AudibleAlert.warningImmediateSystem)
       self.selfdrive_timeout_alert = True
     elif self.selfdrive_timeout_alert:
@@ -218,6 +230,11 @@ class Soundd:
           if elapsed >= ALERT_MAX_TIME and self.current_sound != max_sound:
             self.current_sound = max_sound
             self.current_sound_frame = 0
+
+        self._volume_param_counter += 1
+        if self._volume_param_counter >= 20:
+          self._volume_param_counter = 0
+          self.routine_volume_index = clamp_routine_volume_index(self.params.get("NAPRoutineAlertVolume", return_default=True))
 
         rk.keep_time()
 

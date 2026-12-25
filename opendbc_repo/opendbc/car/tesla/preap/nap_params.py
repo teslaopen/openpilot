@@ -130,6 +130,7 @@ class NAPParamKeys:
   GREEN_LIGHT_ALERT = "NAPGreenLightAlert"
   LEAD_DEPARTED_ALERT = "NAPLeadDepartedAlert"
   RAINBOW_PATH = "NAPRainbowPath"
+  ROUTINE_ALERT_VOLUME = "NAPRoutineAlertVolume"  # index 0-3, routine sounds only, warnings floored at stock
   THEME = "NAPTheme"
   CLOSED_COURSE_JOYSTICK = "NAPClosedCourseJoystick"
   SETTINGS_BACKUP = "NAPSettingsBackup"  # experimental: JSON copy of option settings, see ui/lib/settings_backup.py

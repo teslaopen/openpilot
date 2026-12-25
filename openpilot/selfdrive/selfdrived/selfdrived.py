@@ -24,6 +24,7 @@ from openpilot.selfdrive.selfdrived.events import Events, ET
 from openpilot.selfdrive.controls.lib.driving_prefs import OneTimeAlert
 from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
 from openpilot.selfdrive.selfdrived.regen_alarm import REGEN_ALARM_TYPES, alert_sound
+from openpilot.selfdrive.selfdrived.chimes import ChimeDetector
 from openpilot.selfdrive.selfdrived.state import StateMachine
 from openpilot.selfdrive.selfdrived.alertmanager import AlertManager, set_offroad_alert
 
@@ -109,6 +110,9 @@ class SelfdriveD:
     self.steering_brake_behavior = self.params.get("NAPSteeringBrakeBehavior", return_default=True) or 0
     self.regen_alarm = clamp_regen_alarm(self.params.get(NAPParamKeys.REGEN_ALARM, return_default=True))
     self.steering_pause_speed = self.params.get("NAPSteeringPauseSpeed", return_default=True) or 15
+    self.lead_departed_chime = self.params.get_bool(NAPParamKeys.LEAD_DEPARTED_ALERT)
+    self.check_light_chime = self.params.get_bool(NAPParamKeys.GREEN_LIGHT_ALERT)
+    self.chime_detector = ChimeDetector()
     self.chestnut_loading = self.params.get_bool("ChestnutLoading")
     self.chestnut_active = self.params.get("ChestnutActive")
     openpilot_enabled = self.params.get_bool("OpenpilotEnabledToggle")
@@ -546,6 +550,22 @@ class SelfdriveD:
     if (planner_fcw or model_fcw) and not self.CP.notCar:
       self.events.add(EventName.fcw)
 
+    # Experimental chimes (off by default): sound only, while engaged and
+    # stopped. With both options off the detector resets and adds nothing.
+    if self.enabled and (self.lead_departed_chime or self.check_light_chime):
+      lead = self.sm['radarState'].leadOne
+      plan = self.sm['longitudinalPlan']
+      chime = self.chime_detector.update(
+        DT_CTRL, lead_enabled=self.lead_departed_chime, light_enabled=self.check_light_chime,
+        v_ego=CS.vEgo, lead_present=bool(lead.present), lead_dist=float(lead.dRel),
+        lead_speed=float(lead.vLeadK), stop_planned=bool(plan.shouldStop or plan.preapStopAhead))
+      if chime == "lead":
+        self.events.add(EventName.preapLeadDeparted)
+      elif chime == "light":
+        self.events.add(EventName.preapCheckTheLight)
+    elif self.chime_detector is not None:
+      self.chime_detector.reset()
+
     # GPS checks
     gps_ok = self.sm.recv_frame[self.gps_location_service] > 0 and (self.sm.frame - self.sm.recv_frame[self.gps_location_service]) * DT_CTRL < 2.0
     if not gps_ok and self.sm['deviceMotion'].inputsOK and (self.distance_traveled > 1500):
@@ -678,6 +698,8 @@ class SelfdriveD:
       self.steering_brake_behavior = self.params.get("NAPSteeringBrakeBehavior", return_default=True) or 0
       self.regen_alarm = clamp_regen_alarm(self.params.get(NAPParamKeys.REGEN_ALARM, return_default=True))
       self.steering_pause_speed = self.params.get("NAPSteeringPauseSpeed", return_default=True) or 15
+      self.lead_departed_chime = self.params.get_bool(NAPParamKeys.LEAD_DEPARTED_ALERT)
+      self.check_light_chime = self.params.get_bool(NAPParamKeys.GREEN_LIGHT_ALERT)
       personality = self.params.get("LongitudinalPersonality", return_default=True)
       if personality != self._personality_param:
         self.personality = self._personality_param = personality

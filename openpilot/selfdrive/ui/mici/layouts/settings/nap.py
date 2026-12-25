@@ -413,6 +413,13 @@ class NAPLayoutMici(NavScroller):
       icon = gui_app.texture("icons_mici/buttons/button_circle_red.png", 180, 180)
       gui_app.push_widget(BigConfirmationDialog("slide to put\nsettings back", icon, confirm, red=True))
 
+    lead_chime_btn = BigParamControl("car ahead\nmoved chime", NAPParamKeys.LEAD_DEPARTED_ALERT,
+                                     description="Experimental, not device-tested.\nEngaged and stopped behind a car:\nsoft chime when it drives off.\nCannot move, brake or hold\nyour car. Check and go yourself.\nCan be late, early or silent.\nOff by default.")
+    light_chime_btn = BigParamControl("check the\nlight chime", NAPParamKeys.GREEN_LIGHT_ALERT,
+                                      description="Experimental, not device-tested.\nEngaged and stopped: chime when\nthe planned stop clears.\nNo traffic-light sensor: it never\nmeans green. Look yourself.\nCannot move, brake or hold\nyour car. Off by default.")
+    routine_volume_btn = BigMultiParamToggle("routine sound\nvolume", NAPParamKeys.ROUTINE_ALERT_VOLUME,
+                                             ["25%", "50%", "75%", "100%"],
+                                             description="Experimental, not device-tested.\nRoutine sounds only: engage,\ndisengage, refused, chimes.\nBrake, driver-monitoring and\ntakeover warnings always stay\nfull stock volume. 100% is stock.")
     rainbow_btn = BigParamControl("rainbow path", NAPParamKeys.RAINBOW_PATH,
                                   description="Experimental, not device-tested.\nDisplay only: fixed rainbow path\ninstead of green. No change to\nsteering or speed. Warnings keep\ntheir normal colors. Off by default.")
     save_settings_btn = BigButton("save settings copy", "experimental")
@@ -450,6 +457,9 @@ class NAPLayoutMici(NavScroller):
       wipers_btn,
       beams_btn,
       rainbow_btn,
+      lead_chime_btn,
+      light_chime_btn,
+      routine_volume_btn,
       save_settings_btn,
       restore_settings_btn,
       backup_epas_btn,

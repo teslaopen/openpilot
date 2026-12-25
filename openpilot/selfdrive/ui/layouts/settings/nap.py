@@ -293,6 +293,35 @@ class NAPLayout(Widget):
       "stock path, and lane lines, the car in front and every warning keep their normal colors. Off by default.",
     )
 
+    self._add_toggle(
+      NAPParamKeys.LEAD_DEPARTED_ALERT,
+      "Car ahead moved chime (experimental)",
+      "Experimental, not yet tested on a device. While openpilot is engaged and you are stopped behind "
+      "another car, a soft chime and \"Car Ahead Moved\" when that car drives off. It cannot move your car, "
+      "brake or hold it stopped: you still check and go yourself. It can chime late, early, or not at all "
+      "if the car ahead is lost from tracking. Turn it off here to stop it at once. Off by default.",
+    )
+    self._add_toggle(
+      NAPParamKeys.GREEN_LIGHT_ALERT,
+      "Check the light chime (experimental)",
+      "Experimental, not yet tested on a device. While openpilot is engaged and stopped, a soft chime and "
+      "\"Check The Light\" when the planned stop ahead clears. There is no traffic-light sensor in this "
+      "software, so it never means the light is green: look yourself. It cannot move your car, brake or "
+      "hold it stopped. It can chime for a stop that cleared for another reason. Turn it off here to stop "
+      "it at once. Off by default.",
+    )
+    self._routine_volume_item = multiple_button_item(
+      "Routine sound volume (experimental)", 
+      "Experimental, not yet tested on a device. Turns down only routine sounds: engage, disengage, "
+      "refused, and the two chimes above. Brake, driver-monitoring, takeover and every other warning "
+      "always stay at full stock volume, whatever you pick here. 100% is stock.",
+      ["25%", "50%", "75%", "100%"],
+      max(0, min(3, self._params.get(NAPParamKeys.ROUTINE_ALERT_VOLUME, return_default=True) or 0)) if self._params.get(NAPParamKeys.ROUTINE_ALERT_VOLUME) is not None else 3,
+      button_width=180,
+      callback=lambda i: self._params.put(NAPParamKeys.ROUTINE_ALERT_VOLUME, i),
+    )
+    self._all_items.append(self._routine_volume_item)
+
     self._all_items.append(section_header_item("Your settings"))
     self._settings_backup_item = button_item(
       "Save a copy of my settings (experimental)",

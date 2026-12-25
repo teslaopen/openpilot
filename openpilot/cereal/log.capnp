@@ -166,6 +166,8 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     preapBrakeSoon @138;
     preapSlowingForStop @139;
     preapSlowingForCar @140;
+    preapLeadDeparted @141;  # experimental chime: car ahead moved off while we sat stopped
+    preapCheckTheLight @142;  # experimental chime: planned stop cleared, check the light (never claims green)
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;
