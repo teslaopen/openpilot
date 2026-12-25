@@ -24,7 +24,7 @@ TABS: dict[str, dict[str, str | None]] = {
   "Speed": {
     "Follow the car in front": K.FOLLOW_LEAD_ENABLED, "Following gap": PARAM_FOLLOW_DISTANCE, "Top speed": K.FOLLOW_MAX_SPEED,
     "Acceleration": PARAM_ACCEL_PROFILE, "Braking feel": PARAM_DECEL_PROFILE, "When regen isn't enough": K.REGEN_ALARM,
-    "Full stalk push": K.STALK_PUSH, "Say what a stalk pull did": K.PULL_ANSWER,
+    "Full stalk push": K.STALK_PUSH, "Say what a stalk pull did": K.PULL_ANSWER, "Say why it goes slower than MAX": K.WHY_SLOWER,
     "Speed limit assist": K.SPEED_LIMIT_ASSIST, "Speed limit offset": K.SPEED_LIMIT_OFFSET, "Where the limit isn't known": K.SPEED_LIMIT_UNKNOWN,
     "Speed limit map": None, "Curve speed": K.CURVE_SPEED, "Curve speed strength": K.CURVE_SPEED_STRENGTH,
     "Conditional experimental": K.CONDITIONAL_EXPERIMENTAL, "Experimental on curves": K.COND_EXP_CURVE,

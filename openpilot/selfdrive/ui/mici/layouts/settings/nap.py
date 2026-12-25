@@ -463,6 +463,8 @@ class NAPLayoutMici(NavScroller):
       guided_btn,
       follow_btn,
       self._max_speed_btn,
+      BigParamControl("say why it's\nslower than max", NAPParamKeys.WHY_SLOWER,
+                      description="Off by default. MAX comes up for a\nmoment with the word: traffic, curve,\nlimit or stop, whichever holds the car\nback. Text only, the speed stays the same."),
       BigParamControl("say what a\nstalk pull did", NAPParamKeys.PULL_ANSWER,
                       description="Off by default. When a double pull\ngives steering alone, the screen says\nwhy. After \"openpilot Unavailable\" you\njust pull again, without pushing\nthe stalk away first."),
       BigMultiParamToggle("full\nstalk push", NAPParamKeys.STALK_PUSH, [label.lower() for label in STALK_PUSH_LABELS],

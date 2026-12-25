@@ -1,7 +1,7 @@
 import raylib_nb as rl
 from dataclasses import dataclass
 from openpilot.common.constants import CV
-from openpilot.selfdrive.ui.lib.car_set_speed import car_set_speed
+from openpilot.selfdrive.ui.lib.car_set_speed import car_set_speed, car_set_text
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.multilang import tr
@@ -153,7 +153,7 @@ class HudRenderer(Widget):
     )
 
     if self.car_set_speed is not None:
-      car_text = f"{tr('car set')} {self.car_set_speed}"
+      car_text = car_set_text(ui_state.sm, self.car_set_speed, tr)
       car_text_width = measure_text_cached(self._font_semi_bold, car_text, FONT_SIZES.max_speed * 0.8).x
       rl.draw_text_ex(self._font_semi_bold, car_text, rl.Vector2(x + (set_speed_width - car_text_width) / 2, y + 153),
                       FONT_SIZES.max_speed * 0.8, 0, COLORS.GREY)

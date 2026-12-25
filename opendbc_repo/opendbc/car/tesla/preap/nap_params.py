@@ -155,6 +155,7 @@ class NAPParamKeys:
   STEERING_STAYS_ON = "NAPSteeringStaysOn"
   STEERING_BRAKE_BEHAVIOR = "NAPSteeringBrakeBehavior"
   STEERING_PAUSE_SPEED = "NAPSteeringPauseSpeed"  # mph
+  WHY_SLOWER = "NAPWhySlower"  # under MAX: traffic, curve, limit or stop, see controls/lib/slower_reason.py
   STEER_CHECK = "NAPSteerCheck"  # warn when the wheel doesn't follow, see selfdrived/steer_check.py
   SIGNAL_PAUSE = "NAPSignalPause"  # steering waits while signalling, see controls/lib/signal_pause.py
   SIGNAL_PAUSE_SPEED = "NAPSignalPauseSpeed"  # mph
@@ -231,6 +232,7 @@ DEFAULTS = {
   NAPParamKeys.STEERING_PAUSE_SPEED: STEERING_PAUSE_SPEED_DEFAULT,
   NAPParamKeys.SIGNAL_PAUSE: False,
   NAPParamKeys.STEER_CHECK: False,
+  NAPParamKeys.WHY_SLOWER: False,
   NAPParamKeys.SIGNAL_PAUSE_SPEED: SIGNAL_PAUSE_SPEEDS[-1],
   NAPParamKeys.REGEN_ALARM: REGEN_ALARM_LOUD,
   NAPParamKeys.REGEN_ALARM_ACCEPTED: REGEN_ALARM_LOUD,

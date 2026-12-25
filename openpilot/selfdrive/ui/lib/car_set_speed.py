@@ -4,7 +4,12 @@ MAX is the speed the driver chose. Behind slower traffic openpilot taps the
 car's cruise below it, and then the car's cluster and MAX rightly differ.
 Showing both keeps that from looking like a missed stalk move.
 """
+import time
+
 from openpilot.common.constants import CV
+
+PLAN_MAX_AGE_S = 0.5
+WHY = {"traffic": "traffic", "curve": "curve", "limit": "limit", "stop": "stop", "model": "model"}  # longitudinalPlan.preapSlower
 
 
 def car_set_speed(CP, car_state, is_metric: bool) -> int | None:
@@ -19,3 +24,15 @@ def car_set_speed(CP, car_state, is_metric: bool) -> int | None:
   to_units = CV.MS_TO_KPH if is_metric else CV.MS_TO_MPH
   car, driver = round(car_state.cruiseState.speed * to_units), round(car_state.preapDriverMaxSpeed * to_units)
   return car if car != driver else None
+
+
+def why_slower(sm) -> str:
+  """What holds the car back, "" for nothing, a silent planner or NAPWhySlower off."""
+  fresh = 0 <= time.monotonic() - sm.recv_time['longitudinalPlan'] <= PLAN_MAX_AGE_S
+  return WHY.get(str(sm['longitudinalPlan'].preapSlower), "") if fresh else ""
+
+
+def car_set_text(sm, speed: int, tr) -> str:
+  """"car set 56", or with the reason "56: curve"."""
+  why = why_slower(sm)
+  return f"{speed}: {tr(why)}" if why else f"{tr('car set')} {speed}"

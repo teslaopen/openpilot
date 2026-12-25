@@ -13,8 +13,9 @@ from openpilot.common.realtime import DT_MDL
 from openpilot.selfdrive.modeld.constants import ModelConstants
 from openpilot.selfdrive.controls.lib.accel_boost import AccelBoost
 from openpilot.selfdrive.controls.lib.curve_speed import CurveSpeed
+from openpilot.selfdrive.controls.lib.slower_reason import LIMIT_MARGIN, Reason as SlowReason, SlowerReason
 from openpilot.selfdrive.controls.lib.longcontrol import LongCtrlState
-from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc, LongitudinalPlanSource
+from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc, LongitudinalPlanSource, MPC_SOURCES
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import get_safe_obstacle_distance
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDXS as T_IDXS_MPC
 from openpilot.selfdrive.controls.lib.driving_prefs import (accel_clip_bound, clamp_accel_profile, clamp_decel_profile,
@@ -101,6 +102,7 @@ class LongitudinalPlanner:
     self.driving_decel_profile = clamp_decel_profile(self._params.get("DrivingDecelProfile", return_default=True)) if self._is_preap else DEFAULT_DECEL_PROFILE
     self._decel_emergency = False
     self._frame = 0
+    self.slower = SlowerReason(dt)
     self._read_enjoyment_params()
 
     self.v_desired_trajectory = np.zeros(CONTROL_N)
@@ -117,6 +119,7 @@ class LongitudinalPlanner:
     self.cond_exp_curve = self._params.get_bool("NAPCondExpCurve")
     self.cond_exp_lead = self._params.get_bool("NAPCondExpLead")
     self.cond_exp_stop = self._params.get_bool("NAPCondExpStop")
+    self.slower.enabled = self._stalk_following and self._params.get_bool("NAPWhySlower")
 
   def update(self, sm):
     self._frame += 1
@@ -155,6 +158,7 @@ class LongitudinalPlanner:
       self.a_cruise = self.output_a_target
       self.accel_boost.reset()
       self.curve_speed.reset()
+      self.slower.reset()
       # With the driver's foot on the accelerator a planned stop is still a planned
       # stop: cruise must not be offered into a red light.
       if not (self._stalk_following and sm['selfdriveState'].enabled):
@@ -245,6 +249,14 @@ class LongitudinalPlanner:
     if curve_cap is not None:
       candidates.append((curve_cap, LongitudinalPlanSource.cruise, False))
 
+    following_car = self.mpc.source in MPC_SOURCES and lead_present
+    self.slower.update((
+      (output_a_target_mpc, SlowReason.traffic if following_car else SlowReason.none),
+      (self.a_cruise, SlowReason.limit if v_target < v_cruise - LIMIT_MARGIN else SlowReason.none),
+      (self.model_stop.accel(sm['modelV2'].action.desiredAcceleration) if model_stop else None, SlowReason.stop),
+      (bound_experimental_accel(output_a_target_e2e, v_ego, driver_max) if cond_exp else None, SlowReason.model),
+      (curve_cap, SlowReason.curve),
+    ))
     output_a_target, self.mpc.source, _ = min(candidates, key=lambda c: c[0])
     self.output_should_stop = any(should_stop for _, _, should_stop in candidates)
 
@@ -340,6 +352,7 @@ class LongitudinalPlanner:
     longitudinalPlan.allowBrake = True
     longitudinalPlan.preapStopAhead = bool(self._stalk_following and self.model_stop.active)
     if self._stalk_following:
+      longitudinalPlan.preapSlower = self.slower.reason
       longitudinalPlan.preapStopTargets = stop_targets(sm['modelV2'], sm['radarState'], self.model_stop.active)
 
     pm.send('longitudinalPlan', plan_send)

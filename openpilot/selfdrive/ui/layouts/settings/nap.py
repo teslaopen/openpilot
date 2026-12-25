@@ -212,6 +212,11 @@ class NAPLayout(Widget):
     )
     self._all_items.append(self._stalk_push_item)
     self._add_toggle(
+      NAPParamKeys.WHY_SLOWER, "Say why it goes slower than MAX",
+      "Off by default. Under MAX, beside the speed the car's cruise is set to: \"traffic\", \"curve\", \"limit\" or \"stop\", " +
+      "whichever holds the car back. Text only, the speed stays the same.",
+    )
+    self._add_toggle(
       NAPParamKeys.PULL_ANSWER, "Say what a stalk pull did",
       "Off by default. When a double pull gives steering alone, the screen says why: the second pull came too late, the car is "
       "too slow or not in Drive. And after \"openpilot Unavailable\" you just pull again, without pushing the stalk away first.",
