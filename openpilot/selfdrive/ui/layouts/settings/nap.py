@@ -77,6 +77,7 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (
 from openpilot.selfdrive.ui.widgets.driving_feel import HoldStepperAction, StepperAction, stepper_item
 from openpilot.selfdrive.ui.widgets.warning_dialog import WarningDialog
 from openpilot.selfdrive.ui.lib.alert_volumes import ROUTINE_VOLUMES, clamp_routine_volume
+from openpilot.selfdrive.ui.lib.screen_dim import NIGHT_DIM_LABELS, clamp_night_dim
 from openpilot.selfdrive.ui.lib.settings_backup import (
   backup_keys,
   BACKUP_PARAM, apply_backup, backup_summary, backup_to_text, make_backup, parse_backup,
@@ -321,6 +322,16 @@ class NAPLayout(Widget):
       callback=lambda i: self._params.put(NAPParamKeys.ROUTINE_ALERT_VOLUME, i),
     )
     self._all_items.append(self._routine_volume_item)
+    self._night_dim_item = multiple_button_item(
+      "Screen at night",
+      "Makes the driving screen darker than normal when it is dark outside. While an alert shows, it is as bright as normal. "
+      "Daylight does not change.",
+      list(NIGHT_DIM_LABELS),
+      clamp_night_dim(self._params.get(NAPParamKeys.SCREEN_NIGHT_DIM, return_default=True)),
+      button_width=240,
+      callback=lambda i: self._params.put(NAPParamKeys.SCREEN_NIGHT_DIM, i),
+    )
+    self._all_items.append(self._night_dim_item)
 
     self._all_items.append(section_header_item("Your settings"))
     self._settings_backup_item = button_item(
@@ -491,6 +502,8 @@ class NAPLayout(Widget):
     self._speed_limit_unknown_item.action_item.set_selected_button(self._saved_speed_limit_unknown())
     self._routine_volume_item.action_item.set_selected_button(
       clamp_routine_volume(self._params.get(NAPParamKeys.ROUTINE_ALERT_VOLUME, return_default=True)))
+    self._night_dim_item.action_item.set_selected_button(
+      clamp_night_dim(self._params.get(NAPParamKeys.SCREEN_NIGHT_DIM, return_default=True)))
     self._speed_limit_offset_stepper.set_value(
       max(-10, min(15, self._params.get(NAPParamKeys.SPEED_LIMIT_OFFSET, return_default=True) or 0)))
 

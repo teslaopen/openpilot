@@ -11,6 +11,7 @@ from openpilot.common.realtime import drop_realtime
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.ui.lib.prime_state import PrimeState
 from openpilot.selfdrive.ui.lib.notifications import Notifications
+from openpilot.selfdrive.ui.lib.screen_dim import night_dim_factor
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.hardware import HARDWARE, PC
 from openpilot.common.hardware.usb import cable_connected, get_usb_state, is_chestnut_usb_id, usb_host_connected
@@ -124,6 +125,7 @@ class UIState:
     self.personality_param: int = log.LongitudinalPersonality.standard
     self.is_body: bool | None = False
     self.CP: car.CarParams | None = None
+    self.night_dim: int = 0
     self.light_sensor: float = -1.0
 
     self._params_thread: threading.Thread | None = None
@@ -299,6 +301,7 @@ class UIState:
     self.developer_hud = self.params.get_bool("NAPDeveloperHud")
     self.rainbow_path = self.params.get_bool("NAPRainbowPath")
     self.theme = self.params.get("NAPTheme", return_default=True) or 0
+    self.night_dim = self.params.get("NAPScreenNightDim", return_default=True) or 0
     self.speed_limit_assist = self.params.get_bool("NAPSpeedLimitAssist")
     self.speed_limit_offset = self.params.get("NAPSpeedLimitOffset", return_default=True) or 0
     self.nav_destination_set = self.params.get("NavDestination") is not None
@@ -390,6 +393,12 @@ class Device:
       brightness = BACKLIGHT_OFFROAD
     self._offroad_brightness = min(max(brightness, 0), 100)
 
+  @staticmethod
+  def _alert_showing() -> bool:
+    """Any alert, or no word from selfdrived: the driving screen has its own alert for that."""
+    ss = ui_state.sm["selfdriveState"]
+    return not ui_state.sm.alive["selfdriveState"] or ss.alertSize != log.SelfdriveState.AlertSize.none
+
   def _update_brightness(self):
     clipped_brightness = self._offroad_brightness
 
@@ -403,6 +412,12 @@ class Device:
         clipped_brightness = ((clipped_brightness + 16.0) / 116.0) ** 3.0
 
       clipped_brightness = float(np.interp(clipped_brightness, [0, 1], [BRIGHTNESS_MIN, 100]))
+
+      if ui_state.night_dim:
+        if self._alert_showing():
+          self._brightness_filter.x = max(self._brightness_filter.x, clipped_brightness)  # at once, not over 10 s
+        else:
+          clipped_brightness *= night_dim_factor(ui_state.night_dim, ui_state.light_sensor)
 
     brightness = self._brightness_filter.update(clipped_brightness)
     gui_app.set_dim(1 - brightness / BACKLIGHT_MIN)
