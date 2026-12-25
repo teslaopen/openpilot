@@ -75,6 +75,7 @@ from openpilot.selfdrive.controls.lib.driving_prefs import (
 )
 from openpilot.selfdrive.ui.widgets.driving_feel import HoldStepperAction, StepperAction, stepper_item
 from openpilot.selfdrive.ui.lib.settings_backup import (
+  backup_keys,
   BACKUP_PARAM, apply_backup, backup_summary, backup_to_text, make_backup, parse_backup,
 )
 
@@ -290,7 +291,8 @@ class NAPLayout(Widget):
       "Rainbow driving path (experimental)",
       "Experimental, not yet tested on a device. Display only: the driving path on screen becomes a fixed "
       "rainbow instead of green. It changes nothing about steering or speed, is no more opaque than the "
-      "stock path, and lane lines, the car in front and every warning keep their normal colors. Off by default.",
+      "stock path, and lane lines, the car in front and every warning keep their normal colors. Note: the "
+      "normal path turns from green to red as the car slows, and the rainbow hides that cue. Off by default.",
     )
 
     self._add_toggle(
@@ -336,7 +338,7 @@ class NAPLayout(Widget):
     self._all_items.append(self._settings_backup_item)
     self._settings_restore_item = button_item(
       "Put my saved settings back (experimental)",
-      "Put them back",
+      "Put back",
       description="Experimental, not yet tested on a device. Parked only. Puts the saved option settings back, "
       "including experimental options that were on when you saved. It cannot restore safety acknowledgements, "
       "driver monitoring, calibration or car-type forcing. Check every option afterwards before driving.",
@@ -627,8 +629,8 @@ class NAPLayout(Widget):
     gui_app.push_widget(dlg)
 
   def _settings_backup_keys(self):
-    keys = [v for v in vars(NAPParamKeys).values() if isinstance(v, str)]
-    return keys + [PARAM_FOLLOW_DISTANCE, PARAM_ACCEL_PROFILE, PARAM_DECEL_PROFILE, PARAM_LANE_OFFSET_CM]
+    return backup_keys(NAPParamKeys, [PARAM_FOLLOW_DISTANCE, PARAM_ACCEL_PROFILE,
+                                      PARAM_DECEL_PROFILE, PARAM_LANE_OFFSET_CM])
 
   def _on_save_settings_backup(self):
     backup = make_backup(self._params, self._settings_backup_keys())
@@ -646,6 +648,11 @@ class NAPLayout(Widget):
 
     def confirm_callback(result: int):
       if result == DialogResult.CONFIRM:
+        if not ui_state.is_offroad():
+          # The car started while the dialog was open: restore is parked-only.
+          gui_app.push_widget(ConfirmDialog("<h1>Park first</h1><br><p>Settings are only put back "
+                                            "while parked.</p>", "Done", cancel_text="", rich=True))
+          return
         outcome = apply_backup(self._params, backup, self._settings_backup_keys())
         self._refresh_toggles()
         self._refresh_driving_feel()
@@ -657,7 +664,7 @@ class NAPLayout(Widget):
     content = ("<h1>Put saved settings back?</h1><br><p>" + backup_summary(backup) +
                " Experimental options that were on will be on again. Safety acknowledgements, driver monitoring, "
                "calibration and car-type forcing are never restored. Only do this parked, then check every option.</p>")
-    gui_app.push_widget(ConfirmDialog(content, "Put them back", cancel_text="Keep current settings",
+    gui_app.push_widget(ConfirmDialog(content, "Put back", cancel_text="Keep current settings",
                                       rich=True, callback=confirm_callback))
 
   def _on_reset_defaults(self):

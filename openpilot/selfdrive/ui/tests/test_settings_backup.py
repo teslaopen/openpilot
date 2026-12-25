@@ -2,12 +2,20 @@
 validation before any write, and all-off equivalence (no backup saved and
 nothing restored changes nothing)."""
 import datetime
+import pathlib
+import re
 import unittest
 
 from openpilot.selfdrive.ui.lib.settings_backup import (
-  BACKUP_PARAM, NEVER_BACKUP, allowed_keys, apply_backup, backup_summary,
-  backup_to_text, make_backup, parse_backup,
+  BACKUP_PARAM, NEVER_BACKUP, WARNED_KEYS, allowed_keys, apply_backup, backup_keys,
+  backup_summary, backup_to_text, make_backup, parse_backup,
 )
+
+# Keys the real parameter store declares. FakeParams refuses anything else,
+# like the real store does (UnknownKeyName), so a bogus key in the backup
+# list fails here instead of crashing a screen on the device.
+_PARAMS_KEYS_H = pathlib.Path(__file__).resolve().parents[3] / "common" / "params_keys.h"
+DECLARED_KEYS = frozenset(re.findall(r'\{"([A-Za-z0-9_]+)",', _PARAMS_KEYS_H.read_text()))
 
 KEYS = ["NAPCurveSpeed", "NAPCurveSpeedStrength", "NAPTheme", "DrivingLaneOffsetCm",
         "DriverMonitoringEnabled", "DriverMonitoringOffAcknowledged", "NAPForcePreAP",
@@ -20,14 +28,21 @@ class FakeParams:
     self.values = dict(values or {})
     self.writes = []
 
+  def _check(self, key):
+    if key not in DECLARED_KEYS:
+      raise KeyError(f"UnknownKeyName: {key!r} is not declared in params_keys.h")
+
   def get(self, key):
+    self._check(key)
     return self.values.get(key)
 
   def put(self, key, value):
+    self._check(key)
     self.writes.append((key, value))
     self.values[key] = value
 
   def put_bool(self, key, value):
+    self._check(key)
     self.writes.append((key, value))
     self.values[key] = value
 
@@ -86,6 +101,27 @@ class TestSettingsBackup(unittest.TestCase):
     self.assertEqual(backup_summary(None), "No copy saved yet.")
     backup = make_backup(FakeParams({"NAPTheme": 1}), KEYS, now=WHEN)
     self.assertEqual(backup_summary(backup), "Copy saved 2026-12-24 16:30 UTC, 1 setting.")
+
+
+  def test_warned_features_never_restored(self):
+    # Off until their warning is accepted in person; a restore is not that.
+    self.assertTrue(WARNED_KEYS <= NEVER_BACKUP)
+    for key in ("NAPSignalLaneChange", "NAPTurnSteering", "NAPClosedCourseJoystick"):
+      self.assertIn(key, WARNED_KEYS)
+      self.assertNotIn(key, allowed_keys(KEYS + [key]))
+
+  def test_backup_keys_skips_class_dunders_and_warned(self):
+    class FakeKeys:
+      CURVE = "NAPCurveSpeed"
+      LANE_CHANGE = "NAPSignalLaneChange"
+      BACKUP = BACKUP_PARAM
+      NUMBER = 3
+    keys = backup_keys(FakeKeys, ["DrivingLaneOffsetCm"])
+    self.assertEqual(keys, ["NAPCurveSpeed", "DrivingLaneOffsetCm"])
+    # every returned key is one the real store accepts
+    params = FakeParams({"NAPCurveSpeed": True})
+    backup = make_backup(params, keys, now=WHEN)
+    self.assertEqual(backup["settings"], {"NAPCurveSpeed": True})
 
 
 if __name__ == "__main__":

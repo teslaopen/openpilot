@@ -2,7 +2,7 @@
 
 One manual copy of the driver's option settings, stored in a single
 parameter as JSON (JavaScript Object Notation, a plain text format), so a
-factory reset, a branch switch or a bad experiment can be undone with one
+reset to defaults, a branch switch or a bad experiment can be undone with one
 tap while parked.
 
 Safety rules, enforced here and not left to the screens:
@@ -41,7 +41,29 @@ NEVER_BACKUP = frozenset({
   "NAPRadarOffset", "NAPRadarEnabled", "NAPRadarBehindNosecone",
   "NAPPedalEnabled", "NAPPedalProfile", "NAPPedalCanBus", "NAPiBoosterEnabled",
   "NAPSpeedTestRequest", "NAPSpeedTestResult", "NAPCruiseTune",
+  # Warned features: off until their warning is accepted in person, so a
+  # restore must never turn them on. Every new warned option goes here;
+  # test_settings_backup fails if a WARNED_KEYS entry is missing.
+  "NAPSignalLaneChange", "NAPTurnSteering", "NAPClosedCourseJoystick",
 })
+
+# Options that may only be turned on after accepting their warning on the
+# screen. Restoring a backup is not accepting a warning.
+WARNED_KEYS = frozenset({
+  "NAPSignalLaneChange", "NAPTurnSteering", "NAPClosedCourseJoystick",
+})
+
+
+def backup_keys(nap_param_keys, extra_keys=()) -> list:
+  """The one option-key list both screens save/restore.
+
+  Takes the NAPParamKeys class and plain extra key names. Only real
+  option names are returned: class dunders like __module__ are not
+  parameters, and reading one crashes the screen (UnknownKeyName).
+  """
+  keys = [v for name, v in vars(nap_param_keys).items()
+          if not name.startswith("_") and isinstance(v, str)]
+  return allowed_keys(keys + list(extra_keys))
 
 
 def allowed_keys(keys) -> list:
