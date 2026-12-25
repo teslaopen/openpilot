@@ -24,6 +24,7 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * New displays, off by default: how long you have been standing (both screens) and your speed on the comma 4
 * When the car sends nothing for a second, speed and MAX become a dash instead of the last number
 * The copy of your settings is also a file you can take along, and a code for a phone
+* New settings menus, the same on both screens: eight groups, what you change most first, a line under every name on the 3X that says what it does, and a search there. "New menus" under Screen brings the old pages back
 * A report about steering from your recorded drives: tools/scripts/preap_drive_report.py
 * TUNE on the comma 3X driving screen: change while driving how strongly and how gently cruise slows down and speeds up, with one tap back to the values before this drive or to standard. Untouched, nothing changes. Hard slowdowns and the brake alarm do not depend on it (docs-nap/live-tuning.md)
 * Stalk following holds a steady speed on the highway instead of surging; it speeds up more gently

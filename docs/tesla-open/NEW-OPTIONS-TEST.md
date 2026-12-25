@@ -7,10 +7,12 @@ Two things did change by default: a full push of the cruise stalk is 1 mph inste
 Before each drive: check that the brake, the accelerator, a push on the stalk and firm steering
 end or override openpilot at once, as always. Switch on one new option at a time.
 
-Settings are on the Steering page unless noted. "Out" is the fastest way to be rid of it on the road.
+With the new menus (on by default), the comma 3X finds a setting by a word of its name: tap the magnifier. `MENUS.md` has the groups.
+With them off, settings are on the Steering page unless noted. "Out" is the fastest way to be rid of it on the road.
 
 | Option | Parked check | First drive | Out |
 | --- | --- | --- | --- |
+| New menus (on by default) | Open every group once and look for text that is cut off. Change the following gap, restart the comma: it kept it. Tap something with an amber triangle: the red warning comes, and nothing changes until you accept. | - | "New menus" under Screen brings the old pages back |
 | Quick controls on the driving screen (3X) | Switch it on, start the car. Press every key once, also MORE. Values match the settings page. | Quiet road: change the following distance by one step, see the gap follow. A finger beside a key must not open the menu. | Switch it off in the settings |
 | Quick controls beside the road (comma 4) | Switch it on, start the car, swipe right on the driving screen: four pages of big keys, then the home page. A tap on the road still goes home, a swipe left still marks the moment. | Quiet road: change the following distance by one step. Leave a page open: the road comes back by itself after about 5 seconds without a touch, and at once when a warning shows. | Switch it off in the settings |
 | New driving screen, numbers at the sides (3X) | Switch it on, start the car. Speed, MAX and LIMIT left, quick controls right, the camera picture between them with the green path on the road. A tap beside a key does nothing, a tap on the road opens the menu. The Steering settings now have tabs on top; "Changed" lists what differs from a new installation. | CAR AHEAD: seconds and speed look right, "none" on an empty road. STEER and FOLLOW change with the stalk, FOLLOW says PAUSED under your foot. | Switch it off in the settings |
@@ -20,7 +22,7 @@ Settings are on the Steering page unless noted. "Out" is the fastest way to be r
 | Say why it goes slower than MAX | - | Following a car that is slower than your MAX: "traffic" beside the set speed (on the comma 4 for a moment, together with MAX). With curve speed or speed limit assist on: "curve", "limit". At a red light: "stop". Write down when the word is wrong. | Switch it off in the settings |
 | Say what a stalk pull did | In Neutral, pull twice: "Steering Only, Speed control needs Drive". Push away. | Pull twice slowly, about a second apart: "Pull twice faster". Below 19 mph: "Cruise needs 19 mph". A normal double pull says nothing. | Switch it off in the settings |
 | Say what is on | A line on the driving screen: STEERING OFF, FOLLOWING OFF. | Single pull: STEERING ON, FOLLOWING OFF. Double pull: both ON. Behind a car: the real gap beside the chosen one. Brake: FOLLOWING OFF, or WAITS when cruise comes back by itself. | Switch it off in the settings |
-| Settings in groups (comma 4) | - | Steering settings show Speed, Steering, Screen and sound, Car and setup, Changed. Every setting is in one of them. | Switch it off, it is the second button |
+| Settings in groups (comma 4, only with the new menus off) | - | Steering settings show Speed, Steering, Screen and sound, Car and setup, Changed. Every setting is in one of them. | Switch it off, it is the second button |
 | MARK key for the drive log (comma 3X) | - | Tap MARK, lower right: "Bookmark Saved". Use it whenever the car does something odd. | Switch it off in the settings |
 | Show your speed (comma 4) | - | The car's speed, upper right. It matches the dash. | Switch it off in the settings |
 | How long you have been standing | - | Stop for a light: after 3 s the 0 becomes 0:03, 0:04 and so on. It goes when you roll. | Switch it off in the settings |
