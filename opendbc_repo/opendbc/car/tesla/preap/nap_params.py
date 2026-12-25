@@ -79,7 +79,7 @@ def clamp_brake_behavior(value) -> int:
 # What is heard when regen won't be enough. The warnings themselves are the same.
 # Anything softer than the default counts only with the safety warning for that
 # same choice accepted (owner, 2026-12-25), see regen_alarm_choice().
-REGEN_ALARM_LOUD = 0           # default: the loudest sound from the first warning
+REGEN_ALARM_LOUD = 0           # default: the loudest sound as soon as it says Brake Now, a low one before that
 REGEN_ALARM_LOW_THEN_LOUD = 1
 REGEN_ALARM_LOW = 2
 REGEN_ALARM_NO_SOUND = 3       # on the screen only

@@ -170,7 +170,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     // Driving-enjoyment mods (2026-12-24): every one off by default, stock behaviour until enabled.
     // Steering stays on is not a new option: it is how this car always worked, so it is on.
     {"NAPSteeringStaysOn", {PERSISTENT, BOOL, "1"}},  // brake drops speed control only, steering stays. On by default on purpose (owner, 2026-12-24)
-    {"NAPRegenAlarm", {PERSISTENT, INT, "0"}},  // regen won't be enough: 0 loudest at once, 1 low then loudest, 2 low only, 3 no sound
+    {"NAPRegenAlarm", {PERSISTENT, INT, "0"}},  // regen won't be enough: 0 loudest at Brake Now, 1 low then loudest, 2 low only, 3 no sound
     {"NAPRegenAlarmAccepted", {PERSISTENT, INT, "0"}},  // the softer choice whose safety warning was accepted. Without it NAPRegenAlarm counts as 0
     {"NAPSteeringBrakeBehavior", {PERSISTENT, INT, "0"}},  // with steering-stays-on: 0 keep steering, 1 pause below speed, 2 brake turns steering off
     {"NAPWhySlower", {PERSISTENT, BOOL}},  // the driving screen says why the car goes slower than MAX, off by default (controls/lib/slower_reason.py)

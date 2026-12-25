@@ -243,7 +243,7 @@ STEERING_BRAKE_BEHAVIOR_DESCRIPTION = " ".join((
 STEERING_BRAKE_BEHAVIOR_LABELS = ["Keep steering", "Pause low", "Brake off"]
 # In the order of the REGEN_ALARM_* values. The comma 4 has room for more words
 REGEN_ALARM_LABELS = ["Loudest", "Low first", "Low only", "No sound"]
-REGEN_ALARM_LABELS_MICI = ["loudest at once", "low, then loudest", "low sound only", "no sound"]
+REGEN_ALARM_LABELS_MICI = ["loudest", "low, then loudest", "low sound only", "no sound"]
 # What the driver gives up with each softer choice, shown with REGEN_ALARM_WARNING_WHY before it counts.
 # Two lines and one line on a comma 4
 REGEN_ALARM_WARNINGS = {
@@ -254,8 +254,8 @@ REGEN_ALARM_WARNINGS = {
 REGEN_ALARM_WARNING_WHY = "This car can't brake by itself. You must."
 REGEN_ALARM_DESCRIPTION = " ".join((
   "When regen can't stop the car in time, a red banner tells you to brake. The banner is the same with every choice, this picks what you hear.",
-  "Loudest: the loudest sound from the first warning. The other three are softer and ask you to accept a safety warning first.",
-  "Low first: a low beep, then the loudest sound if the car still isn't slowing enough.",
+  "Loudest: a low beep at Get Ready To Brake, and the loudest sound as soon as it says Brake Now. The other three are softer and ask you to accept a safety warning first.",
+  "Low first: a low beep at Brake Now too, and the loudest sound half a second later.",
   "Low only: low beeps, never the loud sound.",
   "No sound: you hear nothing. If you are not looking at the screen, you miss the warning.",
   "Other alerts keep their sounds.",

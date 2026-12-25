@@ -1344,8 +1344,9 @@ Not device-tested unless a device showed it; parked checks first.
 
 ### Owner decision: the brake alarm is loudest by default (2026-12-25)
 
-Evan decided: when regen won't be enough, the default is the loudest sound at
-once, and a driver has to accept a safety warning to change it. Do not soften it.
+Evan decided: when regen won't be enough, the default is the loudest sound as
+soon as it says "Brake Now", with a soft beep at "Get Ready To Brake" before it. A
+driver has to accept a safety warning to change it. Do not soften it further.
 
 - `NAPRegenAlarm` 1 to 3 count only while `NAPRegenAlarmAccepted` holds the same
   number. Read it with `read_regen_alarm()`; only the settings pages save, with

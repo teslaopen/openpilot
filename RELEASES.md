@@ -36,7 +36,7 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * Steering can be switched on and stays on in P, R, N and D, and is paused while in reverse. Leaving Drive ends cruise only. Push the stalk away or turn the wheel firmly to end steering
 * Stalk following cancels cruise sooner when cruise holds regen back in a longer hard slowdown
 * The brake alarm goes by whether regen will stop the car in time, not by any missing slowdown. A soft "Get Ready To Brake" comes first when there is time, and cruise goes off sooner for a stop that regen can make
-* When regen won't be enough: a red see-through banner instead of a full screen, and a setting for its sound on both screens (loudest at once, low then loudest, low only, no sound). Loudest at once is the default, a softer one needs a safety warning accepted first
+* When regen won't be enough: a red see-through banner instead of a full screen, and a setting for its sound on both screens (loudest at Brake Now, low then loudest, low only, no sound). Loudest is the default, a softer one needs a safety warning accepted first
 * Dec 21 fixes carried over: Driving feel UI crash fix, comma 4 Steering parity (Follow the car in front + driving feel)
 * Driving feel, guided EPAS setup (15 s preflight wait), extra-cameras check, and update-dialog scroll fix carried over; defaults unchanged
 

@@ -26,7 +26,8 @@ def alert_sound(shown: Alert, others: Alert, choice: int):
     return shown.audible_alert
 
   if choice == REGEN_ALARM_LOUD:
-    return AudibleAlert.warningSoft  # soundd starts it at full volume for these alerts
+    # "Get Ready To Brake" is only a soft beep (owner, 2026-12-25). Soundd starts this at full volume for Brake Now
+    return shown.audible_alert if shown.alert_type == BRAKE_SOON else AudibleAlert.warningSoft
 
   hidden = others.audible_alert
   if hidden == AudibleAlert.warningSoft:

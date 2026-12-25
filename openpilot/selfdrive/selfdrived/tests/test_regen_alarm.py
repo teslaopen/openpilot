@@ -38,7 +38,7 @@ EMERGENCY = [[]] * 20 + [[EventName.preapBrakeSoon]] * 80 + [[EventName.preapBra
 
 
 def test_what_each_choice_sounds_like():
-  assert heard(drive(REGEN_ALARM_LOUD, EMERGENCY)) == [Sound.warningSoft]
+  assert heard(drive(REGEN_ALARM_LOUD, EMERGENCY)) == [Sound.preAlert, Sound.warningSoft]
   assert heard(drive(REGEN_ALARM_LOW_THEN_LOUD, EMERGENCY)) == [Sound.preAlert, Sound.prompt, Sound.warningSoft]
   assert heard(drive(REGEN_ALARM_LOW, EMERGENCY)) == [Sound.preAlert, Sound.prompt]
   assert heard(drive(REGEN_ALARM_NO_SOUND, EMERGENCY)) == []
@@ -46,11 +46,12 @@ def test_what_each_choice_sounds_like():
 
 def test_when_each_sound_starts():
   first = {c: next(i for i, (_, s) in enumerate(drive(c, EMERGENCY)) if s == Sound.warningSoft) for c in CHOICES[:2]}
-  assert first[REGEN_ALARM_LOUD] == 20  # with the first warning
+  assert first[REGEN_ALARM_LOUD] == 100  # with the first frame of brake now, and not at get ready to brake
   assert 148 <= first[REGEN_ALARM_LOW_THEN_LOUD] <= 152  # 0.5 s into brake now
 
   now = [[EventName.preapBrakeNow]] * 200  # no time for the earlier cue
   assert drive(REGEN_ALARM_LOUD, now)[0][1] == Sound.warningSoft
+  assert heard(drive(REGEN_ALARM_LOUD, [[EventName.preapBrakeSoon]] * 1000)) == [Sound.preAlert]  # regen does it after all
   assert heard(drive(REGEN_ALARM_LOW, now)) == [Sound.prompt]
 
 
@@ -95,7 +96,7 @@ def test_a_hidden_take_control_alarm_rises_as_usual():
   assert alert_sound(shown, shown, REGEN_ALARM_NO_SOUND) == Sound.warningImmediateSystem
 
 
-def test_the_default_is_the_loudest_at_once():
+def test_the_default_is_the_loudest():
   for key in (NAPParamKeys.REGEN_ALARM, NAPParamKeys.REGEN_ALARM_ACCEPTED):  # also what Reset to Defaults writes
     assert DEFAULTS[key] == REGEN_ALARM_LOUD == Params().get_default_value(key)
   assert regen_alarm_choice(None, None) == REGEN_ALARM_LOUD

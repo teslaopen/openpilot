@@ -68,7 +68,7 @@ critical_max_sounds = {
 
 # alert types that skip the ramp: loudest sound at full volume from the first beep
 # (the NAPRegenAlarm setting picks their sound, see selfdrived/regen_alarm.py)
-INSTANT_MAX_ALERT_TYPES = ("preapBrakeSoon/warning", "preapBrakeNow/warning", "preapBrakeNow/permanent")
+INSTANT_MAX_ALERT_TYPES = ("preapBrakeNow/warning", "preapBrakeNow/permanent")
 
 def check_selfdrive_timeout_alert(sm):
   ss_missing = time.monotonic() - sm.recv_time['selfdriveState']

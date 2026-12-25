@@ -1194,7 +1194,7 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
 
   # preapBrakeNow and preapBrakeSoon are drawn as a red see-through banner, never
   # over the whole screen (BANNER_EVENTS in the UI). The sounds here are the
-  # choice "low, then loudest". regen_alarm.py has the others and the default, the loudest at once.
+  # choice "low, then loudest". regen_alarm.py has the others and the default, the loudest at Brake Now.
   EventName.preapBrakeNow: {
     ET.WARNING: Alert(
       "Brake Now",

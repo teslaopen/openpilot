@@ -43,7 +43,7 @@ With them off, settings are on the Steering page unless noted. "Out" is the fast
 
 Also new and on by default:
 
-- The brake alarm is the loudest sound from the first beep. A softer one asks for a warning first.
+- The brake alarm: a soft beep at "Get Ready To Brake", the loudest sound as soon as it says "Brake Now". A softer one asks for a warning first.
 - The first tap on the driver face icon opens the driver monitoring warning on the driving screen.
 
 ## Full stalk push, one drive for each choice

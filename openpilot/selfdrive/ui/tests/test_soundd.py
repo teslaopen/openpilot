@@ -65,7 +65,7 @@ class TestSoundd(OpenpilotTestCase):
       assert abs(s.get_sound_data(1024)).max() >= 0 and s.current_sound_frame == 1024 * i  # never restarts
 
   def test_regen_alarm_volume_per_choice(self):
-    # through get_audible_alert, as soundd runs it: loudest at once when chosen, never for a low sound
+    # through get_audible_alert, as soundd runs it: loudest at once in Brake Now when chosen, never for a low sound
     # or for another alert heard behind the banner
     from openpilot.selfdrive.ui.soundd import CRITICAL_MAX, MAX_VOLUME, MIN_VOLUME, Soundd
 
@@ -75,7 +75,7 @@ class TestSoundd(OpenpilotTestCase):
       s.get_audible_alert(type("SM", (), {"updated": {"selfdriveState": True}, "__getitem__": lambda _, k: state})())
       return s.current_sound, s.current_volume
 
-    for alert_type in ("preapBrakeSoon/warning", "preapBrakeNow/warning", "preapBrakeNow/permanent"):
+    for alert_type in ("preapBrakeNow/warning", "preapBrakeNow/permanent"):
       assert play(alert_type, AudibleAlert.warningSoft) == (CRITICAL_MAX, MAX_VOLUME)
       for sound in (AudibleAlert.preAlert, AudibleAlert.prompt, AudibleAlert.warningImmediateUser, AudibleAlert.warningImmediateSystem):
         assert play(alert_type, sound) == (sound, MIN_VOLUME)
