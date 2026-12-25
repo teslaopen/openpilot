@@ -5,7 +5,7 @@ Directions only: nothing here steers, slows or changes lanes. `navInstruction` a
 ## What it does
 
 - **Route:** with prime, comma's service. With `MAPBOX_TOKEN` set, Mapbox. Otherwise (`PrimeType` 0, below, or unknown) `navigation/osm.py` asks [FOSSGIS's public Valhalla server](https://github.com/valhalla/valhalla#demo-server), which uses OpenStreetMap data.
-- **Destination:** the phone runs `navigation/send_destination.py` over SSH and hands it a shared place.
+- **Destination:** from a phone, with the comma's own page, its app or a shortcut (`navigation/phone_page.py`, below), or over SSH (`navigation/send_destination.py`).
 - **Comma 4:** the next turn, its distance, the road, and the time and distance left. The map picture comes from comma's servers; without it the road's name takes its place.
 - **3X:** the same in a box under the lane position control, without a map. Alerts are drawn over it, and a full screen alert hides it.
 
@@ -22,9 +22,43 @@ Both services allow light use: at most one request a second, a client name (`ope
 
 So a place can be sent while the car is off, as long as the comma is on and reachable.
 
-## iPhone Shortcut
+## Phone page
 
-On the comma, turn on SSH and navigation (alpha) in Settings, Developer. The phone's hotspot must be on, with the comma connected to it.
+Off by default. On the comma: Settings, Screen, Directions. Turn on **Navigation** and **Send places from a phone**, and scan the code it shows with the phone's camera. The comma has to be on the phone's hotspot or on the same Wi-Fi.
+
+- **Page:** search a place or paste a map link, Home, Work, saved and recent places, the next turn, and **End directions**. In Safari, Share and then **Add to Home Screen** makes it open like an app.
+- **Address:** `comma-4.local:8080` and `comma-3x.local:8080`, whatever number the network hands out. `navigation/local_name.py` answers for that name (multicast DNS). If something else has the name, the comma takes `comma-4-2.local` and so on. The code opens the page by number, and the page moves to the name if the phone can reach it.
+- **Two commas:** each has its own page, places and phones. The icons are green for the comma 4 and blue for the 3X.
+
+### Who gets in
+
+- Only devices on the Wi-Fi network the comma is on. Nothing over a SIM card, nothing from beyond the network.
+- Only phones connected with the 6 digits on the comma's screen. A code ends after 10 minutes, after 10 wrong tries, or when the screen closes. The comma keeps only hashes of the phones' keys, at most 8 phones.
+- A connected phone can search, set or end the destination, keep places and read the directions. The page imports nothing that reaches the car, the settings, files or a shell, and a test compares all settings before and after.
+- Other web pages open on the phone can't use it: it only answers to its own address, only to its own page, and the key isn't sent along from other sites.
+- Switching **Send places from a phone** off forgets every phone.
+- Not encrypted: phones only accept a certificate for a public name. Somebody who knows the Wi-Fi's password and records its traffic could read places and a phone's key, and with that send places. Use it on your own hotspot or home Wi-Fi.
+
+It runs on the slow cores behind everything that drives, also while the car is off. If it dies, the drive goes on and it starts again.
+
+### Share button in Maps, with a shortcut
+
+On the page, tap **Send from Maps with the share button** and **Copy the link**. Then in the Shortcuts app:
+
+1. Tap **+**, add **Get Contents of URL**, and paste the link as its URL.
+2. Open that action's arrow. Method **POST**, Request Body **JSON**, and a Text field named `place` with **Shortcut Input** as its value.
+3. Add **Show Notification** with **Contents of URL** as its text.
+4. Open the details, turn on **Show in Share Sheet**, and name it "Send to comma 4".
+
+Sharing the text `stop` ends the directions. The link can send places to that one comma and nothing else, and **Disconnect this phone** on the page ends it.
+
+### For another program
+
+`POST /api/pair` with `{"code": "123456", "app": true}` answers with a key. Send it as `X-Phone-Key`. `GET /hello` says which comma it is, `GET /api/status` what it is doing. `POST /api/go`, `share`, `stop`, `search`, `save` and `forget` take JSON; `ACTIONS` in `phone_page.py` is the whole list.
+
+## iPhone Shortcut over SSH
+
+The older way. It keeps working and needs no phone page. On the comma, turn on SSH and navigation (alpha) in Settings, Developer. The phone's hotspot must be on, with the comma connected to it.
 
 1. In Shortcuts, tap **+**, and name the shortcut "Send to comma".
 2. Open its details and turn on **Show in Share Sheet**. A **Receive** action appears at the top. Let it accept **Maps links**, **Locations**, **URLs** and **Text**.
@@ -43,7 +77,7 @@ On the comma, turn on SSH and navigation (alpha) in Settings, Developer. The pho
 
 The added key can run this one script and nothing else. Changing the GitHub user in the comma's Developer settings replaces every key, so add it again after that.
 
-## Two commas
+## Two commas over SSH
 
 Each comma takes its own destination and holds its own keys.
 

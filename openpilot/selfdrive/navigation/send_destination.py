@@ -82,12 +82,17 @@ def next_url(url):
     return urllib.parse.urljoin(url, location) if location else None
 
 
-def search_address(text):
-  """(latitude, longitude, name) of the best match in OpenStreetMap, or None."""
-  query = urllib.parse.urlencode({'q': text, 'format': 'jsonv2', 'limit': 1})
+def search_map(text, **options):
+  """OpenStreetMap's matches, best first, as its address search gives them."""
+  query = urllib.parse.urlencode({'q': text, 'format': 'jsonv2', 'limit': 1} | options)
   request = urllib.request.Request(f'{SEARCH_URL}?{query}', headers={'User-Agent': CLIENT_NAME})
   with urllib.request.urlopen(request, timeout=10) as response:
-    results = json.load(response)
+    return json.load(response)
+
+
+def search_address(text):
+  """(latitude, longitude, name) of the best match in OpenStreetMap, or None."""
+  results = search_map(text)
   return (float(results[0]['lat']), float(results[0]['lon']), results[0]['display_name']) if results else None
 
 

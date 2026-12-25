@@ -1412,3 +1412,13 @@ no default, stored key, behavior or warning changes.
 short line). `ui/tests/test_settings_map.py` fails until it has one, and until then the row shows last under "Developer".
 The menus are `ui/layouts/settings/menu.py` (3X) and `ui/mici/layouts/settings/menu.py` (comma 4), switched by
 `NAPNewMenus` (on by default). Where everything went, and why: `docs/tesla-open/MENUS.md`.
+
+## Phone page and iPhone app for navigation (2026-12-25, Claude, IN PROGRESS)
+
+New: `selfdrive/navigation/phone_page.py` (page and connection on port 8080), `phone_page.html`, `phone_icons.json`, `phone_code.py`,
+`local_name.py`, both `connect_phone.py` screens, and the part "Directions" in the menus. Off by default (`NavPhonePage`).
+Until this says DONE it owns those files and `tools/phone_app/` (the iPhone app, still to come).
+
+- The process is `phone_page`. selfdrived doesn't wait for it, and it must stay that way: a dead page must never end steering.
+- Its limits are the list `ACTIONS`. Anything that reaches the car, a setting or a file doesn't belong there.
+- `NavPhones` and `NavPlaces` are the owner's and are not logged. Keep them out of settings copies and logs.

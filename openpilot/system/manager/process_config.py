@@ -59,6 +59,10 @@ def only_onroad(started: bool, params: Params, CP: car.CarParams) -> bool:
 def navigation(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started and params.get_bool("NavigationEnabled")
 
+def phone_page(started: bool, params: Params, CP: car.CarParams) -> bool:
+  # Tesla Open: also while the car is off, to send a place before the drive
+  return params.get_bool("NavigationEnabled") and params.get_bool("NavPhonePage")
+
 def glass(started: bool, params: Params, CP: car.CarParams) -> bool:
   # Tesla Open: rain and other cars' lamps in the road camera, only for the pre-AP options that use it
   return started and CP.carFingerprint == "TESLA_MODEL_S_PREAP" and (params.get_bool("NAPAutoWipers") or params.get_bool("NAPAutoBeams"))
@@ -115,6 +119,7 @@ procs = [
   PythonProcess("modeld", "openpilot.selfdrive.modeld.modeld", only_onroad, restart_if_crash=True),
   PythonProcess("navd", "openpilot.selfdrive.navigation.navd", navigation, restart_if_crash=True),
   PythonProcess("mapsd", "openpilot.selfdrive.navigation.mapsd", map_picture, restart_if_crash=True),
+  PythonProcess("phone_page", "openpilot.selfdrive.navigation.phone_page", phone_page, restart_if_crash=True),
   PythonProcess("glassd", "openpilot.selfdrive.glass.glassd", glass, restart_if_crash=True),
   PythonProcess("speed_test_store", "openpilot.selfdrive.car.speed_test_store", speed_tests, restart_if_crash=True),
   PythonProcess("speedlimitd", "openpilot.selfdrive.speedlimit.speedlimitd", speed_limit, restart_if_crash=True),

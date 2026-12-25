@@ -24,6 +24,7 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * A program of openpilot that crashes starts again by itself instead of ending the drive. You switch openpilot on again
 * Lane changes on the turn signal alone wait for your push where the camera sees the edge of the road right beside you
 * New displays, off by default: how long you have been standing (both screens) and your speed on the comma 4
+* Send places from a phone without SSH, off by default: scan a code on the comma once, then search or tap a place on a page the comma serves over your hotspot or Wi-Fi (docs-nap/navigation.md)
 * When the car sends nothing for a second, speed and MAX become a dash instead of the last number
 * The copy of your settings is also a file you can take along, and a code for a phone
 * New settings menus, the same on both screens: eight groups, what you change most first, a line under every name on the 3X that says what it does, and a search there. "New menus" under Screen brings the old pages back

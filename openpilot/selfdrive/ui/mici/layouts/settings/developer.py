@@ -1,7 +1,9 @@
 from collections.abc import Callable
 from openpilot.common.time_helpers import system_time_valid
+from openpilot.selfdrive.navigation.phone_code import PARAM_ON, switch
 from openpilot.system.ui.widgets.scroller import NavScroller
 from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigToggle, BigParamControl, BigCircleParamControl, GreyBigButton
+from openpilot.selfdrive.ui.mici.widgets.connect_phone import ConnectPhoneDialog
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigDialog, BigInputDialog, BigConfirmationCircleButton
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.ui.layouts.settings.common import restart_needed_callback
@@ -89,6 +91,12 @@ class DeveloperLayoutMici(NavScroller):
     self._navigation_toggle = BigParamControl("navigation (alpha)", "NavigationEnabled",
                                               description="Turn-by-turn directions to a place you send from your phone. Without comma prime, " +
                                                           "OpenStreetMap's public servers find the route and see where the car is and where it's going.")
+    self._phone_page_toggle = BigToggle("send places\nfrom a phone", initial_state=ui_state.params.get_bool(PARAM_ON), toggle_callback=self._on_phone_page,
+                                        description="Off by default. A phone on the same Wi-Fi or hotspot can set or end the destination and see the " +
+                                                    "next turn, nothing else. Each phone is connected once, with a code. Off forgets every phone.")
+    self._connect_phone_btn = BigButton("connect\na phone", "show code", description="Shows a code to scan or type. Each phone needs it once.")
+    self._connect_phone_btn.set_click_callback(lambda: gui_app.push_widget(ConnectPhoneDialog()))
+    self._connect_phone_btn.set_enabled(lambda: ui_state.navigation_enabled and ui_state.params.get_bool(PARAM_ON))
     self._dev_hud_toggle = BigParamControl("developer heads-up\ndisplay (HUD)", "NAPDeveloperHud",
                                            description="Off by default. Lead car, gap, steering/speed state and blocker in plain words. Hides under full-screen alerts.")
     self._debug_mode_toggle = BigParamControl("ui debug mode", "ShowDebugInfo",
@@ -151,6 +159,8 @@ class DeveloperLayoutMici(NavScroller):
       self._debug_mode_toggle,
       self._dev_hud_toggle,
       self._navigation_toggle,
+      self._phone_page_toggle,
+      self._connect_phone_btn,
     ])
 
     # Toggle lists
@@ -164,9 +174,11 @@ class DeveloperLayoutMici(NavScroller):
       ("ShowDebugInfo", self._debug_mode_toggle),
       ("NAPDeveloperHud", self._dev_hud_toggle),
       ("NavigationEnabled", self._navigation_toggle),
+      (PARAM_ON, self._phone_page_toggle),
     )
     onroad_blocked_toggles = (self._adb_toggle, self._joystick_toggle)
-    release_blocked_toggles = (self._joystick_toggle, self._long_maneuver_toggle, self._lat_maneuver_toggle, self._alpha_long_toggle, self._navigation_toggle)
+    release_blocked_toggles = (self._joystick_toggle, self._long_maneuver_toggle, self._lat_maneuver_toggle, self._alpha_long_toggle, self._navigation_toggle,
+                               self._phone_page_toggle, self._connect_phone_btn)
     engaged_blocked_toggles = (self._long_maneuver_toggle, self._lat_maneuver_toggle, self._alpha_long_toggle)
 
     # Hide non-release toggles on release builds
@@ -187,6 +199,11 @@ class DeveloperLayoutMici(NavScroller):
       gui_app.set_show_fps(True)
 
     ui_state.add_offroad_transition_callback(self._update_toggles)
+
+  def _on_phone_page(self, state: bool):
+    switch(ui_state.params, state)
+    if state and ui_state.params.get_bool("NavigationEnabled"):
+      gui_app.push_widget(ConnectPhoneDialog())
 
   def _update_state(self):
     super()._update_state()

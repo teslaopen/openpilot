@@ -18,7 +18,7 @@ Developer, "Not sorted yet", so it is never lost.
 | Speed | Following, Speed limits, Curves, Speed by the driving model |
 | Steering | In the lane, Turn signal |
 | Warnings | Alarms, Driver monitoring, Chimes |
-| Screen | Driving view, Colors and light, Units, language, menus |
+| Screen | Driving view, Directions, Colors and light, Units, language, menus |
 | Car and updates | Faults and updates, Setup, Wipers and lights, Steering software and pedal box |
 | Wi-Fi and device | Connection, Recording, My settings, Power, About |
 | Developer | Access, Test drives, Brake recordings |

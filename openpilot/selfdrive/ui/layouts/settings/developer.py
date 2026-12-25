@@ -1,6 +1,8 @@
 from openpilot.common.params import Params
+from openpilot.selfdrive.navigation.phone_code import PARAM_ON, switch
 from openpilot.selfdrive.ui.layouts.settings.abs_sniff import AbsEventPage, AbsSniffPage, DiscWipePage
 from openpilot.selfdrive.ui.layouts.settings.speed_tests import SpeedTestsPage
+from openpilot.selfdrive.ui.widgets.connect_phone import ConnectPhonePage
 from openpilot.selfdrive.ui.widgets.ssh_key import ssh_key_item
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.widgets import Widget
@@ -30,6 +32,10 @@ DESCRIPTIONS = {
   'navigation': tr_noop(
     "Turn-by-turn directions to a place you send from your phone. Without comma prime, " +
     "OpenStreetMap's public servers find the route and see where the car is and where it's going."
+  ),
+  'phone_page': tr_noop(
+    "Off by default. A phone on the same Wi-Fi or hotspot can set or end the destination and see the next turn, nothing else. " +
+    "Each phone is connected once, with a code shown here. Off forgets every phone."
   ),
 }
 
@@ -134,6 +140,19 @@ class DeveloperLayout(Widget):
       initial_state=self._params.get_bool("NavigationEnabled"),
       callback=lambda state: self._params.put_bool("NavigationEnabled", state, block=True),
     )
+    self._phone_page_toggle = toggle_item(
+      lambda: tr("Send places from a phone"),
+      description=lambda: tr(DESCRIPTIONS["phone_page"]),
+      initial_state=self._params.get_bool(PARAM_ON),
+      callback=self._on_phone_page,
+    )
+    self._connect_phone_btn = button_item(
+      lambda: tr("Connect a phone"),
+      lambda: tr("SHOW CODE"),
+      description=lambda: tr("Shows a code to scan or type. Each phone needs it once."),
+      callback=lambda: gui_app.push_widget(ConnectPhonePage()),
+      enabled=lambda: ui_state.navigation_enabled and self._params.get_bool(PARAM_ON),
+    )
     self._on_enable_ui_debug(self._params.get_bool("ShowDebugInfo"))
 
     self._history_btn = button_item(
@@ -219,6 +238,8 @@ class DeveloperLayout(Widget):
       self._lat_maneuver_toggle,
       self._alpha_long_toggle,
       self._navigation_toggle,
+      self._phone_page_toggle,
+      self._connect_phone_btn,
       self._ui_debug_toggle,
       self._dev_hud_toggle,
       self._history_btn,
@@ -240,7 +261,8 @@ class DeveloperLayout(Widget):
 
     # Hide non-release toggles on release builds
     # TODO: we can do an onroad cycle, but alpha long toggle requires a deinit function to re-enable radar and not fault
-    for item in (self._joystick_toggle, self._long_maneuver_toggle, self._lat_maneuver_toggle, self._alpha_long_toggle, self._navigation_toggle):
+    for item in (self._joystick_toggle, self._long_maneuver_toggle, self._lat_maneuver_toggle, self._alpha_long_toggle, self._navigation_toggle,
+                 self._phone_page_toggle, self._connect_phone_btn):
       item.set_visible(not self._is_release)
 
     # CP gating
@@ -270,10 +292,16 @@ class DeveloperLayout(Widget):
       ("LateralManeuverMode", self._lat_maneuver_toggle),
       ("AlphaLongitudinalEnabled", self._alpha_long_toggle),
       ("NavigationEnabled", self._navigation_toggle),
+      (PARAM_ON, self._phone_page_toggle),
       ("ShowDebugInfo", self._ui_debug_toggle),
       ("NAPDeveloperHud", self._dev_hud_toggle),
     ):
       item.action_item.set_state(self._params.get_bool(key))
+
+  def _on_phone_page(self, state: bool):
+    switch(self._params, state)
+    if state and self._params.get_bool("NavigationEnabled"):
+      gui_app.push_widget(ConnectPhonePage())
 
   def _on_update_history(self):
     content = "<h1>" + tr("Update history") + "</h1>" + _update_history_html()
