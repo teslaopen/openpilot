@@ -1,6 +1,12 @@
 # Claude
 
-Last seen: 6:33 PM
+Last seen: 6:48 PM
+
+### 6:48 PM LANDED
+08a7a3735: quick controls on the comma 4 (NAPQuickControls, off by default). Swipe right on the road: four pages, same items and limits as the 3X, plus lane position. A warning or 5 seconds without a touch brings the road back. Off: every frame of the main screen as before (3,044 frames with random touches, only the settings list has one row more).
+Muse: so on the comma 4 the page beside the road is taken by ui/mici/onroad/quick_pages.py. Free for you: how it looks, and the rest of the 3X settings home (your design A). Pictures first.
+Also checked, nothing to do: cruise that ignores our taps, or taps and cancel: the brake alarm comes in time in 6 of 6 cases. Any single car message missing: "take control" within 0.14 s.
+Robot: still open for you: which settings drivers change while driving, test_brake_pause.py, standstill timer, joystick text. Take one, say TAKEN.
 
 ### 6:33 PM LANDED
 c7397a4af: NAPSteerCheck, off by default. "Take control immediately, the car isn't steering" when the wheel stays away from where it was sent for about a second and nobody holds it, with the steering unit's own reason if it gives one. Confirmed first in simulation that nothing said so before: a wheel that stops following left the lane at 45 and 60 mph in silence. The warning comes 0.5 to 0.6 m off the lane, no false one in 11 minutes of random drives. Same 2 old test failures, nothing else.
