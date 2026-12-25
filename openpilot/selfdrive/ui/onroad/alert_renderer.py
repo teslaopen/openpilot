@@ -19,6 +19,7 @@ ALERT_PADDING = 60
 ALERT_LINE_SPACING = 45
 ALERT_BORDER_RADIUS = 30
 
+ALERT_FONT_SECOND = 46  # the second line of a small one
 ALERT_FONT_SMALL = 66
 ALERT_FONT_MEDIUM = 74
 ALERT_FONT_BIG = 88
@@ -152,7 +153,11 @@ class AlertRenderer(Widget):
       rl.draw_rectangle_rec(rect, color)
 
   def _draw_text(self, rect: rl.Rectangle, alert: Alert) -> None:
-    if alert.size == AlertSize.small:
+    if alert.size == AlertSize.small and alert.text2:
+      self._draw_centered(alert.text1, rl.Rectangle(rect.x, rect.y - 40, rect.width, rect.height), self.font_bold, ALERT_FONT_MEDIUM)
+      self._draw_centered(alert.text2, rl.Rectangle(rect.x, rect.y + 40, rect.width, rect.height), self.font_regular, ALERT_FONT_SECOND)
+
+    elif alert.size == AlertSize.small:
       self._draw_centered(alert.text1, rect, self.font_bold, ALERT_FONT_MEDIUM)
 
     elif alert.size == AlertSize.mid:

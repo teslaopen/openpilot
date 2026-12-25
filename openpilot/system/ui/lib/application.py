@@ -68,7 +68,7 @@ FONT_SCALE = 1.242 if BIG_UI else 1.16
 
 ASSETS_DIR = files("openpilot.selfdrive").joinpath("assets")
 FONT_DIR = ASSETS_DIR.joinpath("fonts")
-EXTRA_FONT_CHARS = "–‑✓×°§•X⚙✕◀▶✔⌫⇧␣○●↳çêüñ–‑✓×°§•€£¥"
+EXTRA_FONT_CHARS = "–‑✓×°§•X⚙✕◀▶✔⌫⇧␣○●↳çêüñ–‑✓×°§•€£¥²"
 NOTO_FONTS = {
   "ja": "NotoSansCJKjp-Regular.otf",
   "ko": "NotoSansCJKkr-Regular.otf",
@@ -697,8 +697,16 @@ class GuiApplication:
       with as_file(FONT_DIR) as fspath:
         unifont = font_weight_file == FontWeight.UNIFONT
         codepoints = sorted(map(ord, unifont_chars if unifont else base_chars))
-        font = rl.load_font_ex((fspath / font_weight_file).as_posix(), 16 if unifont else 200,
-                               codepoints, len(codepoints))
+        font_path = fspath / font_weight_file
+        # Fresh install: fonts may still be large-file placeholders (tiny
+        # text files) until first-boot download. Loading one can fail or
+        # hang the diagnostics screen behind the boot logo. Use raylib's
+        # built-in font instead so plain diagnostics always appear.
+        if font_path.stat().st_size < 4096:
+          font = rl.get_font_default()
+        else:
+          font = rl.load_font_ex(font_path.as_posix(), 16 if unifont else 200,
+                                 codepoints, len(codepoints))
         if font_weight_file != FontWeight.UNIFONT:
           rl.set_texture_filter(font.texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
         self._fonts[font_weight_file] = font

@@ -318,6 +318,10 @@ class MiciOffroadAlerts(NavScroller):
   def active_alerts(self) -> int:
     return sum(alert.visible for alert in self.sorted_alerts) + len(self._notification_items)
 
+  def urgent(self) -> bool:
+    """More than an update that is ready."""
+    return any(alert.visible and alert.key != "UpdateAvailable" for alert in self.sorted_alerts)
+
   def highest_severity_icon(self) -> rl.Texture | None:
     item = max((item for item in self._notification_items + self.alert_items if item.alert_data.visible),
                key=lambda item: (item.alert_data.severity, bool(item.alert_data.icon)), default=None)
@@ -336,7 +340,7 @@ class MiciOffroadAlerts(NavScroller):
     update_alert_data = AlertData(key="UpdateAvailable", text="", severity=-1)
     self.sorted_alerts.append(update_alert_data)
     update_alert_item = AlertItem(update_alert_data)
-    update_alert_item.set_click_callback(lambda: HARDWARE.reboot())
+    update_alert_item.set_click_callback(self._confirm_update)
     self.alert_items.append(update_alert_item)
     self._scroller.add_widget(update_alert_item)
 
@@ -352,6 +356,13 @@ class MiciOffroadAlerts(NavScroller):
         alert_item.set_click_callback(self._confirm_uninstall)
       self.alert_items.append(alert_item)
       self._scroller.add_widget(alert_item)
+
+  def _confirm_update(self):
+    def restart():
+      if ui_state.is_offroad():  # the car may have been turned on while this waited
+        HARDWARE.reboot()
+    icon = gui_app.texture("icons_mici/settings/device/reboot.png", 64, 70)
+    gui_app.push_widget(BigConfirmationDialog("slide to\nupdate", icon, restart))
 
   def _confirm_uninstall(self):
     icon = gui_app.texture("icons_mici/settings/device/uninstall.png", 64, 64)
