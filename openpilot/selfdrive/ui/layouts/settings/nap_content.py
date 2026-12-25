@@ -276,6 +276,7 @@ STALK_PUSH_TEXT = {
   # by speed
   nap_params.STALK_PUSH_FAST: ("By speed", "the same at once, above 35 mph only", "Experimental. Above 35 mph a push slows at once."),
   # match traffic
+  nap_params.STALK_PUSH_MATCH: ("Match traffic", "down holds this speed, up ends it", "Experimental. A push up speeds up to your old MAX."),
   # calm traffic
   # gap
   # ramp
@@ -293,6 +294,7 @@ STALK_PUSH_DESCRIPTION = " ".join((
   # by speed
   "By speed: the same without waiting, above 35 mph. Below that a push is 1 mph.",
   # match traffic
+  "Match traffic: a push down makes the speed you have your MAX. A push up brings the earlier MAX back.",
   # calm traffic
   # gap
   # ramp

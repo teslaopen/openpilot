@@ -28,6 +28,7 @@ PUSH_CHOICES = (
   # by speed
   3,
   # match traffic
+  4,
   # calm traffic
   # gap
   # ramp
@@ -951,6 +952,20 @@ class TestTeslaPreapStalkPush(common.SafetyTestBase):
       self.assertEqual(self._max(), 70)
 
   # match traffic
+  def test_match_traffic(self):
+    self._start(choice=4, speed=33.4)
+    self._push(self.DOWN5, 0.1)
+    self.assertEqual(self._max(), 34)
+    self._speed(25.0)
+    self._stalk(self.DOWN5, 1)                   # only the speed at the push counts
+    self.assertEqual(self._max(), 34)
+    self._stalk(0)
+    self._speed(60.0)
+    self._push(self.DOWN5, 0.1)                  # faster than the maximum: down never raises it
+    self.assertEqual(self._max(), 34)
+    self._stalk(0)
+    self._push(self.UP5, 0.1)
+    self.assertEqual(self._max(), 50)
 
   # calm traffic
 

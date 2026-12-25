@@ -43,6 +43,7 @@ FAST_SPEED = {"MPH": 35.0, "KPH": 56.0}
 NOTHING, STEP_UP, STEP_DOWN, ABOVE_MAX = "none", "stepUp", "stepDown", "aboveMax"
 SLOWING, HOLDING, TO_MAX = "slowing", "holding", "toMax"
 # match traffic
+MATCHED = "matched"
 # calm traffic
 # gap
 # ramp
@@ -231,6 +232,8 @@ class StalkPush:
     if self.choice == nap_params.STALK_PUSH_FAST and g.v >= FAST_SPEED.get(units, FAST_SPEED["MPH"]):
       return SLOW if g.direction < 0 else GO
     # match traffic
+    if self.choice == nap_params.STALK_PUSH_MATCH:
+      return MATCHED if g.direction < 0 else GO
     # calm traffic
     # gap
     # pass
@@ -250,6 +253,10 @@ class StalkPush:
       return g.base
     # the others
     self.show(g.job, now_ms)
+    if g.job == MATCHED:
+      new = min(g.base, max(float(round(g.v)), MIN_SET.get(units, MIN_SET["MPH"])))
+      self.return_max = own if new < own else None
+      return new
     # calm traffic
     # gap
     return g.base

@@ -363,6 +363,38 @@ def test_by_speed(monkeypatch, units, slow, fast):
 # --- match traffic ---
 
 
+@SOME_HABITS
+def test_match_traffic(monkeypatch, habits):
+  c = PushCar(monkeypatch, choice=nap_params.STALK_PUSH_MATCH, mph=33, habits=habits)
+  c.engage(60)
+  c.accel = 0.0                                         # behind traffic at 33
+  c.push(DOWN5, 0.3)
+  now = c.speed
+  assert c.says == "matched" and round(c.earlier) == 60 and round(c.maximum) == pytest.approx(now, abs=1.1)
+  c.accel = 0.6                                         # traffic is gone
+  c.step(frames=1200)
+  assert c.speed < now + 1.2 and c.set_speed <= round(c.maximum) and c.speed > now - 1.5
+  c.accel = None
+  c.push(UP5, 0.3)
+  assert c.says == "toMax" and round(c.maximum) == 60 and c.earlier == 0
+  c.step(frames=3500)
+  assert c.speed == pytest.approx(60, abs=1.5)
+
+
+def test_match_traffic_twice_and_at_the_maximum(monkeypatch):
+  c = PushCar(monkeypatch, choice=nap_params.STALK_PUSH_MATCH, mph=40, habits=SIMPLE)
+  c.engage(60)
+  c.push(DOWN5, 0.3)
+  c.step(frames=300)
+  c.accel = -0.5
+  c.step(frames=600)
+  c.accel = 0.0
+  now = c.speed
+  c.push(DOWN5, 0.3)
+  c.step(frames=300)
+  assert now < 38 and round(c.maximum) == pytest.approx(now, abs=1.1) and c.speed < now and round(c.earlier) == 60
+
+
 # --- calm traffic ---
 
 

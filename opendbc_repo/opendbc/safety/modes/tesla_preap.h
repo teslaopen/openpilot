@@ -73,6 +73,7 @@ void can_set_checksum(CANPacket_t *packet);
 // by speed
 #define PREAP_PUSH_FAST                   3
 // match traffic
+#define PREAP_PUSH_MATCH                  4
 // calm traffic
 // gap
 // ramp
@@ -176,6 +177,9 @@ static int preap_push_job(int dir, uint32_t held_us) {
     job = slow_or_return;
   }
   // match traffic
+  if (choice == PREAP_PUSH_MATCH) {
+    job = (dir < 0) ? PREAP_JOB_NOW : PREAP_JOB_RETURN;
+  }
   // calm traffic: the host holds the lower ceiling
   // gap
   // pass

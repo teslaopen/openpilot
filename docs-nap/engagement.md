@@ -65,6 +65,7 @@ Interface flags for this mode: `openpilotLongitudinalControl=False`, `pcmCruise=
    <!-- 3: by speed -->
    - 3 By speed: the same without the wait from 35 mph (56 km/h) on, one unit below.
    <!-- 4: match traffic -->
+   - 4 Match traffic: down makes the present speed the maximum, up brings the earlier one back.
    <!-- 5: calm traffic -->
    <!-- 6: gap -->
    <!-- 7: ramp -->

@@ -125,6 +125,7 @@ STALK_PUSH_HELD = 2
 # The same at once, above 35 mph only
 STALK_PUSH_FAST = 3
 # Down: the present speed is the maximum. Up: the earlier one again
+STALK_PUSH_MATCH = 4
 # Calm traffic on and off
 # Following distance
 # Held: 1 mph after the other, getting faster
@@ -136,6 +137,7 @@ STALK_PUSH_CHOICES = STALK_PUSH_FREE + (
   # by speed
   STALK_PUSH_FAST,
   # match traffic
+  STALK_PUSH_MATCH,
   # calm traffic
   # gap
   # ramp
