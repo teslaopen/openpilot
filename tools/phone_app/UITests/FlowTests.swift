@@ -1,6 +1,6 @@
 import XCTest
 
-/// The whole way against two pretend commas (test_server.py): connect, search, go, switch, share, end. It keeps a picture of each screen.
+/// The whole way against two pretend commas (pretend_comma.py): connect, search, go, switch, share, end. It keeps a picture of each screen.
 final class FlowTests: XCTestCase {
   let app = XCUIApplication()
 

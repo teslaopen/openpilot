@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A pretend comma for trying the app and the page on a computer: the real phone_page.py with stand-ins for what only a comma has.
 
-test_server.py <port> <mici|tizi>. The code is always 123456, and every destination leads to a made-up right turn. Needs numpy.
+pretend_comma.py <port> <mici|tizi>. The code is always 123456, and every destination leads to a made-up right turn. Needs numpy.
 """
 import ipaddress
 import sys

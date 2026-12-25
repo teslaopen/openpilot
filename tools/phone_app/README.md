@@ -29,4 +29,4 @@ You need a Mac with Xcode and an Apple account. A free one is enough.
 
 ## Work on it
 
-`test_server.py` is a pretend comma: `python3 test_server.py 8080 mici`. The workflow `phone_app.yaml` builds the app on a Mac at GitHub, goes through it in a simulated iPhone, and keeps pictures of the screens for a week.
+`pretend_comma.py` is a pretend comma: `python3 pretend_comma.py 8080 mici`. The workflow `phone_app.yaml` builds the app on a Mac at GitHub, goes through it in a simulated iPhone, and keeps pictures of the screens for a week.
