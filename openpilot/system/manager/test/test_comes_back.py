@@ -13,7 +13,7 @@ from openpilot.system.manager.process import DaemonProcess, PythonProcess, ensur
 # A second start of these in the middle of a drive is not a clean one: the drive ends with a warning, as upstream
 ENDS_THE_DRIVE = {"pandad", "card", "selfdrived", "hardwared", "camerad", "encoderd", "loggerd"}
 # Not while driving, or not in a car
-OTHER = {"_pandad", "webcamerad", "stream_encoderd", "webrtcd", "joystick", "joystickd", "maneuversd", "lateral_maneuversd", "updated", "tombstoned"}
+OTHER = {"_pandad", "webcamerad", "stream_encoderd", "webrtcd", "joystick", "joystickd", "maneuversd", "lateral_maneuversd", "tombstoned"}
 
 
 def sleeps(*_):

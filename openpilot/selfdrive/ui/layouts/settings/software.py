@@ -1,8 +1,7 @@
-import subprocess
-import time
 import datetime
 from openpilot.common.swaglog import cloudlog
 from openpilot.common.time_helpers import system_time_valid
+from openpilot.selfdrive.ui.lib.updater import CHECK, Updater, UpdaterStatus
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.multilang import tr, trn
@@ -12,15 +11,22 @@ from openpilot.system.ui.widgets.list_view import button_item, text_item, ListIt
 from openpilot.system.ui.widgets.option_dialog import MultiOptionDialog
 from openpilot.system.ui.widgets.scroller_tici import Scroller
 
-# TODO: remove this. updater fails to respond on startup if time is not correct
-UPDATED_TIMEOUT = 10  # seconds to wait for updated to respond
-
-# Mapping updater internal states to plain, translated display strings
-STATE_TO_DISPLAY_TEXT = {
-  "checking...": tr("checking for updates..."),
-  "downloading...": tr("downloading update..."),
-  "finalizing update...": tr("finishing update..."),
+# What stands beside the button, also why it can't be pressed
+STATUS_TEXT = {
+  UpdaterStatus.CAR_ON: lambda: tr("the car is on"),
+  UpdaterStatus.SWITCHED_OFF: lambda: tr("updates are switched off"),
+  UpdaterStatus.CHECKING: lambda: tr("checking for updates..."),
+  UpdaterStatus.DOWNLOADING: lambda: tr("downloading update..."),
+  UpdaterStatus.FINISHING: lambda: tr("finishing update..."),
+  UpdaterStatus.NO_ANSWER: lambda: tr("no answer, try again"),
+  UpdaterStatus.OFFLINE: lambda: tr("no internet connection"),
+  UpdaterStatus.FAILED: lambda: tr("failed to check for update"),
+  UpdaterStatus.AVAILABLE: lambda: tr("update available"),
+  UpdaterStatus.READY: lambda: tr("ready to install"),
+  UpdaterStatus.NOT_CHECKED: lambda: tr("not checked yet"),
 }
+
+DOWNLOADS = (UpdaterStatus.AVAILABLE, UpdaterStatus.DOWNLOADING, UpdaterStatus.FINISHING)
 
 
 def time_ago(date: datetime.datetime | None) -> str:
@@ -55,25 +61,17 @@ class SoftwareLayout(Widget):
 
     self._onroad_label = ListItem(lambda: tr("Updates are only downloaded while the car is off."), action_item=None)
     self._version_item = text_item(lambda: tr("Current Version"), ui_state.params.get("UpdaterCurrentDescription") or "")
-    # Always shown, even while the car is on (then it is disabled and the
-    # warning above it explains why). The state next to it says, in plain
-    # words, whether it is checking, an update is available, it is up to
-    # date, or the check failed.
+    # Always shown. The text beside it says what the updater does, or why the button can't be pressed.
+    self._updater = Updater(ui_state)
     self._download_btn = button_item(lambda: tr("Check for updates"), lambda: tr("CHECK"),
-                                     description=lambda: tr("See whether a newer version is ready. "
-                                                            "Downloads only happen while the car is off."),
-                                     callback=self._on_download_update)
+                                     description=lambda: tr("See whether a newer version is ready. A minute after the car goes off the comma "
+                                                            "also looks by itself, and downloads what is new on Wi-Fi. "
+                                                            "The button waits until that is done."),
+                                     callback=self._updater.press)
 
     # Install button is initially hidden
     self._install_btn = button_item(lambda: tr("Install Update"), lambda: tr("INSTALL"), callback=self._on_install_update)
     self._install_btn.set_visible(False)
-
-    # Track waiting-for-updater transition to avoid brief re-enable while still idle
-    self._waiting_for_updater = False
-    self._waiting_start_ts: float = 0.0
-    self._waiting_action = "check"  # "check" or "download", for the state text
-    self._updater_timed_out = False
-    self._waiting_snapshot: tuple | None = None
 
     # Branch switcher. Short title so the full branch name next to it has
     # room; tapping the row also shows the full name in the description.
@@ -111,59 +109,14 @@ class SoftwareLayout(Widget):
     self._version_item.action_item.set_text(current_desc)
     self._version_item.set_description(current_release_notes)
 
-    # "Check for updates" is always visible. While the car is on it is
-    # disabled and the warning above it says downloads only happen while
-    # the car is off.
-    self._download_btn.set_visible(True)
-    if ui_state.is_onroad():
-      self._waiting_for_updater = False
-
-    updater_state = ui_state.params.get("UpdaterState") or "idle"
-    failed_count = ui_state.params.get("UpdateFailedCount") or 0
-    fetch_available = ui_state.params.get_bool("UpdaterFetchAvailable")
-    update_available = ui_state.params.get_bool("UpdateAvailable")
-
-    if updater_state != "idle":
-      # Updater responded
-      self._waiting_for_updater = False
-      self._updater_timed_out = False
-      self._download_btn.action_item.set_enabled(False)
-      # Use the mapping, with a fallback to the original state string
-      display_text = STATE_TO_DISPLAY_TEXT.get(updater_state, updater_state)
-      self._download_btn.action_item.set_value(display_text)
-    elif self._waiting_for_updater and self._waiting_snapshot is not None and \
-        self._updater_snapshot() != self._waiting_snapshot:
-      # Finished before we ever saw the updater leave "idle"; fall through
-      # to the plain idle states below on the next frame.
-      self._waiting_for_updater = False
-      self._download_btn.action_item.set_enabled(ui_state.is_offroad())
-    elif self._waiting_for_updater:
-      # Tapped, but the updater has not answered yet: say so right away
-      # instead of leaving the old state on screen.
-      self._download_btn.action_item.set_enabled(False)
-      self._download_btn.action_item.set_value(
-        tr("downloading update...") if self._waiting_action == "download" else tr("checking for updates..."))
-      if time.monotonic() - self._waiting_start_ts > UPDATED_TIMEOUT:
-        cloudlog.info("software: Timed out waiting for updater state change")
-        self._waiting_for_updater = False
-        self._updater_timed_out = True
+    status = self._updater.update()
+    if status == UpdaterStatus.UP_TO_DATE:
+      text = tr("up to date, last checked {}").format(time_ago(ui_state.params.get("LastUpdateTime")))
     else:
-      if failed_count > 0 or self._updater_timed_out:
-        self._download_btn.action_item.set_value(tr("failed to check for update"))
-        self._download_btn.action_item.set_text(tr("CHECK"))
-      elif fetch_available:
-        self._download_btn.action_item.set_value(tr("update available"))
-        self._download_btn.action_item.set_text(tr("DOWNLOAD"))
-      else:
-        last_update = ui_state.params.get("LastUpdateTime")
-        if last_update:
-          formatted = time_ago(last_update)
-          self._download_btn.action_item.set_value(tr("up to date, last checked {}").format(formatted))
-        else:
-          self._download_btn.action_item.set_value(tr("not checked yet"))
-        self._download_btn.action_item.set_text(tr("CHECK"))
-
-      self._download_btn.action_item.set_enabled(ui_state.is_offroad())
+      text = STATUS_TEXT[status]()
+    self._download_btn.action_item.set_value(text)
+    self._download_btn.action_item.set_text(tr("DOWNLOAD") if status in DOWNLOADS else tr("CHECK"))
+    self._download_btn.action_item.set_enabled(status.can_press)
 
     # Update target branch button value (full branch name; the list row
     # shrinks the text to fit instead of cutting it off)
@@ -172,6 +125,7 @@ class SoftwareLayout(Widget):
     self._branch_btn.action_item.set_enabled(ui_state.is_offroad())
 
     # Update install button
+    update_available = ui_state.params.get_bool("UpdateAvailable")
     self._install_btn.set_visible(ui_state.is_offroad() and update_available)
     if update_available:
       new_desc = ui_state.params.get("UpdaterNewDescription") or ""
@@ -183,35 +137,6 @@ class SoftwareLayout(Widget):
       self._install_btn.action_item.set_enabled(True)
     else:
       self._install_btn.set_visible(False)
-
-  def _updater_snapshot(self) -> tuple:
-    return (str(ui_state.params.get("LastUpdateTime")),
-            str(ui_state.params.get("UpdateFailedCount")),
-            ui_state.params.get_bool("UpdaterFetchAvailable"))
-
-  def _start_updater(self, action: str):
-    self._waiting_action = action
-    self._waiting_for_updater = True
-    self._waiting_start_ts = time.monotonic()
-    self._updater_timed_out = False
-    self._waiting_snapshot = self._updater_snapshot()
-    self._download_btn.action_item.set_enabled(False)
-    self._download_btn.action_item.set_value(
-      tr("downloading update...") if action == "download" else tr("checking for updates..."))
-    cloudlog.info(f"software: Start {'downloading' if action == 'download' else 'checking for updates'}")
-    signal = "SIGHUP" if action == "download" else "SIGUSR1"
-    subprocess.run(f"pkill -{signal} -f openpilot.system.updated.updated", shell=True)
-
-  def _on_download_update(self):
-    if not ui_state.is_offroad():
-      return
-    # Download only when an update is known to be available and the last
-    # check did not fail; otherwise check again.
-    failed_count = ui_state.params.get("UpdateFailedCount") or 0
-    if ui_state.params.get_bool("UpdaterFetchAvailable") and failed_count == 0 and not self._updater_timed_out:
-      self._start_updater("download")
-    else:
-      self._start_updater("check")
 
   def _on_uninstall(self):
     def handle_uninstall_confirmation(result: DialogResult):
@@ -249,7 +174,7 @@ class SoftwareLayout(Widget):
         self._branch_btn.action_item.set_value(selection)
         # Picking a branch checks for updates on that branch right away,
         # so switching branches needs no uninstall/reinstall.
-        self._start_updater("check")
+        self._updater.ask(CHECK)
       self._branch_dialog = None
 
     self._branch_dialog = MultiOptionDialog(tr("Pick a software branch"), branches, current_target, callback=handle_selection)

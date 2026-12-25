@@ -81,6 +81,9 @@ def map_picture(started: bool, params: Params, CP: car.CarParams) -> bool:
 def only_offroad(started: bool, params: Params, CP: car.CarParams) -> bool:
   return not started
 
+def updates(started: bool, params: Params, CP: car.CarParams) -> bool:
+  return only_offroad(started, params, CP) and not params.get_bool("DisableUpdates")
+
 def livestream(started: bool, params: Params, CP: car.CarParams) -> bool:
   return params.get_bool("IsLiveStreaming")
 
@@ -144,7 +147,7 @@ procs = [
   PythonProcess("radard", "openpilot.selfdrive.controls.radard", only_onroad, restart_if_crash=True),
   PythonProcess("hardwared", "openpilot.system.hardware.hardwared", always_run),
   PythonProcess("tombstoned", "openpilot.system.tombstoned", always_run, enabled=not PC),
-  PythonProcess("updated", "openpilot.system.updated.updated", only_offroad, enabled=not PC),
+  PythonProcess("updated", "openpilot.system.updated.updated", updates, enabled=not PC, restart_if_crash=True),
   PythonProcess("uploader", "openpilot.system.loggerd.uploader", always_run, restart_if_crash=True),
 
   # debug procs
