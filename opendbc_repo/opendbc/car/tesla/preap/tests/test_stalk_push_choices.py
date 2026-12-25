@@ -197,6 +197,7 @@ WIDER = (
   # slow and go
   nap_params.STALK_PUSH_HELD,
   # by speed
+  nap_params.STALK_PUSH_FAST,
   # calm traffic: the panda does not know that ceiling
   # pass
 )
@@ -337,6 +338,26 @@ def test_a_short_push_is_one_mph(monkeypatch):
 
 
 # --- by speed ---
+
+
+@pytest.mark.parametrize("units, slow, fast", [("MPH", 30, 45), ("KPH", 50, 72)])
+def test_by_speed(monkeypatch, units, slow, fast):
+  for speed, goes in ((slow, False), (fast, True)):
+    c = PushCar(monkeypatch, choice=nap_params.STALK_PUSH_FAST, mph=speed, units=units, habits=SIMPLE)
+    c.engage()
+    speed = round(c.maximum)
+    c.push(DOWN5, 0.3)
+    assert (c.says == "slowing") == goes                # at once
+    c.step(DOWN5, 100)
+    assert (STANDBY in [r[2] for r in c.log]) == goes
+    c.step(frames=300)
+    assert c.cruise == ENABLED and (c.earlier > 0) == goes
+    assert goes or round(c.maximum) == speed - 1
+    held = c.speed
+    c.push(UP5, 0.3)
+    c.step(frames=100)
+    assert round(c.maximum) == speed
+    assert not goes or held < speed - 2
 
 
 # --- match traffic ---

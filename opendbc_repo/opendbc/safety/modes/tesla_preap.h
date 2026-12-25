@@ -71,6 +71,7 @@ void can_set_checksum(CANPacket_t *packet);
 // slow and go
 #define PREAP_PUSH_HELD                   2
 // by speed
+#define PREAP_PUSH_FAST                   3
 // match traffic
 // calm traffic
 // gap
@@ -171,6 +172,9 @@ static int preap_push_job(int dir, uint32_t held_us) {
     job = slow_or_return;
   }
   // by speed
+  if ((choice == PREAP_PUSH_FAST) && safety.tesla_preap_push_fast) {
+    job = slow_or_return;
+  }
   // match traffic
   // calm traffic: the host holds the lower ceiling
   // gap
@@ -228,6 +232,8 @@ static void preap_push_frame(int lever, uint32_t now_us) {
       safety.tesla_preap_push_left = false;
       safety.tesla_preap_push_over = false;
       safety.tesla_preap_push_job = PREAP_JOB_NONE;
+      // The host decides at 35 mph or 56 km/h. Close to that the answer that allows more, or it could not go back up.
+      safety.tesla_preap_push_fast = preap_speed_units() >= ((safety.tesla_preap_speed_units_kph ? 56.0f : 35.0f) - ((float)dir * 1.5f));
       safety.tesla_preap_push_from_us = now_us;
       safety.tesla_preap_push_wait_us = (dir > 0) ? PREAP_PUSH_REPEAT_FIRST_UP_US : PREAP_PUSH_REPEAT_FIRST_DOWN_US;
     } else if (lost) {
@@ -280,6 +286,7 @@ static void preap_push_foot(void) {
   // slow and go
   slow_and_go |= safety_setup.tesla_preap_stalk_push == PREAP_PUSH_HELD;
   // by speed
+  slow_and_go |= safety_setup.tesla_preap_stalk_push == PREAP_PUSH_FAST;
   if (slow_and_go && (safety.tesla_preap_return_max >= 0) && (safety.tesla_preap_push_dir == 0) && safety.gas_pressed &&
       (safety.tesla_preap_di_cruise_state != 2) && (safety.tesla_preap_driver_max_set >= 0)) {
     const int reached = preap_min((int)(preap_speed_units() + 0.5f), safety.tesla_preap_return_max);
@@ -1023,6 +1030,7 @@ static safety_config tesla_preap_init(uint16_t param) {
   safety.tesla_preap_push_base_ret = -1;
   safety.tesla_preap_push_full = false;
   safety.tesla_preap_push_left = false;
+  safety.tesla_preap_push_fast = false;
   safety.tesla_preap_push_job = PREAP_JOB_NONE;
   safety.tesla_preap_push_full_us = 0U;
   safety.tesla_preap_return_max = -1;

@@ -63,6 +63,7 @@ Interface flags for this mode: `openpilotLongitudinalControl=False`, `pcmCruise=
    <!-- 2: slow and go -->
    - 2 Short or held: a push shorter than 0.7 s is one unit. Longer down: as above. Longer up: back to the maximum from before.
    <!-- 3: by speed -->
+   - 3 By speed: the same without the wait from 35 mph (56 km/h) on, one unit below.
    <!-- 4: match traffic -->
    <!-- 5: calm traffic -->
    <!-- 6: gap -->

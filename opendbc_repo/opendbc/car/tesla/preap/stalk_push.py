@@ -35,6 +35,7 @@ SETTLE_MS = 5000        # how long after a held push down cruise's own set speed
 ABOVE_MS = 1500         # a push up held this long with the car set above the maximum: say so
 SHOW_MS = 2000
 # by speed: from here on a push does not have to be held
+FAST_SPEED = {"MPH": 35.0, "KPH": 56.0}
 # calm traffic: the most it drives
 # ramp: ms between two units, for the first few, then faster, up to this many
 
@@ -227,6 +228,8 @@ class StalkPush:
     if self.choice == nap_params.STALK_PUSH_HELD and held_ms >= HELD_MS:
       return SLOW if g.direction < 0 else GO
     # by speed
+    if self.choice == nap_params.STALK_PUSH_FAST and g.v >= FAST_SPEED.get(units, FAST_SPEED["MPH"]):
+      return SLOW if g.direction < 0 else GO
     # match traffic
     # calm traffic
     # gap
@@ -279,4 +282,5 @@ SLOW_AND_GO = (
   # slow and go
   nap_params.STALK_PUSH_HELD,
   # by speed
+  nap_params.STALK_PUSH_FAST,
 )

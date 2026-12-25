@@ -379,6 +379,7 @@ typedef struct {
   bool tesla_preap_push_full;               // it reached the second detent
   bool tesla_preap_push_left;               // and is not there any more
   bool tesla_preap_push_over;               // a frame was lost: it counts no more
+  bool tesla_preap_push_fast;               // pressed at about 35 mph or more
   int tesla_preap_push_job;                 // PREAP_JOB_*
   uint32_t tesla_preap_push_frame_us;
   uint32_t tesla_preap_push_full_us;

@@ -274,6 +274,7 @@ STALK_PUSH_TEXT = {
   # slow and go
   nap_params.STALK_PUSH_HELD: ("Short or held", "down slows, up goes to MAX", "Experimental. Held down, it slows until you let go."),
   # by speed
+  nap_params.STALK_PUSH_FAST: ("By speed", "the same at once, above 35 mph only", "Experimental. Above 35 mph a push slows at once."),
   # match traffic
   # calm traffic
   # gap
@@ -290,6 +291,7 @@ STALK_PUSH_DESCRIPTION = " ".join((
   # slow and go
   "Short or held: a short push is 1 mph. Held down, the car slows with full regen until you let go, then keeps that speed. Held up, it goes back to your MAX.",
   # by speed
+  "By speed: the same without waiting, above 35 mph. Below that a push is 1 mph.",
   # match traffic
   # calm traffic
   # gap

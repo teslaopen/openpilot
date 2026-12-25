@@ -26,6 +26,7 @@ PUSH_CHOICES = (
   # slow and go
   2,
   # by speed
+  3,
   # match traffic
   # calm traffic
   # gap
@@ -937,6 +938,17 @@ class TestTeslaPreapStalkPush(common.SafetyTestBase):
     self.assertEqual(self._max(), 46)
 
   # by speed
+  def test_by_speed(self):
+    for metric, slow, fast in ((False, 32.0, 40.2), (True, 53.0, 62.2)):
+      self._start(maximum=70, speed=slow, choice=3, metric=metric)
+      self._push(self.DOWN5, 1)
+      self.assertEqual(self._max(), 69)
+      self._start(maximum=70, speed=fast, choice=3, metric=metric)
+      self._push(self.DOWN5, 0.1)
+      self.assertEqual(self._max(), int(fast) + 1)
+      self._stalk(0)
+      self._push(self.UP5, 0.1)
+      self.assertEqual(self._max(), 70)
 
   # match traffic
 
