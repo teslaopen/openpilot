@@ -152,6 +152,13 @@ class CarEvents:
           cruise_return = CRUISE_RETURN_EVENTS.get(str(CS.preapCruiseReturn))
           if cruise_return is not None:
             events.add(cruise_return)
+          if nap_conf.pull_answer:
+            if str(CS.preapPullAnswer) != "none":
+              events.add(EventName.preapPullAnswer)
+            # After a refusal the stalk's own state stays on, so the next pull is no rising edge. The driver asked again
+            if (CS.cruiseState.enabled and CS_prev.cruiseState.enabled and not CC.enabled and
+                any(b.pressed and b.type == ButtonType.setCruise for b in CS.buttonEvents)):
+              events.add(EventName.pcmEnable)
           if str(CS.preapStalkPush.shown) != "none":
             events.add(EventName.preapStalkPushed)
           speed_test = SPEED_TEST_EVENTS.get(str(CS.preapSpeedTest.state))

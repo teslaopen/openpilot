@@ -40,8 +40,9 @@ def following_state(known: bool, long_active: bool, override: bool, car_state) -
     return PAUSED
   if not long_active or car_state.teslaCCNotArmed:
     return OFF
-  waits = car_state.preapCruiseDropped or str(car_state.preapCruiseReturn) in CRUISE_WAITS
-  return WAITS if waits else ON
+  if car_state.preapCruiseDropped or str(car_state.preapCruiseReturn) in CRUISE_WAITS:
+    return WAITS
+  return ON if car_state.pedalLongActive or car_state.preapStockCruiseOn else OFF  # a double pull at 10 mph sets no cruise
 
 
 def car_ahead(known: bool, present: bool, distance: float, lead_speed: float, v_ego: float, metric: bool) -> tuple[str, str]:

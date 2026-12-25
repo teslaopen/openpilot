@@ -24,7 +24,8 @@ WITH_SIDEBAR = rl.Rectangle(330, 30, 1800, 1020)
 
 def car(**kw):
   return SimpleNamespace(**({"pedalLongActive": False, "preapDriverMaxSpeed": 30.0, "preapCruiseDropped": False,
-                             "preapCruiseReturn": "none", "teslaCCNotArmed": False} | kw))
+                             "preapCruiseReturn": "none", "teslaCCNotArmed": False,
+                             "preapStockCruiseOn": True} | kw))
 
 
 def overlap(a, b):
@@ -48,6 +49,7 @@ class TestWhatItSays(OpenpilotTestCase):
     assert following_state(True, False, True, car()) == PAUSED
     assert following_state(True, False, False, car()) == OFF
     assert following_state(True, True, False, car(teslaCCNotArmed=True)) == OFF  # the car's cruise isn't on
+    assert following_state(True, True, False, car(preapStockCruiseOn=False)) == OFF  # below 18 mph
     assert following_state(True, True, False, car(preapCruiseDropped=True)) == WAITS
     assert following_state(True, True, False, car(preapCruiseReturn="slowingStop")) == WAITS
     assert following_state(True, True, False, car(preapCruiseReturn="back")) == ON

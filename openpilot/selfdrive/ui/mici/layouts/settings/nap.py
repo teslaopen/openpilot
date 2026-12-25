@@ -460,6 +460,8 @@ class NAPLayoutMici(NavScroller):
       guided_btn,
       follow_btn,
       self._max_speed_btn,
+      BigParamControl("say what a\nstalk pull did", NAPParamKeys.PULL_ANSWER,
+                      description="Off by default. When a double pull\ngives steering alone, the screen says\nwhy. After \"openpilot Unavailable\" you\njust pull again, without pushing\nthe stalk away first."),
       BigMultiParamToggle("full\nstalk push", NAPParamKeys.STALK_PUSH, [label.lower() for label in STALK_PUSH_LABELS],
                           description="Only 1: like a small click. The car jumps\nto the next 5 by itself, the comma takes\n" +
                                       "it back within about two seconds.\nHold the small click to change more.\nCounts from the next time you turn the car on."),

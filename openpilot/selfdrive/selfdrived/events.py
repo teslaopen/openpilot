@@ -437,6 +437,17 @@ def stalk_pushed_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMas
   return Alert(text, "", AlertStatus.normal, AlertSize.small, Priority.LOWEST, VisualAlert.none, AudibleAlert.none, .2)
 
 
+def pull_answer_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  """Why a pull of the stalk gave steering alone, or nothing."""
+  text = {
+    "tooLate": ("Steering Only", "Pull twice faster for speed control"),
+    "notInDrive": ("Steering Only", "Speed control needs Drive"),
+    "tooSlow": ("Steering Only", f"Cruise needs {'31 km/h' if metric else '19 mph'}"),
+    "gearUnknown": ("Pull Ignored", "The car's gear isn't known yet"),
+  }.get(str(CS.preapPullAnswer), ("", ""))
+  return NormalPermanentAlert(*text)
+
+
 def personality_changed_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
   personality = str(personality).title()
   return NormalPermanentAlert(f"Driving Personality: {personality}", duration=1.5)
@@ -1245,6 +1256,10 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       "",
       AlertStatus.normal, AlertSize.small,
       Priority.MID, VisualAlert.none, AudibleAlert.engage, 3.),
+  },
+
+  EventName.preapPullAnswer: {
+    ET.PERMANENT: pull_answer_alert,
   },
 
   EventName.preapStalkPushed: {

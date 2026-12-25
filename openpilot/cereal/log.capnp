@@ -171,6 +171,7 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     preapSignalPaused @143;  # steering waits while the driver signals
     preapSignalPauseOver @144;
     preapStalkPushed @145;
+    preapPullAnswer @146;  # why a stalk pull gave steering alone, or nothing
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;

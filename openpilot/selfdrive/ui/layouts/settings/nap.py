@@ -208,6 +208,11 @@ class NAPLayout(Widget):
       callback=lambda i: self._params.put(NAPParamKeys.STALK_PUSH, i),
     )
     self._all_items.append(self._stalk_push_item)
+    self._add_toggle(
+      NAPParamKeys.PULL_ANSWER, "Say what a stalk pull did",
+      "Off by default. When a double pull gives steering alone, the screen says why: the second pull came too late, the car is "
+      "too slow or not in Drive. And after \"openpilot Unavailable\" you just pull again, without pushing the stalk away first.",
+    )
 
     self._regen_alarm_item = multiple_button_item(
       "When regen isn't enough", REGEN_ALARM_DESCRIPTION, list(REGEN_ALARM_LABELS),

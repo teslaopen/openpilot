@@ -5,12 +5,13 @@ import time
 from opendbc.can import CANParser
 from opendbc.car import Bus, structs
 from opendbc.car.common.conversions import Conversions as CV
-from opendbc.car.tesla.values import DBC, CANBUS, GEAR_MAP, STEER_THRESHOLD
+from opendbc.car.tesla.values import DBC, CANBUS, GEAR_MAP, STEER_THRESHOLD, CruiseButtons
 from opendbc.car.tesla.preap.nap_params import NAPParamKeys, follow_max_speed_units
 from opendbc.car.tesla.preap.body import BodyState
 from opendbc.car.tesla.preap.gears import GearShifter
 from opendbc.car.tesla.preap.interface import stalk_push_choice
 from opendbc.car.tesla.preap.nap_conf import nap_conf, PEDAL_DI_PRESSED
+from opendbc.car.tesla.preap.pull_answer import PullAnswer
 
 try:
   from openpilot.common.params import Params as _NAPParams
@@ -78,6 +79,19 @@ def following_without_cruise(cs, engaged, v_ego, curr_time_ms):
   since = getattr(cs, "preap_cruise_missing_since_ms", curr_time_ms)
   cs.preap_cruise_missing_since_ms = since
   return nap_conf.follow_lead_enabled and curr_time_ms - since > CRUISE_MISSING_ALERT_MS
+
+
+def _pull_answer(cs, ret, button_events, use_pedal, real_brake_pressed, curr_time_ms):
+  if not hasattr(cs, "preap_pull_answer"):
+    cs.preap_pull_answer = PullAnswer()
+  e = cs.engagement
+  can_follow = nap_conf.follow_lead_enabled and not use_pedal and e.enableDoublePull
+  return cs.preap_pull_answer.update(
+    pulled=cs.cruise_buttons == CruiseButtons.MAIN and cs.prev_cruise_buttons != CruiseButtons.MAIN,
+    cancelled=any(b.type == structs.CarState.ButtonEvent.Type.cancel for b in button_events),
+    now_ms=curr_time_ms, window_ms=e.double_pull_window_ms, gear=ret.gearShifter, steering=e.cruiseEnabled and can_follow,
+    speed_control=e.enableLongControl, cruise_on=ret.preapStockCruiseOn, too_slow=ret.vEgo < FOLLOW_MIN_CRUISE_SPEED,
+    brake=real_brake_pressed)
 
 
 def update_cruise_refused(cs, asked, v_ego, real_brake_pressed):
@@ -267,6 +281,9 @@ def update_preap(cs, can_parsers):
     stalk_frame_id=cp_chassis.ts_nanos["STW_ACTN_RQ"]["SpdCtrlLvr_Stat"],
     acc_spoof_button=getattr(cs, "preap_acc_last_spoof_button", None))
   cs.engagement.handle_gear(ret.gearShifter, cs.di_cruise_state)
+  ret.preapStockCruiseOn = cs.di_cruise_state in ("ENABLED", "OVERRIDE")
+  if nap_conf.pull_answer:
+    ret.preapPullAnswer = _pull_answer(cs, ret, button_events, use_pedal, real_brake_pressed, curr_time_ms)
   # Suppress brakePressed so generic brake-disengage path doesn't kill lateral
   ret.brakePressed = False
   ret.buttonEvents = button_events

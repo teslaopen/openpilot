@@ -222,6 +222,8 @@ struct CarState {
   preapCruiseRefused @77 :Bool;  # pre-AP stalk following: asked for by a double pull, but the car's own cruise never came on
   preapNoSpeed @78 :Bool;  # pre-AP: ESP_B says standing still while the drive unit and the dash say moving
   preapMotorTorque @76 :Float32;  # pre-AP: DI_torqueMotor, Nm at the motor, negative is regen
+  preapStockCruiseOn @84 :Bool;  # pre-AP: the car's own cruise is on, also under the driver's foot
+  preapPullAnswer @85 :PreapPullAnswer;  # pre-AP: why a pull of the stalk gave steering alone, or nothing (preap/pull_answer.py)
   preapCruiseReturn @75 :PreapCruiseReturn;  # pre-AP stalk following: cruise went off for a stop and comes back by itself
   preapDriverBrake @80 :Bool;  # pre-AP: the brake pedal. brakePressed stays false there, so that braking does not end steering
   preapBody @79 :PreapBody;  # pre-AP: beam lever, wiper switch and lamps (preap/body.py)
@@ -270,6 +272,14 @@ struct CarState {
     deprecated :group {
       speedOffset @3 :Float32;
     }
+  }
+
+  enum PreapPullAnswer {
+    none @0;
+    tooLate @1;      # the second pull came too late for a double pull
+    notInDrive @2;
+    tooSlow @3;
+    gearUnknown @4;  # nothing was switched on
   }
 
   struct PreapStalkPush {

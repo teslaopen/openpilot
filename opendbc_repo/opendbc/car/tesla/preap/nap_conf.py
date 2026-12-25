@@ -37,6 +37,7 @@ DEFAULT_CONFIG = {
   'follow_lead_enabled': True,
   'follow_max_speed': FOLLOW_MAX_SPEED_DEFAULT,
   'stalk_push': STALK_PUSH_ONE,
+  'pull_answer': False,
   'auto_wipers': False,
   'auto_beams': False,
   'steering_stays_on': True,
@@ -202,6 +203,10 @@ class NAPConf:
   @property
   def stalk_push(self):
     return clamp_stalk_push(self._get_param_float(NAPParamKeys.STALK_PUSH, 'stalk_push', STALK_PUSH_ONE))
+
+  @property
+  def pull_answer(self):
+    return self._get_param_bool(NAPParamKeys.PULL_ANSWER, 'pull_answer')
 
   @property
   def auto_wipers(self):

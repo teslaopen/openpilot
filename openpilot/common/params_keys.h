@@ -158,6 +158,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"DrivingLaneOffsetCm", {PERSISTENT, INT, "0"}},   // -60..60 step 10, + = right
     {"NAPFollowLeadEnabled", {PERSISTENT, BOOL, "1"}},  // on for testers; pre-AP with no pedal only
     {"NAPFollowMaxSpeed", {PERSISTENT, INT, "75"}},  // mph, 25-75: following never sets cruise above this
+    {"NAPPullAnswer", {PERSISTENT, BOOL}},  // say why a stalk pull gave steering alone, pull again after a refusal, off by default (preap/pull_answer.py)
     {"NAPStalkPush", {PERSISTENT, INT, "1"}},  // full push of the cruise stalk: 1 is 1 mph, the car's own 5 mph jump is taken back (preap/stalk_push.py), 0 the 5 mph. 1 by default on purpose (owner, 2026-12-25)
     {"NAPSignalLaneChange", {PERSISTENT, BOOL}},  // pre-AP lane changes without a push on the wheel: off until the crash warning is accepted
     {"NAPSignalLaneChangeDelay", {PERSISTENT, INT, "15"}},  // tenths of a second after the turn signal, 0-50

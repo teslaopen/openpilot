@@ -145,6 +145,7 @@ class NAPParamKeys:
   FOLLOW_DISTANCE = "NAPFollowGap"  # 1-7 = 2.0-4.0 s, also the stalk dial's seven positions
   FOLLOW_LEAD_ENABLED = "NAPFollowLeadEnabled"  # stalk-emulated ACC, no pedal
   FOLLOW_MAX_SPEED = "NAPFollowMaxSpeed"  # mph, 25-75
+  PULL_ANSWER = "NAPPullAnswer"  # say why a pull gave steering alone, and a pull works again after a refusal
   STALK_PUSH = "NAPStalkPush"  # what a full push of the cruise stalk does. Counts from the next start
   SIGNAL_LANE_CHANGE = "NAPSignalLaneChange"  # lane changes on the turn signal alone, after a crash warning
   SIGNAL_LANE_CHANGE_DELAY = "NAPSignalLaneChangeDelay"  # tenths of a second, 0-50
@@ -220,6 +221,7 @@ DEFAULTS = {
   NAPParamKeys.FOLLOW_LEAD_ENABLED: True,
   NAPParamKeys.FOLLOW_MAX_SPEED: FOLLOW_MAX_SPEED_DEFAULT,
   NAPParamKeys.STALK_PUSH: STALK_PUSH_ONE,
+  NAPParamKeys.PULL_ANSWER: False,
   NAPParamKeys.SIGNAL_LANE_CHANGE: False,
   NAPParamKeys.SIGNAL_LANE_CHANGE_DELAY: LANE_CHANGE_DELAY_DEFAULT,
   NAPParamKeys.TURN_STEERING: False,
