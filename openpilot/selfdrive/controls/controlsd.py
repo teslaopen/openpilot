@@ -50,6 +50,7 @@ class Controls:
     self.steer_limited_by_safety = False
     self.curvature = 0.0
     self.desired_curvature = 0.0
+    self.steering_ready = False
 
     # Driving-feel lane position preference (DrivingLaneOffsetCm, + = right).
     # centering_at_zero=False: the default 0 is exactly zero correction, so
@@ -133,6 +134,12 @@ class Controls:
     steer_angle_without_offset = math.radians(CS.steeringAngleDeg - lp.angleOffsetDeg)
     self.curvature = -self.VM.calc_curvature(steer_angle_without_offset, CS.vEgo, lp.roll)
 
+    # manager restarts this process if it crashes, and openpilot can still be engaged then. Don't steer until
+    # the inputs are here, and start from the curve the car is in instead of from straight ahead.
+    if not self.steering_ready:
+      self.steering_ready = all(self.sm.seen[s] for s in ('carState', 'vehicleParameters', 'modelV2'))
+      self.desired_curvature = self.curvature
+
     # Update Torque Params
     if isinstance(self.LaC, LatControlTorque):
       torque_params = self.sm['lateralTorqueParameters']
@@ -149,7 +156,7 @@ class Controls:
     # Check which actuators can be enabled
     standstill = abs(CS.vEgo) <= max(self.CP.minSteerSpeed, 0.3) or CS.standstill
     CC.latActive = self.sm['selfdriveState'].active and not CS.steerFaultTemporary and not CS.steerFaultPermanent and \
-                   (not standstill or self.CP.steerAtStandstill)
+                   (not standstill or self.CP.steerAtStandstill) and self.steering_ready
     CC.longActive = CC.enabled and not any(e.overrideLongitudinal for e in self.sm['onroadEvents']) and self.CP.openpilotLongitudinalControl
 
     actuators = CC.actuators

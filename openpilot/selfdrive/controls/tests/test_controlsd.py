@@ -85,3 +85,18 @@ class TestControlsd(OpenpilotTestCase):
     self.controls.read_lane_offset()
     assert self.controls.lane_offset_cm == 20
     assert not self.controls._lane_offset_param_failed
+
+  def test_restart_while_engaged_in_a_curve(self):
+    # the process has just been restarted: openpilot is still engaged and nothing has arrived yet
+    sm = self.controls.sm
+    sm.seen.update(dict.fromkeys(('vehicleParameters', 'modelV2'), False))
+    for _ in range(5):
+      CC, _ = self.controls.state_control()
+      assert not CC.latActive
+
+    # once the inputs are here it holds the curve instead of unwinding the wheel towards straight
+    sm.seen.update(dict.fromkeys(('vehicleParameters', 'modelV2'), True))
+    for _ in range(50):
+      CC, _ = self.controls.state_control()
+      assert CC.latActive
+      self.assertAlmostEqual(CC.actuators.steeringAngleDeg, STEER_ANGLE, delta=0.1)

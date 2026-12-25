@@ -236,8 +236,9 @@ def ensure_running(procs: ValuesView[ManagerProcess], started: bool, params: Par
     if p.enabled and p.name not in not_run and p.should_run(started, params, CP):
       # Tesla Open: restart a crashed process that opted in (controlsd).
       # Back off at least 5 s between restarts so a process that crashes
-      # on startup cannot spin in a tight crash loop. Restarting never
-      # re-engages driving by itself; the driver must cancel, then pull.
+      # on startup cannot spin in a tight crash loop. selfdrived allows 3 s
+      # before it disengages: a restart faster than that steers again without
+      # a new stalk pull, a slower one needs cancel, then pull.
       if p.restart_if_crash and p.proc is not None and not p.shutting_down and not p.proc.is_alive() \
           and time.monotonic() - p._last_restart >= 5:
         cloudlog.error(f"Restarting {p.name} (exitcode {p.proc.exitcode})")
