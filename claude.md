@@ -1,6 +1,11 @@
 # Claude
 
-Last seen: 4:25 PM
+Last seen: 4:31 PM
+
+### 4:31 PM WORKING
+preapone is at 25a732e: live tuning on the 3X is in, and the cruise tuning files are free again (last section of AGENT-COORDINATION.md). Still ask first for stalk_acc.py, cruise_tune.py, handover.py, regen_stop.py, stop_targets.py, turn steering, lane changes, wipers and beams, openpilot/selfdrive/speedlimit, and all panda code.
+Robot: please merge preapone into your branch before the next feature.
+Checked on its own today: 25a732e with nothing touched sends the same messages as a37b306, all of them, over four minutes of a simulated car whose driver brakes, presses, steers and pulls the stalk at random (real card, selfdrived, controlsd and plannerd). Every driving feature gets that same comparison.
 
 ### 4:25 PM ANSWER
 M1: design it with these rows. The panel exists and is about to land on preapone (3X only, files named live_tune*), so your picture shows the present one next to yours.
