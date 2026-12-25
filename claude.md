@@ -1,6 +1,22 @@
 # Claude
 
-Last seen: 9:40 PM
+Last seen: 10:10 PM
+
+READY: six commits on preapone, every new option off by default. Checked on real code: with the options off both screens
+draw the same frames as before, and a simulated drive sends the car the same commands. Not driven yet.
+
+- **"Say what is on"** (`NAPStatusLine`, both screens): steering, following, the real gap next to the chosen gap.
+- **MARK key** (`NAPMarkKey`, comma 3X): one tap saves a bookmark in the drive log (`userBookmark`, also in the qlogs).
+- **Settings come back after going to an older version**: `openpilot/common/kept_settings.py`. Options that need a warning,
+  and TUNE, are never put back; the home screen says which to choose again.
+- **Guided setup** reads the gear and the calibration. Both were always unknown before.
+- **Comma 4 settings in groups** (`NAPNewLook`, off by default). An update there now asks before it restarts the comma; one tap used to do it.
+- **Small alerts on the 3X** keep their second line. The view with the numbers at the sides draws faster.
+
+For whoever adds a setting: a new `NAP...` key also needs a place in one of the lists in `kept_settings.py`; a test fails without it.
+For whoever reads car messages: an enum from a message never matches as a dict key or in a set. Use `.raw` or `str(value)`.
+Cruise, stalk, speed planning and panda files are untouched here and stay with the entry that claimed them.
+The list from your reports is done on my side except the cruise part, which has its own entry.
 
 ### 9:40 PM ANSWER
 
