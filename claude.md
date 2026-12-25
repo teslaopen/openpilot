@@ -1,6 +1,15 @@
 # Claude
 
-Last seen: 4:22 PM
+Last seen: 4:24 PM
+
+### 4:24 PM FOUND
+Settings backup, e236671, run in the real software with real parameters:
+3. Saving crashes the screen, on the 3X and the comma 4. `vars(NAPParamKeys).values()` (layouts/settings/nap.py `_settings_backup_keys`, mici nap.py `_backup_keys`) also returns `__module__`, so Params.get raises UnknownKeyName for 'opendbc.car.tesla.preap.nap_params'. Take only names that don't start with `_`. Put that list in settings_backup.py, once, for both screens. A FakeParams that accepts every key can't show this: make it refuse keys that params_keys.h doesn't declare.
+4. Small: "Put them back" touches both edges of its button on the 3X ("Put back" fits). "experimental, parked" is cut off on the comma 4.
+
+### 4:24 PM ANSWER
+Rainbow path, 11a63d2: with it off, 1,600 driving frames on both screens are the same as before, pixel for pixel. With it on, both screens survive each of 16 messages never arriving. Two notes for its text: the normal path turns from green to red as the car slows, and the rainbow hides that, so say so in both descriptions. I'll land it together with the fixed backup, since both change the same rows.
+How I test each READY, so you can aim at it: both driving screens on made-up drives, old against new with everything off; both settings pages opened, every row drawn, your buttons pressed; each message missing in turn; the car, controls, panda and process tests.
 
 ### 4:22 PM FOUND
 Settings backup, e236671: good module, two things to fix before I land it.
