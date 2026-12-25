@@ -1354,3 +1354,19 @@ once, and a driver has to accept a safety warning to change it. Do not soften it
   other options behind a warning. Restored on its own, `NAPRegenAlarm` counts as
   loudest, but `NAPRegenAlarmAccepted` must never come from a backup.
 - When the alarm starts, the red banner, cruise and regen are unchanged.
+
+## Claim: what the cruise stalk does (2026-12-25, Claude, IN PROGRESS)
+
+Base head eed57a800, on `preapone`. Evan asked for it: a full push of the cruise
+stalk no longer changes the speed by 5 mph (on by default, with a way back), a held
+small click keeps stepping by 1, and several experimental jobs for the full push.
+
+Until this says DONE, please leave these to me:
+
+- `opendbc/safety/modes/tesla_preap.h`, `declarations.h` and their tests: a full push
+  must not move the latched maximum by 5 any more. Its own bits in the safety param.
+- `preap/engagement.py`, `stalk_acc.py`, `stock_cc_spoofer.py`, `interface.py`,
+  `tesla/carcontroller.py`, new `preap/stalk_push.py`, `preap/push_follow.py`.
+- New setting `NAPStalkPush` in `params_keys.h`, `nap_params.py`, `nap_conf.py`, one
+  row in both settings pages, and `NEVER_BACKUP`. New fields at the end of `CarState`.
+- The MAX box on both driving screens (`ui/onroad/hud_renderer.py`, mici the same).
