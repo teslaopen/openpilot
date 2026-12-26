@@ -30,6 +30,9 @@ import time
 
 STATE_PATH = os.environ.get("TESLAOPEN_DIAG_STATE", "/data/diag-state.json")
 LOG_PATH = os.environ.get("TESLAOPEN_INSTALL_LOG", "/data/install-debug.log")
+LOG_TAIL_BYTES = 16 * 1024
+LOG_MAX_BYTES = 10 * 1024 * 1024
+LOG_KEEP_BYTES = 2 * 1024 * 1024
 PID_PATH = os.environ.get("TESLAOPEN_DIAG_PID", "/data/diag-screen.pid")
 
 # Plain-language default "what to do" per phase. Callers may override.
@@ -134,12 +137,35 @@ def append_log(line: str, path: str = LOG_PATH) -> None:
 
 
 def last_log_lines(count: int, path: str = LOG_PATH) -> list[str]:
+  # The diagnostics screen calls this every frame, so only read the end.
   try:
-    with open(path, errors="replace") as f:
-      lines = [ln.rstrip() for ln in f if ln.strip()]
+    with open(path, "rb") as f:
+      size = f.seek(0, os.SEEK_END)
+      f.seek(max(0, size - LOG_TAIL_BYTES))
+      lines = [ln.rstrip() for ln in f.read().decode(errors="replace").splitlines() if ln.strip()]
     return lines[-count:]
   except OSError:
     return []
+
+
+def trim_log(path: str = LOG_PATH, max_bytes: int = LOG_MAX_BYTES, keep_bytes: int = LOG_KEEP_BYTES) -> bool:
+  """Keep only the end of an oversized log. Everything the manager and its
+  processes print is appended to it on every drive. Runs at the start of
+  the launch script, before anything holds the file open."""
+  try:
+    if os.path.getsize(path) <= max_bytes:
+      return False
+    with open(path, "rb") as f:
+      f.seek(-keep_bytes, os.SEEK_END)
+      f.readline()  # drop the line that was cut in half
+      tail = f.read()
+    tmp = f"{path}.tmp"
+    with open(tmp, "wb") as f:
+      f.write(tail)
+    os.replace(tmp, path)
+    return True
+  except OSError:
+    return False
 
 
 def reboot_button_rect(big: bool) -> tuple[float, float, float, float]:
@@ -184,7 +210,10 @@ def main(argv: list[str] | None = None) -> int:
   parser.add_argument("--detail", default="")
   parser.add_argument("--hint", default=None)
   parser.add_argument("--log", action="store_true", help="also append step to the install log")
+  parser.add_argument("--trim-log", action="store_true", help="first cut the install log down if it has grown too big")
   args = parser.parse_args(argv)
+  if args.trim_log:
+    trim_log()
   write_diag_state(args.phase, args.step, percent=args.percent, detail=args.detail, hint=args.hint)
   if args.log:
     append_log(args.step)

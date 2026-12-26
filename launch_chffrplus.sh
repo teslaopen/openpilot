@@ -44,7 +44,7 @@ install_step() {
 # Earliest takeover the repo has: state first, screen immediately after.
 # (The AGNOS installer percent and boot logo before this point are drawn
 # by the device operating system; no repo code is running yet.)
-diag_state --phase launch --step "Starting up - first step"
+diag_state --phase launch --step "Starting up - first step" --trim-log
 start_diag_screen
 install_step "launch: starting (branch install/first boot debug on)"
 

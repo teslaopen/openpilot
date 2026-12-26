@@ -1,7 +1,8 @@
 import json
+import time
 
 from openpilot.common.diag_state import (format_elapsed, last_log_lines, read_diag_state,
-                                         stale_level, write_diag_state)
+                                         stale_level, trim_log, write_diag_state)
 
 
 def test_format_elapsed():
@@ -70,6 +71,28 @@ def test_last_log_lines(tmp_path):
   log.write_text("\n".join(f"line {i}" for i in range(10)) + "\n\n")
   assert last_log_lines(3, path=str(log)) == ["line 7", "line 8", "line 9"]
   assert last_log_lines(3, path=str(tmp_path / "missing.log")) == []
+
+
+def test_last_log_lines_reads_only_the_end(tmp_path):
+  log = tmp_path / "install-debug.log"
+  with open(log, "wb") as f:
+    f.truncate(2 * 1024 ** 3)  # sparse, would take seconds and gigabytes to read whole
+    f.seek(0, 2)
+    f.write(b"\nlast line\n")
+  start = time.monotonic()
+  assert last_log_lines(1, path=str(log)) == ["last line"]
+  assert time.monotonic() - start < 0.1
+
+
+def test_trim_log(tmp_path):
+  log = tmp_path / "install-debug.log"
+  assert not trim_log(path=str(log))
+  log.write_text("".join(f"line {i}\n" for i in range(1000)))
+  assert not trim_log(path=str(log), max_bytes=100000, keep_bytes=100)
+  assert trim_log(path=str(log), max_bytes=1000, keep_bytes=100)
+  lines = log.read_text().splitlines()
+  assert log.stat().st_size <= 100 and lines[-1] == "line 999"
+  assert all(ln.startswith("line ") for ln in lines)
 
 
 def test_reboot_button_hit_both_screens():

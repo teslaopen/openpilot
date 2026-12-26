@@ -20,7 +20,7 @@ from opendbc.car.car_helpers import get_car, interfaces
 from opendbc.car.interfaces import CarInterfaceBase, RadarInterfaceBase
 from openpilot.selfdrive.pandad import can_capnp_to_list, can_list_to_can_capnp
 from openpilot.selfdrive.car.cruise import VCruiseHelper
-from openpilot.selfdrive.car.tesla_aeb import PARAM_TESLA_STOCK_AEB_ENABLED, apply_stock_aeb_option
+from openpilot.selfdrive.car.tesla_aeb import apply_stock_aeb_option, stock_aeb_enabled
 
 REPLAY = "REPLAY" in os.environ
 
@@ -114,7 +114,7 @@ class Car:
     # HW1 stock AEB option (default on = stock). Sets/clears the panda
     # safety bit deterministically so cached CarParams cannot carry a
     # stale AEB-off state into a stock-TACC drive. See tesla_aeb.py.
-    aeb_disabled = apply_stock_aeb_option(self.CP, self.params.get_bool(PARAM_TESLA_STOCK_AEB_ENABLED))
+    aeb_disabled = apply_stock_aeb_option(self.CP, stock_aeb_enabled(self.params))
     if aeb_disabled:
       cloudlog.warning("Tesla HW1 stock AEB forwarding disabled by user option (Speed Control on)")
     openpilot_enabled_toggle = self.params.get_bool("OpenpilotEnabledToggle")

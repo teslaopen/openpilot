@@ -39,10 +39,9 @@ def unblock_stdout() -> None:
       except (OSError, UnicodeDecodeError):
         pass
 
-    # os.wait() returns a tuple with the pid and a 16 bit value
-    # whose low byte is the signal number and whose high byte is the exit status
-    exit_status = os.wait()[1] >> 8
-    os._exit(exit_status)
+    # a child killed by a signal must not look like a clean exit to the launch script, use the shell's 128 + signal
+    exit_code = os.waitstatus_to_exitcode(os.wait()[1])
+    os._exit(exit_code if exit_code >= 0 else 128 - exit_code)
 
 def save_bootlog():
   # copy current params

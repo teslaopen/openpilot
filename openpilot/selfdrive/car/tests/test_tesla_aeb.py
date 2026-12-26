@@ -1,7 +1,11 @@
 import unittest
 from types import SimpleNamespace
 
-from openpilot.selfdrive.car.tesla_aeb import STOCK_AEB_DISABLED_FLAG, apply_stock_aeb_option
+from opendbc.car.tesla.values import TeslaSafetyFlags
+from openpilot.common.params import Params
+from openpilot.common.prefix import OpenpilotPrefix
+from openpilot.selfdrive.car.tesla_aeb import (PARAM_TESLA_STOCK_AEB_ENABLED, STOCK_AEB_DISABLED_FLAG,
+                                               apply_stock_aeb_option, stock_aeb_enabled)
 
 
 def make_cp(fingerprint="TESLA_MODEL_S_HW1", long_control=True, dashcam=False, safety_param=1 | 4):
@@ -36,6 +40,19 @@ class TestTeslaAebOption(unittest.TestCase):
     cp = make_cp(safety_param=1 | 4 | STOCK_AEB_DISABLED_FLAG)
     self.assertFalse(apply_stock_aeb_option(cp, aeb_enabled=True))
     self.assertEqual(cp.safetyConfigs[0].safetyParam, 1 | 4)
+
+  def test_flag_is_its_own_bit(self):
+    self.assertEqual(STOCK_AEB_DISABLED_FLAG & (TeslaSafetyFlags.HW1 | TeslaSafetyFlags.LONG_CONTROL), 0)
+
+  def test_missing_setting_keeps_aeb(self):
+    with OpenpilotPrefix():
+      params = Params()
+      self.assertTrue(stock_aeb_enabled(params))
+      params.put_bool(PARAM_TESLA_STOCK_AEB_ENABLED, False, block=True)
+      self.assertFalse(stock_aeb_enabled(params))
+      params.put_bool(PARAM_TESLA_STOCK_AEB_ENABLED, True, block=True)
+      self.assertTrue(stock_aeb_enabled(params))
+    self.assertTrue(stock_aeb_enabled(None))
 
 
 if __name__ == "__main__":
