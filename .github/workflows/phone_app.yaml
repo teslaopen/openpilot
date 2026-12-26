@@ -48,12 +48,13 @@ jobs:
           printf '#!/bin/bash\n[ "$1" = -version ] && exit 0\necho "$@" >> /tmp/built; echo "** BUILD SUCCEEDED **"\n' > $B/xcodebuild
           cat > $B/xcrun <<'XX'
           #!/bin/bash
-          case "$*" in *"list devices"*) echo '{"result":{"devices":[{"hardwareProperties":{"deviceType":"iPhone","udid":"U-1"},"connectionProperties":{"pairingState":"paired","tunnelState":"disconnected"},"deviceProperties":{"developerModeStatus":"enabled","osVersionNumber":"26.5","name":"My iPhone"}}]}}' > "${@: -1}";; *install*) echo "$@" >> /tmp/installed;; esac
+          case "$*" in *"list devices"*) echo '{"result":{"devices":[{"hardwareProperties":{"deviceType":"iPhone","udid":"U-1"},"connectionProperties":{"pairingState":"paired","tunnelState":"disconnected"},"deviceProperties":{"developerModeStatus":"enabled","osVersionNumber":"26.5","name":"My iPhone"}},{"hardwareProperties":{"deviceType":"iPhone","udid":"U-2"},"connectionProperties":{"pairingState":"paired","tunnelState":"disconnected"},"deviceProperties":{"developerModeStatus":"enabled","osVersionNumber":"26.5","name":"Old one"}}]}}' > "${@: -1}";; *install*) echo "$@" >> /tmp/installed;; esac
           XX
           chmod +x $B/*; export PATH=$B:$PATH; I=tools/phone_app/install.sh; K="$HOME/Library/Application Support/To comma"
-          bash $I | tee /tmp/said; grep "until $(date -v+7d '+%A, %B %d')" /tmp/said; cat /tmp/built /tmp/installed; grep -q DEVELOPMENT_TEAM=TEAM123456 /tmp/built
+          ! bash $I || exit 1   # two iPhones: it asks which
+          IPHONE="My iPhone" bash $I | tee /tmp/said; grep "until $(date -v+7d '+%A, %B %d')" /tmp/said; cat /tmp/built /tmp/installed; grep -q DEVELOPMENT_TEAM=TEAM123456 /tmp/built
           bash $I --renew; [ $(wc -l < /tmp/installed) = 1 ]   # too young
-          touch -t $(date -v-6d +%Y%m%d%H%M) "$K/installed"; bash $I --renew; [ $(wc -l < /tmp/installed) = 2 ]
+          touch -t $(date -v-6d +%Y%m%d%H%M) "$K/installed"; bash $I --renew; [ $(wc -l < /tmp/installed) = 2 ]; [ $(grep -c "device U-1" /tmp/installed) = 2 ]
           launchctl print gui/$(id -u)/org.teslaopen.tocomma.renew | head -3; bash $I --stop
       - name: Build for a real iPhone
         working-directory: tools/phone_app

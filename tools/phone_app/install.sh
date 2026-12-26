@@ -76,9 +76,17 @@ if [ -z "$FOUND" ] && [ -z "$RENEW" ]; then
   for _ in $(seq 60); do sleep 5; FOUND=$(phones); [ -n "$FOUND" ] && break; done
 fi
 [ -n "$FOUND" ] || stop "No iPhone found."
-[ -n "${IPHONE:-}" ] && FOUND=$(echo "$FOUND" | grep -i -- "$IPHONE")
+ALL=$FOUND
+if [ -n "${IPHONE:-}" ]; then
+  FOUND=$(echo "$ALL" | awk -F '\t' -v name="$IPHONE" 'index(tolower($4), tolower(name))')
+  [ -n "$FOUND" ] || { echo "$ALL" | cut -f4; stop "None of these iPhones has \"$IPHONE\" in its name."; }
+elif [ -s "$KEEP/phone" ]; then  # the one it was installed on
+  FOUND=$(echo "$ALL" | grep -F -- "$(cat "$KEEP/phone")")
+  [ -n "$FOUND" ] || [ -z "$RENEW" ] || stop "The iPhone with the app isn't near."
+  [ -n "$FOUND" ] || FOUND=$ALL
+fi
 if [ "$(echo "$FOUND" | wc -l)" -gt 1 ]; then
-  echo "$FOUND" | cut -f4; stop "More than one iPhone. Run it with a part of the right one's name:  IPHONE=name bash $HERE/install.sh"
+  echo "$FOUND" | cut -f4; stop "More than one iPhone. Run it with the name of the right one, like this:  IPHONE=\"$(echo "$FOUND" | cut -f4 | head -1)\" bash $HERE/install.sh"
 fi
 UDID=$(echo "$FOUND" | cut -f1); MODE=$(echo "$FOUND" | cut -f2); NAME=$(echo "$FOUND" | cut -f4)
 echo "iPhone: $NAME, iOS $(echo "$FOUND" | cut -f3)"
@@ -116,7 +124,7 @@ fi
 # The permission file in the app says when it runs out. The renewing goes by that: 7 days before it counts as the day of the install
 END=$(security cms -D -i "$APP/embedded.mobileprovision" 2>/dev/null | plutil -extract ExpirationDate raw -o - - 2>/dev/null)
 END=$(date -juf '%Y-%m-%dT%H:%M:%SZ' "$END" +%s 2>/dev/null || date -v+7d +%s)
-echo "$TEAM" > "$KEEP/team"; touch -t "$(date -r $((END - 7 * 86400)) +%Y%m%d%H%M)" "$KEEP/installed"
+echo "$TEAM" > "$KEEP/team"; echo "$UDID" > "$KEEP/phone"; touch -t "$(date -r $((END - 7 * 86400)) +%Y%m%d%H%M)" "$KEEP/installed"
 echo "INSTALLED: \"To comma\" is on $NAME until $(date -r "$END" '+%A, %B %d')."
 [ -n "$RENEW" ] && exit 0
 
