@@ -285,7 +285,11 @@ class LongitudinalPlanner:
                              valid=bool(sm.valid['speedLimitMap']), age_s=age_s, enabled=True)
     if cap is None or cap >= v_cruise:
       return v_cruise
-    return min(v_cruise, cap - LIMIT_AHEAD_S * sm['carState'].aEgo)
+    # Looking ahead ends a change of speed early, but never turns it around: one tap can give 0.5 to 0.8 m/s^2, and with
+    # that much the car was told to slow down while still under the limit. Tap up, tap down, and that every 5 s.
+    v = self.v_desired_filter.x
+    ahead = cap - LIMIT_AHEAD_S * sm['carState'].aEgo
+    return min(v_cruise, max(min(cap, v), min(max(cap, v), ahead)))
 
   def _is_decel_emergency(self, sm, v_ego):
     if self.fcw or sm['controlsState'].forceDecel or (self._stalk_following and self.model_stop.active):

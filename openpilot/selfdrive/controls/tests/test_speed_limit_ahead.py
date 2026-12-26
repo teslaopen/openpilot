@@ -28,8 +28,10 @@ def arc(radius, degrees, step=15.0, straight=1500.0):
   return np.vstack([[0, 0], curve, end])
 
 
-def drive(tmp_path, roads, way, seconds, v0, maximum=75.0, offset=0, stiffness=0.3, curves=False, lost=(0, 0)):
-  """Along the points of way, in m. Per 0.01 s: m along it, mph, set speed, request in m/s^2, and what the message says."""
+def drive(tmp_path, roads, way, seconds, v0, maximum=75.0, offset=0, stiffness=0.3, curves=False, lost=(0, 0),
+          lag=0.7, most=0.65, reads_more=0.0):
+  """Along the points of way, in m. Per 0.01 s: m along it, mph, set speed, request in m/s^2, and what the message says.
+  reads_more: mph that the car's own speedometer, which its cruise goes by, reads above the wheels."""
   way = np.asarray(way, dtype=float)
   far = np.r_[0, np.cumsum(np.hypot(*np.diff(way, axis=0).T))]
   with OpenpilotPrefix():
@@ -38,7 +40,7 @@ def drive(tmp_path, roads, way, seconds, v0, maximum=75.0, offset=0, stiffness=0
     params.put(OFFSET, offset, block=True)
     planner, acc, hold = LongitudinalPlanner(preap_params(), init_v=v0 * MPH), StalkACC(), Hold()
     limit = SpeedLimit([make_map(tmp_path, roads)])
-    v, a, s, set_speed, by, why, out = v0 * MPH, 0.0, 0.0, float(round(v0)), 0.0, {}, []
+    v, a, s, set_speed, by, why, out = v0 * MPH, 0.0, 0.0, float(round(v0 + reads_more)), 0.0, {}, []
     trouble = []
     for i in range(round(seconds * 100)):
       if i % 50 == 0:
@@ -59,7 +61,7 @@ def drive(tmp_path, roads, way, seconds, v0, maximum=75.0, offset=0, stiffness=0
       if acc.brake_now or acc.brake_soon or acc.cancel_request:
         trouble.append(i)
       full = -min(50e3 / (2200 * max(v, 1.0)), 1.6) - 0.1
-      a += (float(np.clip(stiffness * (set_speed - v / MPH), max(-1.2, full), 0.65)) - a) * 0.01 / 0.7
+      a += (float(np.clip(stiffness * (set_speed - reads_more - v / MPH), max(-1.2, full), most)) - a) * 0.01 / lag
       v = max(v + a * 0.01, 0.0)
       s += v * 0.01
       out.append((s, v / MPH, set_speed, float(planner.output_a_target), why.get('aheadSpeed', 0) / MPH))
@@ -135,6 +137,18 @@ def test_corners_only_with_curve_speed_on(tmp_path):
   way = arc(50, 80)
   run = drive(tmp_path, [road([tuple(p) for p in way], mph=55, name="A")], way, 60, 55)
   assert run[1].min() > 53 and run[4].max() == 0
+
+
+@pytest.mark.parametrize("reads_more", [0, 1, 2])
+@pytest.mark.parametrize("stiffness, lag", [(0.3, 0.7), (0.5, 0.3), (0.8, 0.3), (1.2, 0.3), (1.2, 0.7)])
+def test_no_surging_just_under_the_limit(tmp_path, stiffness, lag, reads_more):
+  # A video of 2026-12-25: 58 mph at a limit of 60, 0.8 m/s^2 up for a second and then as quickly back. A car that answers one
+  # tap that hard was told to slow down again before it had reached the limit: up and down, every 5 s.
+  run = drive(tmp_path, zones(60, 60), STRAIGHT_ON, 90, 55, maximum=65, stiffness=stiffness, lag=lag, most=1.2, reads_more=reads_more)
+  late = run[:, -6000:]
+  assert (np.diff(late[2]) != 0).sum() <= 1  # it goes up to the limit and stays there
+  assert 58.4 < late[1].min() and late[1].max() < 61.3
+  assert run[1].max() < 62.5  # a stiff cruise passes the limit once, by about what one or two taps do
 
 
 def test_a_lower_maximum_stays_the_maximum(tmp_path):

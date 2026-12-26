@@ -1390,8 +1390,8 @@ stayed off after a stop nobody planned, a stalk state that stayed engaged when t
 for a moment, and stalk presses sent into a cruise fault or below 18 mph. How it
 works now: `docs-nap/engagement.md` (stalk following, 4 to 8). Second part: with `NAPStalkPush` 0 a tap down no longer
 takes MAX along with another change of the set speed, and the screen says when the car ignores our steps. Third part: a car that
-keeps a few mph less than its set speed reaches the limit or MAX (`stalk_acc.py`, `KEEPS_*`, `test_keeps_speed.py`). The drive logs are
-still to come, so the files above stay claimed.
+keeps a few mph less than its set speed reaches the limit or MAX (`stalk_acc.py`, `KEEPS_*`, `test_keeps_speed.py`). Fourth part: no tap down right after a tap up
+just under a speed limit (`longitudinal_planner.py`, `_speed_limit_cruise`). The drive logs are still to come, so the files above stay claimed.
 
 ## The rest of Robot's findings (2026-12-25, Claude, DONE)
 
