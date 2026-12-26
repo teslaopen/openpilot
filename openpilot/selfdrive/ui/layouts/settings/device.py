@@ -8,6 +8,7 @@ from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.ui.onroad.cabin_camera_dialog import CabinCameraDialog
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.layouts.ap1_setup import AP1SetupGuide
+from openpilot.selfdrive.ui.layouts.ap1_setup_state import show_ap1_setup_entry
 from openpilot.selfdrive.ui.layouts.extra_cameras import ExtraCamerasCheck
 from openpilot.selfdrive.ui.layouts.training_guide import TrainingGuide
 from openpilot.selfdrive.ui.widgets.pairing_dialog import PairingDialog
@@ -57,9 +58,14 @@ class DeviceLayout(Widget):
     self._power_off_btn = dual_button_item(lambda: tr("Reboot"), lambda: tr("Power Off"),
                                            left_callback=self._reboot_prompt, right_callback=self._power_off_prompt)
 
+    ap1_setup_btn = button_item(lambda: tr("Tesla AP1 Setup"), lambda: tr("START"), lambda: tr(DESCRIPTIONS['ap1_setup']),
+                                callback=lambda: gui_app.push_widget(AP1SetupGuide()), enabled=ui_state.is_offroad)
+    # Fresh device, unrecognized car, or an AP1 car: shown. Any other recognized car: hidden.
+    ap1_setup_btn.set_visible(lambda: show_ap1_setup_entry(ui_state.CP.carFingerprint if ui_state.CP is not None else None,
+                                                           ui_state.CP.brand if ui_state.CP is not None else None))
+
     items = [
-      button_item(lambda: tr("Tesla AP1 Setup"), lambda: tr("START"), lambda: tr(DESCRIPTIONS['ap1_setup']),
-                  callback=lambda: gui_app.push_widget(AP1SetupGuide()), enabled=ui_state.is_offroad),
+      ap1_setup_btn,
       text_item(lambda: tr("Dongle ID"), self._params.get("DongleId") or (lambda: tr("N/A"))),
       text_item(lambda: tr("Serial"), self._params.get("HardwareSerial") or (lambda: tr("N/A"))),
       self._pair_device_btn,

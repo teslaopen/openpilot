@@ -225,12 +225,12 @@ turned on, so it can never cover the driving screen.
   Stalk values (0x045 DN_1ST/DN_2ND) are DBC/manual evidence, **not yet
   capture-proven on a 2014 car** — see the capture gate below.
 - **Off:** brake, or cancel cruise. Those are the reliable off switches.
-  The wheel has two tiers and neither is one of them: holding it lightly
-  only pauses openpilot steering, and steering can come back when you let
-  go; taking over firmly (the car reports a hard hands-on level) turns
-  openpilot steering off until cruise is cancelled and engaged again. You
-  cannot feel exactly where that line is, so never test it to find out —
-  brake or cancel when you want off. Gas alone only overrides speed unless
+  The wheel is not an off switch: holding it lightly does **not** pause
+  openpilot. It keeps steering and can push back, because it only stops
+  when the car reports a hard hands-on level (`carcontroller.py`,
+  `hands_on_level < 3`), which then turns openpilot steering off until
+  cruise is cancelled and engaged again. You cannot feel exactly where that
+  line is, so never test it to find out — brake or cancel when you want off. Gas alone only overrides speed unless
   "disengage on accelerator" is on.
 - First drive: empty straight road, clear lane lines, daylight, dry, slow,
   no passengers or kids, no curves/intersections/cars near you. Let
@@ -397,7 +397,7 @@ comes back, stop and log it instead of retrying.
 | "Low Communication Rate Between Processes" | Something is running too slowly: a merge, thermal, or load problem, not a car signal | Stop and log it, with the device temperature. Do not drive through lag |
 | "CAN Bus Disconnected: Likely Faulty Cable" / "CAN Bus Disconnected: Check Connections" | A whole bus is empty: loose plug, wrong 12V, bad cable, or the car side asleep | Meter 12V and ground (never colors), continuity, USB 3.1 Gen 2 cable, plugs clicked in |
 | "Harness Relay Malfunction" | Panda can see a stock computer on the side it transmits from: harness relay or wiring. The "Contact comma.ai/support" line is upstream wording; this is a community fork | Do not drive on it. Check the harness and plugs parked, and report the route and which harness you have |
-| "Tesla and openpilot both requested" / "Cancel cruise, then choose again" | Tesla's steering request appeared after openpilot was chosen, so **neither system steers** until cruise is off. Stock cruise may still control speed. Older builds called this "Invalid LKAS setting", which it is not | Drive it yourself, cancel cruise, then choose again from scratch. If it repeats, save the route and report your exact stalk sequence |
+| "Nothing Is Steering" / "Cancel cruise now" (older builds: "Tesla and openpilot both requested") | Tesla's steering request appeared after openpilot was chosen, so **neither system steers** until cruise is off. Stock cruise may still control speed. Older builds called this "Invalid LKAS setting", which it is not | Drive it yourself, cancel cruise, then choose again from scratch. If it repeats, save the route and report your exact stalk sequence |
 | "LKAS Fault: Restart the Car" | The power steering (EPAS) reports a real fault, and openpilot will not engage. LKAS is upstream's generic name for steering assist | Park, restart the car once, check Tesla's own warnings and stock Autosteer. Report the EPAS status and error codes from the logs |
 | "Steering Assist Temporarily Unavailable" (or "Steering Temporarily Unavailable") | Power steering is inhibited right now. A brief one around an override can be the car protecting itself; a lasting or repeating one is evidence we do not have yet | Take control and do not fight it. Report how long it lasted, speed, wheel angle, and the EPAS codes |
 | "Cruise Fault: Restart the Car" | Tesla's cruise itself is faulted, so the default mode has nothing to engage from | Park, restart once, then prove stock TACC works alone before blaming the comma. Report Tesla's cluster warnings |
@@ -421,7 +421,7 @@ Install and other symptoms:
 | First boot takes very long, reflashes, or loops on the updater | AGNOS pin (20.8) differs, or the updater is an LFS pointer | Let it finish on steady power; never unplug mid-reflash. Afterwards `cat /VERSION` must say `20.8` |
 | No car at all | Loose plug, wrong 12V, bad cable | Meter 12V/ground (not colors), continuity, USB 3.1 Gen 2 cable |
 | Double down does not choose openpilot, or the wrong system engages | Stalk/steering signal assumption wrong on your firmware | Cancel, save the route, report it with the capture-gate signals |
-| Steering came back after you held the wheel, or would not come back | The two wheel tiers above: a light hold pauses, a firm takeover is off until cruise is cycled | Brake or cancel cruise to turn it off; cancel and choose again to restart |
+| openpilot kept steering while you held the wheel, or would not come back after a hard takeover | A light hold does not pause it; only a hard takeover turns it off, until cruise is cycled | Brake or cancel cruise to turn it off; cancel and choose again to restart |
 | Speed control feels wrong, creeps, won't resume | It is experimental and unproven | Turn it off, stay steering-only, report the route |
 | The experimental speed toggle turned itself off | The code removes it when the recognized car says it is unavailable, and on release builds. Safe direction | Leave it off. There is no legacy-HW1 toggle order on this branch |
 | It worked after sitting overnight | An anecdote reported elsewhere (a `0x488` safety alert gone next morning), cause unestablished. Sleep/wake can clear state without fixing anything | Do not call it fixed. Save both routes and report the sleep/wake sequence |

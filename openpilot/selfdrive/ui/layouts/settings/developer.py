@@ -1,6 +1,7 @@
 from openpilot.common.params import Params
 from openpilot.selfdrive.ui.widgets.ssh_key import ssh_key_item
 from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot.selfdrive.ui.layouts.ap1_setup_state import alpha_long_toggle_enabled, alpha_long_toggle_visible
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.list_view import toggle_item, button_item
 from openpilot.system.ui.widgets.scroller_tici import Scroller
@@ -22,9 +23,9 @@ DESCRIPTIONS = {
   'alpha_longitudinal': tr_noop(
     "<b>Experimental: let openpilot control your speed, including gas and braking.</b><br><br>" +
     "Off (the default): Tesla's cruise control controls your speed, and openpilot only steers.<br><br>" +
-    "On: openpilot controls your speed too, including Autospeed (slowing for curves and traffic, and stopping and going). " +
-    "This is not proven on this car yet, and it may affect automatic emergency braking, so stay ready to brake yourself at all times. " +
-    "Changing this setting will restart openpilot if the car is powered on."
+    "On: openpilot tries to control your speed too. This is not proven on this car: how it slows, stops and starts again " +
+    "has not been checked, and it may affect automatic emergency braking, so stay ready to brake yourself at all times. " +
+    "It can only be turned on with the car off. Changing this setting will restart openpilot if the car is powered on."
   ),
 }
 
@@ -172,7 +173,9 @@ class DeveloperLayout(Widget):
     else:
       self._long_maneuver_toggle.action_item.set_enabled(False)
       self._lat_maneuver_toggle.action_item.set_enabled(False)
-      self._alpha_long_toggle.set_visible(False)
+      # Before any car is recognized, a leftover ON must stay visible so it can be turned off
+      self._alpha_long_toggle.set_visible(alpha_long_toggle_visible(False, False, self._is_release,
+                                                                    self._params.get_bool("AlphaLongitudinalEnabled")))
 
     # TODO: make a param control list item so we don't need to manage internal state as much here
     # refresh toggles from params to mirror external changes
@@ -225,6 +228,10 @@ class DeveloperLayout(Widget):
     self._long_maneuver_toggle.action_item.set_state(False)
 
   def _on_alpha_long_enabled(self, state: bool):
+    if not alpha_long_toggle_enabled(ui_state.is_offroad(), state):
+      # turning speed control ON is only allowed with the car off; OFF always goes through
+      self._alpha_long_toggle.action_item.set_state(False)
+      return
     if state:
       def confirm_callback(result: DialogResult):
         if result == DialogResult.CONFIRM:
