@@ -44,8 +44,11 @@ def speed_display(*, age_s: float | None, valid: bool, v_ego: float, v_ego_clust
                   is_metric: bool) -> SpeedDisplay:
   unit = "km/h" if is_metric else "mph"
   v = v_ego_cluster if v_ego_cluster != 0.0 else v_ego
-  if not _fresh(age_s, valid, CAR_STATE_MAX_AGE_S) or not math.isfinite(v) or v < 0:
+  # Age only: one bad car message must not blank the speed, and the speed
+  # estimate is often a hair below zero standing still (present HUD clamps).
+  if not _fresh(age_s, True, CAR_STATE_MAX_AGE_S) or not math.isfinite(v):
     return SpeedDisplay("—", "no speed signal", True)
+  v = max(0.0, v)
   converted = v * (3.6 if is_metric else 2.236936)
   return SpeedDisplay(str(round(converted)), unit, False)
 
@@ -58,7 +61,7 @@ class MaxDisplay:
 
 
 def max_display(*, age_s: float | None, valid: bool, v_cruise_cluster: float, is_metric: bool) -> MaxDisplay:
-  if not _fresh(age_s, valid, CAR_STATE_MAX_AGE_S) or not math.isfinite(v_cruise_cluster):
+  if not _fresh(age_s, True, CAR_STATE_MAX_AGE_S) or not math.isfinite(v_cruise_cluster):  # age only
     return MaxDisplay("—", "no car data", True)
   if not (0 < v_cruise_cluster < SET_SPEED_NA):
     return MaxDisplay("–", "your limit", False)  # cruise not set / unavailable
@@ -108,7 +111,7 @@ def lead_display(*, age_s: float | None, valid: bool, present: bool, d_rel_m: fl
                  v_lead_ms: float, v_ego_ms: float, is_metric: bool, banner_showing: bool) -> LeadDisplay:
   if banner_showing:
     return LeadDisplay(False, "", False)  # nothing competes with the banner
-  if not _fresh(age_s, valid, RADAR_MAX_AGE_S):
+  if not _fresh(age_s, True, RADAR_MAX_AGE_S):  # age only, like the path
     return LeadDisplay(True, "Car ahead: unknown", True)
   if not present:
     return LeadDisplay(False, "", False)  # fresh radar, no lead: no chip, nothing faked
@@ -123,9 +126,8 @@ def lead_display(*, age_s: float | None, valid: bool, present: bool, d_rel_m: fl
 
 
 def path_known(*, model_age_s: float | None, model_valid: bool, radar_age_s: float | None, radar_valid: bool) -> bool:
-  """The stock model renderer draws path, lanes and the lead chevron as one
-  piece, with no freshness check of its own. Draw it only while both the
-  model and radar messages are fresh, so neither a frozen path nor a
-  frozen chevron can pose as live. Trade-off, flagged for Claude: a dead
-  radar also hides a live path until the renderer can gate them apart."""
-  return _fresh(model_age_s, model_valid, MODEL_MAX_AGE_S) and _fresh(radar_age_s, radar_valid, RADAR_MAX_AGE_S)
+  """Draw the path while modelV2 is fresh, by age only: modelV2 is marked
+  invalid for every dropped camera frame, so validity would flicker the
+  path, and a dead radar must never hide a live path (Claude, 2026-12-24).
+  The lead chip separately goes unknown when radarState ages out."""
+  return _fresh(model_age_s, True, MODEL_MAX_AGE_S)

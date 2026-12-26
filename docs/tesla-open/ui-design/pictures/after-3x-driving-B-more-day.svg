@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2160 1080" width="2160" height="1080">
+<rect x="0" y="0" width="2160" height="453" rx="0" fill="#7fb2d9"/>
+<rect x="0" y="453" width="2160" height="627" rx="0" fill="#5c804a"/>
+<polygon points="961.2,453 1198.8,453 2073.6,1080 86.39999999999998,1080" fill="#46484e"/>
+<polygon points="1036.8,453 1123.2,453 1555.2,1080 604.8,1080" fill="#46dc96" fill-opacity="0.45"/>
+<rect x="955.8" y="473.52" width="248.4" height="146.88000000000002" rx="24" fill="#343a46"/>
+<rect x="990.5759999999999" y="404.4" width="178.84799999999998" height="97.2" rx="22" fill="#343a46"/>
+<rect x="1005.48" y="421.67999999999995" width="149.04" height="56.160000000000004" rx="8" fill="#78a0be"/>
+<rect x="48" y="40" width="320" height="252" rx="36" fill="#12181e" fill-opacity="0.85" stroke="#40e096" stroke-width="5"/>
+<text x="208" y="106" font-family="Inter,DejaVu Sans,sans-serif" font-size="44" font-weight="700" fill="#40e096" text-anchor="middle">MAX</text>
+<text x="208" y="226" font-family="Inter,DejaVu Sans,sans-serif" font-size="130" font-weight="700" fill="#fff" text-anchor="middle">65</text>
+<text x="208" y="274" font-family="Inter,DejaVu Sans,sans-serif" font-size="36" font-weight="400" fill="#b2c0ca" text-anchor="middle">your limit</text>
+<rect x="1792" y="40" width="320" height="252" rx="36" fill="#12181e" fill-opacity="0.85" stroke="#40e096" stroke-width="5"/>
+<text x="1952" y="106" font-family="Inter,DejaVu Sans,sans-serif" font-size="44" font-weight="700" fill="#40e096" text-anchor="middle">LIMIT</text>
+<text x="1952" y="226" font-family="Inter,DejaVu Sans,sans-serif" font-size="130" font-weight="700" fill="#fff" text-anchor="middle">60</text>
+<text x="1952" y="274" font-family="Inter,DejaVu Sans,sans-serif" font-size="36" font-weight="700" fill="#40e096" text-anchor="middle">follow: ON +3</text>
+<rect x="396" y="96" width="360" height="88" rx="44" fill="#103c2a" fill-opacity="0.92" stroke="#40e096" stroke-width="4"/>
+<text x="576.0" y="154" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="700" fill="#40e096" text-anchor="middle">STEERING ON</text>
+<rect x="1404" y="96" width="360" height="88" rx="44" fill="#103c2a" fill-opacity="0.92" stroke="#40e096" stroke-width="4"/>
+<text x="1584.0" y="154" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="700" fill="#40e096" text-anchor="middle">FOLLOWING ON</text>
+<text x="1076" y="230" font-family="Inter,DejaVu Sans,sans-serif" font-size="230" font-weight="700" fill="#05080a" text-anchor="middle">58</text>
+<text x="1084" y="230" font-family="Inter,DejaVu Sans,sans-serif" font-size="230" font-weight="700" fill="#05080a" text-anchor="middle">58</text>
+<text x="1080" y="226" font-family="Inter,DejaVu Sans,sans-serif" font-size="230" font-weight="700" fill="#05080a" text-anchor="middle">58</text>
+<text x="1080" y="234" font-family="Inter,DejaVu Sans,sans-serif" font-size="230" font-weight="700" fill="#05080a" text-anchor="middle">58</text>
+<text x="1080" y="230" font-family="Inter,DejaVu Sans,sans-serif" font-size="230" font-weight="700" fill="#fff" text-anchor="middle">58</text>
+<text x="1080" y="318" font-family="Inter,DejaVu Sans,sans-serif" font-size="54" font-weight="400" fill="#fff" text-anchor="middle">mph</text>
+<rect x="48" y="304" width="528" height="224" rx="36" fill="#12181e" fill-opacity="0.85" stroke="#465664" stroke-width="3"/>
+<text x="76" y="346" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="700" fill="#b2c0ca" text-anchor="start">Limit offset</text>
+<rect x="64" y="360" width="132" height="160" rx="28" fill="#2c3844" stroke="#465664" stroke-width="3"/>
+<text x="130" y="468" font-family="Inter,DejaVu Sans,sans-serif" font-size="84" font-weight="700" fill="#fff" text-anchor="middle">−</text>
+<rect x="428" y="360" width="132" height="160" rx="28" fill="#2c3844" stroke="#465664" stroke-width="3"/>
+<text x="494" y="468" font-family="Inter,DejaVu Sans,sans-serif" font-size="84" font-weight="700" fill="#fff" text-anchor="middle">+</text>
+<text x="312.0" y="462" font-family="Inter,DejaVu Sans,sans-serif" font-size="48" font-weight="700" fill="#fff" text-anchor="middle">+3 mph</text>
+<rect x="48" y="544" width="528" height="224" rx="36" fill="#12181e" fill-opacity="0.85" stroke="#40e096" stroke-width="5"/>
+<text x="76" y="586" font-family="Inter,DejaVu Sans,sans-serif" font-size="32" font-weight="700" fill="#b2c0ca" text-anchor="start">Steering stays on braking</text>
+<text x="84" y="708" font-family="Inter,DejaVu Sans,sans-serif" font-size="92" font-weight="700" fill="#40e096" text-anchor="start">ON</text>
+<rect x="340" y="628" width="200" height="96" rx="48" fill="#127850" stroke="#40e096" stroke-width="4"/>
+<circle cx="492" cy="676" r="36" fill="#fff"/>
+<rect x="1584" y="304" width="528" height="224" rx="36" fill="#12181e" fill-opacity="0.85" stroke="#465664" stroke-width="3"/>
+<text x="1612" y="346" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="700" fill="#b2c0ca" text-anchor="start">Lane change on signal</text>
+<text x="2084" y="514" font-family="Inter,DejaVu Sans,sans-serif" font-size="34" font-weight="700" fill="#ffb040" text-anchor="end">warning first</text>
+<text x="1620" y="468" font-family="Inter,DejaVu Sans,sans-serif" font-size="92" font-weight="700" fill="#b2c0ca" text-anchor="start">OFF</text>
+<rect x="1876" y="388" width="200" height="96" rx="48" fill="#38424c" stroke="#465664" stroke-width="4"/>
+<circle cx="1924" cy="436" r="36" fill="#fff"/>
+<rect x="1584" y="544" width="528" height="224" rx="36" fill="#12181e" fill-opacity="0.85" stroke="#465664" stroke-width="3"/>
+<text x="1612" y="586" font-family="Inter,DejaVu Sans,sans-serif" font-size="38" font-weight="700" fill="#b2c0ca" text-anchor="start">Screen dimming</text>
+<rect x="1600" y="600" width="152" height="160" rx="28" fill="#103c2a" stroke="#40e096" stroke-width="5"/>
+<text x="1676" y="692" font-family="Inter,DejaVu Sans,sans-serif" font-size="28" font-weight="700" fill="#40e096" text-anchor="middle">Stock</text>
+<rect x="1772" y="600" width="152" height="160" rx="28" fill="#2c3844" stroke="#465664" stroke-width="3"/>
+<text x="1848" y="692" font-family="Inter,DejaVu Sans,sans-serif" font-size="28" font-weight="700" fill="#fff" text-anchor="middle">Dimmer</text>
+<rect x="1944" y="600" width="152" height="160" rx="28" fill="#2c3844" stroke="#465664" stroke-width="3"/>
+<text x="2020" y="692" font-family="Inter,DejaVu Sans,sans-serif" font-size="28" font-weight="700" fill="#fff" text-anchor="middle">Dimmest</text>
+<rect x="48" y="784" width="528" height="160" rx="36" fill="#12181e" fill-opacity="0.85" stroke="#fff" stroke-width="4"/>
+<text x="312.0" y="866" font-family="Inter,DejaVu Sans,sans-serif" font-size="56" font-weight="700" fill="#fff" text-anchor="middle">BACK</text>
+<text x="312.0" y="916" font-family="Inter,DejaVu Sans,sans-serif" font-size="34" font-weight="400" fill="#b2c0ca" text-anchor="middle">monitoring · lane · gap</text>
+<rect x="1584" y="784" width="528" height="160" rx="36" fill="#12181e" fill-opacity="0.85" stroke="#fff" stroke-width="4"/>
+<text x="1848.0" y="866" font-family="Inter,DejaVu Sans,sans-serif" font-size="48" font-weight="700" fill="#fff" text-anchor="middle">Save last minute</text>
+<text x="1848.0" y="916" font-family="Inter,DejaVu Sans,sans-serif" font-size="34" font-weight="400" fill="#b2c0ca" text-anchor="middle">for a report</text>
+<rect x="730" y="952" width="700" height="96" rx="48" fill="#12181e" fill-opacity="0.91" stroke="#5a646e" stroke-width="3"/>
+<text x="1080.0" y="1014" font-family="Inter,DejaVu Sans,sans-serif" font-size="44" font-weight="700" fill="#fff" text-anchor="middle">Car ahead  3.0 s  ·  57 mph</text>
+<rect x="15" y="15" width="2130" height="1050" rx="60" fill="none" stroke="#167f40" stroke-width="30"/>
+</svg>

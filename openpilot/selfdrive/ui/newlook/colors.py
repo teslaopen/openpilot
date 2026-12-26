@@ -11,7 +11,7 @@ RGBA = tuple[int, int, int, int]
 
 WHITE: RGBA = (255, 255, 255, 255)
 SUB: RGBA = (178, 192, 202, 255)        # subtitles, >= 7:1 on card
-PANEL_DAY: RGBA = (18, 24, 30, 232)
+PANEL_DAY: RGBA = (18, 24, 30, 218)  # see-through rails, still readable in sun
 PANEL_NIGHT: RGBA = (18, 24, 30, 238)
 CARD_LINE: RGBA = (70, 86, 100, 255)
 GREEN: RGBA = (64, 224, 150, 255)
@@ -24,6 +24,10 @@ DIGIT_EDGE: RGBA = (5, 8, 10, 255)      # dark edge behind speed digits, no box
 BANNER: RGBA = (122, 12, 22, 224)       # alpha 0.88: see-through, text stays >= 4.5:1
 BANNER_EDGE: RGBA = (255, 84, 84, 255)  # solid top edge
 PRESSED: RGBA = (255, 255, 255, 60)
+BUTTON: RGBA = (44, 56, 68, 255)       # stepper / segment keys
+RED: RGBA = (255, 84, 84, 255)         # driver monitoring OFF only
+RED_BG: RGBA = (90, 24, 24, 255)
+SWITCH_OFF: RGBA = (56, 66, 76, 255)   # ordinary off (a safe state, not red)
 
 BRIGHT_ROAD: RGBA = (255, 255, 255, 255)  # worst case behind see-through fills
 DARK_ROAD: RGBA = (10, 12, 14, 255)
