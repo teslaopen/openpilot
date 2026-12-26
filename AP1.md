@@ -2,9 +2,10 @@
 
 > **First-drive check — set-speed display:** the DI_state (0x368) speed-field layout in this port is inherited and not yet verified on HW1. On pre-AP cars the same fields were swapped (comma showed half the set speed). On your first drive, set cruise to a known speed (e.g. 28 mph) and confirm the comma shows the same number; report any mismatch before using Speed Control.
 
-Experimental. Not proven on a car yet. Read this before installing.
+Experimental. Not proven on a car yet. Read this before installing. Harness, mounting and what the messages on the
+screen mean: [owner's guide](docs-ap1/owners-guide.md).
 
-`apone` is the only AP1 branch for openpilot 1.0. It was called `ap1-1.0` until December 25, 2026: a comma
+`apone` is the only AP1 branch for openpilot 1.0. It takes the place of `ap1-1.0` (December 25, 2026): a comma
 that runs `ap1-1.0` gets no updates until you pick `apone` as the branch in its software settings, or install
 `teslaopen/apone` again. The branch `ap1-1.0`
 in teslaopen/opendbc has to stay, this branch needs it.

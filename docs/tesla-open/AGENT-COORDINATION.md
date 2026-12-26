@@ -22,7 +22,7 @@ github.com/therotherman/opendbc/tree/preap-1.0
 |---|---|---|
 | ap1 (live) | `d4d73b156` | Tester-ready, installer debug |
 | preap (live) | `bfc2f1ce0` | Tester-ready, installer debug |
-| apone | was `ap1-1.0`, removed 2026-12-25 | GO informed testers, stock TACC, Speed Control OFF, AEB ON |
+| apone | replaces `ap1-1.0` since 2026-12-25 | GO informed testers, stock TACC, Speed Control OFF, AEB ON |
 | preap-1.0 | `cd7479ac9` | BLOCKED/experimental + informed-tester path |
 
 Mirrors: therotherman short + long names (`preap-acc`,

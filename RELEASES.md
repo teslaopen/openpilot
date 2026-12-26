@@ -10,6 +10,7 @@ Version 1.0 teslaopen AP1 (unreleased)
 * Extra Cameras check in Device settings; update history in Developer settings
 * Lane position now moves the car. Before, the setting did nothing on this car
 * From the pre-AP branch, for both screens: new menus, calm screen colors and a darker screen at night, quick controls, status line, own speed and standing timer, a copy of your settings, chimes, a warning when the car isn't steering, lane changes on the signal alone, directions from a phone, speed limits from a map on the comma, and why the car goes slower than MAX. What is new and changes how the car drives is off until you switch it on. See docs-ap1/options.md
+* Owner's guide from the older ap1 branch: harness, mounting and what the messages on the screen mean. See docs-ap1/owners-guide.md
 * Small alerts show their second line on the comma 3X, and a program that crashed starts again
 
 Version 1.0 (2026-12-15)
