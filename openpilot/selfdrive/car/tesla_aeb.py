@@ -1,4 +1,4 @@
-"""Tesla Model S HW1 stock AEB option (teslaopen ap1-1.0).
+"""Tesla Model S HW1 stock AEB option (teslaopen apone).
 
 Verified mechanism (opendbc, JackStromberg HW1 port):
   * The Autopilot camera sends DAS_control (0x2b9, bus 2). Its

@@ -9,7 +9,7 @@ Plain links:
 ```
 installer.comma.ai/teslaopen/ap1
 installer.comma.ai/teslaopen/preap
-installer.comma.ai/teslaopen/ap1-1.0
+installer.comma.ai/teslaopen/apone
 installer.comma.ai/teslaopen/preap-1.0
 github.com/teslaopen/openpilot
 github.com/BogPilot/openpilot/tree/bogpilot-1.0-testing
@@ -22,7 +22,7 @@ github.com/therotherman/opendbc/tree/preap-1.0
 |---|---|---|
 | ap1 (live) | `d4d73b156` | Tester-ready, installer debug |
 | preap (live) | `bfc2f1ce0` | Tester-ready, installer debug |
-| ap1-1.0 | `fc9581633` | GO informed testers, stock TACC, Speed Control OFF, AEB ON |
+| apone | was `ap1-1.0`, removed 2026-12-25 | GO informed testers, stock TACC, Speed Control OFF, AEB ON |
 | preap-1.0 | `cd7479ac9` | BLOCKED/experimental + informed-tester path |
 
 Mirrors: therotherman short + long names (`preap-acc`,
@@ -153,7 +153,7 @@ chat output — if it isn't on GitHub or relayed by Evan, it didn't happen.
    `agent/a-opendbc-python`, `agent/b-s1-gates`). The claim names: scope,
    base head, files you will touch, and what "done" means.
 4. Work only on your side branch or as patches. **Never push direct to live
-   branches** (`ap1`, `preap`, `ap1-1.0`, `preap-1.0`, long-name mirrors)
+   branches** (`ap1`, `preap`, `apone`, `preap-1.0`, long-name mirrors)
    without coordinator approval for that specific push.
 5. Keep scope inside your claim. If you find work outside it, report it;
    do not silently expand. Conflicts are resolved by the coordinator.

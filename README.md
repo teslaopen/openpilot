@@ -1,12 +1,12 @@
-> **Tesla Open AP1 on openpilot 1.0 (tester branch `ap1-1.0`): experimental, informed testers only.**
+> **Tesla Open AP1 on openpilot 1.0 (branch `apone`): experimental, informed testers only.**
 > Read **AP1.md** in this repo before installing — it has the warnings, limits, and parked checks.
 > Model S HW1 2014-16 only. Stock Tesla TACC controls speed by default; "openpilot Speed Control
 > (gas + brake)" is OFF by default — leave it off. Tesla Emergency Braking (AEB) is ON by default —
 > leave it on, never provoke it. First drive: set 28 mph and confirm the comma shows 28 before
 > enabling anything else. Installer debug is ON by default: the build shows each step instead of
 > only a slider, so verbose output is not a hang; log is `/data/install-debug.log`
-> (`TESLAOPEN_INSTALL_DEBUG=0` disables). Install: `teslaopen/ap1-1.0`
-> (https://installer.comma.ai/teslaopen/ap1-1.0). Credit JackStromberg for the AP1 opendbc port.
+> (`TESLAOPEN_INSTALL_DEBUG=0` disables). Install: `teslaopen/apone`
+> (https://installer.comma.ai/teslaopen/apone). Credit JackStromberg for the AP1 opendbc port.
 > The upstream openpilot README follows below.
 
 <div align="center" style="text-align: center;">
