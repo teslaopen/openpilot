@@ -79,6 +79,8 @@ SPEED = Group("Speed", "gap, limits, curves", (
     Setting("Curve speed", "Slows before a sharp curve, with regen only.", "Curve speed", "curve speed", K.CURVE_SPEED, words="bend turn slow"),
     Setting("Curve speed strength", "How firmly it slows for a curve.", "Curve speed strength", "curve strength", K.CURVE_SPEED_STRENGTH,
             needs="Curve speed"),
+    Setting("Curve speed offset", "Faster through the curves on the map, up to +30%.", "Curve speed offset", "curve speed offset",
+            K.CURVE_SPEED_OFFSET, needs="Curve speed", words="corner faster plus bend percent"),
   )),
   Part("Speed by the driving model", (
     Setting("Conditional experimental", "The driving model sets the speed, but only in the cases below.", "Conditional experimental",

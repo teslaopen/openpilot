@@ -334,6 +334,11 @@ CURVE_SPEED_DESCRIPTION = " ".join((
 ))
 CURVE_STRENGTH_LABELS = ["Gentle", "Standard", "Firm"]
 CURVE_STRENGTH_DESCRIPTION = "How firmly Curve speed asks to slow for a sharp curve. Only counts while Curve speed is on."
+CURVE_OFFSET_DESCRIPTION = " ".join((
+  "Added to the speed for a curve on the map, as a share of it: +10% makes 25 mph 27 and 45 mph 50. Only counts while Curve speed and Speed limit assist are on.",
+  "openpilot's steering ends at +10% with Standard, and at +0% with Gentle, on a flat road. Past that the car can run wide, and you steer. A banked curve holds more.",
+  "It counts up to +20% with Standard, +10% with Gentle and +30% with Firm. The camera still slows the car where a curve gets too fast.",
+))
 SPEED_LIMIT_DESCRIPTION = " ".join((
   "Off by default. On: cruise follows the speed limit of the road, plus your offset, down and back up. Never above your set maximum.",
   "The limits come from a free map kept on the comma, so it needs no route and no internet while driving.",

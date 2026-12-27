@@ -28,6 +28,7 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   COND_EXP_LEAD_DESCRIPTION,
   COND_EXP_STOP_DESCRIPTION,
   CONDITIONAL_EXPERIMENTAL_DESCRIPTION,
+  CURVE_OFFSET_DESCRIPTION,
   CURVE_SPEED_DESCRIPTION,
   CURVE_STRENGTH_DESCRIPTION,
   CURVE_STRENGTH_LABELS,
@@ -316,6 +317,13 @@ class NAPLayout(Widget):
       callback=lambda i: self._params.put(NAPParamKeys.CURVE_SPEED_STRENGTH, i),
     )
     self._all_items.append(self._curve_strength_item)
+    self._curve_offset_stepper = StepperAction(
+      value=self._saved_curve_offset(), min_value=0, max_value=30, step=5,
+      label_fn=lambda v: f"+{v}%",
+      callback=lambda v: self._params.put(NAPParamKeys.CURVE_SPEED_OFFSET, v),
+      center_width=240,
+    )
+    self._all_items.append(stepper_item("Curve speed offset", CURVE_OFFSET_DESCRIPTION, self._curve_offset_stepper))
     self._add_toggle(NAPParamKeys.SPEED_LIMIT_ASSIST, "Speed limit assist", SPEED_LIMIT_DESCRIPTION)
     self._speed_limit_offset_stepper = StepperAction(
       value=max(-10, min(15, self._params.get(NAPParamKeys.SPEED_LIMIT_OFFSET, return_default=True) or 0)),
@@ -626,8 +634,12 @@ class NAPLayout(Widget):
     self._night_dim_item.action_item.set_selected_button(
       clamp_night_dim(self._params.get(NAPParamKeys.SCREEN_NIGHT_DIM, return_default=True)))
     self._theme_item.action_item.set_selected_button(clamp_theme_index(self._params.get(NAPParamKeys.THEME, return_default=True)))
+    self._curve_offset_stepper.set_value(self._saved_curve_offset())
     self._speed_limit_offset_stepper.set_value(
       max(-10, min(15, self._params.get(NAPParamKeys.SPEED_LIMIT_OFFSET, return_default=True) or 0)))
+
+  def _saved_curve_offset(self) -> int:
+    return max(0, min(30, self._params.get(NAPParamKeys.CURVE_SPEED_OFFSET, return_default=True) or 0))
 
   def _add_toggle(self, param_key: str, title: str, description: str,
                    enabled: bool | None = None, needs_reboot: bool = False):

@@ -1447,3 +1447,13 @@ Asked for by the owner after a drive. All of it is in `selfdrive/speedlimit` and
 - Advisory speeds (`maxspeed:advisory`) are not in the map: a tile with more numbers can't be read by older software. It needs a new `FORMAT`.
 - For the erratic cruise task: in simulation, a car that settles about 2 mph under its own set speed never gets to its target with
   today's `stalk_acc.py`. Not seen in a log yet, and not fixed here.
+
+## Corners: let go sooner, and an offset in percent (2026-12-27, Claude, DONE, not tried in a car)
+
+Asked for by the owner after a drive with the corners from the map. Only `selfdrive/speedlimit`, the settings and tests: no file of the
+erratic cruise claim is changed. New key `NAPCurveSpeedOffset` (percent, 0 by default). No schema numbers used.
+
+- A bend stops counting 1.5 s before it ends, for a car that has slowed down for it. This one is not behind a switch: it is how Curve speed works now.
+- For the erratic cruise task: most of the time back to speed is the climb by cruise steps, 13 s of the 15 from 25 to 45 mph in simulation.
+- The camera's slowing (`curve_speed.py`, more than 2.8 m/s^2 within 6 s) is on or off, with 0.5 m/s^2. With an offset it can still be
+  slowing the car where the corner ends. Smoother would be better, but its line is in `longitudinal_planner.py`, which is claimed.

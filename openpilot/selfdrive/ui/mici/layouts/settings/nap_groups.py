@@ -10,6 +10,7 @@ from opendbc.car.tesla.preap.nap_params import NAPParamKeys as K
 KEYS = {
   "top speed": K.FOLLOW_MAX_SPEED, "full stalk push": K.STALK_PUSH, "when regen isn't enough": K.REGEN_ALARM,
   "wait after signal": K.SIGNAL_LANE_CHANGE_DELAY, "signalling pause below": K.SIGNAL_PAUSE_SPEED, "pause below": K.STEERING_PAUSE_SPEED,
+  "curve speed offset": K.CURVE_SPEED_OFFSET,
   "speed limit offset": K.SPEED_LIMIT_OFFSET, "lane position": PARAM_LANE_OFFSET_CM, "following gap": PARAM_FOLLOW_DISTANCE,
 }
 SPEED = next(iter(TABS))

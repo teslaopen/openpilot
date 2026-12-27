@@ -9,18 +9,27 @@ from openpilot.common.realtime import Ratekeeper
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.controls.lib.enjoyment_long import clamp_curve_strength, clamp_speed_limit_offset_mph
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
-from openpilot.selfdrive.speedlimit import (HOLD_LAST, PARAM_ASSIST, PARAM_CORRECT, PARAM_CURVES, PARAM_CURVE_STRENGTH, PARAM_OFFSET, PARAM_POSITION,
-                                            PARAM_UNKNOWN, maps_folder, tiles_folder)
+from openpilot.selfdrive.speedlimit import (HOLD_LAST, PARAM_ASSIST, PARAM_CORRECT, PARAM_CURVE_OFFSET, PARAM_CURVES, PARAM_CURVE_STRENGTH,
+                                            PARAM_OFFSET, PARAM_POSITION, PARAM_UNKNOWN, maps_folder, tiles_folder)
 from openpilot.selfdrive.speedlimit.corrections import Corrections
 from openpilot.selfdrive.speedlimit.hold import Driver, Hold
 from openpilot.selfdrive.speedlimit.matcher import Match, SpeedLimit
-from openpilot.selfdrive.speedlimit.road_ahead import CURVE_G
+from openpilot.selfdrive.speedlimit.road_ahead import CURVE_G, curve_faster
 from openpilot.selfdrive.speedlimit.road_map import RoadMap, installed
 from openpilot.selfdrive.speedlimit.tile_map import TileMap
 
 RATE = 2.0  # Hz
 SAVE_POSITION_S = 60.0
 MARK_S = 60.0  # the driver's number is for the road where the box was tapped, not for where it was saved
+
+
+def curve_settings(params: Params) -> tuple[float | None, float]:
+  """(how hard a curve may push to the side, or None to leave curves out, how many times that speed)"""
+  if not params.get_bool(PARAM_CURVES):
+    return None, 1.0
+  curve_g = CURVE_G[clamp_curve_strength(params.get(PARAM_CURVE_STRENGTH, return_default=True))]
+  percent = params.get(PARAM_CURVE_OFFSET, return_default=True)
+  return curve_g, curve_faster(percent if isinstance(percent, int) else 0, curve_g)
 
 
 def load_maps() -> list[RoadMap]:
@@ -117,9 +126,8 @@ def main():
     source = latest_gps_source(sm)
     fix = sm[source] if source is not None else None
     driver = driver_now(sm)
-    curve_g = CURVE_G[clamp_curve_strength(params.get(PARAM_CURVE_STRENGTH, return_default=True))] if params.get_bool(PARAM_CURVES) else None
     drivers.update(now)
-    limit.update(now, fix, driver.v_ego, curve_g)
+    limit.update(now, fix, driver.v_ego, *curve_settings(params))
     enabled = params.get_bool(PARAM_ASSIST) and params.get(PARAM_UNKNOWN, return_default=True) == HOLD_LAST
     offset = clamp_speed_limit_offset_mph(params.get(PARAM_OFFSET, return_default=True)) * CV.MPH_TO_MS
     status, speed = hold.update(limit.status, limit.limit, enabled, offset, driver)

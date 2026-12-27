@@ -27,7 +27,12 @@ MIN_ARC = 12.0           # m
 MIN_TURN = 20.0          # degrees in all. Less is a jog where lanes begin or a road splits, or can be cut
 SAME_CURVE = 80.0        # m without a turn: a new curve
 LOOK_BACK = 300.0        # m, a curve is judged as a whole, also from the middle of it
-AFTER_CURVE = 15.0       # m, past its last point
+LET_GO_S = 1.5           # s before a bend ends: cruise only starts to pull 2 to 3 s after it may
+AT_SPEED = 0.7           # m/s, and only for a car that has slowed down for it
+TIGHTEST = 3.6           # m/s^2 to the side at most with the driver's extra speed for curves: Gentle +10%, Standard +20%.
+                         # openpilot's steering ends at 3.0 on a flat road (drive_helpers.MAX_LATERAL_ACCEL_NO_ROLL)
+                         # and holds more on a banked one, which the map doesn't know
+MOST_FASTER = 30         # percent
 SLOWEST = 8.05           # m/s, 18 mph: the car's cruise goes no lower
 JOG = 9.0                # m to the side
 CURVE_G = (3.0, 2.5, 2.0)  # m/s^2 to the side, for "Curve slowdown" gentle, standard, firm. Yellow signs with a speed go by about 2.5
@@ -141,6 +146,11 @@ def _simplify(points: np.ndarray) -> np.ndarray:
   return np.flatnonzero(keep)
 
 
+def curve_faster(percent: int, curve_g: float) -> float:
+  """How many times the usual speed the driver wants through curves. The push to the side grows with its square, so it ends at TIGHTEST."""
+  return max(1.0, min(1 + max(0, min(MOST_FASTER, percent)) / 100, float(np.sqrt(TIGHTEST / curve_g))))
+
+
 def _runs(bend: np.ndarray, length: np.ndarray) -> list[tuple[int, int]]:
   """The bends i:j that are one curve: to the same side, without a longer straight in between."""
   runs, i = [], 0
@@ -153,8 +163,9 @@ def _runs(bend: np.ndarray, length: np.ndarray) -> list[tuple[int, int]]:
   return runs
 
 
-def curves(points: np.ndarray, side_g: np.ndarray) -> list[tuple[float, float]]:
-  """(meters from the first point, m/s) for every bend of a curve. side_g: of each point, how hard the car may be pushed aside there."""
+def curves(points: np.ndarray, side_g: np.ndarray, faster: float = 1.0) -> list[tuple[float, float, float]]:
+  """(meters from the first point, m/s, m to where it ends) for every bend of a curve. side_g: of each point, how hard the car may be pushed aside there.
+  faster: how many times the speed, see curve_faster."""
   at = np.r_[0, np.cumsum(np.hypot(*np.diff(points, axis=0).T))]
   kept = _simplify(points)
   points, at, side_g = points[kept], at[kept], side_g[kept]
@@ -188,9 +199,15 @@ def curves(points: np.ndarray, side_g: np.ndarray) -> list[tuple[float, float]]:
     before, after = length[i:j].copy(), length[i + 1:j + 1].copy()
     before[0], after[-1] = min(before[0], after[0]), min(before[-1], after[-1])  # the straights beside it aren't in the curve
     arc = np.clip((before + after) / 2, MIN_ARC, np.maximum(MIN_ARC, 8 * IN_LANE / angle))
+    own = arc
     if j - i >= 3:  # points set by hand: three together are nearer to the real bend than one
-      angle, arc = (np.convolve(np.pad(x, 1, mode='edge'), np.ones(3), mode='valid') for x in (angle, arc))
-    found += [(float(at[k + 1]), max(SLOWEST, float(np.sqrt(side_g[k + 1] * arc[k - i] / angle[k - i])))) for k in range(i, j)]
+      angle3, arc3 = (np.convolve(np.pad(x, 1, mode='edge'), np.ones(3), mode='valid') for x in (angle, arc))
+      apart = angle / arc < angle3 / arc3 / 2  # much gentler than its neighbors: the way out of a corner, not a slip of the hand
+      angle, arc = np.where(apart, angle, angle3), np.where(apart, arc, arc3)
+    radius = arc / angle
+    speeds = np.sqrt(side_g[i + 1:j + 1] * radius)
+    speeds = np.where(speeds > SLOWEST, speeds * faster, speeds)  # cruise goes no slower than that, which is too fast for some of these already
+    found += [(float(at[k + 1]), max(SLOWEST, float(speeds[k - i])), float(own[k - i]) / 2) for k in range(i, j)]
   return found
 
 
@@ -199,6 +216,7 @@ class Ahead:
   at: float              # m on the way, see RoadAhead.way_driven
   speed: float           # m/s to have there: the limit, or for a curve what it can be driven at
   curve: bool = False
+  end: float = 0.0       # m, of a curve
 
 
 class RoadAhead:
@@ -215,8 +233,9 @@ class RoadAhead:
     self.ahead, self.expected = [], set()
 
   def update(self, now: float, v_ego: float, piece: Piece | None, into: float, maps_at: MapsAt,
-             limit_of: Callable[[Piece], float], curve_g: float | None) -> None:
-    """piece: the one the car is on, or None while that isn't sure. into: m from its start. curve_g: None = leave out the curves."""
+             limit_of: Callable[[Piece], float], curve_g: float | None, faster: float = 1.0) -> None:
+    """piece: the one the car is on, or None while that isn't sure. into: m from its start. curve_g: None = leave out the curves.
+    faster: see curve_faster."""
     if self._now is not None:
       self.way_driven += v_ego * min(now - self._now, 2.0)
     self._now = now
@@ -230,7 +249,11 @@ class RoadAhead:
     points = np.array([meters(starts[0], p) for p in starts])
     here = self.way_driven - into
     at = here + np.r_[0, np.cumsum(np.hypot(*np.diff(points, axis=0).T))]
-    passed = [a for a in self.ahead if a.curve and a.at <= self.way_driven < a.at + AFTER_CURVE]
+    # A bend no longer counts a moment before its end: cruise is slow to pull
+    def counts(a: Ahead) -> bool:
+      return self.way_driven + (LET_GO_S * v_ego if v_ego < a.speed + AT_SPEED else 0.0) < a.end
+
+    passed = [a for a in self.ahead if a.curve and a.at <= self.way_driven and counts(a)]
     self.expected = {p.way for p in pieces}
     self.ahead = passed + self._zones(pieces, at, choices, limit_of)
     if curve_g is not None:
@@ -239,7 +262,8 @@ class RoadAhead:
       points = np.array([meters(piece.ends[0], p.ends[0]) for p in whole] + [points[-1]])
       start = here - float(np.hypot(*np.diff(points[:len(behind) + 1], axis=0).T).sum())
       kinds = np.array([p.road_map.kind[p.way[1]] for p in [whole[0], *whole]])
-      self.ahead += [Ahead(start + d, v, True) for d, v in curves(points, curve_g + BANKED * (kinds == MOTORWAY)) if start + d > self.way_driven]
+      bends = [Ahead(start + d, v, True, start + d + end) for d, v, end in curves(points, curve_g + BANKED * (kinds == MOTORWAY), faster)]
+      self.ahead += [a for a in bends if a.at > self.way_driven and counts(a)]
 
   def _zones(self, pieces: list[Piece], at: np.ndarray, choices: list[Piece], limit_of: Callable[[Piece], float]) -> list[Ahead]:
     zones: list[list[float]] = []  # start, end, limit

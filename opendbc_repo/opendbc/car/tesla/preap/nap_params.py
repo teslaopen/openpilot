@@ -226,6 +226,7 @@ class NAPParamKeys:
   DEVELOPER_HUD = "NAPDeveloperHud"
   CURVE_SPEED = "NAPCurveSpeed"
   CURVE_SPEED_STRENGTH = "NAPCurveSpeedStrength"
+  CURVE_SPEED_OFFSET = "NAPCurveSpeedOffset"  # percent, 0 to 30
   SPEED_LIMIT_ASSIST = "NAPSpeedLimitAssist"
   SPEED_LIMIT_OFFSET = "NAPSpeedLimitOffset"  # mph
   SPEED_LIMIT_UNKNOWN = "NAPSpeedLimitUnknown"  # 0 hold the last one, 1 go by the maximum
@@ -308,6 +309,7 @@ DEFAULTS = {
   NAPParamKeys.DEVELOPER_HUD: False,
   NAPParamKeys.CURVE_SPEED: False,
   NAPParamKeys.CURVE_SPEED_STRENGTH: 1,
+  NAPParamKeys.CURVE_SPEED_OFFSET: 0,
   NAPParamKeys.SPEED_LIMIT_ASSIST: False,
   NAPParamKeys.SPEED_LIMIT_OFFSET: 0,
   NAPParamKeys.SPEED_LIMIT_UNKNOWN: 0,

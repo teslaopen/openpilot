@@ -20,7 +20,28 @@ Switch on **Curve speed** (Settings, Speed, Curves) as well. The car then also s
 
 - That speed is worked out from the shape of the road. It isn't the number on the yellow sign: OpenStreetMap has a tag for those, but the map file doesn't carry it.
 - **Curve speed strength** sets how much the corner may push you aside: 3.0 (gentle), 2.5 (standard) or 2.0 m/s² (firm). A corner of 50 m radius is then about 25 mph on standard.
+- **Curve speed offset** adds 0 to 30% to that speed, the same share in slow and fast corners. See below.
+- As a corner ends, the car is let go about 1.5 seconds early, because cruise is slow to pull. The rest of the way back up is the car's own cruise: in simulation 15 seconds from 25 to 45 mph. Your foot on the accelerator is quicker.
 - Roads are drawn by hand. A corner can be tighter than it is on the map, wet, or blocked. Cruise doesn't go below about 18 mph, so you brake for a hairpin.
+
+### How much faster
+
+The push to the side grows with the square of the speed: +10% pushes 21% harder, +20% 44%, +30% 69%. openpilot steers for at most 3.0 m/s² on a flat road (`MAX_LATERAL_ACCEL_NO_ROLL`), and for about 3.6 on one that is banked by 6%. Past that the car runs wide unless you steer.
+
+| Curve speed offset | Gentle | Standard | Firm |
+| --- | --- | --- | --- |
+| +0% | 3.0 | 2.5 | 2.0 |
+| +10% | 3.6 | 3.0 | 2.4 |
+| +20% | 3.6 (no more than +10%) | 3.6 | 2.9 |
+| +30% | 3.6 (no more than +10%) | 3.6 (no more than +20%) | 3.4 |
+
+The camera also slows the car when it sees more than 2.8 m/s² coming, less what a banked road takes off. So on a flat road more than about +10% on standard gains nothing. In simulation, on standard, with the camera:
+
+| Corner | +0% | +10% | +20% |
+| --- | --- | --- | --- |
+| 50 m radius, flat | 24 mph | 24 to 26 | 24 to 27 |
+| 110 m radius, flat | 36 to 37 | 37 to 41 | 37 to 43 |
+| 110 m radius, banked 6% | 36 to 37 | 37 to 42 | 41 to 45 |
 
 ## Correcting a wrong limit
 
