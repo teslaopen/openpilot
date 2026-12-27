@@ -11,6 +11,7 @@ import time
 from openpilot.cereal import log
 from openpilot.common.constants import CV
 from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot.system.updated.while_on import driving
 
 PARKED_ONLY = False
 CLOSE_AFTER_S = 15.0        # an untouched warning closes by itself while the car is on
@@ -53,4 +54,13 @@ class WarningGate:
     now = time.monotonic()
     if touching or ui_state.is_offroad():
       self._touched = now
-    return driving_alert() or now - self._touched > CLOSE_AFTER_S
+    return self._interrupted() or now - self._touched > CLOSE_AFTER_S
+
+  def _interrupted(self) -> bool:
+    return driving_alert()
+
+
+class StandingGate(WarningGate):
+  """For a warning about a car that stands. A car that is off but counts as on can have an alert all the time."""
+  def _interrupted(self) -> bool:
+    return driving(ui_state.sm)

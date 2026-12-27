@@ -2,10 +2,12 @@ import threading
 from collections.abc import Callable
 
 from openpilot.common.time_helpers import system_time_valid
+from openpilot.selfdrive.ui.lib.warning_gate import StandingGate
 from openpilot.selfdrive.ui.lib.updater import BUSY, CHECK, Updater, UpdaterStatus
 from openpilot.selfdrive.ui.mici.layouts.settings.device.device_layout import EngagedConfirmationButton
 from openpilot.selfdrive.ui.mici.widgets.info import InfoLayoutMici
 from openpilot.selfdrive.ui.mici.widgets.button import BigButton
+from openpilot.selfdrive.ui.mici.widgets.red_warning import RedWarning
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app, MousePos
@@ -14,7 +16,8 @@ from openpilot.system.ui.widgets.scroller import NavScroller
 
 # The line under "check for updates", also why it can't be pressed. There is room for one line
 STATUS_TEXT = {
-  UpdaterStatus.CAR_ON: "the car is on",
+  UpdaterStatus.DRIVING: "not while driving",
+  UpdaterStatus.CAR_ON: "car counts as on, tap",
   UpdaterStatus.SWITCHED_OFF: "switched off",
   UpdaterStatus.CHECKING: "checking...",
   UpdaterStatus.DOWNLOADING: "downloading update...",
@@ -75,7 +78,14 @@ class CheckUpdateButton(BigButton):
       dlg = BigDialog("", tr("Connect to Wi-Fi, then check again."))
       gui_app.push_widget(dlg)
       return
-    self._updater.press()
+    self._updater.press(self._warn_while_on)
+
+  def _warn_while_on(self, go_on: Callable[[], None]):
+    gui_app.push_widget(RedWarning(go_on, "Only go on if the car is parked", f"Counts as on: {self._updater.why_on()}", gate=StandingGate()))
+
+  @property
+  def allowed(self) -> bool:
+    return self._updater.allowed
 
   def check_for_update(self):
     self._updater.ask(CHECK)
@@ -96,7 +106,8 @@ class InstallUpdateButton(BigButton):
     super().__init__("install update", "", gui_app.texture("icons_mici/settings/device/reboot.png", 64, 70),
                      description="Restart to install the downloaded update.")
     self._sub_label.set_font_size(28)
-    self.set_visible(lambda: ui_state.is_offroad() and ui_state.params.get_bool("UpdateAvailable"))
+    self._updater = Updater(ui_state)
+    self.set_visible(lambda: self._updater.allowed and ui_state.params.get_bool("UpdateAvailable"))
 
   def _get_label_font_size(self):
     return 38
@@ -113,10 +124,13 @@ class InstallUpdateButton(BigButton):
     super()._handle_mouse_release(mouse_pos)
 
     def restart():
-      if ui_state.is_offroad():  # the car may have been turned on while this waited
+      if self._updater.allowed:  # the car may have been turned on while this waited
         self.set_enabled(False)
-        threading.Thread(target=lambda: ui_state.params.put_bool("DoReboot", True, block=True), daemon=True).start()
+        threading.Thread(target=self._updater.install, daemon=True).start()
 
+    if not ui_state.is_offroad():
+      gui_app.push_widget(RedWarning(restart, "Restarts the comma: only go on if the car is parked", "It doesn't steer until it's back", gate=StandingGate()))
+      return
     icon = gui_app.texture("icons_mici/settings/device/reboot.png", 64, 70)
     gui_app.push_widget(BigConfirmationDialog("slide to\nupdate", icon, restart))
 
@@ -155,7 +169,7 @@ class TargetBranchButton(BigButton):
     self._check_update_btn = check_update_btn
     self.set_click_callback(self._on_click)
     self.set_visible(not ui_state.params.get_bool("IsTestedBranch"))
-    self.set_enabled(lambda: ui_state.is_offroad())
+    self.set_enabled(lambda: check_update_btn.allowed)
 
   def _update_state(self):
     super()._update_state()

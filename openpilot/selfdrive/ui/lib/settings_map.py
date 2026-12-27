@@ -193,9 +193,9 @@ SCREEN = Group("Screen", "view, colors, units", (
 CAR = Group("Car and updates", "updates, faults, setup", (
   Part("Faults and updates", (
     Setting("Faults and notices", "What the comma reports while parked.", "Faults and notices", "faults and notices", words="alert error problem"),
-    Setting("Updates only download while the car is off", "Switch the car off to check or to install.",
-            "Updates are only downloaded while the car is off.", ""),
-    Setting("Check for updates", "Downloads only while the car is off.", "Check for updates", "check for updates", words="software version new"),
+    Setting("The comma thinks that the car is on", "When it is parked, you can still press Check.",
+            "By itself the comma only updates while the car is off.", ""),
+    Setting("Check for updates", "Looks for a new version and downloads it.", "Check for updates", "check for updates", words="software version new"),
     Setting("Install update", "The comma restarts.", "Install Update", "install update", words="software"),
     Setting("Current version", "Tap for what is new in it.", "Current Version", "version", words="software release notes"),
     Setting("Update history", "The last few updates in short.", "Update history", "", words="release notes changes"),

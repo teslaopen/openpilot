@@ -1,14 +1,17 @@
 """What the updater is doing, and asking it for a check or a download. For the software pages of both screens.
 
-The updater (system/updated) only runs while the car is off. It says what it does in UpdaterState, but it can't take that back
+The updater (system/updated) only runs while the car is off, or while it stands and the driver allowed it. It says what it does in UpdaterState, but it can't take that back
 when it is stopped in the middle, so a state only counts while the updater runs."""
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 from enum import Enum
 
 from openpilot.cereal import log
 from openpilot.common.swaglog import cloudlog
+from openpilot.system.ui.lib.multilang import tr
+from openpilot.system.updated.while_on import driving
 
 PROCESS = "openpilot.system.updated.updated"
 CHECK, DOWNLOAD = "SIGUSR1", "SIGHUP"
@@ -19,7 +22,8 @@ NO_ANSWER_S = 120.0   # its first steps after the start can take a while on a fu
 
 
 class UpdaterStatus(Enum):
-  CAR_ON = "car on"
+  DRIVING = "driving"
+  CAR_ON = "car on"  # it stands: a press asks first
   SWITCHED_OFF = "switched off"
   CHECKING = "checking..."
   DOWNLOADING = "downloading..."
@@ -34,7 +38,7 @@ class UpdaterStatus(Enum):
 
   @property
   def can_press(self) -> bool:
-    return self not in (UpdaterStatus.CAR_ON, UpdaterStatus.SWITCHED_OFF, *BUSY)
+    return self not in (UpdaterStatus.DRIVING, UpdaterStatus.SWITCHED_OFF, *BUSY)
 
 
 BUSY = (UpdaterStatus.CHECKING, UpdaterStatus.DOWNLOADING, UpdaterStatus.FINISHING)
@@ -72,16 +76,47 @@ class Updater:
     self._before = self._results()
     self._no_answer = False
 
-  def press(self):
-    """Downloads what the last check found, otherwise checks."""
+  @property
+  def allowed(self) -> bool:
+    """The car is off, or it stands and the driver said to go on anyway."""
+    return not self._ui_state.started or (self._params.get_bool("UpdateWhileOn") and not driving(self._ui_state.sm))
+
+  def why_on(self) -> str:
+    """What makes the comma think that the car is on."""
+    states = [p for p in self._ui_state.sm["pandaStates"] if p.pandaType != log.PandaState.PandaType.unknown]
+    wire, message = any(p.ignitionLine for p in states), any(p.ignitionCan for p in states)
+    if wire and message:
+      return tr("the ignition wire and the car's computer")
+    return tr("the ignition wire") if wire else tr("the car's computer")
+
+  def went_wrong(self) -> str:
+    """The end of the last error, for a picture to send."""
+    lines = [line.strip() for line in (self._params.get("LastUpdateException") or "").splitlines() if line.strip()]
+    return lines[-1][:160] if lines else ""
+
+  def press(self, warn: Callable[[Callable[[], None]], None]):
+    """Downloads what the last check found, otherwise checks. While the car counts as on, warn asks first and calls back on a yes."""
     status = self.update()
-    if status.can_press:
+    if status == UpdaterStatus.CAR_ON:
+      warn(self._go_on)
+    elif status.can_press:
       self.ask(DOWNLOAD if status == UpdaterStatus.AVAILABLE else CHECK)
 
+  def _go_on(self):
+    if self._ui_state.started and not driving(self._ui_state.sm):
+      cloudlog.warning(f"software: updates while the car counts as on, from {self.why_on()}")
+      self._params.put_bool("UpdateWhileOn", True, block=True)
+      self.ask(CHECK)
+
+  def install(self):
+    """Restarts into the new version."""
+    if self.allowed:
+      self._params.put_bool("DoReboot", True, block=True)
+
   def update(self) -> UpdaterStatus:
-    if self._ui_state.started:
+    if not self.allowed:
       self._asked, self._no_answer = None, False
-      return UpdaterStatus.CAR_ON
+      return UpdaterStatus.DRIVING if driving(self._ui_state.sm) else UpdaterStatus.CAR_ON
     if self._params.get_bool("DisableUpdates"):
       self._asked, self._no_answer = None, False
       return UpdaterStatus.SWITCHED_OFF

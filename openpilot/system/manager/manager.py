@@ -17,6 +17,7 @@ from openpilot.common.hardware import HARDWARE
 from openpilot.system.manager.helpers import unblock_stdout, save_bootlog
 from openpilot.system.manager.process import ensure_running
 from openpilot.system.manager.process_config import managed_processes
+from openpilot.system.updated import while_on
 from openpilot.system.athena.registration import register, UNREGISTERED_DONGLE_ID
 from openpilot.common.swaglog import cloudlog, add_file_handler
 from openpilot.common.version import get_build_metadata, terms_version, training_version
@@ -147,7 +148,7 @@ def manager_thread() -> None:
     ignore.append("pandad")
   ignore += [x for x in os.getenv("BLOCK", "").split(",") if len(x) > 0]
 
-  sm = messaging.SubMaster(['deviceState', 'carParams', 'pandaStates'], poll='deviceState')
+  sm = messaging.SubMaster(['deviceState', 'carParams', 'pandaStates', *while_on.SERVICES], poll='deviceState')
   pm = messaging.PubMaster(['managerState'])
 
   # Hand the screen to the main user interface: "done" makes diag.py
@@ -198,6 +199,10 @@ def manager_thread() -> None:
 
     started_prev = started
     ignition_prev = ignition
+
+    if params.get_bool("UpdateWhileOn") and while_on.driving(sm):
+      cloudlog.warning("the car moves: no updates any more")
+      params.put_bool("UpdateWhileOn", False, block=True)
 
     # When a NAP script is running (e.g. pedal calibration), stop conflicting processes
     # so the script can access hardware directly without conflicts.

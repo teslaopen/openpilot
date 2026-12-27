@@ -17,13 +17,13 @@ class RedWarning(BigDialogBase):
   """Red page with a warning. Sliding accepts it, swiping down does not."""
   RED = rl.Color(190, 0, 16, 255)
 
-  def __init__(self, accept: Callable[[], None], warning: str, why: str):
+  def __init__(self, accept: Callable[[], None], warning: str, why: str, gate: WarningGate | None = None):
     super().__init__()
     self._warning = self._child(UnifiedLabel(warning, font_size=38, font_weight=FontWeight.BOLD, text_color=rl.WHITE,
                                               line_height=0.9, elide=False))
     self._why = self._child(UnifiedLabel(why, font_size=WHY_SIZE, font_weight=FontWeight.MEDIUM, text_color=rl.WHITE))
     self._slider = self._child(LargerSlider("slide to accept", lambda: self.dismiss(accept if may_accept() else None), green=False))
-    self._gate = WarningGate()
+    self._gate = gate or WarningGate()
     self._speed_font = gui_app.font(FontWeight.BOLD)
     self._slider.set_enabled(lambda: self.enabled and not self.is_dismissing)
 
