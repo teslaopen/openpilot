@@ -85,7 +85,7 @@ STEERING = Group("Steering", "lane, signal", (
             "DisengageOnAccelerator", words="gas pedal cancel"),
   )),
   Part("Turn signal", (
-    Setting("Lane changes on the signal alone", "Changes lanes by itself. Nothing checks the blind spot.", "Lane changes on the signal alone",
+    Setting("Lane changes on the signal alone", "Changes lanes by itself. Check the blind spot yourself.", "Lane changes on the signal alone",
             "lane change on signal alone", K.SIGNAL_LANE_CHANGE, asks=True, words="blinker nudgeless automatic"),
     Setting("Wait after the signal", "Your time to cancel before it changes lanes.", "Wait after the signal", "wait after signal",
             K.SIGNAL_LANE_CHANGE_DELAY, needs="Lane changes on the signal alone", words="delay blinker seconds"),

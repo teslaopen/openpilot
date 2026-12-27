@@ -82,7 +82,8 @@ class DesireHelper:
   speed or is still on after a change only waits for a push.
 
   Where the model sees the edge of the road right there (EdgeWatch), it waits for a push too.
-  This car's blind spot warning isn't known to openpilot: the driver has to look.
+  A car in the blind spot, where the car reports one, holds every change back, and one that would start by itself then waits for a
+  push also after that car is gone. Whether an AP1 car reports it is unproven: the driver has to look.
   """
   def __init__(self, signal_start=False):
     self.signal_start = signal_start
@@ -180,7 +181,9 @@ class DesireHelper:
     self.signal_timer += DT_MDL
     steering_against = self.steering_pressed and ((carstate.steeringTorque < 0 and direction == LaneChangeDirection.left) or
                                                   (carstate.steeringTorque > 0 and direction == LaneChangeDirection.right))
-    if not can_start or not self.start_on_signal or steering_against or self.edges.no_lane(direction):
+    blindspot = (carstate.leftBlindspot and direction == LaneChangeDirection.left) or \
+                (carstate.rightBlindspot and direction == LaneChangeDirection.right)
+    if not can_start or not self.start_on_signal or steering_against or blindspot or self.edges.no_lane(direction):
       self.starts_by_itself = False
     elif new_pull:
       self.starts_by_itself = True

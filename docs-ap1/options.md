@@ -19,7 +19,7 @@ Everything here is off, or as it was before, until you change it, except the **n
 | Warn when the car isn't steering | Off | "Take control" when the wheel stays away from where it was sent | Yes |
 | Chimes: car ahead moved, check the light | Off | Sound and text. The car does nothing | Yes |
 | Volume of routine sounds | 100% | Engage sound and the two chimes. Warnings keep theirs | Yes |
-| Lane changes on the signal alone | Off, behind a warning | From 20 mph. Nothing checks the blind spot | Yes |
+| Lane changes on the signal alone | Off, behind a warning | From 20 mph. Waits for a push when the car reports something in the blind spot, but nobody has seen that work on this car yet: look yourself | Yes |
 | Directions, places from a phone | Off | [navigation.md](navigation.md) | Yes |
 | Speed limit assist | Off | [speed-limits.md](speed-limits.md) | Shows the limit, doesn't follow it |
 | Say why it goes slower than MAX | Off | Traffic, curve, limit or stop, under MAX | No |

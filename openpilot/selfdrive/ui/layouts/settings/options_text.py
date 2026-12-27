@@ -19,11 +19,11 @@ NEW_MENUS = " ".join((
 # Both screens show the warning, and the switch goes on only once the driver has accepted it. Signal, then a push on the
 # wheel, always works
 LANE_CHANGE_WARNING = "You will crash if you do not ensure a clear lane."
-LANE_CHANGE_WARNING_WHY = "Nothing checks your blind spot."
+LANE_CHANGE_WARNING_WHY = "Check your blind spot yourself."
 LANE_CHANGE = " ".join((
   "Off: signal, then push the wheel gently toward the lane. On: above 20 mph the car also changes lanes by itself after you signal,",
   "even for an exit or a turn. A push on the wheel starts it sooner. Where the camera sees the edge of the road right beside you,",
-  "it waits for that push. Nothing checks your blind spot.",
+  "it waits for that push. Check your blind spot yourself: Tesla's own warning holds a change back, but only if your car sends it.",
 ))
 LANE_CHANGE_DELAY = " ".join((
   "How long the signal is on before the car changes lanes by itself. Turn the signal off within that time to cancel.",

@@ -119,7 +119,7 @@ class OptionsLayoutMici(NavScroller):
                          "Off: signal, then push the wheel gently toward the lane.\n" +
                          "On: above 20 mph the car also changes lanes by itself after you signal, even for an exit or a turn.\n" +
                          "A push on the wheel starts it sooner. At the edge of the road it waits for one.\n" +
-                         "Nothing checks your blind spot."),
+                         "Check your blind spot yourself."),
       LaneChangeDelayButton(),
       BigParamControl("warn when the\ncar isn't steering", K.STEER_CHECK,
                       description="Off by default. Experimental.\n\"Take control\" when the wheel stays\naway from where it was sent for\n" +

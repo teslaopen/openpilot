@@ -92,6 +92,21 @@ class TestRoadEdge(OpenpilotTestCase):
     assert not watch.no_lane(Direction.none)
 
 
+class TestBlindspot(OpenpilotTestCase):
+  def test_holds_a_change_back_until_a_push(self):
+    for side, spot, push in (("left", "leftBlindspot", 1.5), ("right", "rightBlindspot", -1.5)):
+      for on in (True, False):
+        d = Drive(on=on).run(1).run(4, **{side: True, spot: True})
+        d.run(1, torque=push, **{side: True, spot: True})
+        assert d.state == State.preLaneChange and not d.starts
+        d.run(5, **{side: True})  # that car is gone: still the driver's move
+        assert not d.starts and not d.dh.starts_by_itself
+        assert [s for _, s in d.run(1, torque=push, **{side: True}).starts] == [side]
+
+  def test_the_other_side_does_not_matter(self):
+    assert [s for _, s in Drive().run(1).run(3, left=True, rightBlindspot=True).starts] == ["left"]
+
+
 class TestSignalOnly(OpenpilotTestCase):
   def test_starts_after_the_delay_without_the_wheel(self):
     for side in ("left", "right"):

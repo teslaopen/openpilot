@@ -1,6 +1,6 @@
 # Tesla Model S HW1 (AP1) on openpilot 1.0 — teslaopen `apone`
 
-> **First-drive check — set-speed display:** the DI_state (0x368) speed-field layout in this port is inherited and not yet verified on HW1. On pre-AP cars the same fields were swapped (comma showed half the set speed). On your first drive, set cruise to a known speed (e.g. 28 mph) and confirm the comma shows the same number; report any mismatch before using Speed Control.
+> **First-drive check — set-speed display:** the port reads the set speed from byte 6 of DI_state (0x368). A tester confirmed that byte on a pre-AP Model S, whose fields were swapped before that; nobody has confirmed it on HW1. On your first drive, set cruise to a known speed (e.g. 28 mph) and confirm the comma shows the same number; report any mismatch before using Speed Control.
 
 Experimental. Not proven on a car yet. Read this before installing. Harness, mounting and what the messages on the
 screen mean: [owner's guide](docs-ap1/owners-guide.md).
@@ -80,7 +80,9 @@ Verified in code, not assumed:
   own speed commands (opendbc `safety/modes/tesla.h` fwd/tx hooks;
   `car/tesla/interface.py`: "Stock AEB is kept"). So AEB is *kept*, not
   switched off — but that is not a guarantee it behaves exactly as
-  stock (e.g. the first AEB frame, fault handling).
+  stock: panda looks at who may send before it reads the message, so the
+  first AEB frame is lost (40 ms, about 1 m at 60 mph). openpilot on
+  Model 3 and Y has the same. With Speed Control off nothing is lost.
 - Turning **Tesla Emergency Braking (AEB) off** sets a panda safety
   flag so the camera's `DAS_control` is blocked even during an AEB
   event. openpilot still cannot command AEB itself and still pauses
@@ -98,6 +100,17 @@ Verified in code, not assumed:
 - **A light hold on the wheel does not pause steering.** Steering
   pauses only on a firm takeover (hands-on level 3), brake, or
   cancelling cruise. Don't expect a light touch to hand control back.
+- **Autosteer has to be off on the car's screen.** With it on, openpilot
+  doesn't engage and cancels the car's cruise. The alert says so.
+- **Don't use Autopark or Summon with the comma plugged in.** openpilot
+  keeps quiet while they steer, but not in their pause and abort states.
+- **"TAKE CONTROL IMMEDIATELY" can be followed by steering that comes back
+  by itself.** When the program that steers crashes, it starts again
+  within about 2 s and goes on without a new pull of the stalk. Take the
+  wheel, and cancel cruise if you don't want that.
+- **Driver monitoring can't slow the car with Tesla's cruise.** It warns,
+  loudly, and the car keeps its speed. Only with Speed Control on does
+  openpilot slow down for a driver who doesn't answer.
 - **Stock emergency lane keep is not intact.** The camera's emergency
   lane-keep steering (type 3) is never forwarded in this port, and
   openpilot may not send it. Do not rely on Tesla ELK while openpilot
@@ -110,6 +123,19 @@ Verified in code, not assumed:
   Developer toggle shows the current setting; on release builds Speed
   Control is forced off even if the setting was left on from another
   branch, and the toggle is hidden.
+
+## Blind spot, and a comma from another car
+
+- **Blind spot:** the camera reports it in `DAS_status` (0x399). With a car
+  there, a lane change waits ("Car Detected in Blindspot"), and one that
+  would start on the signal alone needs a push on the wheel afterwards. If
+  the car doesn't send the message, or it stops, nothing is checked and
+  nothing else changes. Not seen on a car yet, so look yourself.
+- **Speed Control goes off by itself** at the first start in this car after
+  the comma was in another one. Lane position, gap and the other options
+  stay as they were: check them.
+- **Steering firmware:** the car is recognised by the steering unit's
+  answer. Two answers are known; another one gives dashcam mode.
 
 ## Panda
 
@@ -131,5 +157,7 @@ after the stock-TACC steering path is validated. Never test AEB by
 provoking it; the passive check is AEB availability plugged vs
 unplugged, parked.
 
-UI rendering, device build, and on-car behaviour of this branch are
-untested as of writing.
+Off the car (December 27, 2026): everything builds except the two driving
+models, which only the device can fetch, and simulated drives run the real
+programs against the real panda safety code. On-car behaviour of this
+branch is untested as of writing.
