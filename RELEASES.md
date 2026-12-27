@@ -27,6 +27,7 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * Lane changes on the turn signal alone wait for your push where the camera sees the edge of the road right beside you
 * New displays, off by default: how long you have been standing (both screens) and your speed on the comma 4
 * Send places from a phone without SSH, off by default: scan a code on the comma once, then search or tap a place on a page the comma serves over your hotspot or Wi-Fi (docs-nap/navigation.md)
+* The code that connects a phone is also on the driving screen while Navigation is on: tap "Waiting for route", or the key beside it before there is a destination
 * An iPhone app for the same, with a share button in Apple Maps and Google Maps, built on your own Mac (tools/phone_app)
 * When the car sends nothing for a second, speed and MAX become a dash instead of the last number
 * The copy of your settings is also a file you can take along, and a code for a phone

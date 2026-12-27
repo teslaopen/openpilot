@@ -1421,6 +1421,8 @@ New: `selfdrive/navigation/phone_page.py` (page and connection on port 8080), `p
 The iPhone app is `tools/phone_app/`, and `.github/workflows/phone_app.yaml` builds and tries it on a Mac at GitHub (new in this repository).
 
 - The process is `phone_page`. selfdrived doesn't wait for it, and it must stay that way: a dead page must never end steering.
+- The key on the driving screen is `ui/lib/phone_key.py` with `PhoneKey`, `PhoneCard` (3X) and the panel (comma 4) in both `onroad/navigation.py`.
+  An alert the driver has to act on hides the code: `hidden_by_alert()`.
 - Its limits are the list `ACTIONS`. Anything that reaches the car, a setting or a file doesn't belong there.
 - `NavPhones` and `NavPlaces` are the owner's and are not logged. Keep them out of settings copies and logs.
 

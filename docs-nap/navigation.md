@@ -30,6 +30,15 @@ Off by default. On the comma: Settings, Screen, Directions. Turn on **Navigation
 - **Address:** `comma-4.local:8080` and `comma-3x.local:8080`, whatever number the network hands out. `navigation/local_name.py` answers for that name (multicast DNS). If something else has the name, the comma takes `comma-4-2.local` and so on. The code opens the page by number, and the page moves to the name if the phone can reach it.
 - **Two commas:** each has its own page, places and phones. The icons are green for the comma 4 and blue for the 3X.
 
+### On the driving screen
+
+While Navigation is on and there is no route yet, the driving screen has a key for the same code:
+
+- **3X:** the **Waiting for route** box, or **Send a place** at the top while no destination is set. The code comes up over the right part of the screen.
+- **comma 4:** **Connect a phone** under Waiting for route, or the small code sign at the top while no destination is set. The code takes the place of the directions.
+
+A tap on the code closes it, and it goes away by itself after 2 minutes or once a phone is connected. An alert always comes first and hides it. If **Send places from a phone** is off, it says so and asks before it switches that on. Let a passenger scan it, or do it while you stand.
+
 ### Who gets in
 
 - Only devices on the Wi-Fi network the comma is on. Nothing over a SIM card, nothing from beyond the network.

@@ -2,6 +2,7 @@ import raylib_nb as rl
 
 from openpilot.common.qrcode import make_texture
 from openpilot.selfdrive.navigation.phone_code import CODE_S, ConnectPhone
+from openpilot.selfdrive.ui.lib.warning_gate import driving_alert
 from openpilot.selfdrive.ui.ui_state import device, ui_state
 from openpilot.system.ui.lib.application import FontWeight, gui_app
 from openpilot.system.ui.widgets.label import UnifiedLabel
@@ -40,6 +41,8 @@ class ConnectPhoneDialog(NavWidget):
 
   def _update_state(self):
     super()._update_state()
+    if driving_alert() and not self.is_dismissing:
+      self.dismiss()  # it covers the whole screen
     if self._phone.update():
       self._drop_texture()
       if self._phone.link is not None:
