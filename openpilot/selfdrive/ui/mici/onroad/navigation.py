@@ -6,7 +6,7 @@ from openpilot.cereal.visionipc import VisionStreamType
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
 from openpilot.selfdrive.navigation.renderer import EGO, ROUTE_INTENSITY, SIZE
 from openpilot.selfdrive.ui.lib.calm import TEXT, calm
-from openpilot.selfdrive.ui.lib.navigation import draw_maneuver_arrow, format_distance, format_remaining, routing
+from openpilot.selfdrive.ui.lib.navigation import draw_maneuver_arrow, format_distance, format_remaining, off_route, routing
 from openpilot.selfdrive.ui.lib.phone_key import ASK, CODE, CONNECTED, PhoneCode, draw_code_sign
 from openpilot.selfdrive.ui.onroad.cameraview import CONNECTION_RETRY_INTERVAL
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -155,8 +155,8 @@ class NavigationPanel(Widget):
       gui_label(rl.Rectangle(x+64, y+11, rect.width-72, 40), format_distance(max(0, instruction.maneuverDistance)), 34,
                 calm.tone(rl.WHITE, TEXT), FontWeight.BOLD, alignment_vertical=TextAlignmentVertical.TOP)
     else:
-      gui_label(rl.Rectangle(x+12, y+18, rect.width-24, 30), 'Waiting for route', 26, calm.tone(rl.WHITE, TEXT), FontWeight.BOLD,
-                alignment_vertical=TextAlignmentVertical.TOP)
+      gui_label(rl.Rectangle(x+12, y+18, rect.width-24, 30), 'Finding new route' if off_route() else 'Waiting for route', 26,
+                calm.tone(rl.WHITE, TEXT), FontWeight.BOLD, alignment_vertical=TextAlignmentVertical.TOP)
     map_rect = rl.Rectangle(x+8, y+61, rect.width-16, rect.height-111)
     rl.draw_rectangle_rec(map_rect, rl.BLACK)
     if self._texture is not None and self.map_ready:

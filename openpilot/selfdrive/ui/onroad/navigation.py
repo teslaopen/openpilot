@@ -3,7 +3,7 @@ from collections.abc import Callable
 import raylib_nb as rl
 from openpilot.cereal import log
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
-from openpilot.selfdrive.ui.lib.navigation import draw_maneuver_arrow, format_distance, format_remaining, routing
+from openpilot.selfdrive.ui.lib.navigation import draw_maneuver_arrow, format_distance, format_remaining, off_route, routing
 from openpilot.selfdrive.ui.onroad.lane_position import HEIGHT as LANE_POSITION_HEIGHT, MARGIN_RIGHT, MARGIN_TOP, WIDTH
 from openpilot.selfdrive.ui.lib.calm import ACCENT, KEY, LINE, PLATE, SOFT, TEXT, Palette, calm
 from openpilot.selfdrive.ui.lib.phone_key import ASK, CODE, CONNECTED, NO_WIFI, PhoneCode, draw_code_sign, hidden_by_alert
@@ -87,7 +87,7 @@ class NavigationPanel(Widget):
     x, width = rect.x + PADDING, rect.width - 2 * PADDING
     if not routing():
       _key(rect, self.is_pressed)
-      gui_label(rl.Rectangle(x, rect.y + 20, width, 50), tr('Waiting for route'), 44, C.WHITE, FontWeight.SEMI_BOLD)
+      gui_label(rl.Rectangle(x, rect.y + 20, width, 50), tr('Finding new route') if off_route() else tr('Waiting for route'), 44, C.WHITE, FontWeight.SEMI_BOLD)
       note = tr('No GPS fix yet') if latest_gps_source(ui_state.sm) is None else tr('Tap for the code')
       gui_label(rl.Rectangle(x, rect.y + 74, width - 60, 40), note, 32, C.GREY, FontWeight.MEDIUM)
       draw_code_sign(rect.x + rect.width - PADDING - 44, rect.y + 72, 4, C.WHITE)

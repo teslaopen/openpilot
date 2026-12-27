@@ -11,6 +11,11 @@ def routing() -> bool:
   return ui_state.sm.valid['navInstruction'] and ui_state.sm.alive['navInstruction']
 
 
+def off_route() -> bool:
+  """navd is looking for a new route after a missed turn."""
+  return not routing() and ui_state.sm.alive['navInstruction'] and ui_state.sm['navInstruction'].maneuverType == 'off route'
+
+
 def format_distance(meters: float) -> str:
   """m / ft under 1000 m / 300 m, km / mi beyond."""
   if ui_state.is_metric:
