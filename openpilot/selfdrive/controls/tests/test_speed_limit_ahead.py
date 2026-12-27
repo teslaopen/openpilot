@@ -9,10 +9,11 @@ from openpilot.common.params import Params
 from openpilot.common.prefix import OpenpilotPrefix
 from openpilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlanner
 from openpilot.selfdrive.controls.tests.test_speed_limit_following import ASSIST, OFFSET, Messages
-from openpilot.selfdrive.controls.tests.test_stalk_following_calm import MPH, inputs, model_and_radar, preap_params
+from openpilot.selfdrive.controls.tests.test_stalk_following_calm import MPH, T, inputs, model_and_radar, preap_params
+from openpilot.selfdrive.speedlimit import PARAM_CURVES, PARAM_CURVE_STRENGTH
 from openpilot.selfdrive.speedlimit.hold import Driver, Hold
 from openpilot.selfdrive.speedlimit.matcher import SpeedLimit
-from openpilot.selfdrive.speedlimit.road_ahead import CURVE_G
+from openpilot.selfdrive.speedlimit.road_ahead import CURVE_G, TIGHTEST, curve_faster
 from openpilot.selfdrive.speedlimit.speedlimitd import slowed
 from openpilot.selfdrive.speedlimit.tests.test_speed_limit_map import at, make_map, road
 
@@ -29,15 +30,18 @@ def arc(radius, degrees, step=15.0, straight=1500.0):
 
 
 def drive(tmp_path, roads, way, seconds, v0, maximum=75.0, offset=0, stiffness=0.3, curves=False, lost=(0, 0),
-          lag=0.7, most=0.65, reads_more=0.0):
+          lag=0.7, most=0.65, reads_more=0.0, radius=None, faster=0, strength=1):
   """Along the points of way, in m. Per 0.01 s: m along it, mph, set speed, request in m/s^2, and what the message says.
-  reads_more: mph that the car's own speedometer, which its cruise goes by, reads above the wheels."""
+  reads_more: mph that the car's own speedometer, which its cruise goes by, reads above the wheels.
+  radius: of the one bend, from 1500 m on and 80 degrees long, for what the camera model sees of it. faster: percent, the driver's extra for curves."""
   way = np.asarray(way, dtype=float)
   far = np.r_[0, np.cumsum(np.hypot(*np.diff(way, axis=0).T))]
   with OpenpilotPrefix():
     params = Params()
     params.put_bool(ASSIST, True, block=True)
     params.put(OFFSET, offset, block=True)
+    params.put_bool(PARAM_CURVES, curves, block=True)
+    params.put(PARAM_CURVE_STRENGTH, strength, block=True)
     planner, acc, hold = LongitudinalPlanner(preap_params(), init_v=v0 * MPH), StalkACC(), Hold()
     limit = SpeedLimit([make_map(tmp_path, roads)])
     v, a, s, set_speed, by, why, out = v0 * MPH, 0.0, 0.0, float(round(v0 + reads_more)), 0.0, {}, []
@@ -49,11 +53,14 @@ def drive(tmp_path, roads, way, seconds, v0, maximum=75.0, offset=0, stiffness=0
         lon, lat = at(x, y)
         fix = SimpleNamespace(longitude=lon, latitude=lat, bearingDeg=float(np.degrees(np.arctan2(*(way[k + 1] - way[k])))), speed=v,
                               horizontalAccuracy=2.0, verticalAccuracy=0.0)
-        limit.update(100 + i / 100, None if lost[0] <= s < lost[1] else fix, v, CURVE_G[1] if curves else None)
+        limit.update(100 + i / 100, None if lost[0] <= s < lost[1] else fix, v, CURVE_G[strength] if curves else None, curve_faster(faster, CURVE_G[strength]))
         _, speed = hold.update(limit.status, limit.limit, True, offset * MPH, Driver(v, False, maximum * MPH))
         by, why = slowed(speed, offset * MPH, maximum * MPH, limit)
       if i % 5 == 0:
-        planner.update(Messages(inputs(*model_and_radar(v, 0, 0, present=False), v, a, v_max=maximum * MPH), by))
+        model, radar = model_and_radar(v, 0, 0, present=False)
+        if radius is not None:
+          model.orientationRate.z = [float(v / radius * (1500 <= s + v * t < 1500 + radius * np.radians(80))) for t in T]
+        planner.update(Messages(inputs(model, radar, v, a, v_max=maximum * MPH), by))
       button = acc.update(frame=i, active=True, accel=float(planner.output_a_target), v_ego_units=v / MPH, set_speed_units=set_speed,
                           max_speed_units=maximum, speed_units="MPH", di_cruise_state="ENABLED", gas_pressed=False, brake_pressed=False, a_ego=a)
       if button is not None:
@@ -131,6 +138,36 @@ def test_slow_enough_for_a_corner_and_then_on(tmp_path, radius):
   assert np.interp(end - 20, run[0], run[4]) > 0  # to its end, not only while much of it is left
   assert mph_at(run, 900) == pytest.approx(55, abs=1.5) and run[1][-1] > 53
   assert run[3].min() >= -0.51
+
+
+def corner(tmp_path, radius, **kw):
+  """(the run, m where the corner ends)"""
+  way = arc(radius, 80)
+  run = drive(tmp_path, [road([tuple(p) for p in way], mph=55, name="A")], way, 120, 55, curves=True, radius=radius, **kw)
+  return run, 1500 + radius * np.radians(80)
+
+
+@pytest.mark.parametrize("radius,back_at_45", [(50, 16), (110, 6.5)])
+def test_back_to_speed_as_soon_as_the_corner_ends(tmp_path, radius, back_at_45):
+  run, end = corner(tmp_path, radius)
+  i = int(np.searchsorted(run[0], end))
+  assert run[4][i + 50] == 0  # half a second after its end nothing holds the car back
+  assert np.argmax(run[1][i:] >= 45) / 100 < back_at_45  # 17.2 and 7.2 s before 2026-12-27
+
+
+@pytest.mark.parametrize("stiffness,lag", [(0.3, 0.7), (0.8, 0.3), (1.2, 0.3)])
+def test_not_too_fast_at_the_end_of_the_corner(tmp_path, stiffness, lag):
+  run, end = corner(tmp_path, 50, stiffness=stiffness, lag=lag, most=1.2)
+  inside = run[1][(run[0] > 1500) & (run[0] < end)] * MPH
+  assert inside.max() ** 2 / 50 < 2.8  # also for a car that pulls sooner and harder than ours was seen to
+
+
+@pytest.mark.parametrize("radius", [50, 110])
+def test_the_extra_speed_for_corners(tmp_path, radius):
+  end = 1500 + radius * np.radians(80)
+  fastest = [np.where((run[0] > 1500) & (run[0] < end), run[1], 0).max() for run, _ in (corner(tmp_path, radius, faster=f) for f in (0, 10, 30))]
+  assert fastest[1] == pytest.approx(1.1 * fastest[0], rel=0.05)
+  assert (fastest[2] * MPH) ** 2 / radius < TIGHTEST  # the most there is, and the camera slows the car as before
 
 
 def test_corners_only_with_curve_speed_on(tmp_path):

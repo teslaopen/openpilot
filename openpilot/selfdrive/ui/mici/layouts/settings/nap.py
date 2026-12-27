@@ -392,6 +392,13 @@ class NAPLayoutMici(NavScroller):
                                             "Cruise taps and regen only - cannot\nuse the brakes. Never above your\nset maximum.")
     curve_strength_btn = BigMultiParamToggle("curve strength", NAPParamKeys.CURVE_SPEED_STRENGTH,
                                              list(CURVE_STRENGTH_LABELS))
+    curve_offsets = {f"+{v}%": v for v in range(0, 35, 5)}
+    curve_offset_btn = BigMultiToggle("curve speed offset", list(curve_offsets),
+                                      select_callback=lambda label: self._params.put(NAPParamKeys.CURVE_SPEED_OFFSET, curve_offsets[label]),
+                                      description="Faster through curves on the map. Past\n+10% with standard, or any with gentle,\nthe car can run wide on a flat road.\n" +
+                                                  "Needs curve speed and\nspeed limit assist.")
+    _curve_offset_now = self._params.get(NAPParamKeys.CURVE_SPEED_OFFSET, return_default=True) or 0
+    curve_offset_btn.set_value(min(curve_offsets, key=lambda label: abs(curve_offsets[label] - _curve_offset_now)))
     speed_limit_btn = BigParamControl("speed limit assist", NAPParamKeys.SPEED_LIMIT_ASSIST,
                                       description="Off by default. Follows the road's\nspeed limit plus offset, from a map on\nthe comma. Never above your set\n" +
                                                   "maximum. Slows before a lower one.\nWrong limit? Correct it in the quick\ncontrols. Regen only - cannot brake.")
@@ -545,6 +552,7 @@ class NAPLayoutMici(NavScroller):
       pause_btn,
       curve_btn,
       curve_strength_btn,
+      curve_offset_btn,
       speed_limit_btn,
       offset_btn,
       BigMultiParamToggle("if the limit\nisn't known", NAPParamKeys.SPEED_LIMIT_UNKNOWN, ["hold last limit", "go to my max"],
