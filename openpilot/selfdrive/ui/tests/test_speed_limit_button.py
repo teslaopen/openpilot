@@ -27,26 +27,27 @@ class TestSpeedLimitButton(OpenpilotTestCase):
       p = mock.patch.object(ui_state, name, value)
       p.start()
       self.addCleanup(p.stop)
-    self.button = SpeedLimitButton()
+    self.opened = []
+    self.button = SpeedLimitButton(lambda: self.opened.append(1))
     self.rect = self.button.place(rl.Rectangle(30, 30, 2100, 1020))
 
   def _show(self, mph=0.0, status="noLimit", alert=AlertSize.none, age=0.0):
     ui_state.sm.update_msgs(time.monotonic() - age, [])
     msgs = [messaging.new_message(s, valid=True) for s in ("speedLimitMap", "selfdriveState")]
-    msgs[0].speedLimitMap.speedLimit, msgs[0].speedLimitMap.status, msgs[1].selfdriveState.alertSize = mph * 0.44704, status, alert
+    msgs[0].speedLimitMap.roadLimit, msgs[0].speedLimitMap.status, msgs[1].selfdriveState.alertSize = mph * 0.44704, status, alert
     ui_state.sm.update_msgs(time.monotonic() - age, [m.as_reader() for m in msgs])
     texts = []
     with mock.patch.object(self.button, "_text", lambda font, text, size, y, color: texts.append((text, (color.r, color.g, color.b)))):
       self.button.render(self.rect)
     return texts
 
-  def test_a_tap_switches_the_saved_setting(self):
+  def test_a_tap_switches_the_saved_setting_on(self):
     self._show(45, "known")
     middle = MousePos(self.rect.x + 80, self.rect.y + 90)
-    for on in (True, False, True):
+    for opened in (0, 1, 2):  # the first one switches it on, the next ones open and close the panel (test_speed_limit_panel.py)
       assert self.button.owns_touch(middle)
       self.button._handle_mouse_release(middle)
-      assert self.params.get_bool("NAPSpeedLimitAssist") is on and ui_state.speed_limit_assist is on
+      assert self.params.get_bool("NAPSpeedLimitAssist") and ui_state.speed_limit_assist and len(self.opened) == opened
     assert self.button.owns_touch(MousePos(self.rect.x - 20, self.rect.y + 90))
     assert not self.button.owns_touch(MousePos(self.rect.x + 80, self.rect.y + HEIGHT + 60))
     self._show(45, "known", alert=AlertSize.full)

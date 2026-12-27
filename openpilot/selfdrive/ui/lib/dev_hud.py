@@ -75,7 +75,7 @@ def desired_gap_m(v_ego_ms, set_gap_s):
 def hud_lines(*, enabled, lat_active, long_active, v_ego_ms, lead_present,
               lead_d_rel_m=0.0, lead_v_ms=0.0, lead_radar=False,
               set_gap_s=0.0, event_names=(), alert_text="", is_metric=False,
-              speed_limit_ms=0.0, speed_limit_offset_mph=0, driver_max_ms=0.0, speed_limit_held=False):
+              speed_limit_ms=0.0, speed_limit_offset_mph=0, driver_max_ms=0.0, speed_limit_held=False, speed_limit_from='map', slowing_to_ms=None):
   """Three short lines: state, lead/gap, blocker. Units follow the car."""
   lines = [engagement_plain(enabled, lat_active, long_active)]
 
@@ -99,10 +99,10 @@ def hud_lines(*, enabled, lat_active, long_active, v_ego_ms, lead_present,
       lines.append(f"Set gap {set_gap_s:.1f} s")
 
   if speed_limit_ms and speed_limit_ms > 0:
-    cap = speed_limit_ms + speed_limit_offset_mph * 0.44704
+    cap = (speed_limit_ms if slowing_to_ms is None else slowing_to_ms) + speed_limit_offset_mph * 0.44704
     if driver_max_ms and driver_max_ms > 0:
       cap = min(cap, driver_max_ms)
-    lines.append(f"Speed limit {speed(speed_limit_ms)} {speed_limit_offset_mph:+d}, cap {speed(cap)} ({'held' if speed_limit_held else 'map'})")
+    lines.append(f"Speed limit {speed(speed_limit_ms)} {speed_limit_offset_mph:+d}, cap {speed(cap)} ({'held' if speed_limit_held else speed_limit_from}{'' if slowing_to_ms is None else ', slowing'})")
 
   blocker = blocker_plain(event_names, alert_text)
   if blocker:
@@ -113,7 +113,7 @@ def hud_lines(*, enabled, lat_active, long_active, v_ego_ms, lead_present,
 def collect_hud_lines(sm, params, is_metric=False):
   """Gather live values from ui_state's SubMaster. Renderer-side helper."""
   from openpilot.selfdrive.controls.lib.driving_prefs import PARAM_FOLLOW_DISTANCE, preap_follow_seconds
-  from openpilot.selfdrive.ui.lib.speed_limit import is_held, road_limit
+  from openpilot.selfdrive.ui.lib.speed_limit import is_corrected, is_held, road_limit, slowing_for
 
   ss = sm["selfdriveState"]
   cc = sm["carControl"]
@@ -130,10 +130,11 @@ def collect_hud_lines(sm, params, is_metric=False):
       event_names.append(getattr(name, "name", None) or str(name))
   except Exception:
     pass
-  speed_limit_ms, speed_limit_offset, driver_max_ms = 0.0, 0, 0.0
+  speed_limit_ms, speed_limit_offset, driver_max_ms, slowing_to_ms = 0.0, 0, 0.0, None
   try:
     if params.get_bool("NAPSpeedLimitAssist"):
       speed_limit_ms, _ = road_limit(sm)
+      slowing_to_ms = float(sm['speedLimitMap'].speedLimit) if slowing_for(sm) is not None else None
       speed_limit_offset = int(params.get("NAPSpeedLimitOffset", return_default=True) or 0)
       driver_max_ms = float(cs.vCruise) / 3.6 if cs.vCruise and cs.vCruise < 250 else 0.0
   except Exception:
@@ -145,4 +146,5 @@ def collect_hud_lines(sm, params, is_metric=False):
     lead_radar=bool(lead.radar), set_gap_s=set_gap_s,
     event_names=event_names, alert_text=ss.alertText1, is_metric=is_metric,
     speed_limit_ms=speed_limit_ms, speed_limit_offset_mph=speed_limit_offset,
-    driver_max_ms=driver_max_ms, speed_limit_held=speed_limit_ms > 0 and is_held(sm))
+    driver_max_ms=driver_max_ms, speed_limit_held=speed_limit_ms > 0 and is_held(sm),
+    speed_limit_from='yours' if is_corrected(sm) else 'map', slowing_to_ms=slowing_to_ms)

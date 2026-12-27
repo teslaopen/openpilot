@@ -192,6 +192,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"SpeedLimitMapPosition", {PERSISTENT | DONT_LOG, JSON}},  // which state's map to get (selfdrive/speedlimit)
     {"SpeedLimitMapRequest", {PERSISTENT, BOOL}},  // tapped: get the map now, also over a phone's hotspot
     {"SpeedLimitMapStatus", {CLEAR_ON_MANAGER_START, JSON}},
+    {"SpeedLimitCorrect", {CLEAR_ON_MANAGER_START | DONT_LOG, JSON}},  // the LIMIT box on the screen tells speedlimitd what the driver tapped
     {"NAPConditionalExperimental", {PERSISTENT, BOOL}},  // experimental speed behaviour only for chosen triggers: off by default
     {"NAPCondExpCurve", {PERSISTENT, BOOL, "1"}},  // trigger: curve ahead (only counts while conditional experimental is on)
     {"NAPCondExpLead", {PERSISTENT, BOOL, "1"}},  // trigger: car in front

@@ -42,8 +42,20 @@ struct GlassState @0x81c2f05a394cf4af {
 
 # The speed limit of the road the car is on, from the map on the device (selfdrive/speedlimit)
 struct SpeedLimitMap @0xaedffd8f31e7b55d {
-  speedLimit @0 :Float32;  # m/s, 0 = not known
-  status @1 :Status;
+  speedLimit @0 :Float32;  # m/s, 0 = none. What cruise goes by (plus the offset): the limit, or less while it slows for what is ahead
+  status @1 :Status;       # of roadLimit
+  roadLimit @2 :Float32;   # m/s, 0 = not known. The number on the sign, for the screen
+  corrected @3 :Bool;      # the driver's own number, not the map's
+  canCorrect @4 :Bool;     # it is sure which road this is
+  aheadFor @5 :Ahead;      # why speedLimit is lower than roadLimit
+  aheadSpeed @6 :Float32;  # m/s, the limit or the speed for the curve there
+  aheadDistance @7 :Float32;  # m
+
+  enum Ahead {
+    nothing @0;
+    limit @1;
+    curve @2;
+  }
 
   enum Status {
     noMap @0;      # none on the device for this place

@@ -10,10 +10,10 @@ PARAM_ADDRESS = 'NavPhoneAddress'  # {number, name}, where the page is now
 CODE_S = 600.0
 
 
-def show_code(params) -> str:
-  """A new code for the comma's screen. It counts until hide_code or CODE_S later."""
+def show_code(params, lasts: float = CODE_S) -> str:
+  """A new code for the comma's screen. It counts until hide_code or that many seconds later."""
   code = f'{secrets.randbelow(10**6):06}'
-  params.put(PARAM_CODE, {'code': code, 'until': time.monotonic() + CODE_S}, block=True)
+  params.put(PARAM_CODE, {'code': code, 'until': time.monotonic() + lasts}, block=True)
   return code
 
 
@@ -36,8 +36,9 @@ def switch(params, on: bool):
 class ConnectPhone:
   """What the comma shows while a phone is being connected."""
 
-  def __init__(self, params):
+  def __init__(self, params, lasts: float = CODE_S):
     self.params = params
+    self._lasts = lasts
     self.code = ''
     self.address: dict | None = None
     self.connected = False
@@ -56,8 +57,8 @@ class ConnectPhone:
     hide_code(self.params)
 
   def _new_code(self):
-    self.code = show_code(self.params)
-    self._until = time.monotonic() + CODE_S - 5
+    self.code = show_code(self.params, self._lasts)
+    self._until = time.monotonic() + self._lasts - 5
 
   def update(self) -> bool:
     """Every frame. Whether something to show has changed."""

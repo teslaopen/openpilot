@@ -21,10 +21,13 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * When the car doesn't change its cruise speed although openpilot asks for it, the screen says so
 * When openpilot loses contact with the car for a moment it says that nobody steers or follows, MAX goes away, and a double pull starts it again
 * The screens show the car's own cruise speed next to MAX when following has set it lower
+* A car that keeps a few mph less than its own cruise is set to now still reaches the limit or MAX. Before, it could stay a few mph short, or slow down instead of speeding up (found in simulation)
+* Speed limit assist no longer taps cruise up and straight down again just under the limit, which on a cruise that answers hard was a surge and a drop every few seconds (seen on a video at a limit of 60, found in simulation)
 * A program of openpilot that crashes starts again by itself instead of ending the drive. You switch openpilot on again
 * Lane changes on the turn signal alone wait for your push where the camera sees the edge of the road right beside you
 * New displays, off by default: how long you have been standing (both screens) and your speed on the comma 4
 * Send places from a phone without SSH, off by default: scan a code on the comma once, then search or tap a place on a page the comma serves over your hotspot or Wi-Fi (docs-nap/navigation.md)
+* The code that connects a phone is also on the driving screen while Navigation is on: tap "Waiting for route", or the key beside it before there is a destination
 * An iPhone app for the same, with a share button in Apple Maps and Google Maps, built on your own Mac (tools/phone_app)
 * When the car sends nothing for a second, speed and MAX become a dash instead of the last number
 * The copy of your settings is also a file you can take along, and a code for a phone
@@ -35,6 +38,9 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * Stalk following holds a steady speed on the highway instead of surging; it speeds up more gently
 * Top speed setting for stalk following: 25 to 75 mph, 75 by default
 * Speed limit assist (off by default) now has a source: a free OpenStreetMap map on the comma. In the US the parts around you come by themselves, also over your phone's hotspot, a few MB at a time. Cruise follows the limit plus your offset, down and back up, never above MAX. Where the map has no limit it holds the last one, or goes by MAX if you choose that. The LIMIT box on the comma 3X driving screen switches it (docs-nap/speed-limits.md)
+* Speed limit assist slows before a lower limit, so the car is at the new speed at the sign and not after it, as far as regen can
+* Curve speed (off by default) also slows for corners the camera can't see yet, from the shape of the road on the map, while speed limit assist is on
+* Correct a wrong speed limit: tap the LIMIT box on the comma 3X, or use the quick controls on the comma 4. It is kept on the comma for your next drives and outlasts new maps. Switching the assist off is now in that panel, so it takes two taps
 * Open doors, trunk and hood no longer keep openpilot off or turn it off. A door or the hood shows a small warning while it reads open
 * Steering can be switched on and stays on in P, R, N and D, and is paused while in reverse. Leaving Drive ends cruise only. Push the stalk away or turn the wheel firmly to end steering
 * Stalk following cancels cruise sooner when cruise holds regen back in a longer hard slowdown

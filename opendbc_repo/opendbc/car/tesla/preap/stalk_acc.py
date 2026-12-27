@@ -131,6 +131,17 @@ STEP_MARGIN = 0.6
 GAIN_UP_MOST = 0.36
 FIRM_TAKES_OVER = 0.1
 CATCH_UP_ACCEL = 0.05
+# The car can keep a speed a little under its set speed: cruise goes by its own
+# speedometer and openpilot by the wheels (ESP), and on a climb cruise may let some speed
+# go. Steps are aimed from the car's speed, so without knowing this the gap looked like a
+# pull that is still to come: asked for 55, a car that kept 2 mph less stayed at 53 from
+# above, and from 45 its set speed went down. Seen while the car keeps its speed.
+KEEPS_FRAMES = 250             # so long after the set speed last moved
+KEEPS_ACCEL = 0.08             # m/s^2
+KEEPS_FILTER_S = 1.5
+KEEPS_MOST = {"MPH": 4.0, "KPH": 6.5}
+KEEPS_LEAD = {"MPH": 2.0, "KPH": 3.2}    # the set speed goes no further than this past where the car would only keep its speed
+KEEPS_IGNORE = {"MPH": 0.6, "KPH": 1.0}  # less than this is rounding, and nothing changes
 # If this many steps produce no DI_cruiseSet movement, pause this long.
 UNANSWERED_STEP_LIMIT = 4
 UNANSWERED_PAUSE_FRAMES = 500  # 5 s
@@ -274,6 +285,8 @@ class StalkACC:
     self.accel_left = 0.0       # what will be left of the request after the taps sent so far
     self.debt = 0.0
     self.moving = 0             # -1, 0, 1: a speed change is under way
+    self.keeps_under = 0.0      # display units under its set speed that the car keeps, see KEEPS_*
+    self.set_moved = (None, 0)  # set speed, and since which frame
     self.a_ref = 0.0            # the acceleration being aimed for
     self.a_ref_late = 0.0
     # Hard slowdown (see REGEN_DROP_*)
@@ -422,6 +435,7 @@ class StalkACC:
   def _hold(self):
     self.moving, self.debt, self.a_ref, self.a_ref_late = 0, 0.0, 0.0, 0.0
     self.v_seen = None
+    self.keeps_under, self.set_moved = 0.0, (None, 0)
 
   def _clear_drop(self):
     self.regen_drop = False
@@ -496,7 +510,25 @@ class StalkACC:
     else:
       self.a_ego_filtered += (a_ego - self.a_ego_filtered) * DT / (A_EGO_FILTER_S + DT)
 
-  def _update_shape(self, accel, v_ego_units, set_speed_units, to_mph):
+  def _update_keeps(self, frame, v_ego_units, set_speed_units, units):
+    """How far under its set speed does the car stay once it no longer changes speed?"""
+    if self.set_moved[0] != set_speed_units:
+      self.set_moved = (set_speed_units, frame)
+    if self.a_ego_filtered is None:
+      self.keeps_under = 0.0
+    elif frame - self.set_moved[1] >= KEEPS_FRAMES and abs(self.a_ego_filtered) < KEEPS_ACCEL:
+      under = min(KEEPS_MOST.get(units, KEEPS_MOST["MPH"]), max(0.0, set_speed_units - v_ego_units))
+      self.keeps_under += (under - self.keeps_under) * DT / (KEEPS_FILTER_S + DT)
+
+  def _keeps(self, units, slowing):
+    """What counts of it. Nothing when slowing down: that is never made softer."""
+    return 0.0 if slowing or self.keeps_under < KEEPS_IGNORE.get(units, KEEPS_IGNORE["MPH"]) else self.keeps_under
+
+  def _down_is_wrong(self, accel):
+    """The car is to speed up and does so by less than is aimed for: a step down would be the wrong way."""
+    return self.moving > 0 and accel > 0 and self.a_ego_filtered is not None and self.a_ego_filtered < self.a_ref_late
+
+  def _update_shape(self, accel, v_ego_units, set_speed_units, to_mph, units):
     """The request as following may use it: no spikes, no sudden starts or ends."""
     t = self.tune
     self.accel_last += (accel - self.accel_last) * DT / (FIRM_LAST_S + DT)
@@ -505,7 +537,7 @@ class StalkACC:
     self.v_seen = v_ego_units if self.v_seen is None else self.v_seen + (v_ego_units - self.v_seen) * DT / (LEAD_SEEN_S + DT)
     # What will be left of the request once the taps already sent have done their
     # work? Without this every tap is followed by one or two too many.
-    pending = (set_speed_units - self.v_seen) * to_mph * MPH_TO_MS
+    pending = (set_speed_units - self._keeps(units, self.accel_calm < 0) - self.v_seen) * to_mph * MPH_TO_MS
     left = self.accel_calm - LEAD_SPEED_GAIN * pending
     if self.accel_calm * left <= 0:
       left = 0.0
@@ -542,7 +574,7 @@ class StalkACC:
     # the same, as late as the car is, to compare with what it does
     self.a_ref_late += (self.a_ref - self.a_ref_late) * DT / (t.delay_s + t.lag_s + A_EGO_FILTER_S + DT)
 
-  def _smooth_set(self, v_ego_units, to_mph):
+  def _smooth_set(self, v_ego_units, to_mph, units):
     """The set speed that gives a_ref by the time a tap sent now has an effect."""
     t = self.tune
     a = self.a_ref
@@ -551,7 +583,12 @@ class StalkACC:
       a += CORRECT * (self.a_ref_late - self.a_ego_filtered)
     offset = a / (min(t.gain_up, GAIN_UP_MOST) if a > 0 else t.gain_down)
     ahead = a_ego * (t.delay_s + AHEAD_LAG * t.lag_s) / MPH_TO_MS
-    return v_ego_units + (offset + ahead) / to_mph
+    lead = (offset + ahead) / to_mph
+    under = self._keeps(units, self.moving < 0)
+    if under:
+      most = max(MAX_LEAD_UP.get(units, MAX_LEAD_UP["MPH"]), under + KEEPS_LEAD.get(units, KEEPS_LEAD["MPH"]))
+      lead = max(lead, min(lead + under, most))
+    return v_ego_units + lead
 
   def _desired_set(self, accel, v_ego_units, speed_units):
     """The set speed that makes stock cruise do what the planner asks, at once."""
@@ -767,7 +804,8 @@ class StalkACC:
     self._update_gap(accel, a_ego)
     self._update_a_ego(a_ego)
     to_mph = 1.0 if speed_units == "MPH" else KPH_TO_MPH
-    self._update_shape(accel, v_ego_units, set_speed_units, to_mph)
+    self._update_keeps(frame, v_ego_units, set_speed_units, speed_units)
+    self._update_shape(accel, v_ego_units, set_speed_units, to_mph, speed_units)
     self._update_missing(accel, stuck)
     self._update_alarm(frame, cruise_on)
 
@@ -796,7 +834,7 @@ class StalkACC:
     # stock-cruise minimum. An ordinary change is shaped to be smooth; a real
     # slowdown is not, it takes whichever of the two is lower.
     step, firm = STEP_MARGIN, 0.0
-    desired = self._smooth_set(v_ego_units, to_mph) if self.moving else set_speed_units
+    desired = self._smooth_set(v_ego_units, to_mph, speed_units) if self.moving else set_speed_units
     if accel < 0:
       firm = self._firm(accel)
       quick = self._desired_set(accel, v_ego_units, speed_units)
@@ -814,6 +852,8 @@ class StalkACC:
 
     since = frame - self.last_step_frame
     if desired <= set_speed_units - step and set_speed_units > min_set:
+      if set_speed_units <= max_speed_units and self._down_is_wrong(accel):
+        return None
       direction = -1
       # step fast as well while the car is not slowing as much as wanted
       interval = DOWN_FAST_INTERVAL_FRAMES if accel < -1.0 or self.brake_gap_frames > 0 else self._down_interval(accel)

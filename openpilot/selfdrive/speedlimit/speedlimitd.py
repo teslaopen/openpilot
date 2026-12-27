@@ -7,16 +7,20 @@ from openpilot.common.constants import CV
 from openpilot.common.params import Params
 from openpilot.common.realtime import Ratekeeper
 from openpilot.common.swaglog import cloudlog
-from openpilot.selfdrive.controls.lib.enjoyment_long import clamp_speed_limit_offset_mph
+from openpilot.selfdrive.controls.lib.enjoyment_long import clamp_curve_strength, clamp_speed_limit_offset_mph
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
-from openpilot.selfdrive.speedlimit import HOLD_LAST, PARAM_ASSIST, PARAM_OFFSET, PARAM_POSITION, PARAM_UNKNOWN, maps_folder, tiles_folder
+from openpilot.selfdrive.speedlimit import (HOLD_LAST, PARAM_ASSIST, PARAM_CORRECT, PARAM_CURVES, PARAM_CURVE_STRENGTH, PARAM_OFFSET, PARAM_POSITION,
+                                            PARAM_UNKNOWN, maps_folder, tiles_folder)
+from openpilot.selfdrive.speedlimit.corrections import Corrections
 from openpilot.selfdrive.speedlimit.hold import Driver, Hold
-from openpilot.selfdrive.speedlimit.matcher import SpeedLimit
+from openpilot.selfdrive.speedlimit.matcher import Match, SpeedLimit
+from openpilot.selfdrive.speedlimit.road_ahead import CURVE_G
 from openpilot.selfdrive.speedlimit.road_map import RoadMap, installed
 from openpilot.selfdrive.speedlimit.tile_map import TileMap
 
 RATE = 2.0  # Hz
 SAVE_POSITION_S = 60.0
+MARK_S = 60.0  # the driver's number is for the road where the box was tapped, not for where it was saved
 
 
 def load_maps() -> list[RoadMap]:
@@ -54,12 +58,57 @@ def driver_now(sm) -> Driver:
                 stalk=CS.preapDriverMoved)
 
 
+class DriversLimits:
+  """What the driver does with the LIMIT box on the screen."""
+
+  def __init__(self, params: Params, corrections: Corrections, limit: SpeedLimit):
+    self.params, self.corrections, self.limit = params, corrections, limit
+    self.params.remove(PARAM_CORRECT)  # from an earlier drive: it was about another road
+    self.marked: Match | None = None
+    self.marked_at = 0.0
+
+  def update(self, now: float) -> None:
+    request = self.params.get(PARAM_CORRECT)
+    if request is None:
+      return
+    self.params.remove(PARAM_CORRECT)
+    try:
+      self._do(request, now)
+    except (KeyError, TypeError, ValueError):
+      cloudlog.exception("speed limit correction not understood")
+
+  def _do(self, request: dict, now: float) -> None:
+    if request['do'] == 'mark':
+      self.marked, self.marked_at = self.limit.here, now
+      return
+    match = self.marked if self.marked is not None and now - self.marked_at < MARK_S else self.limit.here
+    self.marked = None
+    if match is None or match.piece is None:
+      return
+    if request['do'] == 'save':
+      self.corrections.add(match.piece, self.limit.maps_at(match), float(request['limit']))
+    elif request['do'] == 'map':
+      self.corrections.remove(match.piece)
+    self.limit.corrections_changed()
+
+
+def slowed(speed: float, offset: float, maximum: float, limit: SpeedLimit) -> tuple[float, dict]:
+  """(what cruise goes by, for the message why it is less than the limit). speed: the limit here, or 0."""
+  may, what = limit.ahead.speed(offset)
+  now = speed + offset if speed > 0 else maximum
+  if what is None or may >= now:
+    return speed, {}
+  return may - offset, {'aheadFor': 'curve' if what.curve else 'limit', 'aheadSpeed': what.speed, 'aheadDistance': max(0.0, what.at - limit.ahead.way_driven)}
+
+
 def main():
   pm = messaging.PubMaster(['speedLimitMap'])
   sm = messaging.SubMaster(['gpsLocation', 'gpsLocationExternal', 'carState'])
   params = Params()
   hold = Hold()
-  limit = SpeedLimit(load_maps(), TileMap(tiles_folder()))
+  corrections = Corrections(maps_folder())
+  limit = SpeedLimit(load_maps(), TileMap(tiles_folder()), corrections.limit)
+  drivers = DriversLimits(params, corrections, limit)
   position = PositionSaver(params)
   rk = Ratekeeper(RATE, print_delay_threshold=None)
   while True:
@@ -67,13 +116,17 @@ def main():
     now = time.monotonic()
     source = latest_gps_source(sm)
     fix = sm[source] if source is not None else None
-    limit.update(now, fix)
+    driver = driver_now(sm)
+    curve_g = CURVE_G[clamp_curve_strength(params.get(PARAM_CURVE_STRENGTH, return_default=True))] if params.get_bool(PARAM_CURVES) else None
+    drivers.update(now)
+    limit.update(now, fix, driver.v_ego, curve_g)
     enabled = params.get_bool(PARAM_ASSIST) and params.get(PARAM_UNKNOWN, return_default=True) == HOLD_LAST
     offset = clamp_speed_limit_offset_mph(params.get(PARAM_OFFSET, return_default=True)) * CV.MPH_TO_MS
-    status, speed = hold.update(limit.status, limit.limit, enabled, offset, driver_now(sm))
+    status, speed = hold.update(limit.status, limit.limit, enabled, offset, driver)
     msg = messaging.new_message('speedLimitMap', valid=True)
-    msg.speedLimitMap.speedLimit = speed
-    msg.speedLimitMap.status = status.name
+    by, why = slowed(speed, offset, driver.maximum, limit)
+    msg.speedLimitMap = {'speedLimit': by, 'status': status.name, 'roadLimit': speed, 'canCorrect': limit.here is not None,
+                         'corrected': limit.here is not None and corrections.find(limit.here.piece) is not None} | why
     pm.send('speedLimitMap', msg)
     position.update(now, fix)
     rk.keep_time()

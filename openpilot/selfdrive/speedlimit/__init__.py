@@ -3,6 +3,9 @@ import os
 PARAM_ASSIST = "NAPSpeedLimitAssist"
 PARAM_OFFSET = "NAPSpeedLimitOffset"
 PARAM_UNKNOWN = "NAPSpeedLimitUnknown"
+PARAM_CURVES = "NAPCurveSpeed"             # also corners that the camera can't see yet, from the map
+PARAM_CURVE_STRENGTH = "NAPCurveSpeedStrength"
+PARAM_CORRECT = "SpeedLimitCorrect"        # from the screen: {do: mark}, {do: save, limit: m/s} or {do: map}
 HOLD_LAST, GO_BY_MAX = 0, 1
 PARAM_POSITION = "SpeedLimitMapPosition"  # {latitude, longitude}, where the car was last
 PARAM_REQUEST = "SpeedLimitMapRequest"    # tapped: get the map now, also over a phone's hotspot

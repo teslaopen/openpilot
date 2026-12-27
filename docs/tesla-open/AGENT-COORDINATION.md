@@ -1389,8 +1389,9 @@ second that ended cruise, a double pull after a stop that made the present speed
 stayed off after a stop nobody planned, a stalk state that stayed engaged when the car's messages stopped
 for a moment, and stalk presses sent into a cruise fault or below 18 mph. How it
 works now: `docs-nap/engagement.md` (stalk following, 4 to 8). Second part: with `NAPStalkPush` 0 a tap down no longer
-takes MAX along with another change of the set speed, and the screen says when the car ignores our steps. The drive logs are still to come, so the
-files above stay claimed.
+takes MAX along with another change of the set speed, and the screen says when the car ignores our steps. Third part: a car that
+keeps a few mph less than its set speed reaches the limit or MAX (`stalk_acc.py`, `KEEPS_*`, `test_keeps_speed.py`). Fourth part: no tap down right after a tap up
+just under a speed limit (`longitudinal_planner.py`, `_speed_limit_cruise`). The drive logs are still to come, so the files above stay claimed.
 
 ## The rest of Robot's findings (2026-12-25, Claude, DONE)
 
@@ -1420,6 +1421,8 @@ New: `selfdrive/navigation/phone_page.py` (page and connection on port 8080), `p
 The iPhone app is `tools/phone_app/`, and `.github/workflows/phone_app.yaml` builds and tries it on a Mac at GitHub (new in this repository).
 
 - The process is `phone_page`. selfdrived doesn't wait for it, and it must stay that way: a dead page must never end steering.
+- The key on the driving screen is `ui/lib/phone_key.py` with `PhoneKey`, `PhoneCard` (3X) and the panel (comma 4) in both `onroad/navigation.py`.
+  An alert the driver has to act on hides the code: `hidden_by_alert()`.
 - Its limits are the list `ACTIONS`. Anything that reaches the car, a setting or a file doesn't belong there.
 - `NavPhones` and `NavPlaces` are the owner's and are not logged. Keep them out of settings copies and logs.
 
@@ -1432,3 +1435,15 @@ way back. How it works: `docs-nap/speed-limits.md`. The program `speed_limit_map
   `.github/workflows/speed-limit-map.yaml` on `master` makes a new one on the 3rd of each month. It takes its code from `preapone`,
   so a change to `make_tiles.py`, `tiles.py` or `osm_pbf.py` there changes the next map. Please leave the release and its files alone.
 - Free files. For the parts along a route, `TileDownload` in `tile_download.py` takes any position.
+
+## Speed limits: before the sign, corners, own limits (2026-12-25, Claude, DONE, not tried in a car)
+
+Asked for by the owner after a drive. All of it is in `selfdrive/speedlimit` and the screens, and only while `NAPSpeedLimitAssist` is on
+(off by default). No file of the erratic cruise claim above is changed: the planner gets a lower `speedLimit` earlier, nothing else.
+
+- `speedLimitMap.speedLimit` can now be lower than the sign while the car slows. **For a screen use `roadLimit`.**
+- A tap on the LIMIT box opens `ui/onroad/speed_limit_panel.py`, in the same place as the TUNE panel. Only one of the two is open.
+- `corrections.json` in the folder of the maps says where the owner drives. Keep it, and `SpeedLimitCorrect`, out of logs and settings copies.
+- Advisory speeds (`maxspeed:advisory`) are not in the map: a tile with more numbers can't be read by older software. It needs a new `FORMAT`.
+- For the erratic cruise task: in simulation, a car that settles about 2 mph under its own set speed never gets to its target with
+  today's `stalk_acc.py`. Not seen in a log yet, and not fixed here.
