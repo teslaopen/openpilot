@@ -15,6 +15,12 @@
 	<dict/>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>To find your comma on the hotspot or Wi-Fi and send it places.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>To find the route to the place you picked, and a new one after a missed turn. Only while the comma is going somewhere.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

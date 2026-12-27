@@ -10,6 +10,11 @@ struct Going: Decodable, Equatable {
   var name: String
   var state: String
   var turn: Turn?
+  var latitude: Double?
+  var longitude: Double?
+  var route: Bool?      // whether the comma has a route from a phone; nil from a comma that doesn't take one
+
+  var place: Place? { latitude.flatMap { a in longitude.map { Place(name: name, latitude: a, longitude: $0) } } }
 }
 
 struct Status: Decodable, Equatable {
@@ -208,8 +213,18 @@ enum CommaLink {
     try await call(comma, "/api/status", timeout: 4)
   }
 
-  static func go(_ comma: Comma, _ place: Place) async throws -> Status {
-    try await call(comma, "/api/go", body: ["place": ["name": place.name, "detail": place.detail, "latitude": place.latitude, "longitude": place.longitude]], timeout: 5)
+  private static func json(_ place: Place) -> [String: Any] {
+    ["name": place.name, "detail": place.detail, "latitude": place.latitude, "longitude": place.longitude]
+  }
+
+  /// plans: this phone sends the route too, so the comma waits a moment for it.
+  static func go(_ comma: Comma, _ place: Place, plans: Bool = false) async throws -> Status {
+    try await call(comma, "/api/go", body: ["place": json(place), "plans": plans], timeout: 5)
+  }
+
+  /// steps: a list as JSON.
+  static func route(_ comma: Comma, _ place: Place, steps: Data) async throws -> Status {
+    try await call(comma, "/api/route", body: ["place": json(place), "steps": JSONSerialization.jsonObject(with: steps)], timeout: 5)
   }
 
   static func stop(_ comma: Comma) async throws -> Status {

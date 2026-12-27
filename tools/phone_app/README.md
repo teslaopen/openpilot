@@ -1,6 +1,14 @@
 # To comma, an iPhone app that sends places to the comma
 
-Search a place, or tap **Share** in Apple Maps or Google Maps and then **To comma**. The app shows the comma's next turn, keeps Home, Work and recent places on the phone, and switches between a comma 4 and a comma 3X. It can set or end the destination and nothing else.
+Search a place, or tap **Share** in Apple Maps or Google Maps and then **To comma**. The app shows the comma's next turn, keeps Home, Work and recent places on the phone, and switches between a comma 4 and a comma 3X. It can set or end the destination and send the route, and nothing else.
+
+**While you drive** the phone finds the route, notices a missed turn within a few seconds, and sends the comma a new route. That goes on with the screen locked or another app open. Swiping the app away ends it, and then the comma finds its own routes.
+
+- **After Share** open the app once: the share button only sends the place, and iOS starts the position only for an open app.
+- **It stops by itself** when the directions end, 3 minutes after you stopped at the place, after 30 minutes without moving, or when the comma hasn't answered for 15 minutes.
+- **No live traffic:** the route comes from the same OpenStreetMap service that the comma asks.
+- **To switch it off:** **This phone finds the route**, under the sign.
+- YOUR USE OF THIS REAL TIME ROUTE GUIDANCE APPLICATION IS AT YOUR SOLE RISK. LOCATION DATA MAY NOT BE ACCURATE.
 
 It talks to the comma's own [phone page](../../docs-nap/navigation.md#phone-page), so that has to be on.
 
@@ -24,6 +32,7 @@ You need a Mac with Xcode and an Apple account. A free one is enough.
 
 - **The comma** gets the place, over your hotspot or Wi-Fi, not encrypted.
 - **Apple** gets what you search in the app and the area to search in (where the car last was), and links from Google Maps that hold only a name.
+- **The route server** (FOSSGIS, OpenStreetMap data) gets the phone's position and the place, once per route.
 - **Google** is asked where a short Google Maps link leads.
 - Everything else stays on the phone.
 
