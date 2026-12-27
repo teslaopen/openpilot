@@ -6,6 +6,7 @@ import tempfile
 import threading
 import time
 import unittest
+from concurrent.futures import Future
 from contextlib import closing, contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -18,8 +19,9 @@ import requests
 import openpilot.cereal.messaging as messaging
 from openpilot.common.prefix import OpenpilotPrefix
 from openpilot.selfdrive.navigation.mapsd import MapsD
-from openpilot.selfdrive.navigation.navd import REROUTE_COUNTER_MIN, ROUTE_RESEND_PERIOD, RouteEngine, set_banner
+from openpilot.selfdrive.navigation.navd import PHONE_FIRST, REROUTE_COUNTER_MIN, ROUTE_RESEND_PERIOD, RouteEngine, in_background, set_banner
 from openpilot.selfdrive.navigation.osm import ROUTE_URL, decode_polyline
+from openpilot.selfdrive.navigation.phone_route import BadRoute, read_steps, unpack_steps
 from openpilot.selfdrive.navigation.pmtiles import PMTiles, decode_directory, tile_id
 from openpilot.selfdrive.navigation.renderer import MAJOR, MEDIUM, MINOR, SIZE, STREET, TRACK, MapRenderer, draw_segments, mercator, project, stroke_widths
 from openpilot.selfdrive.navigation.route import RouteTracker
@@ -98,7 +100,19 @@ def route_engine(sm, pm, values):
   params.put.side_effect = lambda key, value, block=False: values.__setitem__(key, value)
   with patch('openpilot.selfdrive.navigation.navd.Api') as api:
     api.return_value.get_token.return_value = 'test-token'
-    return RouteEngine(sm, pm, params=params)
+    engine = RouteEngine(sm, pm, params=params)
+  engine.start = at_once
+  return engine
+
+
+def at_once(function, *args):
+  """In place of navd's second thread: the answer is there when the question returns."""
+  answer = Future()
+  try:
+    answer.set_result(function(*args))
+  except Exception as e:
+    answer.set_exception(e)
+  return answer
 
 
 class RangeServer(ThreadingHTTPServer):
@@ -326,6 +340,7 @@ class TestRouteEngine(unittest.TestCase):
 
   def test_maneuvers_and_rerouting(self):
     self.load_route()
+    self.engine.recompute_hold = 0
     self.engine.last_position = (0, 0.001)  # 111 m off route: reroute after a few consecutive misses
     for _ in range(REROUTE_COUNTER_MIN):
       self.assertFalse(self.engine.should_recompute())
@@ -338,25 +353,32 @@ class TestRouteEngine(unittest.TestCase):
       self.engine.reroute_counter = REROUTE_COUNTER_MIN  # still off route, but an immediate second recompute is held back
       self.engine.recompute_route(gps_ok=True)
       self.assertEqual(get.call_count, 1)
-    self.engine.last_position = (0.0012, 0)  # past the first maneuver
+    self.engine.last_position = (0.0002, 0)  # back on it
+    self.assertFalse(self.engine.should_recompute())
+    self.engine.last_position, self.engine.last_speed = (0.0012, 0), 10  # past the first maneuver
     self.engine.send_instruction()
     self.assertEqual(self.engine.step_idx, 1)
     self.engine.last_position = (0.00215, 0)  # 17 m past the destination: arrived, but the route is kept nearby
     self.engine.send_instruction()
     self.assertIsNotNone(self.engine.route)
-    self.engine.last_position = (0.0024, 0)  # driving away from the destination
+    self.engine.last_position = (0.0032, 0)  # drove past it without stopping: not there yet
+    self.engine.send_instruction()
+    self.assertIsNotNone(self.engine.route)
+    self.engine.last_position, self.engine.last_speed = (0.0021, 0), 0  # stopped there
+    self.engine.send_instruction()
+    self.engine.last_position = (0.0032, 0)  # and drives away
     self.engine.send_instruction()
     self.assertIsNone(self.engine.route)
     self.assertNotIn('NavDestination', self.values)
 
-  def test_failed_request_clears_route(self):
+  def test_failed_request_keeps_route(self):
     self.load_route()
     self.response.raise_for_status.side_effect = requests.HTTPError('test failure')
     self.load_route()
-    self.assertIsNone(self.engine.route)
-    self.assertEqual(len(self.last_message('navRoute').navRoute.coordinates), 0)
+    self.assertIsNotNone(self.engine.route)
+    self.assertEqual(len(self.last_message('navRoute').navRoute.coordinates), 5)
     self.engine.send_instruction()
-    self.assertFalse(self.last_message('navInstruction').valid)
+    self.assertTrue(self.last_message('navInstruction').valid)
 
   def test_gps_source(self):
     fixes = {'gpsLocation': SimpleNamespace(hasFix=True, latitude=1, longitude=1, bearingDeg=180, speed=10),
@@ -448,6 +470,110 @@ class TestWithoutPrime(unittest.TestCase):
     self.values['NavDestination'] = {'latitude': 40.01, 'longitude': -99.99}
     self.assertEqual(self.update()[0].call_count, 1)
 
+  def ask_count(self, seconds, *where, error=None, bearing=90):
+    """Questions in each of the next seconds at one place."""
+    self.gps.bearingDeg = bearing
+    counts = []
+    for _ in range(seconds):
+      self.gps.longitude, self.gps.latitude = where
+      self.sm.recv_time = dict.fromkeys(self.sm.valid, time.monotonic())
+      with patch('requests.get', return_value=self.response, side_effect=error) as get:
+        self.engine.update()
+      counts.append(get.call_count)
+    return counts
+
+  def instruction(self):
+    return next(call.args[1] for call in reversed(self.pm.send.call_args_list) if call.args[0] == 'navInstruction')
+
+  def test_missed_turn_without_signal(self):
+    self.update()
+    self.ask_count(15, -99.995, 40.0)
+    lost = requests.exceptions.ConnectionError('no signal')
+    asked = [i for i, n in enumerate(self.ask_count(22, -99.986, 40.0, error=lost)) if n]  # straight on at Cedar Ave
+    self.assertEqual(asked, [3, 8, 13, 18])  # soon after the miss and every 5 seconds, not after a wait that doubles
+    self.assertIsNotNone(self.engine.route)  # the old route stays
+    self.assertFalse(self.instruction().valid)  # but its next turn isn't shown as if nothing happened
+    self.assertEqual(self.instruction().navInstruction.maneuverType, 'off route')
+    self.assertEqual(sum(self.ask_count(3, -99.986, 40.0)), 1)  # the signal is back
+    self.assertTrue(self.instruction().valid)
+
+  def test_rejoins_the_route(self):
+    self.update()
+    lost = requests.exceptions.ConnectionError('no signal')
+    self.ask_count(20, -99.986, 40.003, error=lost, bearing=0)  # took another street
+    self.assertFalse(self.instruction().valid)
+    self.assertEqual(sum(self.ask_count(1, -99.989, 40.015, bearing=90)), 0)  # Fourth St, two steps later
+    self.assertTrue(self.instruction().valid)
+    self.assertEqual(self.engine.step_idx, 2)
+    self.ask_count(20, -99.986, 40.020, error=lost, bearing=0)
+    self.ask_count(1, -99.989, 40.015, error=lost, bearing=0)  # only crosses Fourth St
+    self.assertFalse(self.instruction().valid)
+
+  def test_wrong_way(self):
+    self.update()
+    self.assertEqual(sum(self.ask_count(15, -99.995, 40.0)), 0)
+    self.assertEqual(sum(self.ask_count(REROUTE_COUNTER_MIN + 1, -99.995, 40.0, bearing=270)), 1)  # turned around
+    self.assertEqual(sum(self.ask_count(15, -99.995, 40.0)), 0)
+    self.assertEqual(sum(self.ask_count(15, -99.9901, 40.0, bearing=270)), 0)  # at the turn the car may point anywhere
+    self.gps.speed = 1
+    self.assertEqual(sum(self.ask_count(15, -99.995, 40.0, bearing=270)), 0)  # too slow for a bearing
+
+  def test_missed_the_last_turn(self):
+    self.ask_count(12, -99.9895, 40.015)
+    self.assertEqual(self.engine.step_idx, 2)
+    asked = self.ask_count(REROUTE_COUNTER_MIN + 1, -99.982, 40.015)  # past the place, 280 m on
+    self.assertEqual(sum(asked), 1)
+    self.assertIn('NavDestination', self.values)
+    self.gps.speed = 3
+    self.assertEqual(sum(self.ask_count(30, -99.9853, 40.0143)), 0)  # looking for a parking spot behind it
+
+  def test_red_light_near_the_place(self):
+    self.values['NavDestination'] = {'latitude': 40.0002, 'longitude': -99.995}  # passes behind it early on the route
+    self.update(-99.995, 40.0)
+    self.gps.speed = 0
+    self.ask_count(5, -99.995, 40.0)
+    self.gps.speed = 10
+    self.ask_count(5, -99.991, 40.0)
+    self.assertIn('NavDestination', self.values)
+
+  def test_phone_route(self):
+    self.values['NavDestination']['phone'] = True
+    self.assertEqual(sum(self.ask_count(4, -99.9998, 40.0)), 0)  # waits for the phone
+    self.assertFalse(self.instruction().valid)
+    route = {'latitude': 40.0148, 'longitude': -99.9853, 'steps': read_steps(VALHALLA_STEPS)}
+    self.values |= {'NavPhoneRoute': route, 'NavPhoneRouteId': 'one'}
+    self.assertEqual(sum(self.ask_count(20, -99.9998, 40.0)), 0)
+    self.assertEqual(self.instruction().navInstruction.maneuverPrimaryText, 'Cedar Ave')
+    self.assertEqual(sum(self.ask_count(10, -99.986, 40.0)), 0)  # missed a turn: the phone gets the first go
+    self.assertFalse(self.instruction().valid)
+    self.values['NavPhoneRouteId'] = 'two'
+    self.ask_count(1, -99.9998, 40.0)
+    self.assertTrue(self.instruction().valid)
+    asked = self.ask_count(20, -99.986, 40.0)  # and again, but the phone is quiet: the comma asks itself
+    self.assertEqual(asked.index(1), REROUTE_COUNTER_MIN + PHONE_FIRST)
+    self.assertTrue(self.instruction().valid)
+    self.values['NavDestination'] = {'latitude': 40.01, 'longitude': -99.99}  # somewhere else, without a phone's route
+    self.values['NavPhoneRouteId'] = 'three'
+    self.assertEqual(self.ask_count(1, -99.9998, 40.0), [1])
+
+  def test_answers_later(self):
+    answers = []
+    self.engine.start = lambda function, *args: answers.append(Future()) or answers[-1]
+    self.update()
+    self.update()
+    self.assertEqual(len(answers), 1)  # one question at a time, and navd goes on
+    self.values['NavDestination'] = {'latitude': 40.01, 'longitude': -99.99}
+    answers[0].set_result([{}])
+    self.update()  # an answer for the destination before
+    self.assertIsNone(self.engine.route)
+    self.assertEqual(len(answers), 2)
+    answers[1].set_result(unpack_steps(read_steps(VALHALLA_STEPS)))
+    self.assertTrue(self.update()[1].valid)
+
+  def test_in_background(self):
+    self.assertEqual(in_background(lambda a: a + 1, 1).result(5), 2)
+    self.assertIsInstance(in_background(int, 'x').exception(5), ValueError)
+
   def test_saved_destination(self):
     saved = dict(self.values['NavDestinationSaved'])
     self.values.pop('NavDestination')  # the manager clears it when the car is switched off
@@ -475,6 +601,26 @@ class TestWithoutPrime(unittest.TestCase):
     self.assertFalse(route_engine(self.sm, self.pm, {'PrimeType': 2}).use_osm)
     with patch.dict('os.environ', MAPBOX_TOKEN='token'):
       self.assertFalse(route_engine(self.sm, self.pm, {}).use_osm)
+
+
+class TestPhoneRoute(unittest.TestCase):
+  def test_keeps_only_directions(self):
+    steps = read_steps([step | {'command': 'x'} for step in VALHALLA_STEPS])
+    self.assertEqual(set(steps[0]), {'distance', 'duration', 'geometry', 'bannerInstructions'})
+    self.assertEqual(steps[0]['bannerInstructions'][0]['primary'], {'text': 'Cedar Ave', 'type': 'turn', 'modifier': 'left'})
+    self.assertEqual(unpack_steps(steps)[0]['geometry']['coordinates'][0], [-99.9998, 40.0])
+
+  def test_refuses(self):
+    step = VALHALLA_STEPS[0]
+    banner = step['bannerInstructions'][0]
+    for steps in (None, {}, [], 'steps', [None], [step] * 2001,
+                  [step | {'distance': float('nan')}], [step | {'distance': -1}], [step | {'distance': '5'}], [step | {'duration': True}],
+                  [step | {'geometry': ''}], [step | {'geometry': '??'}], [step | {'geometry': '???'}], [step | {'geometry': None}],
+                  [step | {'geometry': '~' * 4000 + '?' * 4}], [step | {'geometry': '\u20ac' * 4}], [step | {'geometry': '??' * 200_001}],
+                  [step | {'bannerInstructions': None}], [step | {'bannerInstructions': [banner] * 9}],
+                  [step | {'bannerInstructions': [banner | {'primary': None}]}], [step | {'bannerInstructions': [banner | {'primary': {'text': 5}}]}]):
+      with self.subTest(str(steps)[:80]), self.assertRaises(BadRoute):
+        read_steps(steps)
 
 
 class TestTiles(unittest.TestCase):

@@ -9,12 +9,19 @@ Directions only: nothing here steers, slows or changes lanes. `navInstruction` a
 - **Comma 4:** the next turn, its distance, the road, and the time and distance left. The map picture comes from comma's servers; without it the road's name takes its place.
 - **3X:** the same in a box under the lane position control, without a map. Alerts are drawn over it, and a full screen alert hides it.
 
+## After a missed turn
+
+- **It notices** within about 4 seconds: 25 m off the route, or driving along it the wrong way. The screen then says **Finding new route** instead of the old next turn.
+- **Without internet** it keeps the old route and asks again every 5 seconds. If the car gets back onto any later part of the route, the directions go on from there.
+- **Near the destination** it finds a new way too. The directions end when the car drives away after it stood there, or when it is switched off. Driving slowly within 150 m, to park, asks for nothing.
+- **With the iPhone app** the phone works out the route and each new one, and sends them (`navigation/phone_route.py`). If it stays quiet for 8 seconds after a missed turn, the comma finds its own route.
+
 ## Who sees what
 
 - The Valhalla server gets the car's position, its heading when it moves, and the destination, for every new route.
 - A place that arrives without coordinates, as Google Maps links often do, is looked up at OpenStreetMap's address search (Nominatim).
 
-Both services allow light use: at most one request a second, a client name (`openpilot-navd`), and credit to OpenStreetMap, whose map can be corrected at [openstreetmap.org/fixthemap](https://www.openstreetmap.org/fixthemap). navd asks once per route, and waits 10 s, then 20, 40 and 80 s between failed tries. Valhalla asks whoever publishes an app that uses its server to say so in its GitHub Discussions first.
+Both services allow light use: at most one request a second, a client name (`openpilot-navd`), and credit to OpenStreetMap, whose map can be corrected at [openstreetmap.org/fixthemap](https://www.openstreetmap.org/fixthemap). navd asks once per route, and waits 10 s, then 20, 40 and 80 s between tries that the server refused. Valhalla asks whoever publishes an app that uses its server to say so in its GitHub Discussions first.
 
 ## Destinations and stops
 
@@ -43,7 +50,7 @@ A tap on the code closes it, and it goes away by itself after 2 minutes or once 
 
 - Only devices on the Wi-Fi network the comma is on. Nothing over a SIM card, nothing from beyond the network.
 - Only phones connected with the 6 digits on the comma's screen. A code ends after 10 minutes, after 10 wrong tries, or when the screen closes. The comma keeps only hashes of the phones' keys, at most 8 phones.
-- A connected phone can search, set or end the destination, keep places and read the directions. The page imports nothing that reaches the car, the settings, files or a shell, and a test compares all settings before and after.
+- A connected phone can search, set or end the destination, send the route to it, keep places and read the directions. A route is checked, and only what the directions on the screen need is kept. The page imports nothing that reaches the car, the settings, files or a shell, and a test compares all settings before and after.
 - Other web pages open on the phone can't use it: it only answers to its own address, only to its own page, and the key isn't sent along from other sites.
 - Switching **Send places from a phone** off forgets every phone.
 - Not encrypted: phones only accept a certificate for a public name. Somebody who knows the Wi-Fi's password and records its traffic could read places and a phone's key, and with that send places. Use it on your own hotspot or home Wi-Fi.
@@ -67,7 +74,7 @@ Sharing the text `stop` ends the directions. The link can send places to that on
 
 ### For another program
 
-`POST /api/pair` with `{"code": "123456", "app": true}` answers with a key. Send it as `X-Phone-Key`. `GET /hello` says which comma it is, `GET /api/status` what it is doing. `POST /api/go`, `share`, `stop`, `search`, `save` and `forget` take JSON; `ACTIONS` in `phone_page.py` is the whole list.
+`POST /api/pair` with `{"code": "123456", "app": true}` answers with a key. Send it as `X-Phone-Key`. `GET /hello` says which comma it is, `GET /api/status` what it is doing. `POST /api/go`, `route`, `share`, `stop`, `search`, `save` and `forget` take JSON; `ACTIONS` in `phone_page.py` is the whole list.
 
 ## iPhone Shortcut over SSH
 

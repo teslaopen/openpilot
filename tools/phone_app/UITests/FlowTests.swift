@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 
 /// The free Macs at GitHub can be very slow.
@@ -11,6 +12,7 @@ final class FlowTests: XCTestCase {
     continueAfterFailure = true  // the later screens are worth a picture too
     app.launchArguments = ["-fresh"]
     app.launchEnvironment["COMMA_HOSTS"] = "127.0.0.1:8080,127.0.0.1:8081"
+    app.launchEnvironment["ROUTE_SERVER"] = "http://127.0.0.1:8090/route"
   }
 
   override func record(_ issue: XCTIssue) {
@@ -67,9 +69,29 @@ final class FlowTests: XCTestCase {
     picture("6 results")
     first.press(forDuration: 1.2)
     app.buttons["Save as Home"].firstMatch.waitThenTap(5)
+    be(37.7749, -122.4194)
     first.tap()
+    let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow While Using App"].firstMatch
+    XCTAssertTrue(allow.waitForExistence(timeout: 15 * patience))
+    picture("7 location")
+    allow.tap()
     wait(sign, says: "Oak Street", 15)
+    let guide = app.staticTexts["guide"].firstMatch
+    for i in 0..<20 where !guide.exists || !guide.label.contains("On this route") { be(37.7749, -122.4190 + 0.0002 * Double(i)) }
+    wait(guide, says: "On this route")
     picture("7 going")
+    XCTAssertEqual(sent(), 1)
+
+    // In the background, past the corner, and then away from the route
+    XCUIDevice.shared.press(.home)
+    Thread.sleep(forTimeInterval: 3)
+    for i in 0..<8 { be(37.7749, -122.4140 + 0.0002 * Double(i)) }
+    XCTAssertEqual(sent(), 1)
+    for i in 0..<20 where sent() < 2 { be(37.7780 + 0.0002 * Double(i), -122.4100) }
+    XCTAssertEqual(sent(), 2, "no new route after a missed turn, with the app in the background")
+    picture("7 in the background")
+    app.activate()
+    wait(guide, says: "On this route")
 
     app.buttons["comma 3X"].firstMatch.tap()
     wait(sign, says: "Where to?", 15)
@@ -95,6 +117,17 @@ final class FlowTests: XCTestCase {
     app.launch()
     wait(app.descendants(matching: .any)["sign"].firstMatch, says: "The Met", 20)
     picture("11 after sharing")
+  }
+
+  /// The simulated iPhone says where it is only when that changes.
+  private func be(_ latitude: Double, _ longitude: Double) {
+    XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: latitude, longitude: longitude))
+    Thread.sleep(forTimeInterval: 1)
+  }
+
+  /// How many routes the pretend comma 4 got, by its log. The simulated iPhone can read the Mac's files.
+  private func sent() -> Int {
+    ((try? String(contentsOfFile: "/tmp/comma4.txt", encoding: .utf8)) ?? "").components(separatedBy: "a route from the phone").count - 1
   }
 
   private func wait(_ element: XCUIElement, says text: String, _ timeout: TimeInterval = 10) {

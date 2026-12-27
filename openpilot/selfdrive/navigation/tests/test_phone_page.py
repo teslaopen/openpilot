@@ -17,11 +17,14 @@ from openpilot.common.params import Params
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.selfdrive.navigation import local_name, phone_code, phone_page, send_destination
 from openpilot.selfdrive.navigation.local_name import answer, encode_name, neighbor, record, taken_by
+from openpilot.selfdrive.navigation.phone_route import PARAM_ROUTE, PARAM_ROUTE_ID
 from openpilot.selfdrive.navigation.phone_page import Navigation, PhonePage, Refused, name_result, read_place
 
 FERRY = {'name': 'Ferry Building', 'detail': 'San Francisco', 'latitude': 37.7955, 'longitude': -122.3937}
 MATCH = {'lat': '37.7955', 'lon': '-122.3937', 'name': 'Ferry Building', 'display_name': 'Ferry Building, 1, The Embarcadero, San Francisco, United States',
          'address': {'house_number': '1', 'road': 'The Embarcadero', 'city': 'San Francisco', 'state': 'California'}}
+STEPS = [{'distance': 835.0, 'duration': 86.0, 'geometry': '__lhkAnbov}D?_kH?owH',
+          'bannerInstructions': [{'distanceAlongGeometry': 835.0, 'primary': {'text': 'Cedar Ave', 'type': 'turn', 'modifier': 'left'}}]}]
 
 
 class TestNetwork(unittest.TestCase):
@@ -129,7 +132,7 @@ class TestPhonePage(OpenpilotTestCase):
     return {'Cookie': self.pair()[2]['Set-Cookie'].partition(';')[0]}
 
   def test_nothing_without_the_code(self):
-    for path in ('status', 'search', 'go', 'share', 'stop', 'save', 'forget', 'link', 'leave'):
+    for path in ('status', 'search', 'go', 'route', 'share', 'stop', 'save', 'forget', 'link', 'leave'):
       for headers in ({}, {'Cookie': 'phone=x'}, {'Cookie': 'phone='}, {'X-Phone-Key': 'x'}, {'Cookie': 'phone="' + 'x' * 500}):
         with self.subTest(path=path, headers=headers):
           method = 'GET' if path == 'status' else 'POST'
@@ -183,12 +186,17 @@ class TestPhonePage(OpenpilotTestCase):
     phone = self.connected()
     link = self.ask('POST', '/api/link', {}, phone)[1]['link']
     before = everything()
-    for path, body in (('go', {'place': FERRY}), ('save', {'place': FERRY, 'as': 'home'}), ('search', {'text': 'ferry'}), ('share', {'text': '1, 2'}),
-                       ('forget', {'id': 'x', 'as': 'home'}), ('params', {}), ('../params', {}), ('save', {'place': FERRY, 'as': 'NAPStalkPush'})):
+    allowed = {'NavDestination', 'NavDestinationSaved', PARAM_ROUTE, PARAM_ROUTE_ID, phone_page.PARAM_PLACES}
+    for path, body in (('save', {'place': FERRY, 'as': 'home'}), ('search', {'text': 'ferry'}), ('share', {'text': '1, 2'}),
+                       ('go', {'place': FERRY}), ('route', {'place': FERRY, 'steps': STEPS, 'as': 'x'}),
+                       ('forget', {'id': 'x', 'as': 'home'}), ('params', {}), ('../params', {}),
+                       ('save', {'place': FERRY, 'as': 'NAPStalkPush'})):
       self.ask('POST', f'/api/{path}', body, phone)
+    after = everything()
+    self.assertEqual({k.decode() for k in after if after[k] != before[k]}, allowed)
     self.ask('POST', link.removeprefix(f'http://{self.host}'), {'place': '1, 2'})
     after = everything()
-    self.assertEqual({k.decode() for k in after if after[k] != before[k]}, {'NavDestination', 'NavDestinationSaved', phone_page.PARAM_PLACES})
+    self.assertLessEqual({k.decode() for k in after if after[k] != before[k]}, allowed)
     for path in ('/etc/passwd', '/../phone_page.py', '/phone_page.py', '/api/', '/s/', '/api/status/..'):
       self.assertIn(self.ask('GET', path, headers=phone)[0], (403, 404), path)
 
@@ -269,6 +277,36 @@ class TestPhonePage(OpenpilotTestCase):
     self.assertGreater(time.monotonic() - started, 1.0)  # OpenStreetMap's rule: one a second
     self.assertEqual(self.ask('POST', '/api/search', {'text': ''}, phone)[0], 400)
 
+  def test_the_route_from_the_phone(self):
+    phone = self.connected()
+    route = {'place': FERRY, 'steps': STEPS}
+    self.assertEqual(self.ask('POST', '/api/route', route, phone)[0], 409)  # no destination
+    self.assertFalse(self.ask('POST', '/api/go', {'place': FERRY, 'plans': True}, phone)[1]['going']['route'])
+    self.assertEqual(self.params.get('NavDestination'), {'latitude': 37.7955, 'longitude': -122.3937, 'phone': True})
+    self.assertTrue(self.ask('POST', '/api/route', route, phone)[1]['going']['route'])
+    first = self.params.get(PARAM_ROUTE_ID)
+    self.assertEqual(self.params.get(PARAM_ROUTE), {'latitude': 37.7955, 'longitude': -122.3937, 'steps': STEPS})
+    self.assertEqual(self.ask('POST', '/api/route', route | {'steps': [{}]}, phone)[0], 400)
+    self.assertEqual(self.ask('POST', '/api/route', route | {'place': FERRY | {'latitude': 1}}, phone)[0], 409)
+    self.assertEqual(self.params.get(PARAM_ROUTE_ID), first)
+    self.ask('POST', '/api/route', route, phone)
+    self.assertNotEqual(self.params.get(PARAM_ROUTE_ID), first)
+    long = json.dumps(route | {'steps': STEPS * 1000}).encode()
+    self.assertGreater(len(long), 10 * phone_page.MAX_BODY)
+    self.assertEqual(self.ask('POST', '/api/route', long, phone)[0], 200)
+    self.assertEqual(self.ask('POST', '/api/go', long, phone)[0], 413)  # only a route may be long
+    self.assertIn(self.long_from_a_stranger(long), (401, 413))
+    self.assertFalse(self.ask('POST', '/api/go', {'place': FERRY}, phone)[1]['going']['route'])  # sent again: the comma plans
+    self.assertIsNone(self.params.get(PARAM_ROUTE))
+    self.ask('POST', '/api/route', route, phone)
+    self.ask('POST', '/api/stop', {}, phone)
+    self.assertIsNone(self.params.get(PARAM_ROUTE_ID))
+
+  def long_from_a_stranger(self, body):
+    with socket.create_connection(('127.0.0.1', self.server.port), 5) as s:  # answered before the body comes
+      s.sendall(f'POST /api/route HTTP/1.1\r\nHost: {self.host}\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n'.encode())
+      return int(s.recv(100).split()[1])
+
   def test_what_the_directions_say(self):
     pm = messaging.PubMaster(['navInstruction', 'deviceState'])
     phone = self.connected()
@@ -279,13 +317,18 @@ class TestPhonePage(OpenpilotTestCase):
     pm.send('deviceState', device)
     pm.send('navInstruction', messaging.new_message('navInstruction', valid=False))
     self.assertEqual(self.ask('GET', '/api/status', headers=phone)[1]['going']['state'], 'Finding the route.')
+    lost = messaging.new_message('navInstruction', valid=False)
+    lost.navInstruction.maneuverType = 'off route'
+    pm.send('navInstruction', lost)
+    self.assertEqual(self.ask('GET', '/api/status', headers=phone)[1]['going']['state'], 'Finding a new route.')
     message = messaging.new_message('navInstruction', valid=True)
     for key, value in {'maneuverPrimaryText': 'Oak Street', 'maneuverType': 'turn', 'maneuverModifier': 'right', 'maneuverDistance': 640,
                        'timeRemaining': 4400, 'distanceRemaining': 69200}.items():
       setattr(message.navInstruction, key, value)
     pm.send('navInstruction', message)
     going = self.ask('GET', '/api/status', headers=phone)[1]['going']
-    self.assertEqual(going, {'name': 'Ferry Building', 'state': '1 h 13 min, 43.0 mi', 'turn': {'way': 'right', 'text': 'Oak Street', 'distance': '0.4 mi'}})
+    self.assertEqual(going, {'name': 'Ferry Building', 'state': '1 h 13 min, 43.0 mi', 'turn': {'way': 'right', 'text': 'Oak Street', 'distance': '0.4 mi'},
+                             'latitude': 37.7955, 'longitude': -122.3937, 'route': False})
 
   def test_the_page_runs_only_its_own_script(self):
     status, html, headers = self.ask('GET', '/')
