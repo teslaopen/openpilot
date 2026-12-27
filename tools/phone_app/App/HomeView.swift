@@ -20,6 +20,7 @@ struct HomeView: View {
               .frame(maxWidth: .infinity, alignment: .trailing)
               .padding(.trailing, 6)
               .buttonStyle(.borderless)
+            if model.going?.route != nil { planning }
           }
         }
         if model.chosen == nil {
@@ -43,6 +44,26 @@ struct HomeView: View {
     .background(Color.road)
     .tint(.sign)
     .sheet(isPresented: $connecting) { ConnectView(model: model) }
+  }
+
+  private var planning: some View {
+    Toggle(isOn: Binding { model.plans } set: { model.plan($0) }) {
+      VStack(alignment: .leading, spacing: 3) {
+        Text("This phone finds the route").font(.body.weight(.semibold))
+        Group {
+          if !model.plans {
+            Text("The comma finds it by itself.")
+          } else if model.guide.on {
+            Text(model.guide.said + " You can lock the phone.").accessibilityIdentifier("guide")
+          } else if let ended = model.guide.ended {
+            Text(ended)
+          }
+          Text("At your own risk: the route and your position can be wrong. Routes from OpenStreetMap.")
+        }
+        .font(.footnote).foregroundStyle(.secondary)
+      }
+    }
+    .padding(.horizontal, 4).padding(.top, 6)
   }
 
   private var field: some View {

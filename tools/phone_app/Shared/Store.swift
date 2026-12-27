@@ -54,6 +54,12 @@ struct Store {
     nonmutating set { write("near", newValue) }
   }
 
+  /// Whether this phone finds the route and keeps the comma on it, as long as nobody switched that off.
+  var plans: Bool {
+    get { !defaults.bool(forKey: "comma plans") }
+    nonmutating set { defaults.set(!newValue, forKey: "comma plans") }
+  }
+
   func remember(_ place: Place) {
     recent = Array(([place] + recent.filter { $0.id != place.id }).prefix(20))
   }
