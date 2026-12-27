@@ -291,8 +291,8 @@ class Updater:
     self.params.put("UpdateFailedCount", failed_count, block=True)
     self.params.put("UpdaterTargetBranch", self.target_branch, block=True)
 
-    self.params.put_bool("UpdaterFetchAvailable", self.update_available, block=True)
-    if len(self.branches):
+    if len(self.branches):  # before the first check the last answer stands
+      self.params.put_bool("UpdaterFetchAvailable", self.update_available, block=True)
       self.params.put("UpdaterAvailableBranches", ','.join(self.branches.keys()), block=True)
 
     last_uptime_onroad = self.params.get("UptimeOnroad", return_default=True)
@@ -488,6 +488,7 @@ def main() -> None:
         # check for update
         params.put("UpdaterState", "checking...", block=True)
         updater.check_for_update()
+        params.put_bool("UpdaterFetchAvailable", updater.update_available, block=True)  # stays true if the download is cut off
 
         # download update
         last_fetch = params.get("UpdaterLastFetchTime")

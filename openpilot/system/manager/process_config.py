@@ -87,7 +87,7 @@ def only_offroad(started: bool, params: Params, CP: car.CarParams) -> bool:
   return not started
 
 def updates(started: bool, params: Params, CP: car.CarParams) -> bool:
-  return only_offroad(started, params, CP) and not params.get_bool("DisableUpdates")
+  return (only_offroad(started, params, CP) or params.get_bool("UpdateWhileOn")) and not params.get_bool("DisableUpdates")
 
 def livestream(started: bool, params: Params, CP: car.CarParams) -> bool:
   return params.get_bool("IsLiveStreaming")

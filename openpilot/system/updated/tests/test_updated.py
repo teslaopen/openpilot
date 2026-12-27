@@ -99,6 +99,15 @@ class TestUpdated(OpenpilotTestCase):
     self.run_rounds(self.press_check, self.press_download)
     assert self.fetches == 2 and self.params.get_bool("UpdateAvailable")
 
+  def test_a_cut_off_download_still_shows_after_a_restart(self):
+    self.run_rounds(self.wait)
+    self.new_version()
+    with mock.patch.object(updated.Updater, "fetch_update", side_effect=Stop), self.assertRaises(Stop):
+      self.run_rounds(self.wait)
+      raise Stop
+    self.run_rounds()  # started again, before its first look
+    assert self.params.get_bool("UpdaterFetchAvailable")
+
   def test_a_check_asked_for_during_a_download_stays_a_check(self):
     self.new_version()
     real = self.fetch
@@ -122,6 +131,8 @@ class TestUpdated(OpenpilotTestCase):
   def test_runs_only_with_the_car_off(self):
     p = managed_processes["updated"]
     assert p.should_run(False, self.params, None) and not p.should_run(True, self.params, None)
+    self.params.put_bool("UpdateWhileOn", True, block=True)
+    assert p.should_run(True, self.params, None)
     assert p.restart_if_crash
     self.params.put_bool("DisableUpdates", True, block=True)
-    assert not p.should_run(False, self.params, None)
+    assert not p.should_run(False, self.params, None) and not p.should_run(True, self.params, None)
