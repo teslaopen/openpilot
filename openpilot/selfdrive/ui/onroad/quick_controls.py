@@ -2,6 +2,7 @@ import time
 
 import raylib_nb as rl
 from openpilot.cereal import log
+from openpilot.selfdrive.ui.layouts.settings.nap_content import SHORT_GAP_WARNING
 from openpilot.selfdrive.ui.lib.calm import ALARM, KEY, LINE, Palette, calm
 from openpilot.selfdrive.ui.lib.live_tune import LiveTune
 from openpilot.selfdrive.ui.lib.quick_controls import Item, QuickControls
@@ -87,7 +88,8 @@ class QuickControlsPanel(Widget):
 
   @staticmethod
   def _ask(warning: str, why: str, accept) -> None:
-    gui_app.push_widget(WarningDialog(warning, why, "Keep it off", lambda result: accept() if result == DialogResult.CONFIRM else None))
+    decline = "Leave as it was" if warning == SHORT_GAP_WARNING else "Keep it off"
+    gui_app.push_widget(WarningDialog(warning, why, decline, lambda result: accept() if result == DialogResult.CONFIRM else None))
 
   @staticmethod
   def _should_show() -> bool:

@@ -52,8 +52,22 @@ class TestFollowSeconds(unittest.TestCase):
     seconds = [dp.preap_follow_seconds(step) for step in range(dp.FOLLOW_DISTANCE_MIN, dp.FOLLOW_DISTANCE_MAX + 1)]
     self.assertEqual(seconds, [2.0, 2.2, 2.5, 2.8, 3.0, 3.5, 4.0])
     self.assertEqual(dp.preap_follow_seconds(None), 3.0)
-    for anything in (-5, 0, 1):
-      self.assertEqual(dp.preap_follow_seconds(anything), 2.0)
+    self.assertEqual([dp.preap_follow_seconds(step) for step in range(dp.FOLLOW_DISTANCE_SHORTEST, dp.FOLLOW_DISTANCE_MIN)],
+                     [0.7, 1.0, 1.2, 1.5, 1.8])
+    self.assertEqual(dp.preap_follow_seconds(-99), 0.7)
+
+  def test_under_two_seconds_only_with_the_warning_accepted(self):
+    for saved, seconds in ((-9, 0.7), (-4, 0.7), (-3, 1.0), (0, 1.8), (1, 2.0), (5, 3.0), (7, 4.0), (None, 3.0)):
+      self.assertEqual(dp.preap_follow_seconds(dp.follow_step(saved, True)), seconds)
+      self.assertEqual(dp.preap_follow_seconds(dp.follow_step(saved, False)), max(2.0, seconds))
+
+  def test_the_car_code_counts_the_same_steps(self):
+    from opendbc.car.tesla.preap import nap_params
+    self.assertEqual((nap_params.FOLLOW_GAP_SHORTEST, nap_params.FOLLOW_GAP_MIN, nap_params.FOLLOW_GAP_MAX, nap_params.FOLLOW_GAP_DEFAULT),
+                     (dp.FOLLOW_DISTANCE_SHORTEST, dp.FOLLOW_DISTANCE_MIN, dp.FOLLOW_DISTANCE_MAX, dp.DEFAULT_FOLLOW_DISTANCE))
+    for saved in (-9, -4, 0, 1, 7, 9, None, "x"):
+      for accepted in (False, True):
+        self.assertEqual(nap_params.clamp_follow_gap(saved, accepted), dp.follow_step(saved, accepted))
 
   def test_setting_saved_by_an_older_version_is_not_read(self):
     self.assertNotEqual(dp.PARAM_FOLLOW_DISTANCE, "NAPFollowDistance")  # 1-13 = 0.7-4.0 s there

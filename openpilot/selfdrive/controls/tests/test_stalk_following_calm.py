@@ -20,7 +20,7 @@ from opendbc.car.tesla.preap.stalk_acc import DECEL_SET, StalkACC
 from openpilot.cereal import log
 from openpilot.common.params import Params
 from openpilot.common.test import OpenpilotTestCase
-from openpilot.selfdrive.controls.lib.driving_prefs import PARAM_FOLLOW_DISTANCE
+from openpilot.selfdrive.controls.lib.driving_prefs import PARAM_FOLLOW_DISTANCE, PARAM_SHORT_GAP_ACCEPTED
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import get_T_FOLLOW
 from openpilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlanner
 from openpilot.selfdrive.controls.radard import RADAR_TO_CAMERA
@@ -83,7 +83,8 @@ class TestStalkFollowingCalm(OpenpilotTestCase):
         planner.update(inputs(model, radar, v, a))
       button = acc.update(frame=i, active=True, accel=float(planner.output_a_target), v_ego_units=v / MPH,
                           set_speed_units=set_speed, max_speed_units=75.0, speed_units="MPH",
-                          di_cruise_state="ENABLED" if cruise else "STANDBY", gas_pressed=False, brake_pressed=False, a_ego=a)
+                          di_cruise_state="ENABLED" if cruise else "STANDBY", gas_pressed=False, brake_pressed=False, a_ego=a,
+                          stop_targets=((gap * (1 + error), v + v_rel, 0.0, 1.5),) if t < leaves else ())
       if button is not None:
         set_speed += -1 if button == DECEL_SET else 1
       if acc.cancel_request:
@@ -136,6 +137,19 @@ class TestStalkFollowingCalm(OpenpilotTestCase):
         _, _, gap = self._drive(lambda t: max(45 * MPH, v0 - 0.4 * max(t - 5.0, 0.0)), v0, seconds * v0 + 8.0, 45, follow=follow)
         assert min(gap) > closest, min(gap)
 
+  def test_two_seconds_do_not_turn_into_four(self):
+    # Reported from the freeway on 2026-12-27. Before, in the same drives: 2.9 s for good, 3.6 and 4.8 s at most
+    v0 = 65 * MPH
+    _, _, gap = self._drive(lambda t: v0, v0, 2.9 * v0, 60, follow=1)
+    assert 1.8 * v0 < min(gap) and gap[-1] < 2.4 * v0, gap[-1] / v0
+    for stiffness, slow, fast, longest in ((0.5, 55, 70, 3.4), (0.3, 45, 65, 4.1)):
+      with self.subTest(fast=fast):
+        v, _, gap = self._drive(lambda t, s=slow, f=fast: min(f, s + 2.0 * max(0.0, t - 5.0)) * MPH, slow * MPH, 2.2 * slow * MPH, 75,
+                                stiffness=stiffness, follow=1)
+        seconds = gap / (v * MPH)
+        assert max(seconds) < longest, max(seconds)
+        assert max(seconds[6000:]) < 2.9, max(seconds[6000:])
+
   def test_speed_comes_back_after_a_lane_change(self):
     # 70 mph up to a 40 mph car, into the free lane: it kept slowing to a stop
     for lane_change in (True, False):  # with and without the turn signal
@@ -164,19 +178,35 @@ class TestFollowingGapPerCar(OpenpilotTestCase):
     personalities = log.LongitudinalPersonality
     assert [get_T_FOLLOW(p) for p in (personalities.relaxed, personalities.standard, personalities.aggressive)] == [1.45, 1.45, 1.25]
 
-  def test_preap_floats_between_two_and_four_seconds(self):
+  def test_preap_floats_a_second_nearer_and_half_a_second_farther(self):
     Params().put(PARAM_FOLLOW_DISTANCE, 5, block=True)
     CP = preap_params()
-    for seconds in (2.0, 2.5, 3.0, 3.5, 4.0):
-      asked = self._asked_gap(CP, gap=seconds * 30 + 6)
-      assert abs(asked - seconds) <= 0.3, (seconds, asked)  # nearly happy with the gap as it is
-      assert 2.0 <= asked <= 4.0
+    half = 3 / 30  # half of the planner's 6 m is taken out again on the highway
+    for seconds, nearly in ((2.0, 2.0), (2.5, 2.5), (3.0, 3.0), (3.5, 3.5), (4.0, 3.5)):
+      asked = self._asked_gap(CP, gap=seconds * 30 + 3) + half
+      assert abs(asked - nearly) <= 0.3, (seconds, asked)  # nearly happy with the gap as it is
+      assert 2.0 <= asked <= 3.5
+    early, late = (self._asked_gap(CP, gap=3.6 * 30 + 3, seconds=s) + half for s in (4, 20))
+    assert 3.1 < late < early - 0.1  # too long for a while: less and less happy with it
+
+  def test_a_gap_under_two_seconds_is_never_shorter_than_chosen(self):
+    params, CP = Params(), preap_params()
+    for step, seconds in ((-4, 0.7), (-3, 1.0), (-2, 1.2), (-1, 1.5), (0, 1.8)):
+      params.put(PARAM_FOLLOW_DISTANCE, step, block=True)
+      for accepted, wanted in ((False, 2.0), (True, seconds)):
+        params.put_bool(PARAM_SHORT_GAP_ACCEPTED, accepted, block=True)
+        out = 0.0 if accepted else 0.1    # a short gap keeps the planner's whole 6 m
+        for real in (0.5, seconds, 1.9):  # also with a car that is nearer than that
+          assert self._asked_gap(CP, gap=real * 30 + 3) + out >= wanted - 1e-6, (step, accepted, real)
+        assert abs(self._asked_gap(CP, gap=(wanted - out) * 30 + 6) + out - wanted) < 1e-6
+        # in town the whole 6 m come on top
+        assert abs(self._asked_gap(CP, v=10.0, v_lead=10.0, gap=wanted * 10 + 6) - wanted) < 1e-6
 
   def test_float_ends_when_it_matters(self):
     Params().put(PARAM_FOLLOW_DISTANCE, 5, block=True)
     CP = preap_params()
-    assert self._asked_gap(CP, gap=2.2 * 30 + 6, v_lead=27.5) == 3.0           # closing fast
-    assert self._asked_gap(CP, gap=1.5 * 30 + 6) == 3.0                        # too close
-    assert abs(self._asked_gap(CP, gap=2.2 * 30 + 6, seconds=0.1) - 3.0) < 0.1  # just cut in
+    assert self._asked_gap(CP, gap=2.2 * 30 + 6, v_lead=27.5) == 2.9           # closing fast
+    assert self._asked_gap(CP, gap=1.5 * 30 + 6) == 2.9                        # too close
+    assert abs(self._asked_gap(CP, gap=2.2 * 30 + 6, seconds=0.1) - 2.9) < 0.1  # just cut in
     Params().put(PARAM_FOLLOW_DISTANCE, 1, block=True)
-    assert self._asked_gap(CP, gap=1.5 * 30 + 6) == 2.0
+    assert self._asked_gap(CP, gap=1.5 * 30 + 6) == 1.9

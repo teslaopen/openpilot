@@ -20,8 +20,9 @@ from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import get_s
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDXS as T_IDXS_MPC
 from openpilot.selfdrive.controls.lib.driving_prefs import (accel_clip_bound, clamp_accel_profile, clamp_decel_profile,
                                                              clamp_follow_distance, comfort_decel_cap, e2e_autospeed_allowed,
-                                                             jerk_cost_factor, preap_follow_seconds, DECEL_SMOOTH, DEFAULT_ACCEL_PROFILE,
-                                                             DEFAULT_DECEL_PROFILE, PARAM_FOLLOW_DISTANCE)
+                                                             jerk_cost_factor, preap_follow_seconds, read_follow_step, DECEL_SMOOTH,
+                                                             DEFAULT_ACCEL_PROFILE, DEFAULT_DECEL_PROFILE, FOLLOW_DISTANCE_MIN,
+                                                             FOLLOW_DISTANCE_SHORTEST)
 from openpilot.selfdrive.controls.lib.driving_prefs import ACCEL_GENTLE
 from openpilot.selfdrive.controls.lib.enjoyment_long import (bound_experimental_accel, clamp_curve_strength,
                                                               clamp_speed_limit_offset_mph,
@@ -97,7 +98,7 @@ class LongitudinalPlanner:
     self._stalk_following = self._is_preap and CP.openpilotLongitudinalControl and not self._params.get_bool("NAPPedalEnabled")
     self.model_stop = ModelStop(dt)
     self.float_gap = FloatGap(dt)
-    self.nap_follow_dist = clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True)) if self._is_preap else None
+    self.nap_follow_dist = read_follow_step(self._params) if self._is_preap else None
     self.nap_adaptive_accel = self._params.get_bool("NAPAdaptiveAccel") if self._is_preap else False
     self.driving_accel_profile = clamp_accel_profile(self._params.get("DrivingAccelProfile", return_default=True)) if self._is_preap else DEFAULT_ACCEL_PROFILE
     self.driving_decel_profile = clamp_decel_profile(self._params.get("DrivingDecelProfile", return_default=True)) if self._is_preap else DEFAULT_DECEL_PROFILE
@@ -128,13 +129,13 @@ class LongitudinalPlanner:
       self._read_enjoyment_params()
     if self._is_preap and self._frame % 20 == 0:
       # AlphaLongitudinalEnabled snapshotted at init (audit S1-3): no mid-drive switch-on
-      self.nap_follow_dist = clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True))
+      self.nap_follow_dist = read_follow_step(self._params)
       self.nap_adaptive_accel = self._params.get_bool("NAPAdaptiveAccel")
       self.driving_accel_profile = clamp_accel_profile(self._params.get("DrivingAccelProfile", return_default=True))
       self.driving_decel_profile = clamp_decel_profile(self._params.get("DrivingDecelProfile", return_default=True))
 
       if sm['carState'].preapStalkPush.calm:  # calm traffic, see preap/stalk_push.py
-        self.nap_follow_dist = clamp_follow_distance(self.nap_follow_dist + 1)
+        self.nap_follow_dist = clamp_follow_distance(self.nap_follow_dist + 1, FOLLOW_DISTANCE_SHORTEST)
         self.driving_accel_profile = ACCEL_GENTLE
 
     v_ego = sm['carState'].vEgo
@@ -178,7 +179,7 @@ class LongitudinalPlanner:
 
     self.mpc.set_weights(prev_accel_constraint, personality=personality,
                          jerk_cost_factor=jerk_cost_factor(self.driving_accel_profile, self.driving_decel_profile))
-    # Pre-AP only: 2 s at least, 3 s by default. Other cars keep their own distances.
+    # Pre-AP only: 3 s by default, under 2 s only behind its warning. Other cars keep their own distances.
     t_follow = None
     if self._is_preap:
       t_follow = preap_follow_seconds(self.nap_follow_dist)
@@ -294,7 +295,8 @@ class LongitudinalPlanner:
   def _is_decel_emergency(self, sm, v_ego):
     if self.fcw or sm['controlsState'].forceDecel or (self._stalk_following and self.model_stop.active):
       return True
-    t_follow = preap_follow_seconds(self.nap_follow_dist)
+    # a shorter gap must not make the Smooth braking feel hold back for longer
+    t_follow = preap_follow_seconds(max(self.nap_follow_dist, FOLLOW_DISTANCE_MIN))
     safe_dist = get_safe_obstacle_distance(v_ego, t_follow)
     for lead in (sm['radarState'].leadOne, sm['radarState'].leadTwo):
       if lead.present and lead.dRel <= 1.5 * max(safe_dist, 1.0):

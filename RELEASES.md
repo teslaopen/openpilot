@@ -8,7 +8,10 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * Autospeed is bounded on no-brake paths: stalk following and stock cruise cannot brake, stop, or hold. Full model speed control (curves, red lights) only actuates with "openpilot Speed Control (gas + brake)" enabled (off by default, alpha) and a fitted pedal/iBooster
 * Stalk following slows for red lights and stop signs the model sees, with regen only: it can miss them, and the driver finishes every stop
 * Stalk following cancels cruise for full regen when it has to slow hard. Steering stays on, and cruise comes back by itself once no more slowing is needed
-* Stalk following: 3 second gap by default, 2 at least, floating a second either way. The setting starts over at 3 seconds. Pre-AP cars only
+* Stalk following: 3 second gap by default, and it may get up to a second shorter for a while. The setting starts over at 3 seconds. Pre-AP cars only
+* Following gaps of 1.8, 1.5, 1.2, 1.0 and 0.7 seconds, only after you accept a safety warning. This car can't brake by itself: at 1.2 seconds and less even traffic that just slows from 65 to 40 mph takes your brake, or you hit the car ahead. There Brake Now comes earlier than with the longer gaps
+* Starting the car no longer puts the following gap back to 2 seconds. The dial on the stalk was read before the car had sent its position
+* The chosen gap is held better: a gap that is too long closes again, and the car speeds up sooner and as strongly as its cruise can when the car ahead pulls away. Before, 2 seconds could stand at 3 and grow to almost 6 (found in simulation)
 * Stalk following changes speed smoothly: the next 1 mph step goes out before the pull of the last one fades, timed by the car's own speed
 * Letting go of the accelerator hands over to cruise at the speed the car has and climbs back to the maximum, unless a stop or a car ahead needs slowing. The screen then says which
 * At a red light or another stop the model plans, cruise goes off, steering stays on, and cruise comes back by itself above 18 mph once the accelerator is released, up to the speed from before

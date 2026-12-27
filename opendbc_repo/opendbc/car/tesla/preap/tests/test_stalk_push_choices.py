@@ -467,6 +467,37 @@ def test_following_distance(monkeypatch):
   assert [nap_params.clamp_follow_gap(x) for x in (0, 1, 7, 8, None, "x", float("inf"))] == [1, 1, 7, 7, 5, 5, 5]
 
 
+def test_a_push_goes_under_two_seconds_only_after_the_warning(monkeypatch):
+  from opendbc.car.tesla.preap import nap_conf
+  if not nap_conf._PARAMS_AVAILABLE:
+    pytest.skip("needs openpilot's Params")
+  params, conf, K = nap_conf._params, nap_conf.NAPConf(), nap_params.NAPParamKeys
+
+  class AtOnce:  # the car code doesn't wait for a write
+    get, get_bool = params.get, params.get_bool
+
+    @staticmethod
+    def put(key, value):
+      params.put(key, value, block=True)
+  monkeypatch.setattr(nap_conf, "_params", AtOnce)
+  try:
+    for accepted, steps in ((False, [1, 1, 2]), (True, [0, -1, 0])):
+      params.put_bool(K.SHORT_GAP_ACCEPTED, accepted, block=True)
+      params.put(K.FOLLOW_DISTANCE, 1, block=True)
+      seen = []
+      for way in (-1, -1, 1):
+        seen.append(conf.step_follow_gap(way))
+        assert params.get(K.FOLLOW_DISTANCE) == seen[-1] and conf.short_gap == (seen[-1] < 1)
+      assert seen == steps
+    params.put(K.FOLLOW_DISTANCE, -4, block=True)
+    assert conf.step_follow_gap(-1) == -4 and conf.short_gap
+    params.put_bool(K.SHORT_GAP_ACCEPTED, False, block=True)  # as from a copy of the settings
+    assert not conf.short_gap and conf.step_follow_gap(1) == 2
+  finally:
+    for key in (K.FOLLOW_DISTANCE, K.SHORT_GAP_ACCEPTED):
+      params.remove(key)
+
+
 # --- ramp ---
 
 

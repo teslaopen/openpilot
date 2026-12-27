@@ -6,7 +6,7 @@ import tempfile
 
 from opendbc.car.carlog import carlog
 from opendbc.car.tesla.preap.cruise_tune import CruiseTune
-from opendbc.car.tesla.preap.nap_params import FOLLOW_GAP_DEFAULT, clamp_follow_gap
+from opendbc.car.tesla.preap.nap_params import FOLLOW_GAP_DEFAULT, FOLLOW_GAP_MIN, clamp_follow_gap
 from opendbc.car.tesla.preap.nap_params import (NAPParamKeys, FOLLOW_MAX_SPEED_DEFAULT, STALK_PUSH_ONE, clamp_follow_max_speed, stalk_push_in_force,
                                                clamp_brake_behavior, clamp_steering_pause_speed)
 
@@ -208,12 +208,19 @@ class NAPConf:
                                self._get_param_float(NAPParamKeys.STALK_PUSH_ACCEPTED, 'stalk_push_accepted', STALK_PUSH_ONE))
 
   def step_follow_gap(self, step):
-    """One step more (1) or less (-1) following distance. Returns the new one."""
-    gap = clamp_follow_gap(self._get_param_float(NAPParamKeys.FOLLOW_DISTANCE, 'follow_distance', FOLLOW_GAP_DEFAULT))
-    new = clamp_follow_gap(gap + step)
+    """One step more (1) or less (-1) following distance, under 2 s only if its warning was accepted. Returns the new one."""
+    short = self._get_param_bool(NAPParamKeys.SHORT_GAP_ACCEPTED, 'short_gap_accepted')
+    gap = clamp_follow_gap(self._get_param_float(NAPParamKeys.FOLLOW_DISTANCE, 'follow_distance', FOLLOW_GAP_DEFAULT), short)
+    new = clamp_follow_gap(gap + step, short)
     if new != gap and _PARAMS_AVAILABLE:
       _params.put(NAPParamKeys.FOLLOW_DISTANCE, new)
     return new
+
+  @property
+  def short_gap(self):
+    """Did the driver choose to follow closer than 2 s, and accept the warning?"""
+    return (self._get_param_bool(NAPParamKeys.SHORT_GAP_ACCEPTED, 'short_gap_accepted') and
+            self._get_param_float(NAPParamKeys.FOLLOW_DISTANCE, 'follow_distance', FOLLOW_GAP_DEFAULT) < FOLLOW_GAP_MIN)
 
   @property
   def traffic(self):

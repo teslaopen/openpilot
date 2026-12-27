@@ -25,6 +25,7 @@ import math
 
 # Param keys (registered PERSISTENT in common/params_keys.h)
 PARAM_FOLLOW_DISTANCE = "NAPFollowGap"
+PARAM_SHORT_GAP_ACCEPTED = "NAPShortGapAccepted"
 PARAM_ACCEL_PROFILE = "DrivingAccelProfile"
 PARAM_DECEL_PROFILE = "DrivingDecelProfile"
 PARAM_LANE_OFFSET_CM = "DrivingLaneOffsetCm"
@@ -35,13 +36,18 @@ DEFAULT_ACCEL_PROFILE = 1   # Standard
 DEFAULT_DECEL_PROFILE = 1   # Standard
 DEFAULT_LANE_OFFSET_CM = 0
 
-# Pre-AP cars have no brakes openpilot can use, so 2 s is the shortest gap and
-# 3 s the default (2026-12-23). The older NAPFollowDistance setting (0.7 to 4 s)
+# Pre-AP cars have no brakes openpilot can use, so 2 s is the shortest gap without
+# a warning and 3 s the default (2026-12-23). The steps under 1 are shorter than that
+# (owner, 2026-12-27) and count only once their warning was accepted, see follow_step().
+# They are numbered downwards, so that every saved step still means the same seconds, and
+# an older version takes them for its shortest. The older NAPFollowDistance setting (0.7 to 4 s)
 # is no longer read, so everyone starts at the default. Pre-AP only: cars with
 # Autopilot hardware keep the distances of get_T_FOLLOW (long_mpc.py).
 FOLLOW_DISTANCE_MIN = 1
 FOLLOW_DISTANCE_MAX = 7
-PREAP_FOLLOW_SECONDS = (2.0, 2.2, 2.5, 2.8, 3.0, 3.5, 4.0)  # steps 1..7
+FOLLOW_DISTANCE_SHORTEST = -4
+PREAP_FOLLOW_SECONDS = (0.7, 1.0, 1.2, 1.5, 1.8,            # steps -4..0, behind the warning
+                        2.0, 2.2, 2.5, 2.8, 3.0, 3.5, 4.0)  # steps 1..7
 
 ACCEL_GENTLE, ACCEL_STANDARD, ACCEL_BRISK = 0, 1, 2
 DECEL_SMOOTH, DECEL_STANDARD, DECEL_FIRM = 0, 1, 2
@@ -85,8 +91,28 @@ def _clamp_int(value, lo, hi, default):
   return int(max(lo, min(hi, round(v))))
 
 
-def clamp_follow_distance(value) -> int:
-  return _clamp_int(value, FOLLOW_DISTANCE_MIN, FOLLOW_DISTANCE_MAX, DEFAULT_FOLLOW_DISTANCE)
+def clamp_follow_distance(value, shortest=FOLLOW_DISTANCE_MIN) -> int:
+  return _clamp_int(value, shortest, FOLLOW_DISTANCE_MAX, DEFAULT_FOLLOW_DISTANCE)
+
+
+def shortest_follow_step(accepted) -> int:
+  return FOLLOW_DISTANCE_SHORTEST if accepted else FOLLOW_DISTANCE_MIN
+
+
+def follow_step(saved, accepted) -> int:
+  """The step in force. One under 2 s that was saved, restored or written without its warning is 2 s."""
+  return clamp_follow_distance(saved, shortest_follow_step(accepted))
+
+
+def read_follow_step(params) -> int:
+  return follow_step(params.get(PARAM_FOLLOW_DISTANCE, return_default=True), params.get_bool(PARAM_SHORT_GAP_ACCEPTED))
+
+
+def save_follow_step(params, step: int, accepted: bool = False) -> None:
+  """accepted: the driver has just accepted the warning, for a step under FOLLOW_DISTANCE_MIN."""
+  if accepted:
+    params.put_bool(PARAM_SHORT_GAP_ACCEPTED, True, block=True)
+  params.put(PARAM_FOLLOW_DISTANCE, step, block=True)
 
 
 def clamp_accel_profile(value) -> int:
@@ -104,8 +130,8 @@ def clamp_lane_offset_cm(value) -> int:
 
 
 def preap_follow_seconds(follow_distance) -> float:
-  """Seconds of gap for a follow-distance step on a pre-AP car."""
-  return PREAP_FOLLOW_SECONDS[clamp_follow_distance(follow_distance) - FOLLOW_DISTANCE_MIN]
+  """Seconds of gap for a follow-distance step in force (follow_step) on a pre-AP car."""
+  return PREAP_FOLLOW_SECONDS[clamp_follow_distance(follow_distance, FOLLOW_DISTANCE_SHORTEST) - FOLLOW_DISTANCE_SHORTEST]
 
 
 def accel_cap_factor(accel_profile) -> float:

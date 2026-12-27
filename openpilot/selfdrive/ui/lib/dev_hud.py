@@ -112,7 +112,7 @@ def hud_lines(*, enabled, lat_active, long_active, v_ego_ms, lead_present,
 
 def collect_hud_lines(sm, params, is_metric=False):
   """Gather live values from ui_state's SubMaster. Renderer-side helper."""
-  from openpilot.selfdrive.controls.lib.driving_prefs import PARAM_FOLLOW_DISTANCE, preap_follow_seconds
+  from openpilot.selfdrive.controls.lib.driving_prefs import preap_follow_seconds, read_follow_step
   from openpilot.selfdrive.ui.lib.speed_limit import is_corrected, is_held, road_limit, slowing_for
 
   ss = sm["selfdriveState"]
@@ -120,7 +120,7 @@ def collect_hud_lines(sm, params, is_metric=False):
   cs = sm["carState"]
   lead = sm["radarState"].leadOne
   try:
-    set_gap_s = preap_follow_seconds(params.get(PARAM_FOLLOW_DISTANCE, return_default=True))
+    set_gap_s = preap_follow_seconds(read_follow_step(params))
   except Exception:
     set_gap_s = 0.0
   event_names = []

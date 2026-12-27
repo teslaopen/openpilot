@@ -40,6 +40,15 @@ class TestPreAPCarStateUpdate(unittest.TestCase):
     for _ in range(10):
       CI.update([])
 
+  def test_the_start_leaves_the_chosen_gap_alone(self):
+    """The dial on the stalk sets the gap, but only once the car has said where it stands."""
+    CI, packer, saved = self._make_interface(), CANPacker("tesla_preap"), []
+    with patch("opendbc.car.tesla.preap.carstate._nap_params", SimpleNamespace(put=lambda key, value: saved.append((key, value)))):
+      for i, (dial, wanted) in enumerate(((None, []), (255, []), (133, [5]), (133, [5]), (0, [5, 1])), 1):
+        msgs = [] if dial is None else [packer.make_can_msg("STW_ACTN_RQ", 0, {"DTR_Dist_Rq": dial, "MC_STW_ACTN_RQ": i})]
+        CI.update([(i * int(1e8), msgs)])
+        self.assertEqual(saved, [("NAPFollowGap", x) for x in wanted])
+
   def test_nap_specific_fields_on_carstate(self):
     """NAP-specific booleans written by update_preap must exist on the schema."""
     CI = self._make_interface()

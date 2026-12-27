@@ -260,6 +260,35 @@ REGEN_ALARM_DESCRIPTION = " ".join((
   "No sound: you hear nothing. If you are not looking at the screen, you miss the warning.",
   "Other alerts keep their sounds.",
 ))
+# Following closer than 2 s. The numbers are simulated: a car ahead at the same speed brakes with 7 m/s2, this one keeps its
+# speed or slows by regen, then the driver brakes as hard. Seconds until that brake has to be on, by the chosen gap
+SHORT_GAP_BRAKE_IN = {1.8: 1.6, 1.5: 1.3, 1.2: 1.0, 1.0: 0.8, 0.7: 0.5}
+SHORT_GAP_MPH = 65
+SHORT_GAP_WARNING = "Regen and the alarm won't save you."
+SHORT_GAP_WARNING_WHY = "0.7 s at 65 mph: 67 ft, 0.5 s to brake."
+
+
+def gap_feet(seconds: float, mph: float = SHORT_GAP_MPH) -> int:
+  return round(seconds * mph * 5280 / 3600)
+
+
+def gap_distance_label(seconds: float, metric: bool) -> str:
+  return f"{round(seconds * 100 / 3.6)} m at 100 km/h" if metric else f"{gap_feet(seconds)} feet at {SHORT_GAP_MPH} mph"
+
+
+# For the 3X's settings page, all of it in view above its buttons
+_IN = [f"{seconds:.1f} s gap ({gap_feet(seconds)} ft): {left:.1f} s" for seconds, left in SHORT_GAP_BRAKE_IN.items()]
+SHORT_GAP_WARNING_LONG = "<br>".join((
+  f"This car can't brake by itself. If the car ahead brakes hard at {SHORT_GAP_MPH} mph, your foot must be on the brake within:",
+  ",  ".join(_IN[:3]),
+  ",  ".join(_IN[3:]),
+  "Don't wait for the alarm. At 1.2 s or less you can hit a car that only slows down. The gap can dip 0.15 s lower. Simulated, not measured.",
+))
+FOLLOWING_GAP_DESCRIPTION = " ".join((
+  "Time gap to the car in front while following. It may get up to a second shorter for a while, but hardly under 2 seconds,",
+  "so the speed changes in small steps. Under 2 seconds only after you accept a safety warning.",
+  "Following only has regen, so you still brake to stop, and it ends below about 18 mph.",
+))
 SIGNAL_PAUSE_WARNING = "The car will not steer while you signal."
 SIGNAL_PAUSE_WARNING_WHY = "Only at low speed. Hands on the wheel."
 SIGNAL_PAUSE_DESCRIPTION = " ".join((

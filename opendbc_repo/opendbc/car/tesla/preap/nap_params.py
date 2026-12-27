@@ -177,13 +177,14 @@ def save_stalk_push(params, choice: int):
   params.put(NAPParamKeys.STALK_PUSH, choice, block=True)
 
 
-# As in openpilot's driving_prefs.py: 1 is 2.0 s, the shortest without brakes
+# As in openpilot's driving_prefs.py: 1 is 2.0 s. Under it, down to 0.7 s, only once the warning was accepted
 FOLLOW_GAP_MIN, FOLLOW_GAP_MAX, FOLLOW_GAP_DEFAULT = 1, 7, 5
+FOLLOW_GAP_SHORTEST = -4
 
 
-def clamp_follow_gap(value) -> int:
+def clamp_follow_gap(value, short_accepted=False) -> int:
   try:
-    return max(FOLLOW_GAP_MIN, min(FOLLOW_GAP_MAX, int(value)))
+    return max(FOLLOW_GAP_SHORTEST if short_accepted else FOLLOW_GAP_MIN, min(FOLLOW_GAP_MAX, int(value)))
   except (TypeError, ValueError, OverflowError):
     return FOLLOW_GAP_DEFAULT
 
@@ -202,7 +203,8 @@ class NAPParamKeys:
   # Longitudinal Control
   ADAPTIVE_ACCEL = "NAPAdaptiveAccel"
   PEDAL_ENABLED = "NAPPedalEnabled"
-  FOLLOW_DISTANCE = "NAPFollowGap"  # 1-7 = 2.0-4.0 s, also the stalk dial's seven positions
+  FOLLOW_DISTANCE = "NAPFollowGap"  # 1-7 = 2.0-4.0 s, also the stalk dial's seven positions. 0 to -4 = 1.8-0.7 s
+  SHORT_GAP_ACCEPTED = "NAPShortGapAccepted"  # the warning about gaps under 2 s. Never back up or restore
   FOLLOW_LEAD_ENABLED = "NAPFollowLeadEnabled"  # stalk-emulated ACC, no pedal
   FOLLOW_MAX_SPEED = "NAPFollowMaxSpeed"  # mph, 25-75
   PULL_ANSWER = "NAPPullAnswer"  # say why a pull gave steering alone, and a pull works again after a refusal
@@ -289,6 +291,7 @@ DEFAULTS = {
   NAPParamKeys.ADAPTIVE_ACCEL: True,
   NAPParamKeys.PEDAL_ENABLED: False,
   NAPParamKeys.FOLLOW_DISTANCE: 5,  # 3.0 s
+  NAPParamKeys.SHORT_GAP_ACCEPTED: False,
   NAPParamKeys.FOLLOW_LEAD_ENABLED: True,
   NAPParamKeys.FOLLOW_MAX_SPEED: FOLLOW_MAX_SPEED_DEFAULT,
   NAPParamKeys.STALK_PUSH: STALK_PUSH_ONE,

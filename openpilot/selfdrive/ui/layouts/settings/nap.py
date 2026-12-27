@@ -53,12 +53,15 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   TURN_DESCRIPTION,
   TURN_WARNING,
   TURN_WARNING_WHY,
+  FOLLOWING_GAP_DESCRIPTION,
   REGEN_ALARM_DESCRIPTION,
   REGEN_ALARM_LABELS,
   REGEN_ALARM_WARNINGS,
   REGEN_ALARM_WARNING_WHY,
   RESTORE_EPAS_INSTRUCTIONS,
   SETUP_NAME,
+  SHORT_GAP_WARNING,
+  SHORT_GAP_WARNING_LONG,
   acknowledgments_html,
   lane_change_delay_label,
   speed_limit_offset_label,
@@ -80,10 +83,10 @@ from openpilot.selfdrive.ui.layouts.settings.extra_cameras import ExtraCamerasCh
 from openpilot.selfdrive.controls.lib.driving_prefs import (
   ACCEL_PROFILE_LABELS, DECEL_PROFILE_LABELS, PARAM_ACCEL_PROFILE,
   PARAM_DECEL_PROFILE, PARAM_FOLLOW_DISTANCE, PARAM_LANE_OFFSET_CM,
-  clamp_accel_profile, clamp_decel_profile, clamp_follow_distance,
-  clamp_lane_offset_cm, preap_follow_seconds, lane_offset_label,
+  clamp_accel_profile, clamp_decel_profile,
+  clamp_lane_offset_cm, preap_follow_seconds, read_follow_step, save_follow_step, shortest_follow_step, lane_offset_label,
   DEFAULT_ACCEL_PROFILE, DEFAULT_DECEL_PROFILE, DEFAULT_FOLLOW_DISTANCE,
-  DEFAULT_LANE_OFFSET_CM, FOLLOW_DISTANCE_MAX, FOLLOW_DISTANCE_MIN,
+  DEFAULT_LANE_OFFSET_CM, FOLLOW_DISTANCE_MAX, FOLLOW_DISTANCE_SHORTEST, PARAM_SHORT_GAP_ACCEPTED,
   LANE_OFFSET_MAX_CM, LANE_OFFSET_MIN_CM, LANE_OFFSET_STEP_CM,
 )
 from openpilot.selfdrive.ui.widgets.code_page import CodePage
@@ -562,17 +565,15 @@ class NAPLayout(Widget):
     ))
 
     self._gap_stepper = StepperAction(
-      value=clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True)),
-      min_value=FOLLOW_DISTANCE_MIN, max_value=FOLLOW_DISTANCE_MAX, step=1,
+      value=read_follow_step(self._params),
+      min_value=FOLLOW_DISTANCE_SHORTEST, max_value=FOLLOW_DISTANCE_MAX, step=1,
       label_fn=lambda v: f"{preap_follow_seconds(v):.1f} s",
-      callback=lambda v: self._params.put(PARAM_FOLLOW_DISTANCE, v),
+      callback=self._on_following_gap,
       center_width=240,
     )
     self._all_items.append(stepper_item(
       "Following gap",
-      "Time gap to the car in front while following, 2 seconds at least. It may drift up to a second either way, "
-      "so the speed changes in small steps. "
-      "Following only has regen, so you still brake to stop, and it ends below about 18 mph.",
+      FOLLOWING_GAP_DESCRIPTION,
       self._gap_stepper,
     ))
 
@@ -612,7 +613,7 @@ class NAPLayout(Widget):
     self._max_speed_stepper.set_value(clamp_follow_max_speed(self._params.get(NAPParamKeys.FOLLOW_MAX_SPEED, return_default=True)))
     self._lane_change_delay_stepper.set_value(self._saved_lane_change_delay())
     self._lane_stepper.set_value(clamp_lane_offset_cm(self._params.get(PARAM_LANE_OFFSET_CM, return_default=True)))
-    self._gap_stepper.set_value(clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True)))
+    self._gap_stepper.set_value(read_follow_step(self._params))
     self._accel_item.action_item.set_selected_button(
       clamp_accel_profile(self._params.get(PARAM_ACCEL_PROFILE, return_default=True)))
     self._decel_item.action_item.set_selected_button(
@@ -674,6 +675,20 @@ class NAPLayout(Widget):
 
   def _on_signal_pause_toggle(self, state: bool):
     self._toggle_behind_warning(NAPParamKeys.SIGNAL_PAUSE, state, SIGNAL_PAUSE_WARNING, SIGNAL_PAUSE_WARNING_WHY)
+
+  def _on_following_gap(self, step: int):
+    """Under 2 seconds only after the warning is accepted, once."""
+    if step >= shortest_follow_step(self._params.get_bool(PARAM_SHORT_GAP_ACCEPTED)):
+      save_follow_step(self._params, step)
+      return
+    self._gap_stepper.set_value(read_follow_step(self._params))
+
+    def confirm_callback(result: int):
+      if result == DialogResult.CONFIRM:
+        save_follow_step(self._params, step, accepted=True)
+      self._gap_stepper.set_value(read_follow_step(self._params))
+
+    gui_app.push_widget(WarningDialog(SHORT_GAP_WARNING, SHORT_GAP_WARNING_LONG, "Leave as it was", confirm_callback))
 
   def _on_regen_alarm(self, choice: int):
     """Loudest is one tap. A softer choice only after its warning is accepted."""

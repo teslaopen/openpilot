@@ -149,6 +149,7 @@ class CarController(CarControllerBase):
   def _read_tune(self, CS):
     """The driver may change how following feels while driving (live_tune.py on the comma 3X)."""
     tune = _nap_conf.read_cruise_tune()
+    self.stalk_acc.regen_stop.short_gap = _nap_conf.short_gap
     push = CS.engagement.push
     if push.choice == STALK_PUSH_CALM:
       traffic, self._traffic = self._traffic, _nap_conf.traffic

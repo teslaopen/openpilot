@@ -179,3 +179,28 @@ def test_curve_fades_to_nothing():
   speeds = [x * 0.5 for x in range(1, 80)]
   assert all(0 < regen_accel(v) < 2.0 and math.isfinite(regen_accel(v)) for v in speeds)
   assert regen_accel(1.0) < 0.3
+
+
+def test_a_chosen_short_gap_warns_as_soon_as_regen_will_not_do():
+  # traffic slows from 65 mph a little harder than regen can, 1 s ahead. A car that only cut in keeps the usual alarm
+  first, hit = {}, {}
+  for short in (False, True):
+    d = Drive(65, 29, lead_mph=65, lead_accel=-1.5, regen=0.8, cruise=True, accel=-0.45)
+    d.acc.regen_stop.short_gap = short
+    d.t = 0.01
+    while d.gap > 0 and d.t < 20:
+      d.run(0.1)
+    first[short], hit[short] = d.loud[0], d.t
+  assert first[True] < first[False] - 1.0, first
+  assert hit[True] - first[True] > 4.0, (first, hit)
+  d.acc.reset()
+  assert d.acc.regen_stop.short_gap
+
+
+def test_a_chosen_short_gap_is_quiet_in_steady_traffic():
+  d = Drive(65, 20.5, lead_mph=65, cruise=True, accel=0.0)
+  d.acc.regen_stop.short_gap = True
+  d.v = d.vl
+  for i in range(300):
+    d.acc.update(**d._args(True, 0.0) | {"frame": i})
+    assert not d.acc.brake_now

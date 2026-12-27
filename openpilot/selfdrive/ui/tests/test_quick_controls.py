@@ -8,7 +8,8 @@ from opendbc.car.tesla.preap.nap_params import NAPParamKeys
 from openpilot.common.params import Params
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.cereal import log
-from openpilot.selfdrive.controls.lib.driving_prefs import PARAM_FOLLOW_DISTANCE
+from openpilot.selfdrive.controls.lib.driving_prefs import PARAM_FOLLOW_DISTANCE, PARAM_SHORT_GAP_ACCEPTED
+from openpilot.selfdrive.ui.layouts.settings.nap_content import SHORT_GAP_WARNING, SHORT_GAP_WARNING_WHY
 from openpilot.selfdrive.ui.lib import quick_controls
 from openpilot.selfdrive.ui.lib.live_tune import LiveTune
 from openpilot.selfdrive.ui.lib.quick_controls import PARAM_TRAFFIC_BEFORE, SPEED_UP, QuickControls
@@ -78,7 +79,7 @@ class TestQuickControls(OpenpilotTestCase):
     follow = self.item(c, "FOLLOWING")
     assert follow.value() == "3.0 s"
     seen = []
-    while follow.can_step(-1):
+    for _ in range(4):
       follow.step(-1)
       seen.append((self.params.get(PARAM_FOLLOW_DISTANCE), follow.value()))
     assert seen == [(4, "2.8 s"), (3, "2.5 s"), (2, "2.2 s"), (1, "2.0 s")]
@@ -103,6 +104,36 @@ class TestQuickControls(OpenpilotTestCase):
         if new is not None:
           offset.step(way)
           assert self.params.get(NAPParamKeys.SPEED_LIMIT_OFFSET) == new == ui_state.speed_limit_offset
+
+  def test_under_two_seconds_the_warning_comes_first(self):
+    self.params.put(PARAM_FOLLOW_DISTANCE, 1)
+    c = self.controls()
+    follow = self.item(c, "FOLLOWING")
+    for _ in range(2):  # shown, not accepted
+      follow.step(-1)
+      assert follow.value() == "2.0 s" and self.params.get(PARAM_FOLLOW_DISTANCE) == 1
+    warning, why, accept = self.asked[-1]
+    assert (warning, why) == (SHORT_GAP_WARNING, SHORT_GAP_WARNING_WHY) and len(self.asked) == 2
+    accept()
+    seen = [follow.value()]
+    while follow.can_step(-1):
+      follow.step(-1)
+      seen.append(follow.value())
+    assert seen == ["1.8 s", "1.5 s", "1.2 s", "1.0 s", "0.7 s"] and len(self.asked) == 2  # asked once
+
+    c.set_traffic(True)  # never longer than chosen, and never under 2 s by itself
+    assert c.traffic and follow.value() == "0.7 s"
+    c.set_traffic(False)
+    assert follow.value() == "0.7 s"
+    self.params.put(PARAM_FOLLOW_DISTANCE, 5)
+    c = self.controls()
+    c.set_traffic(True)
+    assert self.item(c, "FOLLOWING").value() == "2.0 s"
+    c.set_traffic(False)
+
+    self.params.put(PARAM_FOLLOW_DISTANCE, -4)
+    self.params.put_bool(PARAM_SHORT_GAP_ACCEPTED, False)
+    assert self.item(self.controls(), "FOLLOWING").value() == "2.0 s"
 
   def test_warnings_come_first(self):
     c = self.controls()
@@ -210,7 +241,7 @@ class TestQuickControls(OpenpilotTestCase):
     with mock.patch.object(self.params, "get", wraps=self.params.get) as get, mock.patch.object(quick_controls.time, "monotonic", return_value=1e9):
       for _ in range(100):
         assert c.follow == 5
-      assert get.call_count == 1
+      assert get.call_count == 2  # the gap, and whether the warning about short ones was accepted
 
 
 if __name__ == "__main__":

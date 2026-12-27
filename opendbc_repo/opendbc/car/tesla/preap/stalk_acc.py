@@ -123,6 +123,14 @@ MOVE_ACCEL = 0.25       # slower than this the pull of one tap ends before the n
 # the car gives about 0.1 more than this.
 MOVE_UP_MAX = (0.55, 0.38)
 MOVE_UP_MAX_MPH = (35.0, 55.0)
+# But a car ahead that is seen to pull away is no lost lead. With the highway number a car
+# that sped up from 45 to 65 was 5.7 s ahead before the gap closed again (2.0 s chosen,
+# simulated, 2026-12-27). So behind it the car may speed up as well as its cruise can,
+# and starts sooner. m/s faster than this car: none of that, all of it.
+PULLS_AWAY = (1.2, 2.6)
+PULLS_AWAY_FILTER_S = 0.7      # its speed is rough too
+PULLS_AWAY_SOON = 4.0          # times as soon
+PULLS_AWAY_JERK = 2.5          # times as fast
 CORRECT = 0.25          # share of the measured acceleration error to correct
 AHEAD_LAG = 0.5         # share of lag_s to act ahead of
 STEP_MARGIN = 0.6
@@ -285,6 +293,7 @@ class StalkACC:
     self.accel_left = 0.0       # what will be left of the request after the taps sent so far
     self.debt = 0.0
     self.moving = 0             # -1, 0, 1: a speed change is under way
+    self.pull_away = 0.0        # m/s that the car ahead is faster
     self.keeps_under = 0.0      # display units under its set speed that the car keeps, see KEEPS_*
     self.set_moved = (None, 0)  # set speed, and since which frame
     self.a_ref = 0.0            # the acceleration being aimed for
@@ -528,7 +537,15 @@ class StalkACC:
     """The car is to speed up and does so by less than is aimed for: a step down would be the wrong way."""
     return self.moving > 0 and accel > 0 and self.a_ego_filtered is not None and self.a_ego_filtered < self.a_ref_late
 
-  def _update_shape(self, accel, v_ego_units, set_speed_units, to_mph, units):
+  def _update_pull_away(self, v_ms, targets):
+    """How much of PULLS_AWAY counts, 0 to 1. Whatever isn't seen just now does not pull away."""
+    faster = min((vl - v_ms for _, vl, _, _ in targets), default=0.0)
+    self.pull_away += (faster - self.pull_away) * DT / (PULLS_AWAY_FILTER_S + DT)
+    if faster <= 0.0:
+      self.pull_away = min(self.pull_away, 0.0)
+    return min(1.0, max(0.0, (self.pull_away - PULLS_AWAY[0]) / (PULLS_AWAY[1] - PULLS_AWAY[0])))
+
+  def _update_shape(self, accel, v_ego_units, set_speed_units, to_mph, units, away=0.0):
     """The request as following may use it: no spikes, no sudden starts or ends."""
     t = self.tune
     self.accel_last += (accel - self.accel_last) * DT / (FIRM_LAST_S + DT)
@@ -544,6 +561,7 @@ class StalkACC:
     self.accel_left = left if abs(left) < abs(self.accel_calm) else self.accel_calm
     share = min(1.0, max(0.0, (v_ego_units * to_mph - MOVE_UP_MAX_MPH[0]) / (MOVE_UP_MAX_MPH[1] - MOVE_UP_MAX_MPH[0])))
     up_max = min(t.max_up, (MOVE_UP_MAX[0] + share * (MOVE_UP_MAX[1] - MOVE_UP_MAX[0])) * t.up_strength)
+    up_max += away * max(0.0, t.max_up * min(1.0, t.up_strength) - up_max)
     if self.accel_calm >= up_max:
       self.accel_left = self.accel_calm  # a free road asks for more than there is: keep going
 
@@ -554,7 +572,7 @@ class StalkACC:
       if over * self.debt < 0:
         self.debt = 0.0
       self.debt = self.debt + over * DT if over else self.debt * (1 - DT / START_FORGET_S)
-      if abs(self.debt) >= (START_DEBT / t.up_soon if self.debt > 0 else START_DEBT):
+      if abs(self.debt) >= (START_DEBT / (t.up_soon * (1.0 + away * (PULLS_AWAY_SOON - 1.0))) if self.debt > 0 else START_DEBT):
         self.moving = 1 if self.debt > 0 else -1
         self.debt = 0.0
     elif self.accel_left * self.moving < MOVE_END and min(self.accel_calm * self.moving, self.accel_lasting * self.moving) < MOVE_KEEP:
@@ -569,7 +587,7 @@ class StalkACC:
       target = max(-t.max_down, min(-MOVE_ACCEL, self.accel_calm))
     else:
       target = 0.0
-    jerk = t.jerk_up if target > self.a_ref else t.jerk_down
+    jerk = t.jerk_up * (1.0 + away * (PULLS_AWAY_JERK - 1.0)) if target > self.a_ref else t.jerk_down
     self.a_ref += min(jerk * DT, max(-jerk * DT, target - self.a_ref))
     # the same, as late as the car is, to compare with what it does
     self.a_ref_late += (self.a_ref - self.a_ref_late) * DT / (t.delay_s + t.lag_s + A_EGO_FILTER_S + DT)
@@ -677,8 +695,10 @@ class StalkACC:
 
   def reset(self):
     regen_scale, refused, fight = self.regen_stop.scale, self.handover.refused, self.push_follow.fight  # still the same car
+    short_gap = self.regen_stop.short_gap  # and the same setting
     self.__init__(self.tune_wanted)  # nothing is being driven with it now
     self.regen_stop.scale, self.handover.refused, self.push_follow.fight = regen_scale, refused, fight
+    self.regen_stop.short_gap = short_gap
 
   def update(self, *, frame, active, accel, v_ego_units, set_speed_units,
              max_speed_units, speed_units, di_cruise_state,
@@ -805,7 +825,7 @@ class StalkACC:
     self._update_a_ego(a_ego)
     to_mph = 1.0 if speed_units == "MPH" else KPH_TO_MPH
     self._update_keeps(frame, v_ego_units, set_speed_units, speed_units)
-    self._update_shape(accel, v_ego_units, set_speed_units, to_mph, speed_units)
+    self._update_shape(accel, v_ego_units, set_speed_units, to_mph, speed_units, self._update_pull_away(v_ego_ms, stop_targets))
     self._update_missing(accel, stuck)
     self._update_alarm(frame, cruise_on)
 

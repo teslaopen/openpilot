@@ -14,8 +14,8 @@ from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigMultiParamT
 from openpilot.selfdrive.controls.lib.driving_prefs import (
   ACCEL_PROFILE_LABELS, DECEL_PROFILE_LABELS, PARAM_ACCEL_PROFILE,
   PARAM_DECEL_PROFILE, PARAM_FOLLOW_DISTANCE, PARAM_LANE_OFFSET_CM,
-  FOLLOW_DISTANCE_MAX, FOLLOW_DISTANCE_MIN,
-  clamp_follow_distance, clamp_lane_offset_cm, preap_follow_seconds, lane_offset_label,
+  FOLLOW_DISTANCE_MAX, FOLLOW_DISTANCE_SHORTEST, PARAM_SHORT_GAP_ACCEPTED,
+  clamp_lane_offset_cm, preap_follow_seconds, read_follow_step, save_follow_step, shortest_follow_step, lane_offset_label,
 )
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog, SettingDescriptionDialog
 from openpilot.selfdrive.ui.mici.widgets.qr import CodeDialog
@@ -33,6 +33,9 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   REGEN_ALARM_LABELS_MICI,
   REGEN_ALARM_WARNINGS,
   REGEN_ALARM_WARNING_WHY,
+  SHORT_GAP_WARNING,
+  SHORT_GAP_WARNING_WHY,
+  gap_distance_label,
   SIGNAL_PAUSE_WARNING,
   SIGNAL_PAUSE_WARNING_WHY,
   STALK_PUSH_TEXT,
@@ -263,6 +266,39 @@ class RegenAlarmButton(BigButton):
     self.refresh()
 
 
+class FollowingGapPage(NavScroller):
+  """The gaps side by side, the longest first, so that no tap goes from the longest to the shortest."""
+  def __init__(self, on_select):
+    super().__init__()
+    check, now = gui_app.texture("icons_mici/settings/device/up_to_date.png", 64, 64), read_follow_step(ui_state.params)
+    for step in range(FOLLOW_DISTANCE_MAX, FOLLOW_DISTANCE_SHORTEST - 1, -1):
+      seconds = preap_follow_seconds(step)
+      button = BigButton(f"{seconds:.1f} s", gap_distance_label(seconds, ui_state.is_metric), check if step == now else None)
+      button.set_click_callback(lambda step=step: self.dismiss(lambda: on_select(step)))
+      self._scroller.add_widgets([button])
+
+
+class FollowingGapButton(BigButton):
+  """The time to the car in front. Under 2 seconds only after the warning is accepted, once."""
+  def __init__(self):
+    super().__init__("following gap", " ", description="Under 2 seconds you accept a safety\nwarning first. Regen only, you brake.")
+    self.set_click_callback(lambda: gui_app.push_widget(FollowingGapPage(self._select)))
+    self.refresh()
+
+  def refresh(self):
+    self.set_value(f"{preap_follow_seconds(read_follow_step(ui_state.params)):.1f} s")
+
+  def _select(self, step: int):
+    if step >= shortest_follow_step(ui_state.params.get_bool(PARAM_SHORT_GAP_ACCEPTED)):
+      self._save(step)
+    else:
+      gui_app.push_widget(RedWarning(lambda: self._save(step, accepted=True), SHORT_GAP_WARNING, SHORT_GAP_WARNING_WHY))
+
+  def _save(self, step: int, accepted: bool = False):
+    save_follow_step(ui_state.params, step, accepted)
+    self.refresh()
+
+
 class StalkPushPage(NavScroller):
   """The choices side by side. The experimental ones come with their warning."""
   def __init__(self, on_select):
@@ -429,11 +465,7 @@ class NAPLayoutMici(NavScroller):
     lane_btn.set_value(lane_offset_label(clamp_lane_offset_cm(
       self._params.get(PARAM_LANE_OFFSET_CM, return_default=True))))
 
-    gap_values = list(range(FOLLOW_DISTANCE_MIN, FOLLOW_DISTANCE_MAX + 1))
-    gap_btn = BigMultiToggle("following gap", [f"{preap_follow_seconds(v):.1f} s" for v in gap_values],
-                             select_callback=lambda label: self._params.put(
-                               PARAM_FOLLOW_DISTANCE, gap_values[[f"{preap_follow_seconds(v):.1f} s" for v in gap_values].index(label)]))
-    gap_btn.set_value(f"{preap_follow_seconds(clamp_follow_distance(self._params.get(PARAM_FOLLOW_DISTANCE, return_default=True))):.1f} s")
+    gap_btn = FollowingGapButton()
 
     accel_btn = BigMultiParamToggle("acceleration", PARAM_ACCEL_PROFILE, list(ACCEL_PROFILE_LABELS))
     decel_btn = BigMultiParamToggle("braking feel", PARAM_DECEL_PROFILE, list(DECEL_PROFILE_LABELS))

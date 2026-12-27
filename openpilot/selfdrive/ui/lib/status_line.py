@@ -3,7 +3,7 @@ car ahead beside the chosen one. No drawing, and nothing here drives. The words 
 import time
 
 from openpilot.cereal import log
-from openpilot.selfdrive.controls.lib.driving_prefs import PARAM_FOLLOW_DISTANCE, clamp_follow_distance, preap_follow_seconds
+from openpilot.selfdrive.controls.lib.driving_prefs import FOLLOW_DISTANCE_SHORTEST, clamp_follow_distance, preap_follow_seconds, read_follow_step
 from openpilot.selfdrive.ui.lib.side_view import (CAR_MAX_AGE_S, GAP_MIN_SPEED, RADAR_MAX_AGE_S, UNKNOWN, car_ahead, following_state, fresh,
                                                   steering_state)
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -28,8 +28,8 @@ class ChosenGap:
 
   def seconds(self, now: float, calm_traffic: bool) -> float:
     if now - self._read_at >= READ_EVERY_S:
-      self._read_at, self._step = now, clamp_follow_distance(ui_state.params.get(PARAM_FOLLOW_DISTANCE, return_default=True))
-    return preap_follow_seconds(clamp_follow_distance(self._step + 1) if calm_traffic else self._step)
+      self._read_at, self._step = now, read_follow_step(ui_state.params)
+    return preap_follow_seconds(clamp_follow_distance(self._step + 1, FOLLOW_DISTANCE_SHORTEST) if calm_traffic else self._step)
 
 
 class StatusLine:

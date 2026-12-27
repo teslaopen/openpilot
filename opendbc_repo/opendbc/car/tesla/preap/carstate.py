@@ -271,8 +271,9 @@ def update_preap(cs, can_parsers):
   newest = max(cp_chassis.ts_nanos["DI_torque2"]["DI_gear"], cp_chassis.ts_nanos["DI_state"]["DI_cruiseState"])
   cs.preap_cruise_stale = newest - min(cp_chassis.ts_nanos["DI_state"]["DI_cruiseState"], cp_chassis.ts_nanos["STW_ACTN_RQ"]["SpdCtrlLvr_Stat"]) > CRUISE_STALE_NS
 
-  # Follow distance dial
-  if _nap_params is not None:
+  # Follow distance dial. Until the first message has come everything in it reads 0, which would be the dial at 1:
+  # that put the driver's own setting back to 2.0 s at every start (2026-12-27)
+  if _nap_params is not None and cp_chassis.ts_nanos["STW_ACTN_RQ"]["DTR_Dist_Rq"] > 0:
     dtr_dist = int(cp_chassis.vl["STW_ACTN_RQ"]["DTR_Dist_Rq"])
     if dtr_dist != 255:  # 255 = SNA
       stalk_follow = min((dtr_dist // 33) + 1, 7)

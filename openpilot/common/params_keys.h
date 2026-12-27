@@ -160,7 +160,8 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
 
     // NAP (NotAutopilot) Pre-AP Tesla params
     {"NAPBrakeFactor", {CLEAR_ON_MANAGER_START, FLOAT, "1.0"}},
-    {"NAPFollowGap", {PERSISTENT, INT, "5"}},  // 1-7 = 2.0-4.0 s, 5 = 3.0 s (driving_prefs.py)
+    {"NAPFollowGap", {PERSISTENT, INT, "5"}},  // 1-7 = 2.0-4.0 s, 5 = 3.0 s, 0 to -4 = 1.8-0.7 s (driving_prefs.py)
+    {"NAPShortGapAccepted", {PERSISTENT, BOOL, "0"}},  // the warning about gaps under 2 s was accepted. Without it they count as 2 s
     // Driving feel preferences (defaults = previous behaviour)
     {"DrivingAccelProfile", {PERSISTENT, INT, "1"}},   // 0 Gentle, 1 Standard, 2 Brisk
     {"DrivingDecelProfile", {PERSISTENT, INT, "1"}},   // 0 Smooth, 1 Standard, 2 Firm

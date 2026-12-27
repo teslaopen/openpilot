@@ -7,11 +7,11 @@ from dataclasses import dataclass, field
 from opendbc.car.tesla.preap.nap_params import NAPParamKeys
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.controls.lib.driving_prefs import (
-  FOLLOW_DISTANCE_MAX, FOLLOW_DISTANCE_MIN, LANE_OFFSET_MAX_CM, LANE_OFFSET_STEP_CM, PARAM_FOLLOW_DISTANCE, PARAM_LANE_OFFSET_CM,
-  clamp_follow_distance, clamp_lane_offset_cm, lane_offset_label, preap_follow_seconds,
+  FOLLOW_DISTANCE_MAX, FOLLOW_DISTANCE_MIN, FOLLOW_DISTANCE_SHORTEST, LANE_OFFSET_MAX_CM, LANE_OFFSET_STEP_CM, PARAM_FOLLOW_DISTANCE,
+  PARAM_LANE_OFFSET_CM, PARAM_SHORT_GAP_ACCEPTED, clamp_follow_distance, clamp_lane_offset_cm, follow_step, lane_offset_label, preap_follow_seconds, shortest_follow_step,
 )
 from openpilot.selfdrive.ui.layouts.settings.nap_content import (
-  LANE_CHANGE_WARNING, LANE_CHANGE_WARNING_WHY, SIGNAL_PAUSE_WARNING, SIGNAL_PAUSE_WARNING_WHY, STEERING_STAYS_ON_WARNING,
+  LANE_CHANGE_WARNING, LANE_CHANGE_WARNING_WHY, SHORT_GAP_WARNING, SHORT_GAP_WARNING_WHY, SIGNAL_PAUSE_WARNING, SIGNAL_PAUSE_WARNING_WHY, STEERING_STAYS_ON_WARNING,
   STEERING_STAYS_ON_WARNING_WHY, speed_limit_offset_label,
 )
 from openpilot.selfdrive.ui.lib.live_tune import LiveTune
@@ -88,7 +88,7 @@ class QuickControls:
       self.settings.put(PARAM_TRAFFIC_BEFORE, None)
     self.items = (
       Item("FOLLOWING", lambda: f"{preap_follow_seconds(self.follow):.1f} s", step=self._step_follow,
-           can_step=lambda way: FOLLOW_DISTANCE_MIN <= self.follow + way <= FOLLOW_DISTANCE_MAX),
+           can_step=lambda way: FOLLOW_DISTANCE_SHORTEST <= self.follow + way <= FOLLOW_DISTANCE_MAX),
       Item("SPEEDING UP", self.speed_up_name, step=self._step_speed_up, can_step=lambda way: self._next_speed_up(way) is not None),
       Item("DRIVER\nMONITOR", lambda: "ON" if ui_state.driver_monitoring_enabled else "OFF", tap=tap_face_icon,
            on=lambda: ui_state.driver_monitoring_enabled, alarming=lambda: not ui_state.driver_monitoring_enabled),
@@ -122,10 +122,23 @@ class QuickControls:
 
   @property
   def follow(self) -> int:
-    return clamp_follow_distance(self.settings.get(PARAM_FOLLOW_DISTANCE))
+    return follow_step(self.settings.get(PARAM_FOLLOW_DISTANCE), self.short_gap_accepted)
+
+  @property
+  def short_gap_accepted(self) -> bool:
+    return bool(self.settings.get(PARAM_SHORT_GAP_ACCEPTED))
 
   def _step_follow(self, way: int) -> None:
-    self.settings.put(PARAM_FOLLOW_DISTANCE, clamp_follow_distance(self.follow + way))
+    new = clamp_follow_distance(self.follow + way, FOLLOW_DISTANCE_SHORTEST)
+
+    def accept():
+      self.settings.put(PARAM_SHORT_GAP_ACCEPTED, True)
+      self.settings.put(PARAM_FOLLOW_DISTANCE, new)
+
+    if new < shortest_follow_step(self.short_gap_accepted):
+      self._ask(SHORT_GAP_WARNING, SHORT_GAP_WARNING_WHY, accept)
+    else:
+      self.settings.put(PARAM_FOLLOW_DISTANCE, new)
 
   # where the car sits in its lane. controlsd does all the limiting
 
@@ -200,22 +213,22 @@ class QuickControls:
       self._limit_pressed = None
       (self._limit.use_map if self._limit_from_map else self._limit.save)()
 
-  # traffic: the shortest gap and quick to speed up, until it is switched off, changed by hand or restarted
+  # traffic: 2 s, or the gap that is chosen if that is shorter, and quick to speed up, until it is switched off, changed by hand or restarted
 
   @property
   def traffic(self) -> bool:
-    return isinstance(self.settings.get(PARAM_TRAFFIC_BEFORE), dict) and self.follow == FOLLOW_DISTANCE_MIN and self.speed_up == len(SPEED_UP) - 1
+    return isinstance(self.settings.get(PARAM_TRAFFIC_BEFORE), dict) and self.follow <= FOLLOW_DISTANCE_MIN and self.speed_up == len(SPEED_UP) - 1
 
   def set_traffic(self, on: bool) -> None:
     if on:
       saved = self.tune.saved
       self.settings.put(PARAM_TRAFFIC_BEFORE, {"follow": self.follow, "up": {k: saved[k] for k in QUICK if k in saved}})
-      self.settings.put(PARAM_FOLLOW_DISTANCE, FOLLOW_DISTANCE_MIN)
+      self.settings.put(PARAM_FOLLOW_DISTANCE, min(self.follow, FOLLOW_DISTANCE_MIN))
       self.tune.change(QUICK)
     else:
       before = self.settings.get(PARAM_TRAFFIC_BEFORE)
       up = before.get("up")
-      self.settings.put(PARAM_FOLLOW_DISTANCE, clamp_follow_distance(before.get("follow")))
+      self.settings.put(PARAM_FOLLOW_DISTANCE, follow_step(before.get("follow"), self.short_gap_accepted))
       self.tune.change({**SPEED_UP[1][1], **({k: v for k, v in up.items() if k in QUICK and isinstance(v, int | float)} if isinstance(up, dict) else {})})
       self.settings.put(PARAM_TRAFFIC_BEFORE, None)
 

@@ -290,7 +290,7 @@ struct CarState {
     shown @0 :Shown;       # for about 2 s after a push
     earlierMax @1 :Float32;  # m/s, the driver's own maximum while a lower one is held, 0 = none
     calm @2 :Bool;         # calm traffic is on: 35 mph at most, more distance, gentle
-    gap @3 :UInt8;         # the following distance step that a push just set, 0 = none yet
+    gap @3 :Int8;          # the following distance step that a push just set, 1 = 2.0 s, 0 and less is shorter. Only for gapCloser and gapFarther
 
     enum Shown {
       none @0;

@@ -1457,3 +1457,13 @@ erratic cruise claim is changed. New key `NAPCurveSpeedOffset` (percent, 0 by de
 - For the erratic cruise task: most of the time back to speed is the climb by cruise steps, 13 s of the 15 from 25 to 45 mph in simulation.
 - The camera's slowing (`curve_speed.py`, more than 2.8 m/s^2 within 6 s) is on or off, with 0.5 m/s^2. With an offset it can still be
   slowing the car where the corner ends. Smoother would be better, but its line is in `longitudinal_planner.py`, which is claimed.
+
+## Following gap: shorter gaps, and holding the one that is chosen (2026-12-27, Claude, DONE, not tried in a car)
+
+Asked for by the owner. Touches files of the erratic cruise claim above, with that work in mind: `float_gap.py`, `longitudinal_planner.py`
+(the gap only), `stalk_acc.py` (`PULLS_AWAY`), `regen_stop.py` (`short_gap`). How it works: `docs-nap/engagement.md`, stalk following, 3.
+
+- `NAPFollowGap` now goes from -4 to 7. **Read it with `read_follow_step(params)`** (`driving_prefs.py`) or `nap_conf.step_follow_gap`, never by itself:
+  a step under 1 counts only with `NAPShortGapAccepted`. That key never goes into a copy of the settings.
+- `preapStalkPush.gap` is an Int8 now, for steps under 1.
+- When the drive logs come: compare the real gap with the chosen one, and what limited the speed at that moment (lead, limit, MAX).

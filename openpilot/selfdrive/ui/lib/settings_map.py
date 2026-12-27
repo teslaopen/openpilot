@@ -51,8 +51,8 @@ OTHER = "Not sorted yet"
 
 SPEED = Group("Speed", "gap, limits, curves", (
   Part("Following", (
-    Setting("Following gap", "Time to the car in front, 2 seconds at least.", "Following gap", "following gap", PARAM_FOLLOW_DISTANCE,
-            words="distance closer farther tailgate seconds"),
+    Setting("Following gap", "Time to the car in front. Under 2 seconds it asks first.", "Following gap", "following gap", PARAM_FOLLOW_DISTANCE,
+            asks=True, words="distance closer farther tailgate seconds"),
     Setting("Acceleration", "How eagerly it speeds up.", "Acceleration", "acceleration", PARAM_ACCEL_PROFILE, words="faster quick gentle brisk"),
     Setting("Braking feel", "How firmly it slows for traffic. Regen only.", "Braking feel", "braking feel", PARAM_DECEL_PROFILE,
             words="slow smooth firm deceleration"),

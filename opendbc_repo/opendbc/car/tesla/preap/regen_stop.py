@@ -96,6 +96,7 @@ class RegenStop:
   def __init__(self, remember_plan=True):
     self.remember_plan = remember_plan  # False: a stop that the model no longer plans is gone at once
     self.scale = SCALE_UNKNOWN
+    self.short_gap = False  # the driver chose to follow closer than 2 s
     self.reset()
 
   def reset(self):
@@ -221,4 +222,9 @@ class RegenStop:
     worse = level > self.level or level == UNKNOWN
     if level == self.level or self.level == UNKNOWN or self.new_frames >= (WORSE_FRAMES if worse else BETTER_FRAMES):
       self.level = level
+    # With a chosen gap under 2 s, less than MIN_HEADWAY_S behind and regen not enough: waiting until even the driver's
+    # brake is only just enough left 1 s when traffic slowed from 65 to 40 (simulated, 2026-12-27). So it is late at once.
+    if self.short_gap and self.tight and self.level == BRAKE:
+      self.late_frame = self.frame
+      self.late = True
     return self.level
