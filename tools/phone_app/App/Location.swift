@@ -1,4 +1,5 @@
 import CoreLocation
+import Foundation
 
 /// The phone's position once a second, also with the screen locked. It has to be started while the app is open.
 @MainActor
