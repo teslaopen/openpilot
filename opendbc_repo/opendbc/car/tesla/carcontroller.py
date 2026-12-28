@@ -262,6 +262,7 @@ class CarController(CarControllerBase):
         cancel_allowed=int(_time.time() * 1000) - getattr(CS, "preap_cancel_last_spoof_ms", 0) >= CANCEL_SPACING_MS,
         stop_ahead=bool(CC.preapStopAhead),
         stop_targets=_unpack_stop_targets(CC.preapStopTargets),
+        follow_speed=float(CC.preapFollowSpeed) * to_units,
         foot=bool(CS.out.gasPressed),
         pedal_pos=float(getattr(CS, "preap_pedal_pos", 0.0)),
         push=push,

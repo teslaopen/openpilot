@@ -29,6 +29,7 @@ from openpilot.selfdrive.controls.lib.enjoyment_long import (bound_experimental_
                                                               conditional_experimental_active, curve_accel_cap,
                                                               speed_limit_cap_ms)
 from openpilot.selfdrive.controls.lib.float_gap import FloatGap
+from openpilot.selfdrive.controls.lib.gap_lock import GapLock
 from openpilot.selfdrive.controls.lib.model_stop import ModelStop
 from openpilot.selfdrive.controls.lib.stop_targets import stop_targets
 from openpilot.common.params import Params
@@ -42,6 +43,7 @@ J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
 J_CRUISE_BP = [0., 10.0, 25., 40.]
 A_CRUISE_MIN = -0.5
 LIMIT_AHEAD_S = 1.5  # a tap still pulls this long: aiming where the car will be, not where it is, keeps it from going 2 mph past the limit
+LOCK_LIMIT_NEAR = 1.0  # m/s over the road's limit or the driver's maximum: from there on slowing down is cruise's job
 A_FORCE_DECEL_MIN = -1.2  # unresponsive driver, soft disable
 CONTROL_N_T_IDX = ModelConstants.T_IDXS[:CONTROL_N]
 
@@ -98,6 +100,8 @@ class LongitudinalPlanner:
     self._stalk_following = self._is_preap and CP.openpilotLongitudinalControl and not self._params.get_bool("NAPPedalEnabled")
     self.model_stop = ModelStop(dt)
     self.float_gap = FloatGap(dt)
+    self.gap_lock = GapLock(dt)
+    self.lock_speed = 0.0  # m/s, 0 for none
     self.nap_follow_dist = read_follow_step(self._params) if self._is_preap else None
     self.nap_adaptive_accel = self._params.get_bool("NAPAdaptiveAccel") if self._is_preap else False
     self.driving_accel_profile = clamp_accel_profile(self._params.get("DrivingAccelProfile", return_default=True)) if self._is_preap else DEFAULT_ACCEL_PROFILE
@@ -170,6 +174,7 @@ class LongitudinalPlanner:
       if not (self._stalk_following and sm['selfdriveState'].enabled):
         self.model_stop.reset()
       self.float_gap.reset()
+      self.gap_lock.reset()
 
     # Prevent divergence, smooth in current v_ego
     self.v_desired_filter.x = max(0.0, self.v_desired_filter.update(v_ego))
@@ -184,7 +189,9 @@ class LongitudinalPlanner:
     if self._is_preap:
       t_follow = preap_follow_seconds(self.nap_follow_dist)
       if self._stalk_following:
-        t_follow = self.float_gap.update(t_follow, v_ego, (sm['radarState'].leadOne, sm['radarState'].leadTwo))
+        leads = (sm['radarState'].leadOne, sm['radarState'].leadTwo)
+        locked = self.gap_lock.update(t_follow, v_ego, leads) if not reset_state else None
+        t_follow = self.float_gap.update(t_follow, v_ego, leads)
     if self.CP.openpilotLongitudinalControl:
       self.mpc.set_cur_state(self.v_desired_filter.x, self.output_a_target)
       self.mpc.update(sm['modelV2'], sm['radarState'], personality=personality, t_follow=t_follow)
@@ -263,6 +270,13 @@ class LongitudinalPlanner:
       (bound_experimental_accel(output_a_target_e2e, v_ego, driver_max) if cond_exp else None, SlowReason.model),
       (curve_cap, SlowReason.curve),
     ))
+    if self._stalk_following:
+      # The gap may only decide while nothing else asks for less
+      others = [a for a, _, _ in candidates[2:]]
+      overtaking = not lead_present and sm['modelV2'].meta.laneChangeState != LaneChangeState.off
+      free = (v_target > v_ego - LOCK_LIMIT_NEAR and not overtaking and
+              not (others and min(others) < min(output_a_target_mpc, self.a_cruise)))
+      self.lock_speed = min(locked, v_target) if locked is not None and free else 0.0
     output_a_target, self.mpc.source, _ = min(candidates, key=lambda c: c[0])
     self.output_should_stop = any(should_stop for _, _, should_stop in candidates)
 
@@ -363,6 +377,7 @@ class LongitudinalPlanner:
     longitudinalPlan.allowBrake = True
     longitudinalPlan.preapStopAhead = bool(self._stalk_following and self.model_stop.active)
     if self._stalk_following:
+      longitudinalPlan.preapFollowSpeed = float(self.lock_speed)
       longitudinalPlan.preapSlower = self.slower.reason
       longitudinalPlan.preapStopTargets = stop_targets(sm['modelV2'], sm['radarState'], self.model_stop.active)
 

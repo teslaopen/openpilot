@@ -482,6 +482,7 @@ struct CarControl {
 
   preapStopAhead @19 :Bool;  # pre-AP stalk following: the model plans a stop
   preapStopTargets @23 :List(Float32);  # pre-AP stalk following: what to slow for, four numbers each (LongitudinalPlan)
+  preapFollowSpeed @25 :Float32;  # pre-AP stalk following: the speed that holds the chosen gap, m/s, 0 for none (LongitudinalPlan)
   preapWipeCount @20 :UInt8;  # pre-AP: goes up by one for each single wipe wanted
   preapTurnPaused @22 :Bool;  # pre-AP: the driver stepped in during a turn, steering waits
   preapSignalPaused @24 :Bool;  # pre-AP: the driver signals at low speed, steering waits

@@ -35,6 +35,27 @@ def test_follow_steady_holds():
   assert steps == [] and set_speed == 45.0
 
 
+def test_holding_the_gap_sets_its_speed():
+  def ends(follow_speed, set_speed=65.0, accel=0.0, frames=1500, v_ego=65.0, **kw):
+    return run(StalkACC(), frames, accel=accel, v_ego=v_ego, set_speed=set_speed, follow_speed=follow_speed, **kw)
+  assert ends(67.2, max_speed=75.0)[1] == 67.0
+  assert ends(63.0)[1] == 63.0
+  assert ends(65.7)[0] == ends(64.3)[0] == []       # a car between two whole mph: no step for every shake
+  assert ends(90.0, max_speed=90.0)[1] <= 68.0      # never far ahead of the car
+  assert ends(67.0, max_speed=66.0)[1] == 66.0      # nor over the driver's maximum
+  assert ends(66.0, accel=-0.8)[1] < 64.0           # slowing that the planner wants always counts
+  assert ends(float("nan"))[0] == ends(0.0)[0] == []
+  steps = ends(60.0)[0]
+  assert all(b - a >= 50 for (a, _), (b, _) in zip(steps, steps[1:]))
+
+
+def test_one_step_back_only_after_a_while():
+  acc = StalkACC()
+  up, set_speed = run(acc, 10, accel=0.0, v_ego=65.0, set_speed=65.0, max_speed=75.0, follow_speed=66.0)
+  back, _ = run(acc, 200, accel=0.0, v_ego=65.0, set_speed=set_speed, max_speed=75.0, start=10, follow_speed=65.0)
+  assert len(up) == len(back) == 1 and back[0][0] - up[0][0] >= 80
+
+
 def test_clear_resumes_toward_max_never_above():
   # ego tracks set speed as stock cruise accelerates the car
   acc, set_speed, steps = StalkACC(), 45.0, []

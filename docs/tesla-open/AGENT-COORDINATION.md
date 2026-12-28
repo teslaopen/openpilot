@@ -1466,6 +1466,8 @@ Asked for by the owner. Touches files of the erratic cruise claim above, with th
 - `NAPFollowGap` now goes from -4 to 7. **Read it with `read_follow_step(params)`** (`driving_prefs.py`) or `nap_conf.step_follow_gap`, never by itself:
   a step under 1 counts only with `NAPShortGapAccepted`. That key never goes into a copy of the settings.
 - `preapStalkPush.gap` is an Int8 now, for steps under 1.
+- Since the evening of 2026-12-27 the gap is locked (`gap_lock.py`, `preapFollowSpeed`, LongitudinalPlan @44 and CarControl @25). In a test or a
+  simulation that calls `StalkACC.update` itself, pass `follow_speed`, or it drives the old way.
 - When the drive logs come: compare the real gap with the chosen one, and what limited the speed at that moment (lead, limit, MAX).
 
 ## The lane for a freeway exit (2026-12-27, Claude, DONE, not tried in a car)

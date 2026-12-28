@@ -560,7 +560,7 @@ class NAPLayoutMici(NavScroller):
       self._max_speed_btn,
       BigParamControl("say what\nis on", NAPParamKeys.STATUS_LINE,
                       description="Off by default. One line on the\ndriving screen: is it steering, is it\nfollowing (WAITS: it comes back by\nitself), and the real gap to the car\n" +
-                                  "ahead beside the one you chose. The\nreal gap may be up to a second more\nor less. Text only."),
+                                  "ahead beside the one you chose. The\nreal gap moves a little around it.\nText only."),
       BigParamControl("show your\nspeed", NAPParamKeys.OWN_SPEED,
                       description="Off by default. The car's speed in the\nupper right corner of the driving\nscreen. An alert comes instead of it."),
       BigParamControl("how long you've\nbeen standing", NAPParamKeys.STANDSTILL_TIMER,

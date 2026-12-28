@@ -84,6 +84,7 @@ class TestStalkFollowingCalm(OpenpilotTestCase):
       button = acc.update(frame=i, active=True, accel=float(planner.output_a_target), v_ego_units=v / MPH,
                           set_speed_units=set_speed, max_speed_units=75.0, speed_units="MPH",
                           di_cruise_state="ENABLED" if cruise else "STANDBY", gas_pressed=False, brake_pressed=False, a_ego=a,
+                          follow_speed=planner.lock_speed / MPH,
                           stop_targets=((gap * (1 + error), v + v_rel, 0.0, 1.5),) if t < leaves else ())
       if button is not None:
         set_speed += -1 if button == DECEL_SET else 1
@@ -125,30 +126,42 @@ class TestStalkFollowingCalm(OpenpilotTestCase):
     v0 = 67 * MPH
     v, set_speed, gap = self._drive(lambda t: 63 * MPH, v0, 3.0 * v0 + 6.0, 60)
     steps = np.diff(set_speed)
-    assert steps.min() < 0 and np.count_nonzero(steps) <= 8, np.flatnonzero(steps)
+    assert steps.min() < 0 and np.count_nonzero(steps) <= 10, np.flatnonzero(steps)
     assert np.ptp(v[4000:]) < 1.5, np.ptp(v[4000:])
     assert min(gap) > 2.0 * v0
 
   def test_keeps_the_gap_when_the_lead_slows(self):
-    # closest gap in metres; the 3 to 4 s aim that surged reached 88.1 at 4 s
-    for follow, seconds, closest in ((7, 4.0, 88.0), (5, 3.0, 63.0), (1, 2.0, 41.0)):
+    for follow, seconds in ((7, 4.0), (5, 3.0), (1, 2.0)):
       with self.subTest(follow=follow):
         v0 = 65 * MPH
         _, _, gap = self._drive(lambda t: max(45 * MPH, v0 - 0.4 * max(t - 5.0, 0.0)), v0, seconds * v0 + 8.0, 45, follow=follow)
-        assert min(gap) > closest, min(gap)
+        assert min(gap) > seconds * 45 * MPH, min(gap)
+
+  def test_holds_the_gap_that_is_set(self):
+    # The driver, 2026-12-27: hold what is set, and adjust more often. Before, 2.0 s went from 2.2 to 2.9 s in this drive
+    v0 = 65.4 * MPH  # between two set speeds
+    for follow, seconds in ((1, 2.0), (5, 3.0)):
+      for stiffness, wander in ((0.3, 0.0), (0.3, 0.05), (0.5, 0.05), (0.2, 0.05)):
+        with self.subTest(follow=follow, stiffness=stiffness, wander=wander):
+          v, set_speed, gap = self._drive(lambda t: v0, v0, (seconds + 0.3) * v0, 90, stiffness=stiffness, wander=wander, follow=follow)
+          held = gap[3000:] / (v[3000:] * MPH)
+          assert seconds - 0.25 < min(held) and max(held) < seconds + 0.25, (min(held), max(held))
+          assert np.ptp(v[3000:]) < 4.0, np.ptp(v[3000:])
+          assert np.abs(np.diff(set_speed)).max() <= 1
+          assert not self.cancelled
 
   def test_two_seconds_do_not_turn_into_four(self):
     # Reported from the freeway on 2026-12-27. Before, in the same drives: 2.9 s for good, 3.6 and 4.8 s at most
     v0 = 65 * MPH
     _, _, gap = self._drive(lambda t: v0, v0, 2.9 * v0, 60, follow=1)
     assert 1.8 * v0 < min(gap) and gap[-1] < 2.4 * v0, gap[-1] / v0
-    for stiffness, slow, fast, longest in ((0.5, 55, 70, 3.4), (0.3, 45, 65, 4.1)):
+    for stiffness, slow, fast, longest in ((0.5, 55, 70, 3.1), (0.3, 45, 65, 3.6)):
       with self.subTest(fast=fast):
         v, _, gap = self._drive(lambda t, s=slow, f=fast: min(f, s + 2.0 * max(0.0, t - 5.0)) * MPH, slow * MPH, 2.2 * slow * MPH, 75,
                                 stiffness=stiffness, follow=1)
         seconds = gap / (v * MPH)
         assert max(seconds) < longest, max(seconds)
-        assert max(seconds[6000:]) < 2.9, max(seconds[6000:])
+        assert max(seconds[6000:]) < 2.3, max(seconds[6000:])
 
   def test_speed_comes_back_after_a_lane_change(self):
     # 70 mph up to a 40 mph car, into the free lane: it kept slowing to a stop

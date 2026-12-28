@@ -1304,6 +1304,7 @@ struct LongitudinalPlan @0xe00b5b3eba12876c {
   # acceleration (m/s^2) and its time constant (1/s^2) each (stop_targets.py)
   preapStopTargets @42 :List(Float32);
   preapStopAhead @41 :Bool;  # pre-AP stalk following: the model plans a stop (model_stop.py)
+  preapFollowSpeed @44 :Float32;  # pre-AP stalk following: the speed that holds the chosen gap, m/s, 0 for none (gap_lock.py)
   preapSlower @43 :PreapSlower;  # pre-AP stalk following: why the car goes slower than the driver's maximum (slower_reason.py)
 
   enum PreapSlower {

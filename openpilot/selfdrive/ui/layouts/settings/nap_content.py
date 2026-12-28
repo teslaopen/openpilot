@@ -285,8 +285,8 @@ SHORT_GAP_WARNING_LONG = "<br>".join((
   "Don't wait for the alarm. At 1.2 s or less you can hit a car that only slows down. The gap can dip 0.15 s lower. Simulated, not measured.",
 ))
 FOLLOWING_GAP_DESCRIPTION = " ".join((
-  "Time gap to the car in front while following. It may get up to a second shorter for a while, but hardly under 2 seconds,",
-  "so the speed changes in small steps. Under 2 seconds only after you accept a safety warning.",
+  "Time gap to the car in front while following. The car holds it with single 1 mph steps,",
+  "about a quarter second either way. Under 2 seconds only after you accept a safety warning.",
   "Following only has regen, so you still brake to stop, and it ends below about 18 mph.",
 ))
 SIGNAL_PAUSE_WARNING = "The car will not steer while you signal."

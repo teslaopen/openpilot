@@ -399,7 +399,7 @@ class NAPLayout(Widget):
     self._add_toggle(
       NAPParamKeys.STATUS_LINE, "Say what is on",
       "Off by default. One line on the driving screen: is it steering, is it following (WAITS: cruise is off for now and comes back "
-      "by itself), and the real gap to the car ahead beside the one you chose. The real gap may be up to a second more or less. "
+      "by itself), and the real gap to the car ahead beside the one you chose. The real gap moves a little around it. "
       "Text only.",
     )
     self._add_toggle(

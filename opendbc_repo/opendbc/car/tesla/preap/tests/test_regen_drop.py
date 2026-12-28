@@ -26,6 +26,7 @@ class Car:
     self.gear = 4  # Drive
     self.gas, self.stop_ahead = False, False
     self.targets = []
+    self.follow_speed = 0.0  # m/s, holds the chosen gap
     self.pedal_now = None  # percent, instead of gas
     self.refuses_under_foot = False
     self.deaf = False  # cruise stays on and takes no step
@@ -55,6 +56,7 @@ class Car:
         CC = car.CarControl.new_message(enabled=self.openpilot, latActive=self.openpilot, longActive=bool(self.openpilot and CS.cruiseState.enabled and not CS.gasPressed))
         CC.preapStopAhead = self.stop_ahead
         CC.preapStopTargets = self.targets
+        CC.preapFollowSpeed = self.follow_speed
         CC.actuators.accel = accel
         _, sends = self.CI.apply(CC.as_reader(), int(self.t * 1e9))
       for addr, dat, bus in sends:
@@ -128,6 +130,16 @@ def test_alarm_goes_by_the_distance_when_regen_slows_the_car(monkeypatch):
   assert c.step(accel=-1.6, frames=20).preapBrakeNow
   c.targets = [math.nan, 0.0, 0.0, 0.0]  # nothing usable: as before, by the missing slowdown
   assert c.step(accel=-1.6, frames=300).preapBrakeNow
+
+
+def test_the_speed_that_holds_the_gap_reaches_cruise(monkeypatch):
+  for units, to_units in (("MPH", 2.23694), ("KPH", 3.6)):
+    c = Car(monkeypatch, mph=60 if units == "MPH" else 96, units=units)
+    c.double_pull()
+    before = c.set_speed
+    c.follow_speed = (before - 3) / to_units
+    c.step(frames=300)  # this car doesn't change its speed: longer, and that would count as its own way of keeping a speed
+    assert c.set_speed == before - 3 and c.cruise == ENABLED
 
 
 def test_no_step_after_the_cancel(monkeypatch):

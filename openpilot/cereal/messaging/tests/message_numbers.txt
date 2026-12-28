@@ -16,6 +16,7 @@ car.CarControl.preapBeams 21
 car.CarControl.preapTurnPaused 22
 car.CarControl.preapStopTargets 23
 car.CarControl.preapSignalPaused 24
+car.CarControl.preapFollowSpeed 25
 car.CarControl.Actuators.gas 0
 car.CarControl.Actuators.brake 1
 car.CarControl.Actuators.torque 2
@@ -1526,6 +1527,7 @@ log.LongitudinalPlan.allowBrake 39
 log.LongitudinalPlan.preapStopAhead 41
 log.LongitudinalPlan.preapStopTargets 42
 log.LongitudinalPlan.preapSlower 43
+log.LongitudinalPlan.preapFollowSpeed 44
 log.LongitudinalPlan.Deprecated.lateralValid 0
 log.LongitudinalPlan.Deprecated.dPoly 1
 log.LongitudinalPlan.Deprecated.longitudinalValid 2

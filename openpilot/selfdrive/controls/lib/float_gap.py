@@ -1,5 +1,8 @@
 """Let the gap float while following with stock-cruise taps (pre-AP, no brakes).
 
+Since 2026-12-27 gap_lock.py holds the chosen gap. This is for what the planner asks for beside it: real slowing, and
+following where the lock is off.
+
 Holding an exact gap needs constant speed changes, and at 60 m and more the
 camera's distance wanders by several metres: both came out as sudden 4 to 11 mph
 drops on the highway (video, 2026-12-23). So inside a band around the chosen gap

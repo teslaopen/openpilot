@@ -131,6 +131,10 @@ PULLS_AWAY = (1.2, 2.6)
 PULLS_AWAY_FILTER_S = 0.7      # its speed is rough too
 PULLS_AWAY_SOON = 4.0          # times as soon
 PULLS_AWAY_JERK = 2.5          # times as fast
+# Holding the chosen gap (gap_lock.py): cruise gets the speed for it. A step goes out once that speed is this much
+# (display units) from the set speed, and one back the other way only after a while.
+LOCK_MARGIN = 0.8
+LOCK_TURN_FRAMES = 80
 CORRECT = 0.25          # share of the measured acceleration error to correct
 AHEAD_LAG = 0.5         # share of lag_s to act ahead of
 STEP_MARGIN = 0.6
@@ -295,6 +299,7 @@ class StalkACC:
     self.moving = 0             # -1, 0, 1: a speed change is under way
     self.pull_away = 0.0        # m/s that the car ahead is faster
     self.keeps_under = 0.0      # display units under its set speed that the car keeps, see KEEPS_*
+    self.keeps_off = 0.0        # the same, also where the car is faster: for holding the gap
     self.set_moved = (None, 0)  # set speed, and since which frame
     self.a_ref = 0.0            # the acceleration being aimed for
     self.a_ref_late = 0.0
@@ -444,7 +449,8 @@ class StalkACC:
   def _hold(self):
     self.moving, self.debt, self.a_ref, self.a_ref_late = 0, 0.0, 0.0, 0.0
     self.v_seen = None
-    self.keeps_under, self.set_moved = 0.0, (None, 0)
+    self.keeps_under = self.keeps_off = 0.0
+    self.set_moved = (None, 0)
 
   def _clear_drop(self):
     self.regen_drop = False
@@ -524,10 +530,12 @@ class StalkACC:
     if self.set_moved[0] != set_speed_units:
       self.set_moved = (set_speed_units, frame)
     if self.a_ego_filtered is None:
-      self.keeps_under = 0.0
+      self.keeps_under = self.keeps_off = 0.0
     elif frame - self.set_moved[1] >= KEEPS_FRAMES and abs(self.a_ego_filtered) < KEEPS_ACCEL:
       under = min(KEEPS_MOST.get(units, KEEPS_MOST["MPH"]), max(0.0, set_speed_units - v_ego_units))
       self.keeps_under += (under - self.keeps_under) * DT / (KEEPS_FILTER_S + DT)
+      off = max(-KEEPS_MOST["MPH"], min(KEEPS_MOST["MPH"], set_speed_units - v_ego_units))
+      self.keeps_off += (off - self.keeps_off) * DT / (KEEPS_FILTER_S + DT)
 
   def _keeps(self, units, slowing):
     """What counts of it. Nothing when slowing down: that is never made softer."""
@@ -607,6 +615,14 @@ class StalkACC:
       most = max(MAX_LEAD_UP.get(units, MAX_LEAD_UP["MPH"]), under + KEEPS_LEAD.get(units, KEEPS_LEAD["MPH"]))
       lead = max(lead, min(lead + under, most))
     return v_ego_units + lead
+
+  def _lock_set(self, follow_speed, v_ego_units, units):
+    """The set speed that holds the chosen gap: the speed for it, not too far from the car's own."""
+    t, most = self.tune, MAX_LEAD_UP.get(units, MAX_LEAD_UP["MPH"])
+    to_mph = 1.0 if units == "MPH" else KPH_TO_MPH
+    # as far ahead as it takes to speed up as strongly as the tune says, with a step to spare
+    up = min(most, (t.max_up * min(1.0, t.up_strength) / min(t.gain_up, GAIN_UP_MOST) + LOCK_MARGIN) / to_mph)
+    return max(v_ego_units - most, min(follow_speed, v_ego_units + up)) + self.keeps_off
 
   def _desired_set(self, accel, v_ego_units, speed_units):
     """The set speed that makes stock cruise do what the planner asks, at once."""
@@ -703,7 +719,7 @@ class StalkACC:
   def update(self, *, frame, active, accel, v_ego_units, set_speed_units,
              max_speed_units, speed_units, di_cruise_state,
              gas_pressed, brake_pressed, a_ego=None, cancel_allowed=True, hold_steps=False, stop_ahead=False,
-             stop_targets=(), foot=None, pedal_pos=0.0, push=None):
+             stop_targets=(), follow_speed=0.0, foot=None, pedal_pos=0.0, push=None):
     """Return a CruiseButtons value to spoof this frame, or None.
 
     Also sets cancel_request (send one stalk cancel this frame),
@@ -719,6 +735,7 @@ class StalkACC:
     hold_steps: cruise is being switched on, no steps yet.
     stop_ahead: the model plans a stop.
     stop_targets: (gap, speed, acceleration, time constant) of what is ahead, see regen_stop.py.
+    follow_speed: the speed that holds the chosen gap, display units, 0 for none (gap_lock.py).
     foot: the accelerator itself. pedal_pos: how far down, percent.
     push: the driver's lever (stalk_push.py), None with that setting off.
     """
@@ -854,14 +871,19 @@ class StalkACC:
     # stock-cruise minimum. An ordinary change is shaped to be smooth; a real
     # slowdown is not, it takes whichever of the two is lower.
     step, firm = STEP_MARGIN, 0.0
+    locked = math.isfinite(follow_speed) and follow_speed > 0.0
     desired = self._smooth_set(v_ego_units, to_mph, speed_units) if self.moving else set_speed_units
+    if locked:
+      lock = self._lock_set(follow_speed, v_ego_units, speed_units)
+      if not (self.moving < 0 and desired < lock):  # what the planner wants to slow always counts
+        desired, step = lock, LOCK_MARGIN
     if accel < 0:
       firm = self._firm(accel)
       quick = self._desired_set(accel, v_ego_units, speed_units)
       if firm >= FIRM_TAKES_OVER and quick <= set_speed_units - STEP_DEADBAND and quick < desired:
         desired = quick
         step = STEP_DEADBAND
-    catch_up = v_ego_units - set_speed_units > CATCH_UP_BELOW.get(speed_units, CATCH_UP_BELOW["MPH"]) and accel > -CATCH_UP_ACCEL
+    catch_up = v_ego_units - set_speed_units > CATCH_UP_BELOW.get(speed_units, CATCH_UP_BELOW["MPH"]) and accel > -CATCH_UP_ACCEL and not locked
     if catch_up:
       desired = max(desired, v_ego_units)
     if set_speed_units > max_speed_units:  # the driver just lowered it
@@ -884,6 +906,8 @@ class StalkACC:
         interval = max(interval, UP_UNANSWERED_FRAMES)
     else:
       return None
+    if locked and direction != self.last_direction and step == LOCK_MARGIN:
+      interval = max(interval, LOCK_TURN_FRAMES)
     if since < (max(interval, FIVE_INTERVAL_FRAMES) if self.last_five else interval):
       return None
     # The 5 unit detent gives the same slowdown with a sharper start: off by default
