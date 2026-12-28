@@ -21,6 +21,7 @@ from openpilot.common.gps import get_gps_location_service
 from openpilot.selfdrive.car.car_events import CarEvents
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
 from openpilot.selfdrive.selfdrived.chimes import ChimeDetector
+from openpilot.selfdrive.selfdrived.lane_call import LaneCallAlert
 from openpilot.selfdrive.selfdrived.steer_check import SteerCheck
 from openpilot.selfdrive.selfdrived.events import Events, ET
 from openpilot.selfdrive.controls.lib.driving_prefs import OneTimeAlert
@@ -88,7 +89,7 @@ class SelfdriveD:
     # TODO: de-couple selfdrived with card/conflate on carState without introducing controls mismatches
     self.car_state_sock = messaging.sub_sock('carState', timeout=20)
 
-    ignore = self.sensor_packets + self.gps_packets + ['alertDebug', 'lateralManeuverPlan']
+    ignore = self.sensor_packets + self.gps_packets + ['alertDebug', 'lateralManeuverPlan', 'navInstruction']
     if SIMULATION:
       ignore += ['cabinCameraState', 'managerState']
     if REPLAY:
@@ -98,7 +99,7 @@ class SelfdriveD:
                                    'carOutput', 'driverMonitoringState', 'longitudinalPlan', 'deviceMotion', 'lateralDelay',
                                    'managerState', 'vehicleParameters', 'radarState', 'lateralTorqueParameters',
                                    'controlsState', 'carControl', 'driverAssistance', 'alertDebug', 'userBookmark',
-                                   'lateralManeuverPlan'] + \
+                                   'lateralManeuverPlan', 'navInstruction'] + \
                                    self.camera_packets + self.sensor_packets + self.gps_packets,
                                   ignore_alive=ignore, ignore_avg_freq=ignore,
                                   ignore_valid=ignore, frequency=int(1/DT_CTRL))
@@ -114,6 +115,8 @@ class SelfdriveD:
     self.lead_departed_chime = self.params.get_bool(NAPParamKeys.LEAD_DEPARTED_ALERT)
     self.check_light_chime = self.params.get_bool(NAPParamKeys.GREEN_LIGHT_ALERT)
     self.chimes = ChimeDetector()
+    self.lane_call = LaneCallAlert(self.CP, DT_CTRL)
+    self.lane_call.by_itself = self.params.get_bool(NAPParamKeys.SIGNAL_LANE_CHANGE)
     self.signal_paused = False
     self.steer_check_on = self.params.get_bool(NAPParamKeys.STEER_CHECK)
     self.steer_check = SteerCheck(DT_CTRL)
@@ -583,6 +586,10 @@ class SelfdriveD:
     else:
       self.chimes.reset()
 
+    # The lane that the route needs soon: sound and text only
+    if self.lane_call.update(self.sm, CS.vEgo):
+      self.events.add(EventName.navLaneCall)
+
     # GPS checks
     gps_ok = self.sm.recv_frame[self.gps_location_service] > 0 and (self.sm.frame - self.sm.recv_frame[self.gps_location_service]) * DT_CTRL < 2.0
     if not gps_ok and self.sm['deviceMotion'].inputsOK and (self.distance_traveled > 1500):
@@ -660,6 +667,7 @@ class SelfdriveD:
     pers = LONGITUDINAL_PERSONALITY_MAP[self.personality]
     alerts = self.events.create_alerts(self.state_machine.current_alert_types, [self.CP, CS, self.sm, self.is_metric,
                                                                                 self.state_machine.soft_disable_timer, pers])
+    self.lane_call.word(alerts, self.sm, self.is_metric)
     self.AM.add_many(self.sm.frame, alerts)
     self.AM.process_alerts(self.sm.frame, clear_event_types)
 
@@ -717,6 +725,7 @@ class SelfdriveD:
       self.steering_pause_speed = self.params.get("NAPSteeringPauseSpeed", return_default=True) or 15
       self.lead_departed_chime = self.params.get_bool(NAPParamKeys.LEAD_DEPARTED_ALERT)
       self.check_light_chime = self.params.get_bool(NAPParamKeys.GREEN_LIGHT_ALERT)
+      self.lane_call.by_itself = self.params.get_bool(NAPParamKeys.SIGNAL_LANE_CHANGE)
       self.steer_check_on = self.params.get_bool(NAPParamKeys.STEER_CHECK)
       personality = self.params.get("LongitudinalPersonality", return_default=True)
       if personality != self._personality_param:

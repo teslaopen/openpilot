@@ -1,6 +1,6 @@
 """Routine sounds can be turned down, everything else always plays as loud as before.
 
-Routine is only the engage sound and the two chimes of selfdrived/chimes.py. Steering that
+Routine is only the engage sound, the two chimes of selfdrived/chimes.py and the lane that the route needs. Steering that
 turns off or refuses to turn on, brake and driver monitoring alerts and any sound not named
 here keep their volume.
 """
@@ -13,7 +13,7 @@ ROUTINE_VOLUME_DEFAULT = 3
 
 ROUTINE_SOUNDS = (AudibleAlert.engage,)
 # These share their sound with a brake alert, so they go by type.
-ROUTINE_ALERT_TYPES = ("preapLeadDeparted/warning", "preapCheckTheLight/warning")
+ROUTINE_ALERT_TYPES = ("preapLeadDeparted/warning", "preapCheckTheLight/warning", "navLaneCall/permanent")
 
 
 def clamp_routine_volume(value) -> int:

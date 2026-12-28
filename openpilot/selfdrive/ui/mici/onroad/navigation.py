@@ -4,9 +4,10 @@ import raylib_nb as rl
 from msgq.visionipc import VisionIpcClient
 from openpilot.cereal.visionipc import VisionStreamType
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
+from openpilot.selfdrive.navigation.lane_words import title, which_lane
 from openpilot.selfdrive.navigation.renderer import EGO, ROUTE_INTENSITY, SIZE
 from openpilot.selfdrive.ui.lib.calm import TEXT, calm
-from openpilot.selfdrive.ui.lib.navigation import draw_maneuver_arrow, format_distance, format_remaining, off_route, routing
+from openpilot.selfdrive.ui.lib.navigation import draw_lanes, draw_maneuver_arrow, format_distance, format_remaining, lane_call, lane_note, off_route, routing
 from openpilot.selfdrive.ui.lib.phone_key import ASK, CODE, CONNECTED, PhoneCode, draw_code_sign
 from openpilot.selfdrive.ui.onroad.cameraview import CONNECTION_RETRY_INTERVAL
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -19,6 +20,7 @@ KEY_HEIGHT = 44
 KEY_SIZE, KEY_X, KEY_TOP = 56, 204, 8  # without a destination: between MAX and the own speed
 TAP_ROOM = 20  # a finger that moved further swiped
 STALE_SECONDS = 3
+LANES_HEIGHT = 52
 MARKER_MARGIN = 18  # pixels kept below the ego so its marker stays visible
 
 # Recolor the model's grayscale frame for people: dim the white roads and make the grey route pop. Only the route's
@@ -81,11 +83,23 @@ class NavigationPanel(Widget):
       gui_label(rl.Rectangle(rect.x + 10, rect.y + 12 + i * 28, rect.width - 20, 26), f'{name}: {"yes" if ok else "no"}', 22,
                 self._accent if ok else self._muted, FontWeight.MEDIUM, alignment_vertical=TextAlignmentVertical.TOP)
 
-  def _draw_next_road(self, rect, text):
+  def _draw_next_road(self, rect, text, below: int = 0):
     """The road to turn onto, in place of the map, with the credit OpenStreetMap asks for."""
-    self._road_label.set_text(text)
-    self._road_label.render(rl.Rectangle(rect.x + 10, rect.y + 4, rect.width - 20, rect.height - 30))
+    if below:  # one line, the lanes are above it
+      gui_label(rl.Rectangle(rect.x + 10, rect.y + below, rect.width - 20, rect.height - below - 28), text, 26, calm.tone(rl.WHITE, TEXT), FontWeight.BOLD)
+    else:
+      self._road_label.set_text(text)
+      self._road_label.render(rl.Rectangle(rect.x + 10, rect.y + 4, rect.width - 20, rect.height - 30))
     gui_label(rl.Rectangle(rect.x + 10, rect.y + rect.height - 26, rect.width - 20, 22), 'Data: OpenStreetMap', 18, self._muted, FontWeight.MEDIUM)
+
+  def _draw_lane_row(self, rect, call, lanes):
+    """The lane to be in, along the top of the map or of the road's name."""
+    row = rl.Rectangle(rect.x, rect.y, rect.width, LANES_HEIGHT)
+    rl.draw_rectangle_rec(row, rl.Color(7, 13, 18, 235))
+    if len(lanes):
+      draw_lanes(row, lanes, self._accent, self._muted, rl.Color(162, 175, 185, 90))
+    else:
+      gui_label(rl.Rectangle(row.x + 10, row.y, row.width - 20, row.height), which_lane(call, lanes).split(', ')[0], 32, self._accent, FontWeight.BOLD)
 
   def hide_event(self):
     super().hide_event()
@@ -149,7 +163,7 @@ class NavigationPanel(Widget):
     if self.code.is_open:
       self._render_code(rect)
       return
-    instruction = ui_state.sm['navInstruction']
+    instruction, call = ui_state.sm['navInstruction'], lane_call()
     if self.routing:
       draw_maneuver_arrow(x + 31, y + 30, instruction.maneuverModifier, 1.4, self._accent)
       gui_label(rl.Rectangle(x+64, y+11, rect.width-72, 40), format_distance(max(0, instruction.maneuverDistance)), 34,
@@ -165,13 +179,20 @@ class NavigationPanel(Widget):
       source = rl.Rectangle((SIZE - width) // 2, min(SIZE - height, max(0, EGO[1] + MARKER_MARGIN - height)), width, height)
       target = rl.Rectangle(map_rect.x + (map_rect.width - width) / 2, map_rect.y + map_rect.height - height, width, height)
       rl.draw_texture_pro(self._texture, source, target, rl.Vector2(0, 0), 0, rl.WHITE)
-    elif self.routing and instruction.maneuverPrimaryText:
-      self._draw_next_road(map_rect, instruction.maneuverPrimaryText)
+    elif self.routing and (instruction.maneuverPrimaryText or call is not None):
+      text = title(call) if call is not None and (call.kind == 'passed' or not instruction.maneuverPrimaryText) else instruction.maneuverPrimaryText
+      self._draw_next_road(map_rect, text, LANES_HEIGHT if call is not None else 0)
     else:
       self._draw_status(map_rect)
+    if call is not None:
+      self._draw_lane_row(map_rect, call, instruction.lanes)
     if self.routing:
-      self._eta_label.set_text(format_remaining(instruction))
-      self._eta_label.render(rl.Rectangle(x+9, y+rect.height-45, rect.width-18, 40))
+      note = lane_note(call) if call is not None else ''
+      if note:
+        gui_label(rl.Rectangle(x+12, y+rect.height-45, rect.width-24, 40), note, 28, calm.tone(rl.WHITE, TEXT), FontWeight.BOLD)
+      else:
+        self._eta_label.set_text(format_remaining(instruction))
+        self._eta_label.render(rl.Rectangle(x+9, y+rect.height-45, rect.width-18, 40))
     else:
       self._draw_key('Connect a phone', sign=True)
 

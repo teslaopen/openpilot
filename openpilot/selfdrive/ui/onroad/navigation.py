@@ -3,7 +3,8 @@ from collections.abc import Callable
 import raylib_nb as rl
 from openpilot.cereal import log
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
-from openpilot.selfdrive.ui.lib.navigation import draw_maneuver_arrow, format_distance, format_remaining, off_route, routing
+from openpilot.selfdrive.navigation.lane_words import title, which_lane
+from openpilot.selfdrive.ui.lib.navigation import draw_lanes, draw_maneuver_arrow, format_distance, format_remaining, lane_call, lane_note, off_route, routing
 from openpilot.selfdrive.ui.onroad.lane_position import HEIGHT as LANE_POSITION_HEIGHT, MARGIN_RIGHT, MARGIN_TOP, WIDTH
 from openpilot.selfdrive.ui.lib.calm import ACCENT, KEY, LINE, PLATE, SOFT, TEXT, Palette, calm
 from openpilot.selfdrive.ui.lib.phone_key import ASK, CODE, CONNECTED, NO_WIFI, PhoneCode, draw_code_sign, hidden_by_alert
@@ -96,11 +97,28 @@ class NavigationPanel(Widget):
     instruction = ui_state.sm['navInstruction']
     draw_maneuver_arrow(x + 42, rect.y + 66, instruction.maneuverModifier, 2.6, C.ACCENT)
     gui_label(rl.Rectangle(x + 104, rect.y + 22, width - 104, 88), format_distance(max(0, instruction.maneuverDistance)), 80, C.WHITE, FontWeight.BOLD)
-    self._road_label.set_text(instruction.maneuverPrimaryText)
-    self._road_label.set_text_color(C.WHITE)
-    self._road_label.render(rl.Rectangle(x, rect.y + 122, width, 116))
-    gui_label(rl.Rectangle(x, rect.y + 248, width, 48), format_remaining(instruction), 44, C.WHITE, FontWeight.BOLD)
+    call = lane_call()
+    if call is not None:
+      self._render_lanes(call, instruction, x, rect.y, width)
+    else:
+      self._road_label.set_text(instruction.maneuverPrimaryText)
+      self._road_label.set_text_color(C.WHITE)
+      self._road_label.render(rl.Rectangle(x, rect.y + 122, width, 116))
+    note = lane_note(call) if call is not None else ''
+    gui_label(rl.Rectangle(x, rect.y + 248, width, 48), note or format_remaining(instruction), 44, C.WHITE, FontWeight.BOLD)
     gui_label(rl.Rectangle(x, rect.y + 300, width, 30), 'Data: OpenStreetMap', 26, C.GREY, FontWeight.MEDIUM)
+
+
+  @staticmethod
+  def _render_lanes(call, instruction, x: float, y: float, width: float):
+    """In place of the road's name: the lane to be in. The box keeps its size, so the keys under it don't move in a drive."""
+    passed = call.kind == 'passed'
+    gui_label(rl.Rectangle(x, y + 116, width, 52), title(call) if passed else instruction.maneuverPrimaryText or title(call), 42, C.WHITE, FontWeight.SEMI_BOLD)
+    row = rl.Rectangle(x, y + 172, width, 70)
+    if len(instruction.lanes):
+      draw_lanes(row, instruction.lanes, C.ACCENT, C.GREY, C.LINE)
+    else:
+      gui_label(row, which_lane(call, instruction.lanes).split(', ')[0], 48, C.ACCENT, FontWeight.BOLD)
 
 
 class PhoneKey(Widget):

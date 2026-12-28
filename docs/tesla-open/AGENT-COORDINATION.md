@@ -1467,3 +1467,14 @@ Asked for by the owner. Touches files of the erratic cruise claim above, with th
   a step under 1 counts only with `NAPShortGapAccepted`. That key never goes into a copy of the settings.
 - `preapStalkPush.gap` is an Int8 now, for steps under 1.
 - When the drive logs come: compare the real gap with the chosen one, and what limited the speed at that moment (lead, limit, MAX).
+
+## The lane for a freeway exit (2026-12-27, Claude, DONE, not tried in a car)
+
+Asked for by the owner: navigation didn't get the car into the exit lane. It says now which lane, early enough, and the driver's signal starts the lane
+change that is there. How it works: `docs-nap/navigation.md`. New: `navInstruction.laneCall @13`, event `navLaneCall @149`. selfdrived listens to
+`navInstruction` without needing it: a dead navd must never end steering.
+
+- Nothing starts a lane change without the driver. `desire_helper.py`, panda and driver monitoring are unchanged. Whether the car may do it by itself is the
+  owner's decision. What it would take is in the guide.
+- For the phone app: `POST /api/route` takes `maneuver` (type, modifier) and `intersections` (location, bearings, entry, out, classes, lanes) in each step.
+  Send them, as the route server gives them, or the comma knows only the side. To keep it small: the first, the last, and those with lanes or more than one `entry`.

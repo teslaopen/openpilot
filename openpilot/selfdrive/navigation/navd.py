@@ -13,6 +13,7 @@ from openpilot.common.params import Params
 from openpilot.common.realtime import Ratekeeper
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
+from openpilot.selfdrive.navigation.lanes import LaneAdvisor
 from openpilot.selfdrive.navigation.osm import get_route_steps
 from openpilot.selfdrive.navigation.phone_route import PARAM_ROUTE, PARAM_ROUTE_ID, unpack_steps
 from openpilot.selfdrive.navigation.route import along_path, heading_along, local_meters
@@ -40,6 +41,7 @@ WRONG_WAY_CLEAR = 40  # meters around a maneuver where the car may point anywher
 REJOIN_DISTANCE = 15  # meters from a later part of the route, going its way
 REJOIN_HEADING = 45  # degrees
 PHONE_FIRST = 8  # updates (seconds) that a phone which plans the route has to send one, before the comma asks for its own
+NO_GPS = 5  # updates (seconds) without a position, then the distance to an exit is a guess
 OFF_ROUTE = 'off route'  # the maneuver type of an instruction that isn't valid, because the car isn't on the route any more
 
 
@@ -55,6 +57,15 @@ def set_banner(instruction, banners, distance_to_maneuver):
   instruction.maneuverModifier = primary.get('modifier') or ''
   if banner.get('secondary') is not None:
     instruction.maneuverSecondaryText = banner['secondary']['text']
+
+
+def set_lanes(instruction, call):
+  """Fill in the exit or split that needs a lane soon, with its lanes where the map names them."""
+  told = instruction.laneCall
+  told.stage, told.kind, told.side = call.stage, call.choice.kind, call.choice.side or 'none'
+  told.distance, told.outerLane, told.lanesToCross = float(call.distance), call.choice.outer, call.choice.cross
+  told.earlierExits, told.thenSide, told.number = min(call.earlier_exits, 255), call.then_side or 'none', call.number
+  instruction.lanes = [{'directions': list(lane.directions), 'active': lane.good, 'activeDirection': lane.used} for lane in call.choice.lanes]
 
 
 class RouteEngine:
@@ -77,6 +88,8 @@ class RouteEngine:
     self.requested_destination = None
     self.failures = 0  # route requests refused in a row
     self.off_route = False
+    self.lane_advisor = LaneAdvisor()
+    self.updates_without_gps = 0
     self.been_there = False
     self.phone_route_id = None
     self.phone_waits = 0  # updates left for the phone to send its route
@@ -121,6 +134,7 @@ class RouteEngine:
       gps = self.sm[source]
       self.last_position, self.last_bearing = (gps.longitude, gps.latitude), gps.bearingDeg
       self.last_speed = gps.speed
+    self.updates_without_gps = 0 if source is not None else self.updates_without_gps + 1
     route = self.route
     try:
       self.recompute_route(gps_ok=source is not None)
@@ -229,6 +243,11 @@ class RouteEngine:
     self.nav_destination = destination
     self.route = steps
     self.route_geometry = [np.array(step['geometry']['coordinates'], dtype=np.float64).reshape((-1, 2)) for step in steps]
+    try:
+      self.lane_advisor.set_route(steps, self.route_geometry)
+    except Exception:  # the directions go on without lanes
+      cloudlog.exception("navd.no_lanes")
+      self.lane_advisor.clear()
     self.step_idx = 0
     self.reroute_counter = 0
     self.off_route = False
@@ -315,7 +334,7 @@ class RouteEngine:
 
     assert self.route is not None and self.route_geometry is not None and self.last_position is not None
     step = self.route[self.step_idx]
-    along_geometry, _ = along_path(self.route_geometry[self.step_idx], self.last_position)
+    along_geometry, from_route = along_path(self.route_geometry[self.step_idx], self.last_position)
     distance_to_maneuver_along_geometry = step['distance'] - along_geometry
 
     # Banner instructions are for the following maneuver step, don't use empty last step
@@ -332,6 +351,16 @@ class RouteEngine:
     future = self.route[self.step_idx + 1:]
     msg.navInstruction.distanceRemaining = step['distance'] * remaining + sum(s['distance'] for s in future)
     msg.navInstruction.timeRemaining = step['duration'] * remaining + sum(s['duration'] for s in future)
+
+    if self.updates_without_gps < NO_GPS and from_route <= REROUTE_DISTANCE and not self.wrong_way():
+      try:
+        call = self.lane_advisor.update(self.step_idx, along_geometry, self.last_speed)
+      except Exception:
+        cloudlog.exception("navd.no_lanes")
+        self.lane_advisor.clear()
+        call = None
+      if call is not None:
+        set_lanes(msg.navInstruction, call)
 
     self.pm.send('navInstruction', msg)
 
@@ -367,6 +396,7 @@ class RouteEngine:
   def clear_route(self):
     self.route = None
     self.route_geometry = None
+    self.lane_advisor.clear()
     self.step_idx = None
     self.nav_destination = None
     self.pending = None

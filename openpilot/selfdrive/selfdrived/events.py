@@ -1320,6 +1320,15 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
     ET.WARNING: stalk_pushed_alert,
   },
 
+  # The lane for the next freeway exit or split. lane_call.py puts the real words on it. Every other alert comes first
+  EventName.navLaneCall: {
+    ET.PERMANENT: Alert(
+      "Exit Right In 1.5 mi",
+      "Up to 3 lanes right. Signal and nudge for each when clear",
+      AlertStatus.normal, AlertSize.mid,
+      Priority.LOWEST, VisualAlert.none, AudibleAlert.preAlert, .2),
+  },
+
   EventName.preapHoodOpen: {
     ET.PERMANENT: NormalPermanentAlert("Hood Open", priority=Priority.LOWEST),
   },

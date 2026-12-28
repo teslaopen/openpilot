@@ -1,6 +1,6 @@
 # Navigation from a phone, without comma prime
 
-Directions only: nothing here steers, slows or changes lanes. `navInstruction` and `navRoute` are read by the screen and the map picture, not by the driving model or controls.
+Directions only: nothing here steers, slows or changes lanes. `navInstruction` and `navRoute` are read by the screen, the map picture and the alerts, not by the driving model or controls.
 
 ## What it does
 
@@ -8,6 +8,29 @@ Directions only: nothing here steers, slows or changes lanes. `navInstruction` a
 - **Destination:** from a phone, with the comma's own page, its app or a shortcut (`navigation/phone_page.py`, below), or over SSH (`navigation/send_destination.py`).
 - **Comma 4:** the next turn, its distance, the road, and the time and distance left. The map picture comes from comma's servers; without it the road's name takes its place.
 - **3X:** the same in a box under the lane position control, without a map. Alerts are drawn over it, and a full screen alert hides it.
+
+## The lane for an exit
+
+Before a freeway exit, or where a freeway splits, the screen says which side or lane the route needs. **The driver changes lanes**, by hand or with the turn signal and the lane change openpilot already has. The car never starts one because of the route.
+
+- **When:** a sound and a message with 30 s plus 20 s for each lane there may be to cross (1 to 2.2 miles, 1.6 miles at 65 mph with three lanes), and once more at about half of that. In the last 8 seconds it says nothing about changing lanes: missing the exit is the safer way then, and the comma finds a new route.
+- **What the map knows:** the side comes with nearly every exit. The lanes are drawn on the map for about half of the exits of US interstates (a random third of OpenStreetMap, December 2026: 2,459 of 4,756). Then the box shows an arrow for each lane, green where the route goes. Without them it says **Keep right, lane not on the map**. If the route, the angle of the roads and the lanes contradict each other, two of them decide, and with one against one it says that the map doesn't say.
+- **More than one lane to cross:** "Up to 3 lanes right" counts from the lane that is farthest away, because the comma doesn't know which lane the car is in. One signal is one lane.
+- **The right lane leaves earlier:** where the map shows that the outer lane goes off at an exit before, the message waits until that exit is passed, and the box says **Not the next exit**. While the route stays on the freeway, a lane that leaves is shown as **Right lane exits**.
+- **No route, no message:** off the route, 5 s without GPS, or without navd there is no message. The same exit on a new route is not announced twice.
+- **Already in the outer lane:** if the camera sees the edge of the road right there, it doesn't ask for a signal and leaves out the second message.
+
+`navigation/lanes.py` reads the lanes and times the message, `navigation/lane_words.py` has the words, `selfdrived/lane_call.py` the alert (`navLaneCall`, lowest priority, volume with the routine sounds). A phone that sends its own route has to send `maneuver` and `intersections` of each step too, else only the side is known.
+
+### Changing lanes without the driver's signal: not built
+
+`navInstruction.laneCall` has all that `DesireHelper` would need: side, distance, lanes to cross, and whether the outermost lane is right. What is missing isn't code:
+
+- **Nothing sees the lane beside the car.** This car has no blind spot sensor that openpilot can read, and in a simulation the driving model moved into a lane with a car and a caravan alongside. The road cameras look forward.
+- **The comma doesn't know its own lane**, only whether an edge of the road is close. It could count one change too many.
+- **Nothing here can switch on the car's turn signal**, so nobody around would be warned.
+
+It would need a confirmation by the driver for each change, or a sensor to the side.
 
 ## After a missed turn
 

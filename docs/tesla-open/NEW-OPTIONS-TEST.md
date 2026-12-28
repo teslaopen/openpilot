@@ -43,6 +43,7 @@ With them off, settings are on the Steering page unless noted. "Out" is the fast
 | Save a copy of my settings | Save, change a setting, put back. Driver monitoring and options with a warning are left alone. The copy is also a file: `/data/media/0/my_settings.json`. | - | - |
 | Show my settings as a code | Scan it with a phone: it reads the settings you changed. | - | - |
 | Lane changes on the signal alone: at the edge of the road | - | Right lane of an empty highway, signal right: it must wait for a push on the wheel. Cancel. Where there is a lane, it starts as before. | Cancel the signal |
+| Navigation: the lane for an exit | - | Set a place behind a freeway exit you know. One to two miles before: a sound, the side, and arrows for the lanes if the map has them. Compare with the signs. Check the lane, signal, nudge. | Drive on: a missed exit gives a new route |
 | Driving model files | Both read "ready" with their size. | - | - |
 | Warnings accepted while driving | - | Open one, touch nothing: it closes by itself after 15 s and the option stays off. | "Keep it off" |
 
