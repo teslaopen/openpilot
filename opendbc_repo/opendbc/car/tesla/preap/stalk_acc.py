@@ -33,6 +33,7 @@ from opendbc.car.tesla.preap.cruise_tune import CruiseTune, ease
 from opendbc.car.tesla.preap.handover import Handover
 from opendbc.car.tesla.preap.push_follow import PushFollow
 from opendbc.car.tesla.preap.regen_stop import RegenStop
+from opendbc.car.tesla.preap.regen_strength import RegenStrength
 
 # STW_ACTN_RQ SpdCtrlLvr_Stat values (values.py CruiseButtons); duplicated
 # here so this pure module stays importable without the full car stack.
@@ -240,8 +241,17 @@ STOP_FRAMES = 200              # 2 s of planned stop before cruise goes off for 
 # down meanwhile: cruise used to go off after 0.2 s, and two mistakes of 1.2 s each took the
 # car from 54 to 24 mph (simulated, 2026-12-25). A car ahead does not wait. Once it was sure
 # it stays so for a while, because a real light flickers in the plan too.
-STOP_SURE_FRAMES = 150         # 1.5 s
+# Counted while the plan shows the stop, not while it is only remembered.
+STOP_SURE_FRAMES = 110         # 1.1 s, and the plan has lasted 0.45 s before its place is told
 STOP_STAYS_SURE_FRAMES = 500   # 5 s
+# The model plans as a driver with brakes would: roll on, then brake. Regen has to start much
+# earlier, so what the way to the stop needs counts too, from the first moment on. It only taps
+# cruise down, by at least what cruise gives. When that will not do, cruise goes off (REGEN_FIRST_*).
+STOP_NEEDS = (-0.55, -0.9)     # m/s^2
+STOP_NEEDS_MARGIN = 5.0        # m
+# The same for a car that stands or creeps, once only full regen will do and the planner,
+# which counts on brakes, does not ask yet.
+SLOW_NEEDS_FRAMES = 60         # 0.6 s
 STOP_CANCEL_ACCEL = -0.9       # more than cruise gives, less than lifting off gives
 STOP_CANCEL_SLOW = -0.2        # below STOP_SLOW_SPEED cruise would soon end anyway
 STOP_SLOW_SPEED = {"MPH": 25.0, "KPH": 40.0}
@@ -282,7 +292,9 @@ class StalkACC:
     self.brake_now = False       # the alarm
     self.brake_soon = False      # a calm cue: regen will not do the last part
     self.slowing_missing = False # the car slows by much less than the planner wants
-    self.regen_stop = RegenStop()
+    self.strength = RegenStrength()  # of regen, measured all through the drive
+    self.regen_stop = RegenStop(strength=self.strength)
+    self.slow_needs_frames = 0
     self.regen_first_frames = 0
     self.needed_frames = 0
     self.brake_soon_until = -1
@@ -319,13 +331,14 @@ class StalkACC:
     self.resume_frame = -10**9
     # Stop (see STOP_*)
     self.stop_wait = False       # cruise went off for a stop and comes back after it
-    self.handover = Handover()   # from the accelerator to cruise
+    self.handover = Handover(self.strength)  # from the accelerator to cruise
     self.slowing_for = handover.NOTHING  # say why cruise stays off
     self.slowing_frame = -10**9
     self.drop_frame = -10**9     # since then regen_drop has been waiting without the driver's foot
     self.resumed = False         # one frame: cruise is back on by itself
     self.cruise_failed = False   # the car's cruise has had a fault: only the driver switches it on again
     self.stop_frames = 0
+    self.planned_frames = 0      # as long as the model has shown where, without a break in stop_ahead
     self.stop_frame = -10**9     # when the model last planned a stop
     self.sure_frame = -10**9     # and when it had done so for long enough
     self.wait_frame = -10**9
@@ -359,12 +372,13 @@ class StalkACC:
     self.braked_frame = -10**9
     self.stop_frames = 0
 
-  def _update_stop(self, frame, stop_ahead, cruise_on, v_ego_units, speed_units, brake_pressed):
+  def _update_stop(self, frame, stop_ahead, planned_now, cruise_on, v_ego_units, speed_units, brake_pressed):
     """Did cruise go off for a stop, and may it come back by itself after it?"""
     self.stop_frames = self.stop_frames + 1 if stop_ahead else 0
+    self.planned_frames = self.planned_frames + planned_now if stop_ahead else 0
     if stop_ahead:
       self.stop_frame = frame
-      if self.stop_frames >= STOP_SURE_FRAMES:
+      if self.planned_frames >= STOP_SURE_FRAMES:
         self.sure_frame = frame
     if cruise_on:
       self.cruise_on_frame = frame
@@ -388,8 +402,28 @@ class StalkACC:
     if self.stop_wait and frame - self.wait_frame > STOP_WAIT_FRAMES:
       self._clear_stop()
 
+  def _has_time(self):
+    """The stop ahead does not need full regen yet. Going by that would leave the car creeping up to a far away line."""
+    stop = self.regen_stop
+    return stop.slow_ahead and stop.level in (regen_stop.CRUISE, regen_stop.REGEN_LATER) and self.strength.measured
+
+  def _stop_needs(self, accel, v_ego, planned_now):
+    """The request, or what the way to the stop needs if that is more. For cruise's set speed, not for the alarm."""
+    stop = self.regen_stop
+    needs = accel
+    if planned_now:
+      ahead = [gap for gap, vl, _, _ in stop.targets if vl < 1.0]
+      if ahead:
+        needs = -v_ego ** 2 / (2 * max(min(ahead) - STOP_NEEDS_MARGIN, 1.0))
+        needs = min(STOP_NEEDS[0], max(STOP_NEEDS[1], needs))
+    waits = stop.slow_ahead and not stop.only_planned and stop.level >= regen_stop.REGEN
+    self.slow_needs_frames = self.slow_needs_frames + 1 if waits else 0
+    if self.slow_needs_frames >= SLOW_NEEDS_FRAMES:
+      needs = min(needs, STOP_NEEDS[0])
+    return min(accel, needs)
+
   def _cancel_for_stop(self, accel, v_ego_units, speed_units):
-    if self.stop_frames < STOP_FRAMES:
+    if self.stop_frames < STOP_FRAMES or self._has_time():
       return False
     slow = v_ego_units < STOP_SLOW_SPEED.get(speed_units, STOP_SLOW_SPEED["MPH"])
     return accel <= STOP_CANCEL_ACCEL or (slow and accel <= STOP_CANCEL_SLOW)
@@ -414,7 +448,6 @@ class StalkACC:
       hand.reset()
       self.slowing_for = handover.NOTHING
       return
-    hand.road.scale = self.regen_stop.scale
     hand.update(frame, may_return=(self.regen_drop and self.drop_seen) or self.stop_wait, foot=foot, pedal=pedal,
                 cruise_state=di_cruise_state, v=v, v_ms=v_ms, a_ego=a_ego, set_speed=set_speed, max_speed=max_speed,
                 min_speed=RESUME_STOP_SPEED.get(units, RESUME_STOP_SPEED["MPH"]), units=units, stop_ahead=stop_ahead,
@@ -506,13 +539,16 @@ class StalkACC:
       self.regen_drop = self.drop_seen = True
       self.cancel_frame = frame
 
+  def _waits_until_sure(self, frame):
+    return self.regen_stop.only_planned and frame - self.sure_frame > STOP_STAYS_SURE_FRAMES
+
   def _regen_first(self, frame, accel, a_ego):
     """Not while cruise does what the plan asks behind moving traffic: full regen would slow far too much."""
     stop = self.regen_stop
     short = a_ego is not None and a_ego - accel > REGEN_FIRST_SHORTFALL
     wanted = accel <= REGEN_FIRST_ACCEL and (stop.level == regen_stop.BRAKE or
                                              stop.level == regen_stop.REGEN and (short or stop.slow_ahead))
-    if stop.only_planned and frame - self.sure_frame > STOP_STAYS_SURE_FRAMES:
+    if self._waits_until_sure(frame):
       wanted = False
     self.regen_first_frames = self.regen_first_frames + 1 if wanted else 0
     return self.regen_first_frames >= (REGEN_FIRST_FRAMES if stop.slow_ahead else REGEN_FIRST_MOVING_FRAMES)
@@ -677,6 +713,8 @@ class StalkACC:
       return False
     if not cruise_on or level != regen_stop.REGEN:
       return True
+    if self._waits_until_sure(frame):
+      return True  # a moment that regen has: with less the level is BRAKE
     # Regen would do, but cruise is still holding it back
     return self.regen_first_frames < REGEN_FIRST_MOVING_FRAMES or (self.regen_drop and frame - self.cancel_frame < CANCEL_LAND_FRAMES)
 
@@ -710,16 +748,17 @@ class StalkACC:
       self._request_resume(frame, accel)
 
   def reset(self):
-    regen_scale, refused, fight = self.regen_stop.scale, self.handover.refused, self.push_follow.fight  # still the same car
+    strength, refused, fight = self.strength, self.handover.refused, self.push_follow.fight  # still the same car
     short_gap = self.regen_stop.short_gap  # and the same setting
     self.__init__(self.tune_wanted)  # nothing is being driven with it now
-    self.regen_stop.scale, self.handover.refused, self.push_follow.fight = regen_scale, refused, fight
+    self.strength = self.regen_stop.strength = self.handover.road.strength = strength
+    self.handover.refused, self.push_follow.fight = refused, fight
     self.regen_stop.short_gap = short_gap
 
   def update(self, *, frame, active, accel, v_ego_units, set_speed_units,
              max_speed_units, speed_units, di_cruise_state,
              gas_pressed, brake_pressed, a_ego=None, cancel_allowed=True, hold_steps=False, stop_ahead=False,
-             stop_targets=(), follow_speed=0.0, foot=None, pedal_pos=0.0, push=None):
+             stop_targets=(), follow_speed=0.0, foot=None, pedal_pos=0.0, push=None, in_drive=True, pitch=None):
     """Return a CruiseButtons value to spoof this frame, or None.
 
     Also sets cancel_request (send one stalk cancel this frame),
@@ -738,6 +777,7 @@ class StalkACC:
     follow_speed: the speed that holds the chosen gap, display units, 0 for none (gap_lock.py).
     foot: the accelerator itself. pedal_pos: how far down, percent.
     push: the driver's lever (stalk_push.py), None with that setting off.
+    in_drive, pitch: for measuring regen, which goes on with openpilot off. Radians, up is positive, None if not known.
     """
     self.cancel_request = False
     if self.tune != self.tune_wanted:
@@ -751,12 +791,14 @@ class StalkACC:
       self.cruise_failed = True
     elif cruise_on or not active:
       self.cruise_failed = False
+    planned_now = stop_ahead and any(map(regen_stop.is_planned_stop, stop_targets))
     if active:
-      self._update_stop(frame, stop_ahead, cruise_on, v_ego_units, speed_units, brake_pressed)
+      self._update_stop(frame, stop_ahead, planned_now, cruise_on, v_ego_units, speed_units, brake_pressed)
     else:
       self._clear_stop()
       self.cruise_on_frame = -10**9
     v_ego_ms = v_ego_units / (2.23694 if speed_units == "MPH" else 3.6)
+    self.strength.update(v_ego_ms, a_ego, in_drive and not cruise_on and not brake_pressed and not (gas_pressed if foot is None else foot), pitch)
     self._watch(frame, active and not gas_pressed and not brake_pressed, cruise_on, v_ego_ms, v_ego_units, set_speed_units,
                 speed_units, a_ego, stop_targets)
     if cruise_on:
@@ -842,20 +884,23 @@ class StalkACC:
     self._update_a_ego(a_ego)
     to_mph = 1.0 if speed_units == "MPH" else KPH_TO_MPH
     self._update_keeps(frame, v_ego_units, set_speed_units, speed_units)
+    asked = accel
+    accel = self._stop_needs(accel, v_ego_ms, planned_now)
     self._update_shape(accel, v_ego_units, set_speed_units, to_mph, speed_units, self._update_pull_away(v_ego_ms, stop_targets))
-    self._update_missing(accel, stuck)
+    self._update_missing(asked, stuck)
     self._update_alarm(frame, cruise_on)
 
     # Hard slowdown: cancel cruise for full regen.
-    short = a_ego is not None and math.isfinite(a_ego) and (a_ego - accel) > REGEN_DROP_SHORTFALL
-    self.hard_frames = self.hard_frames + 1 if short and accel <= REGEN_DROP_ACCEL else 0
-    self.stuck_frames = self.stuck_frames + 1 if short and stuck and accel < REGEN_DROP_STUCK_ACCEL else 0
-    held_back = short and accel <= REGEN_DROP_LIMIT_ACCEL and self._cruise_holds_back(accel, a_ego, v_ego_units, set_speed_units, speed_units)
+    short = a_ego is not None and math.isfinite(a_ego) and (a_ego - asked) > REGEN_DROP_SHORTFALL
+    has_time = self._has_time()
+    self.hard_frames = self.hard_frames + 1 if short and asked <= REGEN_DROP_ACCEL and not has_time else 0
+    self.stuck_frames = self.stuck_frames + 1 if short and stuck and asked < REGEN_DROP_STUCK_ACCEL else 0
+    held_back = short and asked <= REGEN_DROP_LIMIT_ACCEL and not has_time and self._cruise_holds_back(asked, a_ego, v_ego_units, set_speed_units, speed_units)
     self.limit_frames = self.limit_frames + 1 if held_back else 0
-    self.accel_slow += (accel - self.accel_slow) * DT / (REGEN_DROP_EASING_S + DT)
+    self.accel_slow += (asked - self.accel_slow) * DT / (REGEN_DROP_EASING_S + DT)
     if (self.hard_frames >= REGEN_DROP_FRAMES or self.stuck_frames >= REGEN_DROP_STUCK_FRAMES or
         self.limit_frames >= REGEN_DROP_LIMIT_FRAMES or
-        self._cancel_for_stop(accel, v_ego_units, speed_units) or self._regen_first(frame, accel, a_ego)):
+        self._cancel_for_stop(asked, v_ego_units, speed_units) or self._regen_first(frame, accel, a_ego)):
       self._request_cancel(frame, cancel_allowed)
       if self.regen_drop:
         return None

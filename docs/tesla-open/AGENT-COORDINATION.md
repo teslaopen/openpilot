@@ -1480,3 +1480,13 @@ change that is there. How it works: `docs-nap/navigation.md`. New: `navInstructi
   owner's decision. What it would take is in the guide.
 - For the phone app: `POST /api/route` takes `maneuver` (type, modifier) and `intersections` (location, bearings, entry, out, classes, lanes) in each step.
   Send them, as the route server gives them, or the comma knows only the side. To keep it small: the first, the last, and those with lanes or more than one `entry`.
+
+## Slowing for stops: sooner, and timed by regen (2026-12-28, Claude, DONE, not tried in a car)
+
+Asked for by the owner. Touches files of the erratic cruise claim above, with that work in mind: `model_stop.py`, `stop_targets.py`, `longitudinal_planner.py`
+(the model's stop only), `stalk_acc.py` (`STOP_*`, `_has_time`), `regen_stop.py`, `handover.py` (whose strength it uses). New: `preap/regen_strength.py`.
+How it works: `docs-nap/engagement.md`, stalk following, 5 and 6. No new key, no schema numbers, panda unchanged. All of these files are free again for that task.
+
+- How strong regen is: ask `StalkACC.strength.accel(v)`. `RegenStop.scale` and `regen_accel` are gone.
+- When the drive logs come: compare "regen strength" in the log with the real slowdown, above all below 20 mph, and look how often the model plans a stop where there is none.
+- Lights and stop signs are not in the map tiles. They would need nodes with tags in `osm_pbf.py`, a new `FORMAT` and a new map on the release.

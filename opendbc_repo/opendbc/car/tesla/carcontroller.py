@@ -266,6 +266,8 @@ class CarController(CarControllerBase):
         foot=bool(CS.out.gasPressed),
         pedal_pos=float(getattr(CS, "preap_pedal_pos", 0.0)),
         push=push,
+        in_drive=bool(CS.preap_in_drive),
+        pitch=float(CC.orientationNED[1]) if len(CC.orientationNED) == 3 else None,
       )
       if push is not None and (CS.real_brake_pressed or not push.lever_idle):
         # decided just before the driver's brake or lever. Only a step down may go on while a push down slows the car

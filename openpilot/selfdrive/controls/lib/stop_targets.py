@@ -5,14 +5,16 @@ distances themselves.
 """
 STOPPED = 0.5  # m/s
 LEAD_AHEAD_T = 4.0  # s, how far to believe the model about what the car ahead will do
+END_DECEL = 1.5  # m/s^2, still rolling at the end of the plan: it goes on at least like this
 
 
 def model_stop_distance(model) -> float | None:
-  """Where the model plans to stand, or how far its plan reaches if it is still rolling there."""
+  """Where the model plans to stand. Its plan ends after 10 s: if the car is still rolling there, a little further on."""
   x, v = model.position.x, model.velocity.x
   if len(x) == 0 or len(x) != len(v):
     return None
-  return float(next((xi for xi, vi in zip(x, v, strict=True) if vi < STOPPED), x[-1]))
+  stands = next((xi for xi, vi in zip(x, v, strict=True) if vi < STOPPED), None)
+  return float(stands if stands is not None else x[-1] + max(v[-1], 0.0) ** 2 / (2 * END_DECEL))
 
 
 def model_lead_accel(model, i: int) -> float:

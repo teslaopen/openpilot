@@ -4,10 +4,16 @@ import math
 import pytest
 
 from opendbc.car.tesla.preap import regen_stop
-from opendbc.car.tesla.preap.regen_stop import RegenStop, regen_accel
+from opendbc.car.tesla.preap.regen_stop import RegenStop
+from opendbc.car.tesla.preap.regen_strength import drag, expected
 from opendbc.car.tesla.preap.stalk_acc import StalkACC
 
 MPH = 0.44704
+
+
+def regen_accel(v):
+  """A warm car as assumed."""
+  return expected(v) + drag(v)
 
 
 class Drive:
@@ -133,10 +139,10 @@ def test_regen_comes_before_the_alarm():
 
 
 def test_a_stop_only_the_model_sees_waits_a_moment():
-  # it may be a mistake: 1.5 s more on cruise, tapping down, and regen still does it without the alarm
+  # it may be a mistake: 1.1 s more on cruise, tapping down, and regen still does it without the alarm
   d = Drive(35, 130, cruise=True, accel=-0.9)
   d.planned = True
-  d.run(1.4)
+  d.run(1.05)
   assert d.cruise and not d.acc.cancel_request
   d.run(0.6)
   assert not d.cruise and d.acc.regen_drop and not d.loud
@@ -159,20 +165,6 @@ def test_a_car_just_seen_that_really_brakes_counts():
     vl -= 0.04
     s.update(28.0, -0.5, [(45.0 - i * 0.05, vl, -4.0, 0.0)], True, False)
   assert s.level == regen_stop.BRAKE
-
-
-def test_measured_regen_counts():
-  s = RegenStop()
-  assert s.scale < 1.0
-  for _ in range(400):
-    s.update(15.0, -0.3, [], True, False)
-  assert s.scale < 0.25
-  for _ in range(400):
-    s.update(15.0, -regen_accel(15.0), [], True, False)
-  assert abs(s.scale - 1.0) < 0.05
-  learned = s.scale
-  s.update(15.0, -0.2, [], False, True)  # cruise on: says nothing about regen
-  assert s.scale == learned
 
 
 def test_curve_fades_to_nothing():

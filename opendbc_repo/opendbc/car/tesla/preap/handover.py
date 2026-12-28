@@ -44,9 +44,9 @@ NOTHING, STOP, LEAD = range(3)
 
 
 class Handover:
-  def __init__(self):
+  def __init__(self, strength=None):
     self.refused = 0               # sets the car did not take with the pedal down
-    self.road = regen_stop.RegenStop(remember_plan=False)
+    self.road = regen_stop.RegenStop(remember_plan=False, strength=strength)
     self.reset()
 
   def reset(self):

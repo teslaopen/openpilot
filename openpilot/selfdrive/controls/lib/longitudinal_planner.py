@@ -30,7 +30,7 @@ from openpilot.selfdrive.controls.lib.enjoyment_long import (bound_experimental_
                                                               speed_limit_cap_ms)
 from openpilot.selfdrive.controls.lib.float_gap import FloatGap
 from openpilot.selfdrive.controls.lib.gap_lock import GapLock
-from openpilot.selfdrive.controls.lib.model_stop import ModelStop
+from openpilot.selfdrive.controls.lib.model_stop import FIRST_SIGN_ACCEL, ModelStop, begins_to_stop
 from openpilot.selfdrive.controls.lib.stop_targets import stop_targets
 from openpilot.common.params import Params
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, should_stop
@@ -233,11 +233,18 @@ class LongitudinalPlanner:
     # takes the model's own request, without curve offset or accel boost,
     # while the model plans to stop, and only to slow down. Regen cannot
     # finish a stop: stalk_acc.py tells the driver to brake.
-    model_stop = self._stalk_following and self.model_stop.update(v_ego, sm['modelV2'].velocity.x)
+    lead_present = sm['radarState'].leadOne.present or sm['radarState'].leadTwo.present
+    model_stop = first_sign = False
+    if self._stalk_following:
+      velocity = sm['modelV2'].velocity
+      model_stop = self.model_stop.update(v_ego, velocity.x)
+      first_sign = self.model_stop.update_first_sign(not lead_present and begins_to_stop(v_ego, velocity.x, velocity.t, sm['modelV2'].orientationRate.z))
     if e2e_autospeed_allowed(self._is_preap, self._alpha_longitudinal, self._brake_authority):
       candidates.append((output_a_target_e2e, LongitudinalPlanSource.e2e, output_should_stop_e2e))
     elif model_stop:
       candidates.append((self.model_stop.accel(sm['modelV2'].action.desiredAcceleration), LongitudinalPlanSource.e2e, output_should_stop_e2e))
+    elif first_sign:
+      candidates.append((FIRST_SIGN_ACCEL, LongitudinalPlanSource.e2e, False))
 
     # Driving-enjoyment longitudinal (all off by default). Caps only
     # ever slow the car; nothing here can exceed the driver's set
@@ -245,7 +252,6 @@ class LongitudinalPlanner:
     # following a negative request drops stock cruise / uses regen:
     # it cannot friction-brake, stop or hold, and the settings say so.
     driver_max = v_cruise if v_cruise_initialized and math.isfinite(v_cruise) else None
-    lead_present = sm['radarState'].leadOne.present or sm['radarState'].leadTwo.present
     cond_exp = conditional_experimental_active(
       enabled=self.cond_exp_enabled, trigger_curve=self.cond_exp_curve,
       trigger_lead=self.cond_exp_lead, trigger_stop=self.cond_exp_stop,
@@ -266,7 +272,8 @@ class LongitudinalPlanner:
     self.slower.update((
       (output_a_target_mpc, SlowReason.traffic if following_car else SlowReason.none),
       (self.a_cruise, SlowReason.limit if v_target < v_cruise - LIMIT_MARGIN else SlowReason.none),
-      (self.model_stop.accel(sm['modelV2'].action.desiredAcceleration) if model_stop else None, SlowReason.stop),
+      (self.model_stop.accel(sm['modelV2'].action.desiredAcceleration) if model_stop else FIRST_SIGN_ACCEL if first_sign else None,
+       SlowReason.stop),
       (bound_experimental_accel(output_a_target_e2e, v_ego, driver_max) if cond_exp else None, SlowReason.model),
       (curve_cap, SlowReason.curve),
     ))
@@ -379,6 +386,6 @@ class LongitudinalPlanner:
     if self._stalk_following:
       longitudinalPlan.preapFollowSpeed = float(self.lock_speed)
       longitudinalPlan.preapSlower = self.slower.reason
-      longitudinalPlan.preapStopTargets = stop_targets(sm['modelV2'], sm['radarState'], self.model_stop.active)
+      longitudinalPlan.preapStopTargets = stop_targets(sm['modelV2'], sm['radarState'], self.model_stop.where)
 
     pm.send('longitudinalPlan', plan_send)

@@ -7,6 +7,8 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * Recognition is explicit opt-in: guided setup asks the driver to confirm a pre-AP car before writing NAPForcePreAP; without it the car is dashcam-only
 * Autospeed is bounded on no-brake paths: stalk following and stock cruise cannot brake, stop, or hold. Full model speed control (curves, red lights) only actuates with "openpilot Speed Control (gas + brake)" enabled (off by default, alpha) and a fitted pedal/iBooster
 * Stalk following slows for red lights and stop signs the model sees, with regen only: it can miss them, and the driver finishes every stop
+* That slowing starts right away now, gently, and gets strong once the camera has seen the stop for about 1.5 seconds. Before, the car rolled on for about 190 feet first (found in simulation)
+* Regen is measured in every slowdown of a drive, also with openpilot off. For a stop, full regen starts earlier when it is weak and later when it is strong, up or down a hill too. Until the first slowdown of a drive it counts as weak
 * Stalk following cancels cruise for full regen when it has to slow hard. Steering stays on, and cruise comes back by itself once no more slowing is needed
 * Stalk following: 3 second gap by default. The setting starts over at 3 seconds. Pre-AP cars only
 * Following gaps of 1.8, 1.5, 1.2, 1.0 and 0.7 seconds, only after you accept a safety warning. This car can't brake by itself: at 1.2 seconds and less even traffic that just slows from 65 to 40 mph takes your brake, or you hit the car ahead. There Brake Now comes earlier than with the longer gaps
