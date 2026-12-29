@@ -103,6 +103,7 @@ class UIState:
     self.rainbow_path: bool = self.params.get_bool("NAPRainbowPath")
     self.theme: int = self.params.get("NAPTheme", return_default=True) or 0
     self.speed_limit_assist: bool = self.params.get_bool("NAPSpeedLimitAssist")
+    self.map_wanted: bool = self.speed_limit_assist or self.params.get_bool("NAPMapStopSigns")
     self.speed_limit_offset: int = self.params.get("NAPSpeedLimitOffset", return_default=True) or 0
     self.nav_destination_set: bool = self.params.get("NavDestination") is not None
     self.chestnut_present: bool = False
@@ -320,6 +321,7 @@ class UIState:
     self.screen_colors = clamp_screen_colors(self.params.get("NAPScreenColors", return_default=True))
     self.night_dim = self.params.get("NAPScreenNightDim", return_default=True) or 0
     self.speed_limit_assist = self.params.get_bool("NAPSpeedLimitAssist")
+    self.map_wanted = self.speed_limit_assist or self.params.get_bool("NAPMapStopSigns")
     self.speed_limit_offset = self.params.get("NAPSpeedLimitOffset", return_default=True) or 0
     self.nav_destination_set = self.params.get("NavDestination") is not None
     self.chestnut_active = self.params.get("ChestnutActive")

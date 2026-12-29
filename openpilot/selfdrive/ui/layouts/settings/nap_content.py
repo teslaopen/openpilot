@@ -390,6 +390,13 @@ SPEED_LIMIT_MAP_DESCRIPTION = " ".join((
   "Outside the US, or if the small parts can't be reached, it gets the whole state while parked: 20 MB to 1.2 GB, on Wi-Fi by itself, over a hotspot after your tap.",
   "Map data: OpenStreetMap contributors (openstreetmap.org/copyright), extracts by Geofabrik.",
 ))
+MAP_STOP_SIGNS_DESCRIPTION = " ".join((
+  "Off by default. On: cruise slows for the stop signs on the map, down to about 18 mph at the sign, also where the camera hasn't seen it. You brake to stop.",
+  "If the camera hasn't seen the sign shortly before it, the comma says so with a chime.",
+  "The map can miss a sign or have one that is gone. Then the car is slow there for a moment, or drives on as without this. Press the accelerator to go over a sign that isn't there.",
+  "It knows where traffic lights are, but not their color: the car doesn't slow for a light on the map, only for one that the camera sees.",
+  "Works with Speed limit assist on or off, and gets the same map by itself, over Wi-Fi or your phone's hotspot. In the US only.",
+))
 CONDITIONAL_EXPERIMENTAL_DESCRIPTION = " ".join((
   "Off by default. On: normal calm speed control, except the experimental model speed behaviour switches on only for the triggers you choose below, then back to calm.",
   "Never above your set maximum.",

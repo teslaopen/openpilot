@@ -28,8 +28,25 @@ MOTORWAY = ROADS[b'motorway']
 KEYS = (b'highway', b'maxspeed', b'maxspeed:forward', b'maxspeed:backward', b'oneway', b'junction', b'ref', b'name', b'area')
 
 
+# Stop signs and traffic lights are points of a road. Which way they are for: one bit for traffic along the way's own direction, one against it
+STOP, LIGHT, ALONG, AGAINST = 1, 2, 4, 8
+SIGNS = {b'stop': STOP, b'traffic_signals': LIGHT}
+SIGN_KEYS = (b'highway', b'direction', b'traffic_signals:direction', b'stop', b'traffic_signals')
+FACING = {b'forward': ALONG, b'backward': AGAINST, b'both': ALONG | AGAINST}
+NOT_AT_A_CROSSING = (b'ramp_meter', b'blinker', b'flashing', b'emergency', b'level_crossing')  # dark, or yellow, nearly all of the time
+SIGN_BEFORE = 60.0          # m, a stop sign stands nearer than this to its crossing
+CLEARLY_NEARER = 2.0        # times
+
+
 class BadExtract(Exception):
   pass
+
+
+@dataclass
+class Signs:
+  latitude: np.ndarray   # 1e-7 degrees, exactly those of a point of a road
+  longitude: np.ndarray
+  code: np.ndarray       # STOP or LIGHT, with ALONG and AGAINST
 
 
 @dataclass
@@ -143,9 +160,35 @@ def _unpack_refs(ways: list[bytes]) -> tuple[np.ndarray, np.ndarray]:
   return counts, running - np.repeat(before, counts)
 
 
+def stop_faces(point: int, where: np.ndarray, offsets: np.ndarray, places: np.ndarray, latitude: np.ndarray, longitude: np.ndarray,
+               crossing: np.ndarray) -> int:
+  """Which way a stop sign is for where the map doesn't say: for the traffic that comes to the nearest crossing. 0 where that isn't plain.
+  places: where the point is in where, the list of all ways' points."""
+  if len(places) != 1:
+    return 0
+  at = int(places[0])
+  way = int(np.searchsorted(offsets, at, side='right')) - 1
+
+  def ahead(step: int) -> float:
+    meters, i = 0.0, at
+    while offsets[way] <= i + step < offsets[way + 1] and meters < SIGN_BEFORE * CLEARLY_NEARER:
+      a, b = where[i], where[i + step]
+      north, east = float(latitude[b]) - float(latitude[a]), (float(longitude[b]) - float(longitude[a])) * np.cos(np.radians(latitude[a] * 1e-7))
+      meters += float(np.hypot(north, east)) * 0.0111195
+      i += step
+      if crossing[where[i]]:
+        return meters
+    return np.inf
+  along, against = ahead(1), ahead(-1)
+  if min(along, against) > SIGN_BEFORE or max(along, against) < CLEARLY_NEARER * min(along, against):
+    return 0
+  return ALONG if along < against else AGAINST
+
+
 class Extract:
   def __init__(self, path: str, progress: Callable[[float], None] = lambda share: None):
     self.progress = progress
+    self.signs: Signs | None = None  # filled by roads(), where it is asked for
     self.f = open(path, 'rb')
     try:
       self.blobs = self._index(os.path.getsize(path))
@@ -226,7 +269,7 @@ class Extract:
         high = middle
     return low
 
-  def roads(self, needs_unit: bool) -> Roads:
+  def roads(self, needs_unit: bool, signs: bool = False) -> Roads:
     first_way = self._first(3)
     first_relation = self._first(4, first_way)
     forward, backward, oneway, kind, road, way, counts, refs = [], [], [], [], [], [], [], []
@@ -257,12 +300,41 @@ class Extract:
     refs = np.concatenate(refs)
     needed, where = np.unique(refs, return_inverse=True)
     del refs
-    latitude, longitude, found = self._points(needed, first_way)
+    latitude, longitude, found, tagged = self._points(needed, first_way, signs)
     if found < MIN_POINTS_FOUND * len(needed):
       raise BadExtract("points missing from the extract")
+    offsets = np.r_[0, np.cumsum(np.concatenate(counts))].astype(np.int64)
+    if signs:
+      self.signs = self._facing(tagged, where, offsets, latitude, longitude)
     return Roads(np.array(forward, np.float32), np.array(backward, np.float32), np.array(oneway, np.int8), np.array(kind, np.uint8),
-                 np.array(road, np.int32), np.r_[0, np.cumsum(np.concatenate(counts))].astype(np.int64), latitude[where], longitude[where],
-                 np.array(way, np.int64))
+                 np.array(road, np.int32), offsets, latitude[where], longitude[where], np.array(way, np.int64))
+
+  @staticmethod
+  def _facing(tagged: list[tuple[int, dict[bytes, bytes]]], where: np.ndarray, offsets: np.ndarray, latitude: np.ndarray, longitude: np.ndarray) -> Signs:
+    """tagged: (which point, its tags). A sign that could be for either road of a crossing is left out: it would stop the car on the wrong one."""
+    arms = np.full(len(where), 2, dtype=np.int64)
+    arms[offsets[:-1]] = arms[offsets[1:] - 1] = 1
+    crossing = np.bincount(where, weights=arms, minlength=len(latitude)) >= 3
+    points = np.array([p for p, _ in tagged], dtype=np.int64)
+    uses = np.flatnonzero(np.isin(where, points))
+    uses = uses[np.argsort(where[uses], kind='stable')]
+    first = np.searchsorted(where[uses], points)
+    last = np.searchsorted(where[uses], points, side='right')
+    code = np.zeros(len(points), dtype=np.uint8)
+    for k, (point, tags) in enumerate(tagged):
+      if tags[b'highway'] == b'stop':
+        if crossing[point]:
+          faces = ALONG | AGAINST if tags.get(b'stop') == b'all' else 0
+        else:
+          faces = FACING.get(tags.get(b'direction', b''), 0)
+          if faces not in (ALONG, AGAINST):  # not said, or both, which hardly is so beside a crossing
+            faces = stop_faces(point, where, offsets, uses[first[k]:last[k]], latitude, longitude, crossing) or faces
+        code[k] = STOP | faces if faces else 0
+      elif tags.get(b'traffic_signals') not in NOT_AT_A_CROSSING:
+        code[k] = LIGHT | (ALONG | AGAINST if crossing[point] else
+                           FACING.get(tags.get(b'traffic_signals:direction') or tags.get(b'direction', b''), ALONG | AGAINST))
+    good = code > 0
+    return Signs(latitude[points[good]], longitude[points[good]], code[good])
 
   def _ways(self, data: bytes) -> Iterator[tuple[int, dict[bytes, bytes], bytes]]:
     strings: list[bytes] = []
@@ -305,14 +377,32 @@ class Extract:
       values.append(value)
     return values
 
-  def _points(self, needed: np.ndarray, first_way: int) -> tuple[np.ndarray, np.ndarray, int]:
+  @staticmethod
+  def _tagged(strings: list[bytes], packed: bytes, start: int, end: int) -> Iterator[tuple[int, dict[bytes, bytes]]]:
+    """(which point of the block, its tags) of every stop sign and traffic light."""
+    highway, wanted = strings.index(b'highway'), [i for i, s in enumerate(strings) if s in SIGNS]
+    numbers = read_numbers(packed[start:end]).astype(np.int64)  # of each point: key, value, key, value, 0
+    ends = np.flatnonzero(numbers == 0)
+    found = np.flatnonzero((numbers[:-1] == highway) & np.isin(numbers[1:], wanted))
+    for i in found:
+      point = int(np.searchsorted(ends, i))
+      begin = int(ends[point - 1]) + 1 if point else 0
+      if (i - begin) % 2 == 0 and point < len(ends):
+        tags = numbers[begin:ends[point]].tolist()
+        yield point, {strings[k]: strings[v] for k, v in zip(tags[::2], tags[1::2], strict=True) if strings[k] in SIGN_KEYS}
+
+  def _points(self, needed: np.ndarray, first_way: int, signs: bool = False) -> tuple[np.ndarray, np.ndarray, int, list[tuple[int, dict[bytes, bytes]]]]:
     latitude, longitude = (np.full(len(needed), np.iinfo(np.int32).min, dtype=np.int32) for _ in range(2))
     found = 0
+    tagged: list[tuple[int, dict[bytes, bytes]]] = []
     for i in range(1, first_way):
       data = self._read(i)
       granularity, offsets, dense = 100, [0, 0], []
+      strings: list[bytes] = []
       for field, a, b in _fields(data):
-        if field == 2:
+        if field == 1 and signs:
+          strings = [data[c:d] for f, c, d in _fields(data, a, b) if f == 1]
+        elif field == 2:
           dense += [(c, d) for f, c, d in _fields(data, a, b) if f == 2]
           if any(f == 1 for f, *_ in _fields(data, a, b)):
             raise BadExtract("points not packed")
@@ -334,5 +424,11 @@ class Extract:
           values = (np.cumsum(unzigzag(parts[part])) * granularity + offset) // 100
           out[low:high][hit] = values[at[hit]]
         found += int(hit.sum())
+        tags = next(((c, d) for f, c, d in _fields(data, a, b) if f == 10), None)
+        if tags is not None and b'highway' in strings and any(s in strings for s in SIGNS):
+          for k, what in self._tagged(strings, data, *tags):
+            place = int(np.searchsorted(needed, ids[k]))
+            if place < len(needed) and needed[place] == ids[k]:  # not one that is drawn beside the road
+              tagged.append((place, what))
       self.progress(0.4 + 0.5 * i / first_way)
-    return latitude, longitude, found
+    return latitude, longitude, found, tagged

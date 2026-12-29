@@ -5,7 +5,7 @@ import numpy as np
 
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.speedlimit.road_map import CELL, RoadMap, grid
-from openpilot.selfdrive.speedlimit.tiles import Place, TileFile, tile_at, tile_of, tiles_in, unpack
+from openpilot.selfdrive.speedlimit.tiles import SIGNS_TILE, Place, TileFile, tile_at, tile_of, tiles_in, unpack, unpack_signs
 
 KEPT = 6  # tiles in memory: the car is in one, and near the edge or corner of up to three more
 
@@ -16,8 +16,10 @@ class TileMap:
   def __init__(self, folder: str):
     self.folder = folder
     self.tiles: dict[Place, TileFile] = {}
+    self.signs: dict[Place, TileFile] = {}
     self._changed = -1
     self._maps: dict[str, RoadMap] = {}
+    self._signs: dict[Place, tuple[str, dict[tuple[int, int], int]]] = {}
     self.look()
 
   def look(self) -> None:
@@ -26,7 +28,7 @@ class TileMap:
     except OSError:
       changed = -1
     if changed != self._changed:
-      self.tiles, self._changed = tiles_in(self.folder), changed
+      self.tiles, self.signs, self._changed = tiles_in(self.folder), tiles_in(self.folder, SIGNS_TILE), changed
 
   def near(self, longitude: float, latitude: float) -> list[tuple[str, RoadMap]] | None:
     """The tiles with the roads around a point, or None where one of them isn't on the device: a road could be missing."""
@@ -60,3 +62,29 @@ class TileMap:
     while len(self._maps) > KEPT:
       del self._maps[next(iter(self._maps))]
     return self._maps[name]
+
+  def sign_at(self, point: tuple[int, int]) -> int:
+    """The stop sign or light at exactly this point of a road, (latitude, longitude) in 1e-7 degrees: see osm_pbf.STOP. 0 for none."""
+    place = (int(tile_of(*point)[0]), int(tile_of(*point)[1]))
+    file = self.signs.get(place)
+    if file is None or file.hash == 'none':
+      return 0
+    if self._signs.get(place, ('', {}))[0] != file.hash:
+      path = os.path.join(self.folder, file.name)
+      found: dict[tuple[int, int], int] = {}
+      try:
+        with open(path, 'rb') as f:
+          found = unpack_signs(f.read())
+      except OSError:
+        return 0  # a newer one took its place: next time
+      except (ValueError, IndexError):
+        cloudlog.exception("tile with stop signs is damaged")
+        try:
+          os.remove(path)  # the download gets it again
+        except OSError:
+          pass
+      self._signs.pop(place, None)
+      self._signs[place] = (file.hash, found)
+      while len(self._signs) > KEPT:
+        del self._signs[next(iter(self._signs))]
+    return self._signs[place][1].get(point, 0)

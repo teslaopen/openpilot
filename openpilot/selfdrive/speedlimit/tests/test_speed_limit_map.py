@@ -304,7 +304,10 @@ def test_download_the_state_and_use_it(server, params, tmp_path):
   assert [m["name"] for m in installed(folder).values()] == ["Small State"]
   assert sorted(os.listdir(folder)) == ["index.json", "us_small"]
   d.update("wifi")
-  time.sleep(0.05)
+  for _ in range(100):  # it is written in the background, which takes longer on a busy computer
+    if params.get(PARAM_STATUS)["state"] == "ready":
+      break
+    time.sleep(0.02)
   assert params.get(PARAM_STATUS)["state"] == "ready" and params.get(PARAM_STATUS)["name"] == "Small State"
   (path, meta), = installed(folder).items()
   assert Drive([RoadMap(path, meta)]).along((0, 0), (0, 500))[-1] == 45

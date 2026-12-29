@@ -50,6 +50,9 @@ struct SpeedLimitMap @0xaedffd8f31e7b55d {
   aheadFor @5 :Ahead;      # why speedLimit is lower than roadLimit
   aheadSpeed @6 :Float32;  # m/s, the limit or the speed for the curve there
   aheadDistance @7 :Float32;  # m
+  stopSpeed @8 :Float32;     # m/s, the speed the car may have now for a stop sign on the map, 0 = none (NAPMapStopSigns)
+  stopDistance @9 :Float32;  # m to that sign, 0 = none
+  lightDistance @10 :Float32;  # m to the next traffic light on the map, 0 = none. Its color is not known: it slows nothing
 
   enum Ahead {
     nothing @0;

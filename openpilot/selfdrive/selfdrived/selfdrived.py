@@ -571,6 +571,9 @@ class SelfdriveD:
     if (planner_fcw or model_fcw) and not self.CP.notCar:
       self.events.add(EventName.fcw)
 
+    if self.sm['longitudinalPlan'].preapMapStop and self.enabled:
+      self.events.add(EventName.preapMapStop)
+
     # Experimental chimes, off by default: sound and text only
     if self.enabled and (self.lead_departed_chime or self.check_light_chime):
       lead, speeds = self.sm['radarState'].leadOne, self.sm['modelV2'].velocity.x

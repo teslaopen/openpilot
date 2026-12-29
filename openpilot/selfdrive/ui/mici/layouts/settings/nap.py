@@ -207,7 +207,7 @@ class SpeedLimitMapButton(BigButton):
     super()._update_state()
     if time.monotonic() - self._read_at > 0.5:
       self._status, self._read_at = self._params.get(PARAM_STATUS), time.monotonic()
-      self.set_value(map_status_text(self._status, ui_state.speed_limit_assist, ui_state.started, small=True))
+      self.set_value(map_status_text(self._status, ui_state.map_wanted, ui_state.started, small=True))
 
 
 class LaneChangeDelayButton(BigButton):
@@ -591,6 +591,9 @@ class NAPLayoutMici(NavScroller):
                           description="Hold: never speeds up by itself. To go\nfaster, tap the stalk up, or press the\naccelerator to the speed you want and let go.\n" +
                                       "Max: climbs back to your set maximum,\nalso on a small street."),
       SpeedLimitMapButton(self._params),
+      BigParamControl("stop signs\non the map", NAPParamKeys.MAP_STOP_SIGNS,
+                      description="Off by default. Slows to about 18 mph for\nstop signs on the map, also where the\ncamera hasn't seen them. You brake.\n" +
+                                  "The map can be wrong. It doesn't know\na light's color, so no slowing for those."),
       cond_exp_btn,
       cond_curve_btn,
       cond_lead_btn,

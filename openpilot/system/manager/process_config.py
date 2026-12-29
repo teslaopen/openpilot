@@ -72,12 +72,12 @@ def speed_tests(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started and CP.carFingerprint == "TESLA_MODEL_S_PREAP" and CP.openpilotLongitudinalControl
 
 def speed_limit(started: bool, params: Params, CP: car.CarParams) -> bool:
-  # Tesla Open: the limit from the map, for speed limit assist and its button. Nothing to do without a map unless the assist is on
-  return speed_tests(started, params, CP) and (params.get_bool("NAPSpeedLimitAssist") or os.path.isdir(maps_folder()))
+  # Tesla Open: the limit from the map, for speed limit assist and its button, and its stop signs. Nothing to do without a map unless one is on
+  return speed_tests(started, params, CP) and (params.get_bool("NAPSpeedLimitAssist") or params.get_bool("NAPMapStopSigns") or os.path.isdir(maps_folder()))
 
 def speed_limit_map(started: bool, params: Params, CP: car.CarParams) -> bool:
   # also in a drive: that is when a phone's hotspot is there. A whole state's map waits until the car is parked (map_download.py)
-  return params.get_bool("NAPSpeedLimitAssist") or params.get_bool("SpeedLimitMapRequest")
+  return params.get_bool("NAPSpeedLimitAssist") or params.get_bool("NAPMapStopSigns") or params.get_bool("SpeedLimitMapRequest")
 
 def map_picture(started: bool, params: Params, CP: car.CarParams) -> bool:
   # the 3X's directions have no map

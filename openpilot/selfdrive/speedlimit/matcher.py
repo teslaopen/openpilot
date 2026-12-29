@@ -128,14 +128,15 @@ class SpeedLimit:
       self.tiles.look()  # the first ones can come during the drive
     return bool(self.maps or (self.tiles is not None and self.tiles.tiles))
 
-  def update(self, now: float, fix, v_ego: float = 0.0, curve_g: float | None = None, curve_faster: float = 1.0) -> None:
-    """fix: a GpsLocationData, or None without one. The others: for the road ahead."""
+  def update(self, now: float, fix, v_ego: float = 0.0, curve_g: float | None = None, curve_faster: float = 1.0,
+             signs: bool = False) -> None:
+    """fix: a GpsLocationData, or None without one. The others: for the road ahead. signs: also the stop signs and lights."""
     match = self._update(now, fix)
     # not while it only looks like another road: that would follow a street the car just passes
     sure = match is not None and (self._new is None or self._same_road(match) or match.way in self.ahead.expected)
     self.here = match if sure else None
     self.ahead.update(now, v_ego, match.piece if sure else None, match.into if sure else 0.0, self.maps_at(match), self.corrected,
-                      curve_g, curve_faster)
+                      curve_g, curve_faster, self.tiles.sign_at if signs and self.tiles is not None else None)
 
   def maps_at(self, match: Match | None) -> MapsAt:
     """The maps with the roads around a point."""

@@ -173,6 +173,7 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     preapStalkPushed @145;
     preapPullAnswer @146;  # why a stalk pull gave steering alone, or nothing
     preapNotSteering @147;  # the wheel doesn't go where it was sent
+    preapMapStop @150;  # a stop sign on the map, and the camera hasn't seen it
     preapNotAnswering @148;  # the car's cruise doesn't take the steps of stalk following
     navLaneCall @149;  # the side or lane that the route needs soon
 
@@ -1303,6 +1304,7 @@ struct LongitudinalPlan @0xe00b5b3eba12876c {
   # pre-AP stalk following: cars ahead and the planned stop, as gap (m), speed (m/s),
   # acceleration (m/s^2) and its time constant (1/s^2) each (stop_targets.py)
   preapStopTargets @42 :List(Float32);
+  preapMapStop @45 :Bool;  # pre-AP stalk following: tell the driver of a stop sign on the map that the camera hasn't seen
   preapStopAhead @41 :Bool;  # pre-AP stalk following: the model plans a stop (model_stop.py)
   preapFollowSpeed @44 :Float32;  # pre-AP stalk following: the speed that holds the chosen gap, m/s, 0 for none (gap_lock.py)
   preapSlower @43 :PreapSlower;  # pre-AP stalk following: why the car goes slower than the driver's maximum (slower_reason.py)

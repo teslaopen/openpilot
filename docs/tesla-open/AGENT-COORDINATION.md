@@ -1489,4 +1489,15 @@ How it works: `docs-nap/engagement.md`, stalk following, 5 and 6. No new key, no
 
 - How strong regen is: ask `StalkACC.strength.accel(v)`. `RegenStop.scale` and `regen_accel` are gone.
 - When the drive logs come: compare "regen strength" in the log with the real slowdown, above all below 20 mph, and look how often the model plans a stop where there is none.
-- Lights and stop signs are not in the map tiles. They would need nodes with tags in `osm_pbf.py`, a new `FORMAT` and a new map on the release.
+- Lights and stop signs are in the map now, see below.
+
+## Stop signs and lights on the map (2026-12-29, Claude, DONE, not tried in a car)
+
+Asked for by the owner. How it works: `docs-nap/speed-limits.md`. New key `NAPMapStopSigns` (off), event `preapMapStop @150`, LongitudinalPlan `preapMapStop @45`,
+SpeedLimitMap `stopSpeed @8`, `stopDistance @9`, `lightDistance @10`. In files of the erratic cruise claim: `longitudinal_planner.py` (`_on_map`,
+`_speed_limit_cruise`, `say_map_stop`) and `model_stop.py` (`light`).
+
+- The map's format is still 1: the signs are behind the roads in the same file, and `speed-limits.json` has a `signs` part. Keep both readable by older software.
+- `.github/workflows/speed-limit-map.yaml` on master is unchanged. It takes `make_tiles.py` from preapone, so what is here decides the next map.
+- For the drive logs: `speedLimitMap.lightDistance` and `stopDistance` say where the map has a light or a sign. A stop of the car there without
+  `longitudinalPlan.preapStopAhead` is one that the camera missed.

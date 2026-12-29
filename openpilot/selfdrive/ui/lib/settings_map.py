@@ -74,6 +74,8 @@ SPEED = Group("Speed", "gap, limits, curves", (
     Setting("Where the limit isn't known", "Keep the last limit, or go by your MAX.", "Where the limit isn't known", "if the limit isn't known",
             K.SPEED_LIMIT_UNKNOWN, needs="Speed limit assist", words="hold held"),
     Setting("Speed limit map", "For the area around you.", "Speed limit map", "speed limit map", words="download openstreetmap"),
+    Setting("Stop signs on the map", "Slows for them. You brake to stop.", "Stop signs on the map", "stop signs on the map", K.MAP_STOP_SIGNS,
+            words="light traffic signal"),
   )),
   Part("Curves", (
     Setting("Curve speed", "Slows before a sharp curve, with regen only.", "Curve speed", "curve speed", K.CURVE_SPEED, words="bend turn slow"),

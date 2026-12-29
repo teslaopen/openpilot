@@ -5,6 +5,7 @@ from openpilot.common.constants import CV
 from openpilot.selfdrive.speedlimit import PARAM_ASSIST, PARAM_CORRECT, PARAM_REQUEST, PARAM_STATUS
 
 STALE_S = 5.0
+SIGN_NEAR = 1.0  # m/s
 WHY_NOT_KNOWN = {'noMap': ('no', 'map'), 'noGps': ('no', 'GPS')}
 MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
 
@@ -43,6 +44,11 @@ def slowing_for(sm) -> tuple[str, float] | None:
   msg = sm['speedLimitMap']
   what = str(msg.aheadFor)
   return None if what == 'nothing' else (what, msg.aheadSpeed)
+
+
+def slowing_for_sign(sm) -> bool:
+  """Cruise is held back by a stop sign on the map."""
+  return _fresh(sm) and 0 < sm['speedLimitMap'].stopSpeed < sm['carState'].vEgo + SIGN_NEAR
 
 
 class LimitEditor:

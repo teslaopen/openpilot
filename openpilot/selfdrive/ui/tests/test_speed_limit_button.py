@@ -53,6 +53,19 @@ class TestSpeedLimitButton(OpenpilotTestCase):
     self._show(45, "known", alert=AlertSize.full)
     assert not self.button.is_visible and not self.button.owns_touch(middle)
 
+  def test_a_stop_sign_on_the_map(self):
+    v = 20.0
+    for assist in (False, True):
+      ui_state.speed_limit_assist = assist
+      titles = []
+      for stop_speed in (0.0, v - 2, v + 5):  # none, slowing for it, still far away
+        ui_state.sm.update_msgs(time.monotonic(), [])
+        msgs = [messaging.new_message(s, valid=True) for s in ("speedLimitMap", "carState")]
+        msgs[0].speedLimitMap.stopSpeed, msgs[1].carState.vEgo = stop_speed, v
+        ui_state.sm.update_msgs(time.monotonic(), [m.as_reader() for m in msgs])
+        titles.append(self.button._title(assist, False))
+      assert titles == ["LIMIT", "STOP SIGN", "LIMIT"]
+
   def test_on_off_and_not_known_look_different(self):
     off = self._show(45, "known")
     assert [t for t, _ in off] == ["LIMIT", "45", "OFF"]

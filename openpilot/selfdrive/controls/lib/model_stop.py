@@ -73,12 +73,12 @@ class ModelStop:
     self.active = self.now = self.where = self.first_sign = False
     self.active_time = 0.0
 
-  def update_first_sign(self, sign: bool) -> bool:
-    """sign: begins_to_stop() with no car seen ahead."""
+  def update_first_sign(self, sign: bool, light: bool = False) -> bool:
+    """sign: begins_to_stop() with no car seen ahead. light: the map has a traffic light there, so it isn't about nothing."""
     x = self.sign_filter.update(float(sign or self.active))
     seen = x > ON or (self.first_sign and x > OFF)
     self.no_sign_time = 0.0 if seen else self.no_sign_time + self.dt
-    if self.active or self.no_sign_time >= FIRST_SIGN_AGAIN:
+    if self.active or light or self.no_sign_time >= FIRST_SIGN_AGAIN:
       self.sign_time = 0.0
     elif seen:
       self.sign_time += self.dt

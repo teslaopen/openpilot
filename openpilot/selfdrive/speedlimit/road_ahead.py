@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from openpilot.selfdrive.speedlimit.osm_pbf import MOTORWAY
+from openpilot.selfdrive.speedlimit.osm_pbf import AGAINST, ALONG, LIGHT, MOTORWAY, STOP
 from openpilot.selfdrive.speedlimit.road_map import METERS_PER_UNIT, RoadMap
 
 LOOK_AHEAD = 1600.0      # m, from 85 to 25 mph at SLOW_DOWN takes 1500
@@ -38,6 +38,11 @@ JOG = 9.0                # m to the side
 CURVE_G = (3.0, 2.5, 2.0)  # m/s^2 to the side, for "Curve slowdown" gentle, standard, firm. Yellow signs with a speed go by about 2.5
 BANKED = 0.5             # more on a freeway, which leans into its curves
 
+SLOW_DOWN_STOP = 0.55    # m/s^2, for a stop sign: the planner asks for 0.7 at most (MAP_STOP_ACCEL_MIN)
+SIGN_PAST = 12.0         # m, a stop sign counts until the car is this far behind it: GPS can be off, and it shouldn't pull into the crossing
+NOT_THIS_ONE_S = 1.0     # s on the accelerator, faster than this would go for a stop sign: the driver says it isn't one
+
+SignAt = Callable[[tuple[int, int]], int]
 MapsAt = Callable[[float, float], Iterable[tuple[int | str, RoadMap]] | None]
 
 
@@ -219,6 +224,60 @@ class Ahead:
   end: float = 0.0       # m, of a curve
 
 
+@dataclass(frozen=True)
+class Sign:
+  at: float              # m on the way
+  kind: int              # STOP or LIGHT
+  point: tuple[int, int]
+
+
+class SignsAhead:
+  """The stop signs and traffic lights on the way.
+
+  Only a stop sign slows the car, and only down to the slowest that its cruise can hold: the camera and the driver do the
+  rest. So a sign that isn't there costs a slow moment, and never cruise. What color a light has, no map knows."""
+
+  def __init__(self) -> None:
+    self.signs: list[Sign] = []
+    self.passed_by: set[tuple[int, int]] = set()  # the driver went on over them with the accelerator
+    self._pressed_s = 0.0
+
+  def forget(self) -> None:
+    self.signs = []
+
+  def update(self, way_driven: float, pieces: list[Piece], at: np.ndarray, sign_at: SignAt) -> None:
+    passed = [s for s in self.signs if s.at <= way_driven < s.at + SIGN_PAST]
+    found = []
+    for i, piece in enumerate(pieces):
+      point = piece.ends[1]
+      code = sign_at(point)
+      if code & STOP and piece.road_map.kind[piece.way[1]] == MOTORWAY:
+        continue  # a freeway has none: a slip of the hand
+      if code & (ALONG if piece.along else AGAINST) and not any(p.point == point for p in passed):
+        found.append(Sign(float(at[i + 1]), code & (STOP | LIGHT), point))
+    self.signs = passed + found
+
+  def driver(self, way_driven: float, v_ego: float, gas: bool, dt: float) -> None:
+    """A foot on the accelerator, over the speed for a stop sign, says that the map is wrong there."""
+    may, sign = self.speed(way_driven)
+    self._pressed_s = self._pressed_s + dt if gas and sign is not None and v_ego > may + AT_SPEED else 0.0
+    if self._pressed_s >= NOT_THIS_ONE_S and sign is not None:
+      self.passed_by.add(sign.point)
+      self._pressed_s = 0.0
+
+  def speed(self, way_driven: float) -> tuple[float, Sign | None]:
+    """(m/s that the car may have now, for which stop sign), or (inf, None)."""
+    sign = next((s for s in self.signs if s.kind == STOP and way_driven < s.at + SIGN_PAST and s.point not in self.passed_by), None)
+    if sign is None:
+      return np.inf, None
+    gap = sign.at - way_driven - EARLY_S * SLOWEST
+    return float(np.sqrt(SLOWEST * SLOWEST + 2 * SLOW_DOWN_STOP * max(gap, 0.0))), sign
+
+  def next(self, way_driven: float, kind: int) -> float:
+    """m to the next one, 0 for none."""
+    return next((s.at - way_driven for s in self.signs if s.kind == kind and s.at > way_driven and s.point not in self.passed_by), 0.0)
+
+
 class RoadAhead:
   """The lower limits and the curves on the way, as the car gets to them."""
 
@@ -226,16 +285,18 @@ class RoadAhead:
     self.way_driven = 0.0
     self.ahead: list[Ahead] = []
     self.expected: set[tuple[int | str, int]] = set()  # ways that the car should come to
+    self.signs = SignsAhead()
     self._seen_at = -np.inf
     self._now: float | None = None
 
   def forget(self) -> None:
     self.ahead, self.expected = [], set()
+    self.signs.forget()
 
   def update(self, now: float, v_ego: float, piece: Piece | None, into: float, maps_at: MapsAt,
-             limit_of: Callable[[Piece], float], curve_g: float | None, faster: float = 1.0) -> None:
+             limit_of: Callable[[Piece], float], curve_g: float | None, faster: float = 1.0, sign_at: SignAt | None = None) -> None:
     """piece: the one the car is on, or None while that isn't sure. into: m from its start. curve_g: None = leave out the curves.
-    faster: see curve_faster."""
+    faster: see curve_faster. sign_at: the stop sign or light at a point, None = leave them out."""
     if self._now is not None:
       self.way_driven += v_ego * min(now - self._now, 2.0)
     self._now = now
@@ -249,6 +310,10 @@ class RoadAhead:
     points = np.array([meters(starts[0], p) for p in starts])
     here = self.way_driven - into
     at = here + np.r_[0, np.cumsum(np.hypot(*np.diff(points, axis=0).T))]
+    if sign_at is not None:
+      self.signs.update(self.way_driven, pieces, at, sign_at)
+    else:
+      self.signs.forget()
     # A bend no longer counts a moment before its end: cruise is slow to pull
     def counts(a: Ahead) -> bool:
       return self.way_driven + (LET_GO_S * v_ego if v_ego < a.speed + AT_SPEED else 0.0) < a.end

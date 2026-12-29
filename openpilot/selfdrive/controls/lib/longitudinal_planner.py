@@ -64,6 +64,15 @@ def _get_preap_follow_limit(v_ego):
     return None
   return float(np.interp(v_ego, bp, v))
 
+# Stop signs and lights on the map (NAPMapStopSigns, speedlimitd)
+MAP_STOP_AGE_S = 2.0     # s, it comes twice a second
+MAP_STOP_ACCEL_MIN = -0.7  # m/s^2, still with cruise on: stalk_acc.REGEN_DROP_ACCEL is far below
+MAP_STOP_SAY_S = 5.0     # s before the sign
+MAP_STOP_SAY_M = 30.0    # m, at least
+MAP_STOP_QUIET_S = 4.0   # s, not twice for one sign
+MAP_STOP_SPEED = 3.0     # m/s, slower than this the driver is stopping
+LIGHT_NEAR = 250.0       # m, as far as the plan of the driving model reaches
+
 
 def get_cruise_accel(v_cruise, v_ego, a_cruise_prev, a_target_prev, dt, a_min=A_CRUISE_MIN):
   target_accel = np.clip(v_cruise - v_ego, a_min, ACCEL_MAX)
@@ -102,6 +111,9 @@ class LongitudinalPlanner:
     self.float_gap = FloatGap(dt)
     self.gap_lock = GapLock(dt)
     self.lock_speed = 0.0  # m/s, 0 for none
+    self.for_map_stop = False       # a stop sign on the map holds cruise back
+    self.say_map_stop = False
+    self.map_stop_said_s = MAP_STOP_QUIET_S + 1.0  # since it was said
     self.nap_follow_dist = read_follow_step(self._params) if self._is_preap else None
     self.nap_adaptive_accel = self._params.get_bool("NAPAdaptiveAccel") if self._is_preap else False
     self.driving_accel_profile = clamp_accel_profile(self._params.get("DrivingAccelProfile", return_default=True)) if self._is_preap else DEFAULT_ACCEL_PROFILE
@@ -120,6 +132,7 @@ class LongitudinalPlanner:
     self.curve_speed_enabled = self._params.get_bool("NAPCurveSpeed")
     self.curve_speed_strength = clamp_curve_strength(self._params.get("NAPCurveSpeedStrength", return_default=True))
     self.speed_limit_enabled = self._params.get_bool("NAPSpeedLimitAssist")
+    self.map_stops_enabled = self._stalk_following and self._params.get_bool("NAPMapStopSigns")
     self.speed_limit_offset = clamp_speed_limit_offset_mph(self._params.get("NAPSpeedLimitOffset", return_default=True))
     self.cond_exp_enabled = self._params.get_bool("NAPConditionalExperimental")
     self.cond_exp_curve = self._params.get_bool("NAPCondExpCurve")
@@ -220,7 +233,8 @@ class LongitudinalPlanner:
     output_should_stop_e2e = sm['modelV2'].action.shouldStop
 
     v_target = self._speed_limit_cruise(sm, v_cruise)
-    self.a_cruise = get_cruise_accel(v_target, self.v_desired_filter.x, self.a_cruise, self.output_a_target, self.dt, a_cruise_min)
+    self.a_cruise = get_cruise_accel(v_target, self.v_desired_filter.x, self.a_cruise, self.output_a_target, self.dt,
+                                      min(a_cruise_min, MAP_STOP_ACCEL_MIN) if self.for_map_stop else a_cruise_min)
     cruise_should_stop = should_stop(v_ego, self.a_cruise)
 
     output_a_target_e2e = self.accel_boost.update(sm, output_a_target_e2e, curve_offset)
@@ -238,7 +252,8 @@ class LongitudinalPlanner:
     if self._stalk_following:
       velocity = sm['modelV2'].velocity
       model_stop = self.model_stop.update(v_ego, velocity.x)
-      first_sign = self.model_stop.update_first_sign(not lead_present and begins_to_stop(v_ego, velocity.x, velocity.t, sm['modelV2'].orientationRate.z))
+      first_sign = self.model_stop.update_first_sign(not lead_present and begins_to_stop(v_ego, velocity.x, velocity.t, sm['modelV2'].orientationRate.z),
+                                                     0 < self._on_map(sm, 'lightDistance') < LIGHT_NEAR)
     if e2e_autospeed_allowed(self._is_preap, self._alpha_longitudinal, self._brake_authority):
       candidates.append((output_a_target_e2e, LongitudinalPlanSource.e2e, output_should_stop_e2e))
     elif model_stop:
@@ -268,10 +283,17 @@ class LongitudinalPlanner:
     if curve_cap is not None:
       candidates.append((curve_cap, LongitudinalPlanSource.cruise, False))
 
+    # The car can't stop for it: said once, where the camera hasn't seen the sign by now. If it has, that is slowing the car already
+    to_sign, CS = self._on_map(sm, 'stopDistance'), sm['carState']
+    say = (not reset_state and 0 < to_sign < (2 if self.say_map_stop else 1) * max(MAP_STOP_SAY_S * v_ego, MAP_STOP_SAY_M) and v_ego > MAP_STOP_SPEED and
+           not model_stop and not CS.gasPressed and not CS.preapDriverBrake)
+    self.map_stop_said_s = 0.0 if self.say_map_stop else self.map_stop_said_s + self.dt
+    self.say_map_stop = say and (self.say_map_stop or self.map_stop_said_s > MAP_STOP_QUIET_S)  # GPS moves back and forth a little
+
     following_car = self.mpc.source in MPC_SOURCES and lead_present
     self.slower.update((
       (output_a_target_mpc, SlowReason.traffic if following_car else SlowReason.none),
-      (self.a_cruise, SlowReason.limit if v_target < v_cruise - LIMIT_MARGIN else SlowReason.none),
+      (self.a_cruise, SlowReason.none if v_target >= v_cruise - LIMIT_MARGIN else SlowReason.stop if self.for_map_stop else SlowReason.limit),
       (self.model_stop.accel(sm['modelV2'].action.desiredAcceleration) if model_stop else FIRST_SIGN_ACCEL if first_sign else None,
        SlowReason.stop),
       (bound_experimental_accel(output_a_target_e2e, v_ego, driver_max) if cond_exp else None, SlowReason.model),
@@ -294,17 +316,29 @@ class LongitudinalPlanner:
 
     self.v_desired_filter.x = self.v_desired_filter.x + self.dt * (self.output_a_target + a_prev) / 2.0
 
+  def _on_map(self, sm, what: str) -> float:
+    """What the map says of stop signs and lights, 0 for nothing or with NAPMapStopSigns off."""
+    if not self.map_stops_enabled or not sm.valid['speedLimitMap'] or not 0 <= time.monotonic() - sm.recv_time['speedLimitMap'] < MAP_STOP_AGE_S:
+      return 0.0
+    value = float(getattr(sm['speedLimitMap'], what))
+    return value if math.isfinite(value) else 0.0
+
   def _speed_limit_cruise(self, sm, v_cruise):
-    """The speed cruise aims for: the driver's, or the road's limit plus the offset where that is lower.
+    """The speed cruise aims for: the driver's, or the road's limit plus the offset where that is lower, or less on the way to a stop
+    sign on the map.
 
     One target for both, so that slowing down for a limit and going back to the driver's speed can't work against each
     other. The most that cruise asks for is A_CRUISE_MIN: with a harder request, a car whose cruise answers softly got
     the brake alarm, and cruise switched off for full regen, for a mere speed limit."""
-    if not self.speed_limit_enabled or v_cruise <= 0:
+    self.for_map_stop = False
+    if not (self.speed_limit_enabled or self.map_stops_enabled) or v_cruise <= 0:
       return v_cruise
     age_s = time.monotonic() - sm.recv_time['speedLimitMap']
     cap = speed_limit_cap_ms(sm['speedLimitMap'].speedLimit, self.speed_limit_offset, v_cruise,
-                             valid=bool(sm.valid['speedLimitMap']), age_s=age_s, enabled=True)
+                             valid=bool(sm.valid['speedLimitMap']), age_s=age_s, enabled=self.speed_limit_enabled)
+    for_stop = self._on_map(sm, 'stopSpeed')
+    if for_stop > 0 and for_stop < (v_cruise if cap is None else cap):
+      cap, self.for_map_stop = max(for_stop, MAP_STOP_SPEED), True
     if cap is None or cap >= v_cruise:
       return v_cruise
     # Looking ahead ends a change of speed early, but never turns it around: one tap can give 0.5 to 0.8 m/s^2, and with
@@ -382,6 +416,7 @@ class LongitudinalPlanner:
     longitudinalPlan.aTarget = float(self.output_a_target)
     longitudinalPlan.shouldStop = bool(self.output_should_stop)
     longitudinalPlan.allowBrake = True
+    longitudinalPlan.preapMapStop = bool(self.say_map_stop)
     longitudinalPlan.preapStopAhead = bool(self._stalk_following and self.model_stop.active)
     if self._stalk_following:
       longitudinalPlan.preapFollowSpeed = float(self.lock_speed)

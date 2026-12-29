@@ -3,7 +3,7 @@ from collections.abc import Callable
 import raylib_nb as rl
 from openpilot.cereal import log
 from openpilot.selfdrive.ui.lib.calm import ACCENT, KEY, Palette, calm, with_alpha
-from openpilot.selfdrive.ui.lib.speed_limit import is_corrected, is_held, limit_number, offset_text, road_limit, slowing_for, toggle_assist
+from openpilot.selfdrive.ui.lib.speed_limit import is_corrected, is_held, limit_number, offset_text, road_limit, slowing_for, slowing_for_sign, toggle_assist
 from openpilot.selfdrive.ui.onroad.hud_renderer import LIVE_COLORS as COLORS, UI_CONFIG
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
@@ -40,7 +40,7 @@ class SpeedLimitButton(Widget):
   Switched on, a tap opens the panel where the driver corrects the number or switches it off.
 
   Green: cruise follows this road's limit. YOURS: with the driver's own number for it. While the car slows down before a lower
-  limit or a corner, the top line says for which speed. Blue, HELD: the map has none here, so it is the last one, or the speed the
+  limit or a corner, the top line says for which speed. STOP SIGN, also with the limits switched off: it slows for one on the map. Blue, HELD: the map has none here, so it is the last one, or the speed the
   driver went on to. Amber: switched on, but the limit isn't known, so cruise goes by the driver's MAX.
   Grey: off."""
 
@@ -71,6 +71,8 @@ class SpeedLimitButton(Widget):
 
   @staticmethod
   def _title(on: bool, held: bool) -> str:
+    if slowing_for_sign(ui_state.sm):
+      return tr("STOP SIGN")
     if on and (ahead := slowing_for(ui_state.sm)) is not None:
       return f"{tr('CURVE') if ahead[0] == 'curve' else tr('NEXT')} {limit_number(ahead[1], ui_state.is_metric)}"
     return tr("HELD") if held else tr("YOURS") if is_corrected(ui_state.sm) else tr("LIMIT")
@@ -90,7 +92,8 @@ class SpeedLimitButton(Widget):
       rl.draw_rectangle_rounded(rect, 0.35, 10, C.PRESSED)
     rl.draw_rectangle_rounded_lines_ex(rect, 0.35, 10, 6, accent if on else COLORS.BORDER_TRANSLUCENT)
 
-    self._text(self._font_semi_bold, (title := self._title(on, held)), {7: 32, 8: 28, 9: 26}.get(len(title), 36), rect.y + 14, accent)
+    self._text(self._font_semi_bold, (title := self._title(on, held)), {7: 32, 8: 28, 9: 26}.get(len(title), 36), rect.y + 14,
+               accent if on or not slowing_for_sign(ui_state.sm) else COLORS.WHITE)
     if limit > 0:
       self._text(self._font_bold, limit_number(limit, ui_state.is_metric), 80, rect.y + 50, COLORS.WHITE if on else COLORS.GREY)
     else:

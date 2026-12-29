@@ -33,10 +33,12 @@ def block(kind: bytes, content: bytes) -> bytes:
   return struct.pack('>I', len(header)) + header + blob
 
 
-def extract(roads: list[tuple[dict[str, str], list[tuple[float, float]]]], features=(b'Sort.Type_then_ID',), per_block=50, ways_from=1) -> bytes:
-  """roads: (tags, [(longitude, latitude), ...]). Equal points are one point, so roads can cross."""
+def extract(roads: list[tuple[dict[str, str], list[tuple[float, float]]]], features=(b'Sort.Type_then_ID',), per_block=50, ways_from=1,
+            signs: dict[tuple[float, float], dict[str, str]] | None = None) -> bytes:
+  """roads: (tags, [(longitude, latitude), ...]). Equal points are one point, so roads can cross. signs: the tags of points."""
+  signs = signs or {}
   ids: dict[tuple[float, float], int] = {}
-  for _, points in roads:
+  for points in [points for _, points in roads] + [list(signs)]:
     for p in points:
       ids.setdefault(p, 1000 + 7 * len(ids))
   out = [block(b'OSMHeader', b''.join(data(4, f) for f in (b'OsmSchema-V0.6', b'DenseNodes')) + b''.join(data(5, f) for f in features))]
@@ -45,7 +47,10 @@ def extract(roads: list[tuple[dict[str, str], list[tuple[float, float]]]], featu
     part = nodes[k:k + per_block]
     dense = (data(1, packed([i for i, _ in part], deltas=True)) + data(8, packed([round(p[1] * 1e7) for _, p in part], deltas=True)) +
              data(9, packed([round(p[0] * 1e7) for _, p in part], deltas=True)))
-    out.append(block(b'OSMData', data(1, data(1, b'')) + data(2, data(2, dense))))
+    strings = [b'', *dict.fromkeys(x.encode() for _, p in part for pair in signs.get(p, {}).items() for x in pair)]
+    if len(strings) > 1:
+      dense += data(10, packed([n for _, p in part for n in [*(strings.index(x.encode()) for pair in signs.get(p, {}).items() for x in pair), 0]]))
+    out.append(block(b'OSMData', data(1, b''.join(data(1, s) for s in strings)) + data(2, data(2, dense))))
   for k in range(0, len(roads), per_block):
     strings = [b'']
     ways = b''

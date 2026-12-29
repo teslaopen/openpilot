@@ -32,6 +32,7 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   CURVE_SPEED_DESCRIPTION,
   CURVE_STRENGTH_DESCRIPTION,
   CURVE_STRENGTH_LABELS,
+  MAP_STOP_SIGNS_DESCRIPTION,
   SPEED_LIMIT_DESCRIPTION,
   SPEED_LIMIT_MAP_DESCRIPTION,
   SPEED_LIMIT_OFFSET_DESCRIPTION,
@@ -343,8 +344,9 @@ class NAPLayout(Widget):
     self._all_items.append(self._speed_limit_unknown_item)
     self._speed_limit_map_item = button_item("Speed limit map", "Get now", SPEED_LIMIT_MAP_DESCRIPTION, callback=lambda: request_map(self._params),
                                              enabled=lambda: can_request_map(self._speed_limit_map_status(), ui_state.started))
-    self._speed_limit_map_item.action_item.set_value(lambda: map_status_text(self._speed_limit_map_status(), ui_state.speed_limit_assist, ui_state.started))
+    self._speed_limit_map_item.action_item.set_value(lambda: map_status_text(self._speed_limit_map_status(), ui_state.map_wanted, ui_state.started))
     self._all_items.append(self._speed_limit_map_item)
+    self._add_toggle(NAPParamKeys.MAP_STOP_SIGNS, "Stop signs on the map", MAP_STOP_SIGNS_DESCRIPTION)
     self._add_toggle(NAPParamKeys.CONDITIONAL_EXPERIMENTAL, "Conditional experimental",
                      CONDITIONAL_EXPERIMENTAL_DESCRIPTION)
     self._add_toggle(NAPParamKeys.COND_EXP_CURVE, "Experimental on curves", COND_EXP_CURVE_DESCRIPTION)

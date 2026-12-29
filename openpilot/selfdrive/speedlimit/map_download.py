@@ -21,7 +21,7 @@ import openpilot.cereal.messaging as messaging
 from openpilot.cereal import log
 from openpilot.common.params import Params
 from openpilot.common.swaglog import cloudlog
-from openpilot.selfdrive.speedlimit import PARAM_ASSIST, PARAM_POSITION, PARAM_REQUEST, PARAM_STATUS, maps_folder, tiles_folder
+from openpilot.selfdrive.speedlimit import PARAM_ASSIST, PARAM_POSITION, PARAM_REQUEST, PARAM_SIGNS, PARAM_STATUS, maps_folder, tiles_folder
 from openpilot.selfdrive.speedlimit.osm_pbf import BadExtract, Extract
 from openpilot.selfdrive.speedlimit.road_map import inside, installed, save
 from openpilot.selfdrive.speedlimit.tile_download import Damaged, NotThere, PhoneLimit, TileDownload
@@ -281,7 +281,8 @@ class MapDownload:
     if network == 'none':
       return ready()
     try:
-      self.tiles.update(position, network == 'phone', asked, lambda done, size: self.say('area', done=done, size=size))
+      self.tiles.update(position, network == 'phone', asked, lambda done, size: self.say('area', done=done, size=size),
+                        self.params.get_bool(PARAM_SIGNS))
     except NotThere:
       self.tile_failures = 0
       return False
@@ -331,7 +332,7 @@ def main():
     sm.update(1000)
     if params.get(PARAM_STATUS) is None:  # just started, or tapped: say it anew, and don't wait
       download.status, wait_until = {}, 0.0
-    if time.monotonic() < wait_until or not (params.get_bool(PARAM_ASSIST) or params.get_bool(PARAM_REQUEST)):
+    if time.monotonic() < wait_until or not any(params.get_bool(p) for p in (PARAM_ASSIST, PARAM_SIGNS, PARAM_REQUEST)):
       time.sleep(2)
       continue
     try:

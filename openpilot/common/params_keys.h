@@ -192,6 +192,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPCurveSpeedStrength", {PERSISTENT, INT, "1"}},  // 0 gentle, 1 standard, 2 firm
     {"NAPCurveSpeedOffset", {PERSISTENT, INT, "0"}},  // percent on top of the map's speed for a curve, 0 to 30
     {"NAPSpeedLimitAssist", {PERSISTENT, BOOL}},  // follow the map's speed limit + offset, never above driver maximum: off by default
+    {"NAPMapStopSigns", {PERSISTENT, BOOL}},  // slow for stop signs on the map, with or without speed limit assist: off by default
     {"NAPSpeedLimitOffset", {PERSISTENT, INT, "0"}},  // mph, -10..15
     {"NAPSpeedLimitUnknown", {PERSISTENT, INT, "0"}},  // where the map has no limit: 0 hold the last one, 1 go by the driver maximum. Only counts with speed limit assist on
     {"SpeedLimitMapPosition", {PERSISTENT | DONT_LOG, JSON}},  // which state's map to get (selfdrive/speedlimit)

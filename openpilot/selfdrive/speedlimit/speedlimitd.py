@@ -10,10 +10,11 @@ from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.controls.lib.enjoyment_long import clamp_curve_strength, clamp_speed_limit_offset_mph
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
 from openpilot.selfdrive.speedlimit import (HOLD_LAST, PARAM_ASSIST, PARAM_CORRECT, PARAM_CURVE_OFFSET, PARAM_CURVES, PARAM_CURVE_STRENGTH,
-                                            PARAM_OFFSET, PARAM_POSITION, PARAM_UNKNOWN, maps_folder, tiles_folder)
+                                            PARAM_OFFSET, PARAM_POSITION, PARAM_SIGNS, PARAM_UNKNOWN, maps_folder, tiles_folder)
 from openpilot.selfdrive.speedlimit.corrections import Corrections
 from openpilot.selfdrive.speedlimit.hold import Driver, Hold
 from openpilot.selfdrive.speedlimit.matcher import Match, SpeedLimit
+from openpilot.selfdrive.speedlimit.osm_pbf import LIGHT, STOP
 from openpilot.selfdrive.speedlimit.road_ahead import CURVE_G, curve_faster
 from openpilot.selfdrive.speedlimit.road_map import RoadMap, installed
 from openpilot.selfdrive.speedlimit.tile_map import TileMap
@@ -110,6 +111,15 @@ def slowed(speed: float, offset: float, maximum: float, limit: SpeedLimit) -> tu
   return may - offset, {'aheadFor': 'curve' if what.curve else 'limit', 'aheadSpeed': what.speed, 'aheadDistance': max(0.0, what.at - limit.ahead.way_driven)}
 
 
+def signs_ahead(limit: SpeedLimit, driver: Driver) -> dict:
+  """For the message: the stop sign that the car slows for, and how far away it and the next light are."""
+  signs, driven = limit.ahead.signs, limit.ahead.way_driven
+  signs.driver(driven, driver.v_ego, driver.gas, 1 / RATE)
+  may, sign = signs.speed(driven)
+  slows = sign is not None and (driver.maximum <= 0 or may < driver.maximum)
+  return {'stopSpeed': may if slows else 0.0, 'stopDistance': signs.next(driven, STOP), 'lightDistance': signs.next(driven, LIGHT)}
+
+
 def main():
   pm = messaging.PubMaster(['speedLimitMap'])
   sm = messaging.SubMaster(['gpsLocation', 'gpsLocationExternal', 'carState'])
@@ -127,14 +137,14 @@ def main():
     fix = sm[source] if source is not None else None
     driver = driver_now(sm)
     drivers.update(now)
-    limit.update(now, fix, driver.v_ego, *curve_settings(params))
+    limit.update(now, fix, driver.v_ego, *curve_settings(params), signs=params.get_bool(PARAM_SIGNS))
     enabled = params.get_bool(PARAM_ASSIST) and params.get(PARAM_UNKNOWN, return_default=True) == HOLD_LAST
     offset = clamp_speed_limit_offset_mph(params.get(PARAM_OFFSET, return_default=True)) * CV.MPH_TO_MS
     status, speed = hold.update(limit.status, limit.limit, enabled, offset, driver)
     msg = messaging.new_message('speedLimitMap', valid=True)
     by, why = slowed(speed, offset, driver.maximum, limit)
     msg.speedLimitMap = {'speedLimit': by, 'status': status.name, 'roadLimit': speed, 'canCorrect': limit.here is not None,
-                         'corrected': limit.here is not None and corrections.find(limit.here.piece) is not None} | why
+                         'corrected': limit.here is not None and corrections.find(limit.here.piece) is not None} | why | signs_ahead(limit, driver)
     pm.send('speedLimitMap', msg)
     position.update(now, fix)
     rk.keep_time()

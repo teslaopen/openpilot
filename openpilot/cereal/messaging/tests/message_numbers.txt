@@ -665,6 +665,9 @@ custom.SpeedLimitMap.canCorrect 4
 custom.SpeedLimitMap.aheadFor 5
 custom.SpeedLimitMap.aheadSpeed 6
 custom.SpeedLimitMap.aheadDistance 7
+custom.SpeedLimitMap.stopSpeed 8
+custom.SpeedLimitMap.stopDistance 9
+custom.SpeedLimitMap.lightDistance 10
 custom.SpeedLimitMap.Ahead.nothing 0
 custom.SpeedLimitMap.Ahead.limit 1
 custom.SpeedLimitMap.Ahead.curve 2
@@ -1528,6 +1531,7 @@ log.LongitudinalPlan.preapStopAhead 41
 log.LongitudinalPlan.preapStopTargets 42
 log.LongitudinalPlan.preapSlower 43
 log.LongitudinalPlan.preapFollowSpeed 44
+log.LongitudinalPlan.preapMapStop 45
 log.LongitudinalPlan.Deprecated.lateralValid 0
 log.LongitudinalPlan.Deprecated.dPoly 1
 log.LongitudinalPlan.Deprecated.longitudinalValid 2
@@ -1863,6 +1867,7 @@ log.OnroadEvent.EventName.preapPullAnswer 146
 log.OnroadEvent.EventName.preapNotSteering 147
 log.OnroadEvent.EventName.preapNotAnswering 148
 log.OnroadEvent.EventName.navLaneCall 149
+log.OnroadEvent.EventName.preapMapStop 150
 log.OperatingSystemLogEntry.id 0
 log.OperatingSystemLogEntry.ts 1
 log.OperatingSystemLogEntry.priority 2

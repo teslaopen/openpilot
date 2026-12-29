@@ -1288,6 +1288,15 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       Priority.LOW, VisualAlert.none, AudibleAlert.preAlert, 2.5),
   },
 
+  # From the map (NAPMapStopSigns), so it can be wrong. Not a brake alarm: that one goes by what the camera and radar see
+  EventName.preapMapStop: {
+    ET.WARNING: Alert(
+      "Stop Sign Ahead",
+      "From the map. Brake to stop",
+      AlertStatus.normal, AlertSize.mid,
+      Priority.LOW, VisualAlert.none, AudibleAlert.preAlert, 1.),
+  },
+
   EventName.preapCheckTheLight: {
     ET.WARNING: Alert(
       "Check The Light",

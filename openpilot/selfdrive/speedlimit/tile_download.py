@@ -1,7 +1,8 @@
 """Gets the small speed limit tiles (tiles.py) around the car, also over a phone's hotspot and in a drive.
 
 They are parts of one file that teslaopen's GitHub gives out: openpilot/selfdrive/speedlimit/make_tiles.py makes it every
-month. First a note of 1 KB that names the newest file, then the index in front of that file, then only the tiles."""
+month. First a note of 1 KB that names the newest file, then the index in front of that file, then only the tiles. The stop
+signs and lights are further on in the same file, with an index of their own, and only come where they are wanted."""
 import hashlib
 import json
 import os
@@ -12,7 +13,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from openpilot.selfdrive.speedlimit.tiles import FORMAT, Entry, Place, file_name, read_index, tile_at, tile_hash, tiles_in
+from openpilot.selfdrive.speedlimit.tiles import FORMAT, ROADS_TILE, SIGNS_FORMAT, SIGNS_TILE, Entry, Place, file_name, read_index, tile_at, tile_hash, tiles_in
 
 BASE_URL = 'https://github.com/teslaopen/openpilot/releases/download/speed-limit-map/'
 NOTE = 'speed-limits.json'
@@ -27,6 +28,7 @@ AROUND_PHONE = 2           # tiles on each side of the one the car is in: at lea
 AROUND_WIFI = 6            # and at least 160 and 120 km
 PHONE_MONTH = 100_000_000  # bytes. Never reached by driving around: it is there for a fault, and for a month of long trips
 MAX_NOTE, MAX_INDEX, MAX_TILE = 10_000, 5_000_000, 20_000_000
+MAX_FILE = 1 << 31
 MAX_SPAN = 4_000_000       # asked for at once
 CHUNK = 64 * 1024
 LINK_S = 600               # github.com leads each request to another server, by a link that is good for an hour, and refuses many in a row
@@ -64,6 +66,9 @@ class TileDownload:
     self.http = requests.Session()
     self.index: dict[Place, Entry] = {}
     self.index_of = ''
+    self.signs: dict[Place, Entry] = {}
+    self.signs_of = ''
+    self._no_signs_until = 0.0
     self.done: tuple | None = None
     self._none_until = 0.0
     self._link = ('', '', 0.0)  # file, where github.com led to, until when to go straight there
@@ -114,9 +119,9 @@ class TileDownload:
         if phone:
           self._count(got)
 
-  def _all(self, name: str, size: int, phone: bool) -> bytes:
+  def _all(self, name: str, size: int, phone: bool, start: int = 0) -> bytes:
     data = bytearray()
-    self._read(name, 0, size, phone, data.extend)
+    self._read(name, start, size, phone, data.extend)
     return bytes(data)
 
   # *** the phone's data this month ***
@@ -168,13 +173,36 @@ class TileDownload:
     except FileNotFoundError as e:
       raise NotThere("no small maps on the server") from e
     note = self._checked(content)
+    self._no_signs_until = time.monotonic() + NONE_AGE
     _write(os.path.join(self.folder, NOTE), content)
     return note
 
+  @staticmethod
+  def _signs_note(note: dict) -> dict | None:
+    """What the note says of the stop signs, or None: an older map has none."""
+    signs = note.get('signs')
+    try:
+      if signs['format'] != SIGNS_FORMAT:
+        return None
+      ok = 0 < int(signs['index_start']) < MAX_FILE and 0 < int(signs['index_size']) <= MAX_INDEX and re.fullmatch('[0-9a-f]{64}', signs['index_sha256'])
+    except (ValueError, KeyError, TypeError):
+      return None
+    return signs if ok else None
+
   def _load_index(self, note: dict, phone: bool) -> None:
-    if self.index_of == note['file']:
-      return
-    path = os.path.join(self.folder, 'index')
+    if self.index_of != note['file']:
+      self.index, self.index_of = self._get_index(note['file'], 0, note, 'index', phone), note['file']
+
+  def _load_signs(self, note: dict, phone: bool) -> bool:
+    where = self._signs_note(note)
+    if where is None:
+      return False
+    if self.signs_of != note['file']:
+      self.signs, self.signs_of = self._get_index(note['file'], where['index_start'], where, 'index_signs', phone), note['file']
+    return True
+
+  def _get_index(self, name: str, start: int, note: dict, saved_as: str, phone: bool) -> dict[Place, Entry]:
+    path = os.path.join(self.folder, saved_as)
 
     def good(data: bytes) -> bool:
       return hashlib.sha256(data).hexdigest() == note['index_sha256']
@@ -184,13 +212,13 @@ class TileDownload:
     except OSError:
       data = b''
     if not good(data):
-      data = self._all(note['file'], note['index_size'], phone)
+      data = self._all(name, note['index_size'], phone, start)
       if len(data) < note['index_size']:
         raise requests.ConnectionError("connection broke off")
       if not good(data):
         raise Damaged("index doesn't match")
       _write(path, data)
-    self.index, self.index_of = read_index(data), note['file']
+    return read_index(data, start)
 
   # *** the tiles ***
 
@@ -199,12 +227,14 @@ class TileDownload:
     tile = tiles_in(self.folder).get(tile_at(*position))
     return tile.day if tile is not None and tile.hash != 'none' else None
 
-  def update(self, position: tuple[float, float], phone: bool, asked: bool = False, say: Say = lambda done, size: None) -> None:
+  def update(self, position: tuple[float, float], phone: bool, asked: bool = False, say: Say = lambda done, size: None, signs: bool = False) -> None:
     """Gets what is missing around (longitude, latitude), nearest first. Every tile counts as soon as it is there, so a
-    connection that breaks off costs nothing but the tile that was on its way."""
+    connection that breaks off costs nothing but the tile that was on its way. signs: also the stop signs and lights."""
     os.makedirs(self.folder, exist_ok=True)
     note, look = self._saved_note()
-    key = (tile_at(*position), phone, note and note['file'])
+    if signs and note is not None and self._signs_note(note) is None and time.monotonic() >= self._no_signs_until:
+      look = True  # that map is from before there were any
+    key = (tile_at(*position), phone, note and note['file'], signs)
     if self.done == key and not look and not asked and self.has(position):
       return
     if phone and not asked and self._used()['bytes'] >= PHONE_MONTH:
@@ -218,53 +248,58 @@ class TileDownload:
         self._none_until = time.monotonic() + NONE_AGE
         raise
     try:
-      self._load_index(note, phone)
-      self._fill(note, tile_at(*position), phone, asked, say)
+      self._fill_both(note, tile_at(*position), phone, asked, say, signs)
     except FileNotFoundError:  # a newer map took its place
       note = self._newest(phone)
-      self._load_index(note, phone)
-      self._fill(note, tile_at(*position), phone, asked, say)
-    self.done = (tile_at(*position), phone, note['file'])
+      self._fill_both(note, tile_at(*position), phone, asked, say, signs)
+    self.done = (tile_at(*position), phone, note['file'], signs)
 
-  def _fill(self, note: dict, here: Place, phone: bool, asked: bool, say: Say) -> None:
+  def _fill_both(self, note: dict, here: Place, phone: bool, asked: bool, say: Say, signs: bool) -> None:
+    self._load_index(note, phone)
+    self._fill(note, here, phone, asked, say, self.index, ROADS_TILE)
+    if signs and self._load_signs(note, phone):
+      self._fill(note, here, phone, asked, say, self.signs, SIGNS_TILE)
+    if here not in self.index:
+      raise NotThere("outside the small maps")
+
+  def _fill(self, note: dict, here: Place, phone: bool, asked: bool, say: Say, index: dict[Place, Entry], kind: str) -> None:
     day = FILE.fullmatch(note['file'])[1]  # type: ignore[index]
     around = AROUND_PHONE if phone else AROUND_WIFI
-    have = tiles_in(self.folder)
+    have = tiles_in(self.folder, kind)
     rings: list[list[Place]] = [[] for _ in range(around + 1)]
     for y in range(here[0] - around, here[0] + around + 1):
       for x in range(here[1] - around, here[1] + around + 1):
-        entry, tile = self.index.get((y, x)), have.get((y, x))
+        entry, tile = index.get((y, x)), have.get((y, x))
         content = entry.hash if entry is not None else 'none'
         if tile is not None and tile.hash == content:
           if tile.day != day:
-            self._put(have, (y, x), content, day)
+            self._put(have, (y, x), content, day, kind=kind)
         elif entry is None:
-          self._put(have, (y, x), 'none', day)
+          self._put(have, (y, x), 'none', day, kind=kind)
         elif tile is None or asked or not phone or _days(day) - _days(tile.day) >= OLD_DAYS or tile.hash == 'none':
           rings[max(abs(y - here[0]), abs(x - here[1]))].append((y, x))
-    spans = [span for ring in ([*rings[0], *rings[1]], *rings[2:]) for span in self._spans(ring)]
-    size = sum(self.index[p].size for span in spans for p in span)
+    spans = [span for ring in ([*rings[0], *rings[1]], *rings[2:]) for span in self._spans(ring, index)]
+    size = sum(index[p].size for span in spans for p in span)
     done = 0
 
     def save(place: Place, packed: bytes) -> None:
       nonlocal done
-      self._put(have, place, self.index[place].hash, day, packed)
+      self._put(have, place, index[place].hash, day, packed, kind)
       done += len(packed)
       say(done, size)
     for span in spans:
-      if phone and not asked and self._used()['bytes'] + sum(self.index[p].size for p in span) > PHONE_MONTH:
+      if phone and not asked and self._used()['bytes'] + sum(index[p].size for p in span) > PHONE_MONTH:
         raise PhoneLimit
       say(done, size)
-      self._tiles(note['file'], span, phone, save)
-    if here not in self.index:
-      raise NotThere("outside the small maps")
+      self._tiles(note['file'], span, index, phone, save)
 
-  def _spans(self, places: list[Place]) -> list[list[Place]]:
+  @staticmethod
+  def _spans(places: list[Place], index: dict[Place, Entry]) -> list[list[Place]]:
     """Tiles that follow each other in the file, to ask for together."""
     spans: list[list[Place]] = []
     end = size = 0
-    for place in sorted(places, key=lambda p: self.index[p].start):
-      entry = self.index[place]
+    for place in sorted(places, key=lambda p: index[p].start):
+      entry = index[place]
       if spans and entry.start == end and size + entry.size <= MAX_SPAN:
         spans[-1].append(place)
         size += entry.size
@@ -274,9 +309,9 @@ class TileDownload:
       end = entry.start + entry.size
     return spans
 
-  def _tiles(self, name: str, span: list[Place], phone: bool, save: Callable[[Place, bytes], None]) -> None:
+  def _tiles(self, name: str, span: list[Place], index: dict[Place, Entry], phone: bool, save: Callable[[Place, bytes], None]) -> None:
     """Each tile is checked and saved as soon as it is whole."""
-    entries = [self.index[p] for p in span]
+    entries = [index[p] for p in span]
     if any(e.size > MAX_TILE for e in entries):
       raise Damaged("tile too large")
     buffer, at = bytearray(), 0
@@ -295,9 +330,9 @@ class TileDownload:
     if at < len(entries):
       raise requests.ConnectionError("connection broke off")
 
-  def _put(self, have: dict, place: Place, content: str, day: str, packed: bytes | None = None) -> None:
+  def _put(self, have: dict, place: Place, content: str, day: str, packed: bytes | None = None, kind: str = ROADS_TILE) -> None:
     """A new tile, or the same one in a newer map: then only its name changes."""
-    path = os.path.join(self.folder, file_name(place, content, day))
+    path = os.path.join(self.folder, file_name(place, content, day, kind))
     old = have.get(place)
     if packed is not None or old is None or old.hash != content:
       _write(path, packed or b'')

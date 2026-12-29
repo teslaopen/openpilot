@@ -8,6 +8,7 @@ Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 * Autospeed is bounded on no-brake paths: stalk following and stock cruise cannot brake, stop, or hold. Full model speed control (curves, red lights) only actuates with "openpilot Speed Control (gas + brake)" enabled (off by default, alpha) and a fitted pedal/iBooster
 * Stalk following slows for red lights and stop signs the model sees, with regen only: it can miss them, and the driver finishes every stop
 * That slowing starts right away now, gently, and gets strong once the camera has seen the stop for about 1.5 seconds. Before, the car rolled on for about 190 feet first (found in simulation)
+* Stop signs from the speed limit map, off by default: cruise slows to about 18 mph for the ones on the map, also where the camera hasn't seen them, and you brake to stop. The map can be wrong or miss one, and it never slows the car for a light, because it can't know its color (docs-nap/speed-limits.md, simulated, not tried in a car)
 * Regen is measured in every slowdown of a drive, also with openpilot off. For a stop, full regen starts earlier when it is weak and later when it is strong, up or down a hill too. Until the first slowdown of a drive it counts as weak
 * Stalk following cancels cruise for full regen when it has to slow hard. Steering stays on, and cruise comes back by itself once no more slowing is needed
 * Stalk following: 3 second gap by default. The setting starts over at 3 seconds. Pre-AP cars only

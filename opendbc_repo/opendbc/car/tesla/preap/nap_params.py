@@ -231,6 +231,7 @@ class NAPParamKeys:
   CURVE_SPEED_OFFSET = "NAPCurveSpeedOffset"  # percent, 0 to 30
   SPEED_LIMIT_ASSIST = "NAPSpeedLimitAssist"
   SPEED_LIMIT_OFFSET = "NAPSpeedLimitOffset"  # mph
+  MAP_STOP_SIGNS = "NAPMapStopSigns"  # slow for the stop signs on the speed limit map
   SPEED_LIMIT_UNKNOWN = "NAPSpeedLimitUnknown"  # 0 hold the last one, 1 go by the maximum
   CONDITIONAL_EXPERIMENTAL = "NAPConditionalExperimental"
   COND_EXP_CURVE = "NAPCondExpCurve"
@@ -314,6 +315,7 @@ DEFAULTS = {
   NAPParamKeys.CURVE_SPEED_STRENGTH: 1,
   NAPParamKeys.CURVE_SPEED_OFFSET: 0,
   NAPParamKeys.SPEED_LIMIT_ASSIST: False,
+  NAPParamKeys.MAP_STOP_SIGNS: False,
   NAPParamKeys.SPEED_LIMIT_OFFSET: 0,
   NAPParamKeys.SPEED_LIMIT_UNKNOWN: 0,
   NAPParamKeys.CONDITIONAL_EXPERIMENTAL: False,

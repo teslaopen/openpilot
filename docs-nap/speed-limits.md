@@ -74,6 +74,25 @@ Right after you switch it on, or start the car, there is no last limit yet, so i
 
 A tap up doesn't send the car to MAX here either. It moves MAX for later, and the car goes back to the limit about 3 seconds after your last tap. A single tap of 1 mph can stay. To drive faster than the limits all the time, use the offset, or switch the assist off.
 
+## Stop signs on the map
+
+Settings, Speed, **Stop signs on the map**. Off by default. It works with Speed limit assist on or off, and gets the same map by itself. In the US only.
+
+**At a stop sign on the map** cruise slows before it, down to about 18 mph at the sign, the slowest that the car's cruise can hold. **You brake to stop.** It starts about 900 feet before the sign from 45 mph, 300 from 30 and 1,750 from 60 (in simulation). On the comma 3X the LIMIT box says **STOP SIGN** meanwhile. As soon as the camera sees the stop too, it is a stop as always: cruise goes off for full regen, and BRAKE NOW sounds when that isn't enough. If the camera hasn't seen it about 5 seconds before the sign, the comma says "Stop Sign Ahead, from the map" with a chime.
+
+**At a traffic light on the map** the car doesn't slow. The map can't know its color. The light has one use: from more than 29 mph the camera sometimes sees the beginning of a stop before the stop itself. The car then slows gently for at most 4 seconds, in case it was nothing. With a light on the map up to 250 m ahead it keeps slowing for as long as the camera sees that.
+
+**When the map is wrong:**
+
+- **A sign that isn't there:** the car is down to about 18 mph there, and cruise takes it back up once it is past. That costs about 15 seconds at 45 mph. Press the accelerator for a second while it slows, and it lets go of that sign. Cruise never goes off for a sign that only the map has, and BRAKE NOW never sounds for one.
+- **A sign that is missing:** as without this. The camera may see it, or not.
+- **A wrong place or direction:** where the map doesn't say which way a sign is for, it counts for the nearest crossing within 60 m. On real roads in Los Angeles, San Francisco and Dallas the guess was right for 99 of 100 signs whose direction is known. A sign that could be for either road of a crossing is left out.
+- **Where the road forks** and the map can't know which way you go, nothing after the fork counts yet.
+
+How many signs the map has differs a lot: volunteers add them one by one. In a part of Los Angeles residential streets have 2.8 of them per km on the map, in a part of Dallas 1.2. To add one for everybody, use [openstreetmap.org](https://www.openstreetmap.org).
+
+**Not tried in a car.** All speeds and distances here are simulated.
+
 ## The map
 
 The limits come from OpenStreetMap, kept on the comma. It needs no route and no comma prime.
@@ -95,16 +114,18 @@ Outside the US, or when the small parts can't be reached, it gets the whole stat
 ## What it can't do
 
 - The map can be wrong, old, or have no limit for a road. In the US a limit without "mph" on the map is not used.
-- It doesn't know school zones, road works, or signs that change.
+- It doesn't know a traffic light's color, school zones, road works, or signs that change.
 - It slows with cruise and regen only. You brake if you want to be slower sooner.
 - Cruise can't hold less than about 18 mph.
 - GPS tells the road. On two roads side by side with other limits it keeps to the one it was on, or shows "not known".
 
 ## For developers
 
-`openpilot/selfdrive/speedlimit`: `map_download.py` (what to get, and a whole state: download and pack), `tile_download.py` (the small parts), `tiles.py` (their format), `tile_map.py` (reads them on the device), `osm_pbf.py` (reads an extract), `road_map.py` (the grid of road pieces), `matcher.py` (which road, which limit), `road_ahead.py` (lower limits and curves on the way), `corrections.py` (the driver's own limits, in `corrections.json` beside the maps), `hold.py` (where there is none), `speedlimitd.py` (sends `speedLimitMap` twice a second: `speedLimit` is what cruise goes by, `roadLimit` the sign's number). The planner aims cruise at the lower of MAX and limit plus offset (`_speed_limit_cruise`).
+`openpilot/selfdrive/speedlimit`: `map_download.py` (what to get, and a whole state: download and pack), `tile_download.py` (the small parts), `tiles.py` (their format), `tile_map.py` (reads them on the device), `osm_pbf.py` (reads an extract), `road_map.py` (the grid of road pieces), `matcher.py` (which road, which limit), `road_ahead.py` (lower limits and curves on the way), `corrections.py` (the driver's own limits, in `corrections.json` beside the maps), `hold.py` (where there is none), stop signs and lights: `SignsAhead` in `road_ahead.py`, `speedlimitd.py` (sends `speedLimitMap` twice a second: `speedLimit` is what cruise goes by, `roadLimit` the sign's number). The planner aims cruise at the lower of MAX and limit plus offset (`_speed_limit_cruise`).
 
 **The small parts:** `.github/workflows/speed-limit-map.yaml` runs `make_tiles.py` once a month on GitHub's own computers, which are free for a public repository. It reads Geofabrik's extract of every state and writes one file for the US, 566 MB on Dec 25 with an index in front, to the release `speed-limit-map`. A comma reads `speed-limits.json` (1 KB, names the newest file), then the index (150 KB, once per map), then only its parts of the file with HTTP range requests. Every part has a checksum in the index and one of its own. github.com leads each request on to another server and refuses about 40 in a row, so the comma keeps that link for ten minutes and goes straight there.
+
+**Stop signs and lights** are in the same file, behind the tiles with the roads, in small tiles of their own (about 4 bytes a sign) with an index of their own. `speed-limits.json` says under `signs` where that index is. Software from before them reads the same file and never looks there, so `FORMAT` stayed 1. A comma gets them only with **Stop signs on the map** on. A sign is found by having exactly the place of a road's point.
 
 - GitHub runs a scheduled job only from the default branch, `master`: the workflow file has to be there too. It takes the code from `preapone`.
 - GitHub switches a schedule off after 60 days without any activity in the repository. The commas then keep the map they have.

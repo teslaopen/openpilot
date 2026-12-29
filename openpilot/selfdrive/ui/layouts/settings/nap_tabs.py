@@ -26,7 +26,7 @@ TABS: dict[str, dict[str, str | None]] = {
     "Acceleration": PARAM_ACCEL_PROFILE, "Braking feel": PARAM_DECEL_PROFILE, "When regen isn't enough": K.REGEN_ALARM,
     "Full stalk push": K.STALK_PUSH, "Say what a stalk pull did": K.PULL_ANSWER, "Say why it goes slower than MAX": K.WHY_SLOWER,
     "Speed limit assist": K.SPEED_LIMIT_ASSIST, "Speed limit offset": K.SPEED_LIMIT_OFFSET, "Where the limit isn't known": K.SPEED_LIMIT_UNKNOWN,
-    "Speed limit map": None, "Curve speed": K.CURVE_SPEED, "Curve speed strength": K.CURVE_SPEED_STRENGTH,
+    "Speed limit map": None, "Stop signs on the map": K.MAP_STOP_SIGNS, "Curve speed": K.CURVE_SPEED, "Curve speed strength": K.CURVE_SPEED_STRENGTH,
     "Curve speed offset": K.CURVE_SPEED_OFFSET,
     "Conditional experimental": K.CONDITIONAL_EXPERIMENTAL, "Experimental on curves": K.COND_EXP_CURVE,
     "Experimental with car in front": K.COND_EXP_LEAD, "Experimental at stop signs/lights": K.COND_EXP_STOP,

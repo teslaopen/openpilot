@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the file with the small speed limit tiles of the whole US (tiles.py). Run every month by
+"""Makes the file with the small speed limit tiles of the whole US, and its stop signs and traffic lights (tiles.py). Run every month by
 .github/workflows/speed-limit-map.yaml. Needs numpy and curl, not a built openpilot.
 
   make_tiles.py out/ [--states delaware vermont] [--extracts folder] [--previous speed-limits.json]
@@ -18,8 +18,9 @@ from multiprocessing import Pool
 
 import numpy as np
 
-from openpilot.selfdrive.speedlimit.osm_pbf import Extract, Roads
-from openpilot.selfdrive.speedlimit.tiles import FORMAT, SIDE, Place, join, pack, read_index, split, tile_hash, unpack, write_index
+from openpilot.selfdrive.speedlimit.osm_pbf import LIGHT, STOP, Extract, Roads, Signs
+from openpilot.selfdrive.speedlimit.tiles import (FORMAT, SIDE, SIGNS_FORMAT, Place, join, join_signs, pack, pack_signs, read_index, split,
+                                                  split_signs, tile_hash, unpack, unpack_signs, write_index)
 
 SERVER = 'https://download.geofabrik.de'
 STATES = 51            # with the District of Columbia. Puerto Rico makes 52
@@ -66,9 +67,10 @@ def _save_part(job: tuple[str, Roads]) -> None:
   np.save(path + '.npy', roads.way)
 
 
-def cut_state(name: str, path: str, work: str, pool) -> int:
+def cut_state(name: str, path: str, work: str, pool) -> tuple[int, dict[Place, Signs]]:
   with Extract(path) as extract:
-    roads = extract.roads(needs_unit=True)
+    roads = extract.roads(needs_unit=True, signs=True)
+    assert extract.signs is not None
   parts = split(roads)
   jobs = []
   for (y, x), part in parts.items():
@@ -77,7 +79,7 @@ def cut_state(name: str, path: str, work: str, pool) -> int:
     jobs.append((os.path.join(folder, name), part))
   for _ in pool.imap_unordered(_save_part, jobs, 16):
     pass
-  return len(roads.kind)
+  return len(roads.kind), split_signs(extract.signs)
 
 
 def finish_tile(folder: str) -> tuple[Place, bytes, int, int]:
@@ -99,34 +101,70 @@ def finish_tile(folder: str) -> tuple[Place, bytes, int, int]:
   return (y, x), packed, len(roads.kind), int(((roads.forward > 0) | (roads.backward > 0)).sum())
 
 
-def write_file(tiles: list[tuple[Place, bytes]], out: str, name: str) -> dict:
+def finish_signs(states: list[dict[Place, Signs]]) -> tuple[list[tuple[Place, bytes]], dict[str, int]]:
+  tiles, count = [], {'stop_signs': 0, 'traffic_lights': 0}
+  for place in sorted({p for state in states for p in state}):
+    signs = join_signs([state[place] for state in states if place in state])
+    if len(signs.code):
+      packed = pack_signs(signs)
+      known = unpack_signs(packed)
+      if len(known) != len(signs.code):
+        raise RuntimeError("signs got lost")
+      tiles.append((place, packed))
+      for key, kind in (('stop_signs', STOP), ('traffic_lights', LIGHT)):
+        count[key] += int((signs.code & kind > 0).sum())
+  return tiles, count
+
+
+def _part(tiles: list[tuple[Place, bytes]], f) -> dict:
+  """Writes an index and its tiles, and says where the index is."""
   tiles = sorted(tiles, key=lambda t: t[0])
-  index = write_index(tiles)
-  path = os.path.join(out, name)
-  with open(path, 'wb') as f:
-    f.write(index)
-    for _, packed in tiles:
-      f.write(packed)
-  size = os.path.getsize(path)
-  if size > MAX_FILE:
-    raise RuntimeError("the file is too large for GitHub")
-  # read back as a comma does
+  index, start = write_index(tiles), f.tell()
+  f.write(index)
+  for _, packed in tiles:
+    f.write(packed)
+  return {'index_start': start, 'index_size': len(index), 'index_sha256': hashlib.sha256(index).hexdigest(), 'tiles': len(tiles)}
+
+
+def _check_part(path: str, part: dict) -> None:
+  """Reads it back as a comma does."""
   with open(path, 'rb') as f:
-    entries = read_index(f.read(len(index)))
+    f.seek(part['index_start'])
+    index = f.read(part['index_size'])
+    entries = read_index(index, part['index_start'])
     for entry in entries.values():
       f.seek(entry.start)
       if tile_hash(f.read(entry.size)).hex() != entry.hash:
         raise RuntimeError("the file isn't what was written")
-  if len(entries) != len(tiles):
+  if len(entries) != part['tiles'] or hashlib.sha256(index).hexdigest() != part['index_sha256']:
     raise RuntimeError("the file isn't what was written")
-  return {'format': FORMAT, 'file': name, 'size': size, 'index_size': len(index), 'index_sha256': hashlib.sha256(index).hexdigest(),
-          'tiles': len(tiles), 'tile_degrees': SIDE / 100}
+
+
+def write_file(tiles: list[tuple[Place, bytes]], out: str, name: str, signs: list[tuple[Place, bytes]] | None = None) -> dict:
+  """The roads, and behind them the stop signs and lights, where older software doesn't look."""
+  path = os.path.join(out, name)
+  with open(path, 'wb') as f:
+    roads = _part(tiles, f)
+    behind = _part(signs, f) if signs else None
+  size = os.path.getsize(path)
+  if size > MAX_FILE:
+    raise RuntimeError("the file is too large for GitHub")
+  _check_part(path, roads)
+  assert roads.pop('index_start') == 0
+  note = {'format': FORMAT, 'file': name, 'size': size, **roads, 'tile_degrees': SIDE / 100}
+  if behind is not None:
+    _check_part(path, behind)
+    note['signs'] = {'format': SIGNS_FORMAT, **behind}
+  return note
 
 
 def check_against(previous: dict, note: dict) -> None:
   for key in ('tiles', 'roads', 'roads_with_limit'):
     if note[key] < MIN_SHARE * previous[key]:
       raise RuntimeError(f"only {note[key]} {key}, the map before had {previous[key]}")
+  for key in ('stop_signs', 'traffic_lights'):
+    if note.get('signs', {}).get(key, 0) < MIN_SHARE * previous.get('signs', {}).get(key, 0):
+      raise RuntimeError(f"too few {key}: {note.get('signs')}, the map before had {previous['signs']}")
 
 
 def main() -> None:
@@ -152,15 +190,21 @@ def main() -> None:
 
   cut = os.path.join(work, 'tiles')
   os.makedirs(cut)
+  signs = []
   with Pool() as pool:
     for name, url in states.items():
       path = get_state(name, url, work) if url else os.path.join(args.extracts, name + '.osm.pbf')
-      print(f"{name}: {os.path.getsize(path) / 1e6:.0f} MB, {cut_state(name, path, cut, pool)} roads", flush=True)
+      roads, theirs = cut_state(name, path, cut, pool)
+      signs.append(theirs)
+      print(f"{name}: {os.path.getsize(path) / 1e6:.0f} MB, {roads} roads, {sum(len(s.code) for s in theirs.values())} signs and lights", flush=True)
       if url:
         os.remove(path)
     done = list(pool.imap_unordered(finish_tile, [os.path.join(cut, n) for n in os.listdir(cut)], 16))
   today = datetime.datetime.now(datetime.UTC).strftime('%Y%m%d')
-  note = write_file([(place, packed) for place, packed, *_ in done], args.out, f'speed-limits-us-{today}.map')
+  sign_tiles, count = finish_signs(signs)
+  note = write_file([(place, packed) for place, packed, *_ in done], args.out, f'speed-limits-us-{today}.map', sign_tiles)
+  if 'signs' in note:
+    note['signs'] |= count
   note |= {'roads': sum(d[2] for d in done), 'roads_with_limit': sum(d[3] for d in done), 'credit': CREDIT}
   if args.previous and os.path.exists(args.previous):
     with open(args.previous) as f:
