@@ -232,6 +232,7 @@ class NAPParamKeys:
   DEVELOPER_HUD = "NAPDeveloperHud"
   CAN_SIGNALS = "NAPCanSignals"  # both driving screens, see ui/lib/can_signals.py
   CAN_SIGNAL_LIST = "NAPCanSignalList"  # which ones, up to six
+  CORNER_STEERING = "NAPCornerSteering"  # steering makes up for a car that turns more or less than it should, controls/lib/corner_steering.py
   CURVE_SPEED = "NAPCurveSpeed"
   CURVE_SPEED_STRENGTH = "NAPCurveSpeedStrength"
   CURVE_SPEED_OFFSET = "NAPCurveSpeedOffset"  # percent, 0 to 30
@@ -319,6 +320,7 @@ DEFAULTS = {
   NAPParamKeys.DEVELOPER_HUD: False,
   NAPParamKeys.CAN_SIGNALS: False,
   NAPParamKeys.CAN_SIGNAL_LIST: CAN_SIGNALS_DEFAULT,
+  NAPParamKeys.CORNER_STEERING: False,
   NAPParamKeys.CURVE_SPEED: False,
   NAPParamKeys.CURVE_SPEED_STRENGTH: 1,
   NAPParamKeys.CURVE_SPEED_OFFSET: 0,

@@ -36,6 +36,9 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   SHORT_GAP_WARNING,
   SHORT_GAP_WARNING_WHY,
   gap_distance_label,
+  CORNER_STEERING_DESCRIPTION,
+  CORNER_STEERING_WARNING,
+  CORNER_STEERING_WARNING_WHY,
   SIGNAL_PAUSE_WARNING,
   SIGNAL_PAUSE_WARNING_WHY,
   STALK_PUSH_TEXT,
@@ -138,6 +141,14 @@ class WarnedParamControl(BigParamControl):
   def _accept(self):
     self.params.put_bool(self.param, True, block=True)
     self.set_checked(True)
+
+
+class CornerSteeringControl(WarnedParamControl):
+  """Steering makes up for a car that turns more or less than it should. Shown under Developer."""
+  WARNING = (CORNER_STEERING_WARNING, CORNER_STEERING_WARNING_WHY)
+
+  def __init__(self):
+    super().__init__("corner steering\n(experimental)", NAPParamKeys.CORNER_STEERING, description=CORNER_STEERING_DESCRIPTION)
 
 
 class LaneChangeControl(WarnedParamControl):

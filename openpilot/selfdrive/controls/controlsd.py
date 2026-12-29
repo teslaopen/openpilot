@@ -14,6 +14,7 @@ from openpilot.common.swaglog import cloudlog
 from opendbc.car.car_helpers import interfaces
 from opendbc.car.tesla.preap.gears import steering_paused
 from opendbc.car.vehicle_model import VehicleModel
+from openpilot.selfdrive.controls.lib.corner_steering import CornerSteering, read_corner_steering
 from openpilot.selfdrive.controls.lib.drive_helpers import clip_curvature
 from openpilot.selfdrive.controls.lib.driving_prefs import FailureLogLimiter, clamp_lane_offset_cm
 from openpilot.selfdrive.glass.beams import beams_for_car
@@ -75,6 +76,7 @@ class Controls:
     self.VM = VehicleModel(self.CP)
     self.turn_takeover = TurnTakeover()
     self.signal_pause = SignalPause()
+    self.corner_steering: CornerSteering | None = CornerSteering()  # None after a failure
     self.LaC: LatControl
     if self.CP.steerControlType == car.CarParams.SteerControlType.angle:
       self.LaC = LatControlAngle(self.CP, self.CI, DT_CTRL)
@@ -101,6 +103,18 @@ class Controls:
   def _note_lane_offset_ok(self):
     self._lane_offset_failed = False
     self._lane_offset_log_limiter.reset()
+
+  def _corner_steering(self, CS, lat_active: bool) -> float:
+    """Pre-AP option: the wheel is asked for more or less, by what the motion sensor says about how much the car turns."""
+    if self.CP.carFingerprint != 'TESLA_MODEL_S_PREAP' or self.calibrated_pose is None or self.corner_steering is None:
+      return self.desired_curvature
+    if self._frame % 100 == 0:
+      self.corner_steering.on = read_corner_steering(self.params)
+    motion = self.sm['deviceMotion']
+    sensor_ok = self.sm.valid['deviceMotion'] and motion.angularVelocityDevice.valid and motion.sensorsOK and self.pose_calibrator.calib_valid
+    asked = self.corner_steering.update(self.sm.updated['deviceMotion'], sensor_ok, float(self.calibrated_pose.angular_velocity.yaw),
+                                        self.curvature, CS.vEgo, self.desired_curvature)
+    return asked if lat_active and not self.sm.valid['lateralManeuverPlan'] else self.desired_curvature
 
   def update(self):
     self.sm.update(15)
@@ -219,8 +233,13 @@ class Controls:
     lat_delay = self.sm["lateralDelay"].lateralDelay + LAT_SMOOTH_SECONDS
 
     actuators.curvature = self.desired_curvature
+    try:
+      asked_curvature = self._corner_steering(CS, CC.latActive)
+    except Exception:  # an extra must never stop the steering process
+      cloudlog.exception("corner steering failed, it is off for this drive")
+      self.corner_steering, asked_curvature = None, self.desired_curvature
     steer, lateral_output, lac_log = self.LaC.update(CC.latActive, CS, self.VM, lp,
-                                                     self.steer_limited_by_safety, self.desired_curvature,
+                                                     self.steer_limited_by_safety, asked_curvature,
                                                      curvature_limited, lat_delay)
     actuators.torque = float(steer)
     if self.CP.steerControlType == car.CarParams.SteerControlType.curvature:

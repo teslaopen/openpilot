@@ -33,6 +33,7 @@ ASK_AGAIN = {
   K.SIGNAL_LANE_CHANGE: "Lane changes on the signal alone",
   K.TURN_STEERING: "Steer turns",
   K.SIGNAL_PAUSE: "Pause steering while signalling",
+  K.CORNER_STEERING: "Corner steering",
   K.REGEN_ALARM: "When regen isn't enough",
   K.STALK_PUSH: "Full stalk push",
   K.CRUISE_TUNE: "TUNE",

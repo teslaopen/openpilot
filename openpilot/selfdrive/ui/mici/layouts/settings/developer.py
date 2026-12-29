@@ -9,6 +9,7 @@ from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.ui.layouts.settings.common import restart_needed_callback
 from openpilot.selfdrive.ui.mici.layouts.settings.abs_sniff import AbsEventLayoutMici, AbsSniffLayoutMici, DiscWipeLayoutMici
 from openpilot.selfdrive.ui.mici.layouts.settings.can_signals import CanSignalsLayoutMici
+from openpilot.selfdrive.ui.mici.layouts.settings.nap import CornerSteeringControl
 from openpilot.selfdrive.ui.mici.layouts.settings.speed_tests import SpeedTestsLayoutMici
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.widgets.ssh_key import SshKeyFetcher
@@ -107,6 +108,7 @@ class DeveloperLayoutMici(NavScroller):
                                 description="Motor torque, battery current, cell capacity (CAC), cell voltages, isolation and more. " +
                                             "The battery's signals need two more wires on this car.")
     can_signals_btn.set_click_callback(lambda: gui_app.push_widget(CanSignalsLayoutMici()))
+    self._corner_steering_toggle = CornerSteeringControl()
     self._debug_mode_toggle = BigParamControl("ui debug mode", "ShowDebugInfo",
                                               toggle_callback=lambda checked: (gui_app.set_show_touches(checked), gui_app.set_show_fps(checked)),
                                               description="Show touch locations and the UI frame rate.")
@@ -168,6 +170,7 @@ class DeveloperLayoutMici(NavScroller):
       self._dev_hud_toggle,
       self._can_signals_toggle,
       can_signals_btn,
+      self._corner_steering_toggle,
       self._navigation_toggle,
       self._phone_page_toggle,
       self._connect_phone_btn,
@@ -184,6 +187,7 @@ class DeveloperLayoutMici(NavScroller):
       ("ShowDebugInfo", self._debug_mode_toggle),
       ("NAPDeveloperHud", self._dev_hud_toggle),
       ("NAPCanSignals", self._can_signals_toggle),
+      ("NAPCornerSteering", self._corner_steering_toggle),
       ("NavigationEnabled", self._navigation_toggle),
       (PARAM_ON, self._phone_page_toggle),
     )

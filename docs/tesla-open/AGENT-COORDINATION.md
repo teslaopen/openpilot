@@ -1511,3 +1511,12 @@ settings, no schema numbers, panda unchanged. `ui/lib/can_signals.py` reads `can
   at the start off it. The radar option is the one thing that still sends there.
 - A new signal is one line in `SIGNALS`. Take its layout from a source that can be named, and let what makes no sense be "no value".
 - On the comma 4 there is room for one of three at the bottom: these signals, the developer display, the status line. In that order.
+
+## Corner steering (2026-12-29, Claude, DONE, not tried in a car)
+
+Asked for by the owner, for corners taken too tight or too wide. How it works: `docs-nap/corner-steering.md`. New key `NAPCornerSteering` (off, asks for its
+warning, never in a backup). `controls/lib/corner_steering.py`, called in `controlsd.py` after `clip_curvature` and before the steering code. No schema numbers,
+panda and all steering limits unchanged. `controlsState.desiredCurvature` stays what was wanted; what the wheel was asked for is `steeringAngleDesiredDeg`.
+
+- It measures while it is off too, on pre-AP cars only, and writes "corner steering off: the car turns 1.07 of what its wheel says" to the log about once a minute.
+- paramsd learns the same thing much more slowly and keeps it from drive to drive. Where it has, this has little left to do.

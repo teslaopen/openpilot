@@ -282,6 +282,10 @@ DEVELOPERS = Group(DEVELOPER, "access, signals, tests", (
     Setting("Choose the car signals", "Motor, battery current, CAC, cells, isolation.", "Choose the car signals", "choose the car signals",
             needs="Car signals while driving", words="can bus battery bms cac cell isolation torque diagnostic"),
   )),
+  Part("Trying out", (
+    Setting("Corner steering", "Makes up for a car that turns too much or too little.", "Corner steering", "corner steering", K.CORNER_STEERING,
+            experimental=True, asks=True, words="understeer oversteer wide tight curve bend ratio"),
+  )),
   Part("Access", (
     Setting("Enable SSH", "Log in to the comma with your key.", "Enable SSH", "enable SSH", "SshEnabled", words="remote terminal"),
     Setting("SSH keys", "Whose GitHub keys may log in. Only ever your own.", "SSH Keys", "ssh keys", words="github username"),

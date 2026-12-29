@@ -296,6 +296,13 @@ SIGNAL_PAUSE_DESCRIPTION = " ".join((
   "Cruise stays as it is. Steering returns about a second after the signal is off and the wheel is straight.",
   "Hazard lights do not count. No effect while Steer turns is on.",
 ))
+CORNER_STEERING_WARNING = "The car may turn too far or not far enough."
+CORNER_STEERING_WARNING_WHY = "Experimental. Hands on the wheel."
+CORNER_STEERING_DESCRIPTION = " ".join((
+  "Off by default, experimental. For a car that takes corners too tight or too wide: the motion sensor measures how much the car really",
+  "turns, and the wheel is turned up to 15% more or less to make up for it. It starts over with every drive and needs a corner or two.",
+  "It doesn't help when you are too fast for a corner or when the camera picks the wrong line.",
+))
 SIGNAL_PAUSE_SPEED_DESCRIPTION = "Steering waits while you signal below this speed."
 # What a full push of the cruise stalk can do: the name, a few words, and for an experimental choice what its
 # warning says. The warning has two lines on a comma 4, STALK_PUSH_WARNING_WHY one. In the order of the lists.

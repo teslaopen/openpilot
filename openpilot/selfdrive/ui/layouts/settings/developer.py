@@ -2,9 +2,11 @@ from openpilot.common.params import Params
 from openpilot.selfdrive.navigation.phone_code import PARAM_ON, switch
 from openpilot.selfdrive.ui.layouts.settings.abs_sniff import AbsEventPage, AbsSniffPage, DiscWipePage
 from openpilot.selfdrive.ui.layouts.settings.can_signals import CanSignalsPage
+from openpilot.selfdrive.ui.layouts.settings.nap_content import CORNER_STEERING_DESCRIPTION, CORNER_STEERING_WARNING, CORNER_STEERING_WARNING_WHY
 from openpilot.selfdrive.ui.layouts.settings.speed_tests import SpeedTestsPage
 from openpilot.selfdrive.ui.widgets.connect_phone import ConnectPhonePage
 from openpilot.selfdrive.ui.widgets.ssh_key import ssh_key_item
+from openpilot.selfdrive.ui.widgets.warning_dialog import WarningDialog
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.list_view import toggle_item, button_item
@@ -149,6 +151,12 @@ class DeveloperLayout(Widget):
                              "The battery's signals need two more wires on this car (docs-nap/can-signals.md)."),
       callback=lambda: gui_app.push_widget(CanSignalsPage()),
     )
+    self._corner_steering_toggle = toggle_item(
+      lambda: tr("Corner steering (experimental)"),
+      description=lambda: tr(CORNER_STEERING_DESCRIPTION),
+      initial_state=self._params.get_bool("NAPCornerSteering"),
+      callback=self._on_corner_steering,
+    )
     self._navigation_toggle = toggle_item(
       lambda: tr("Navigation (alpha)"),
       description=lambda: tr(DESCRIPTIONS["navigation"]),
@@ -259,6 +267,7 @@ class DeveloperLayout(Widget):
       self._dev_hud_toggle,
       self._can_signals_toggle,
       self._can_signals_btn,
+      self._corner_steering_toggle,
       self._history_btn,
     ], line_separator=True, spacing=0)
 
@@ -313,8 +322,23 @@ class DeveloperLayout(Widget):
       ("ShowDebugInfo", self._ui_debug_toggle),
       ("NAPDeveloperHud", self._dev_hud_toggle),
       ("NAPCanSignals", self._can_signals_toggle),
+      ("NAPCornerSteering", self._corner_steering_toggle),
     ):
       item.action_item.set_state(self._params.get_bool(key))
+
+  def _on_corner_steering(self, state: bool):
+    """Off is one tap. On only after the warning is accepted."""
+    if not state:
+      self._params.put_bool("NAPCornerSteering", False, block=True)
+      return
+    self._corner_steering_toggle.action_item.set_state(False)
+
+    def answered(result: DialogResult):
+      if result == DialogResult.CONFIRM:
+        self._params.put_bool("NAPCornerSteering", True, block=True)
+      self._corner_steering_toggle.action_item.set_state(self._params.get_bool("NAPCornerSteering"))
+
+    gui_app.push_widget(WarningDialog(CORNER_STEERING_WARNING, CORNER_STEERING_WARNING_WHY, "Keep it off", answered))
 
   def _on_phone_page(self, state: bool):
     switch(self._params, state)

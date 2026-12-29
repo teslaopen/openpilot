@@ -21,7 +21,7 @@ Developer, "Not sorted yet", so it is never lost.
 | Screen | Driving view, Directions, Colors and light, Units, language, menus |
 | Car and updates | Faults and updates, Setup, Wipers and lights, Steering software and pedal box |
 | Wi-Fi and device | Connection, Recording, My settings, Power, About |
-| Developer | Car signals, Access, Test drives, Brake recordings |
+| Developer | Car signals, Trying out, Access, Test drives, Brake recordings |
 
 On the 3X, Find (the key beside Close) searches names, lines and everyday words like "blinker". It asks for a word only while the
 car stands still. Without a word it lists what differs from a new installation. The comma 4 has "changed by you" last.
