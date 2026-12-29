@@ -9,6 +9,7 @@ from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.ui.layouts.settings.common import restart_needed_callback
 from openpilot.selfdrive.ui.mici.layouts.settings.abs_sniff import AbsEventLayoutMici, AbsSniffLayoutMici, DiscWipeLayoutMici
 from openpilot.selfdrive.ui.mici.layouts.settings.can_signals import CanSignalsLayoutMici
+from openpilot.selfdrive.ui.mici.layouts.settings.diagnostics import DiagnosticsToolboxLayoutMici
 from openpilot.selfdrive.ui.mici.layouts.settings.nap import CornerSteeringControl
 from openpilot.selfdrive.ui.mici.layouts.settings.speed_tests import SpeedTestsLayoutMici
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -151,8 +152,14 @@ class DeveloperLayoutMici(NavScroller):
     speed_tests_btn = BigButton("speed tests\nand tuning", "")
     speed_tests_btn.set_click_callback(lambda: gui_app.push_widget(speed_tests_panel))
 
+    diagnostics_btn = BigButton("diagnostics &\ntoolbox", "read codes; clear behind a warning",
+                                description="Read and clear the battery (BMS_u029) and steering fault codes, and read the " +
+                                            "car's config. Parked only; reading just listens. Nothing here writes config or nav.")
+    diagnostics_btn.set_click_callback(lambda: gui_app.push_widget(DiagnosticsToolboxLayoutMici()))
+
     self._scroller.add_widgets([
       abs_sniff_btn,
+      diagnostics_btn,
       disc_wipe_btn,
       hill_hold_btn,
       traction_btn,

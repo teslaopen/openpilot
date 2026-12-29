@@ -351,6 +351,36 @@ def _set_script_running(flag):
     return False
 
 
+def consume_bool_param(key):
+  """Read-and-reset a one-shot UI param. The Developer page sets it (after its
+  warning) to ask a no-arg run to actually clear; the CLI uses --clear instead.
+  Returns False off-car or on any error."""
+  try:
+    from openpilot.common.params import Params
+    params = Params()
+    if params.get_bool(key):
+      params.put_bool(key, False)
+      return True
+  except Exception:
+    pass
+  return False
+
+
+# Param the Developer page sets (after its slide-to-confirm warning) to turn a
+# no-arg BMS run into a u029 clear.
+UI_CLEAR_PARAM = "NAPBmsClearRequested"
+
+
+def _script_running_already():
+  """True if NAPScriptRunning is already set (we were launched by run_script.py,
+  which owns the stop/resume lifecycle; we must not toggle it ourselves)."""
+  try:
+    from openpilot.common.params import Params
+    return Params().get_bool("NAPScriptRunning")
+  except Exception:
+    return False
+
+
 def _save_record(record):
   import json
   base = "/data/nap/bms_logs" if os.path.isdir("/data") else os.path.join(os.path.dirname(os.path.realpath(__file__)), "bms_logs")
@@ -385,6 +415,11 @@ def main(cli_args=None):
   from opendbc.car.structs import car
   SafetyModel = car.CarParams.SafetyModel
   args = parse_args(cli_args)
+  # Developer-page launch (no CLI args): the page set UI_CLEAR_PARAM after its
+  # warning, which turns this run into a u029 clear. CLI users pass --clear.
+  if not args.clear and consume_bool_param(UI_CLEAR_PARAM):
+    args.clear = True
+    args.accept_risk = True
   buses = [int(b) for b in args.buses.split(",") if b.strip() != ""]
 
   p("=" * 64)
@@ -424,7 +459,13 @@ def main(cli_args=None):
     "tx_addr": args.tx_addr, "rx_addr": args.rx_addr, "buses_probed": buses,
   }
 
-  _set_script_running(True)
+  # When launched from the Developer page via run_script.py, the runner already
+  # set NAPScriptRunning and owns stopping/resuming the driving processes. Only
+  # manage it ourselves when run standalone (e.g. over SSH), so the UI launch
+  # never leaves the car with processes wrongly stopped.
+  own_lifecycle = not _script_running_already()
+  if own_lifecycle:
+    _set_script_running(True)
   panda = None
   try:
     p("\nGetting ready to talk to the car...")
@@ -530,7 +571,8 @@ def main(cli_args=None):
         panda.close()
       except Exception:
         pass
-    _set_script_running(False)
+    if own_lifecycle:
+      _set_script_running(False)
 
 
 if __name__ == "__main__":
