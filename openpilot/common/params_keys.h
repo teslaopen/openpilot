@@ -188,6 +188,8 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPSignalPauseSpeed", {PERSISTENT, INT, "20"}},  // mph, 5 to 20
     {"NAPSteeringPauseSpeed", {PERSISTENT, INT, "15"}},  // mph, 5-35: pause-below speed for brake behavior 1
     {"NAPDeveloperHud", {PERSISTENT, BOOL}},  // developer heads-up display overlay: lead, gap, state, blocker in plain words
+    {"NAPCanSignals", {PERSISTENT, BOOL}},  // driving screen: up to six of the car's signals in small text, off by default (ui/lib/can_signals.py)
+    {"NAPCanSignalList", {PERSISTENT, STRING, "motor_torque,battery_current,cac,cell_min,cell_max,isolation"}},  // which ones
     {"NAPCurveSpeed", {PERSISTENT, BOOL}},  // slow for curves (vision): off by default
     {"NAPCurveSpeedStrength", {PERSISTENT, INT, "1"}},  // 0 gentle, 1 standard, 2 firm
     {"NAPCurveSpeedOffset", {PERSISTENT, INT, "0"}},  // percent on top of the map's speed for a curve, 0 to 30

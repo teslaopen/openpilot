@@ -7,6 +7,7 @@ from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.selfdrive.ui.lib.calm import BORDER, calm
 from openpilot.selfdrive.ui.lib.calm_screen import CalmScreen
 from openpilot.selfdrive.ui.onroad.alert_renderer import AlertRenderer
+from openpilot.selfdrive.ui.onroad.can_signals import CanSignalsView
 from openpilot.selfdrive.ui.onroad.driver_state import DriverStateRenderer
 from openpilot.selfdrive.ui.onroad.dev_hud import DeveloperHud
 from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer
@@ -67,6 +68,7 @@ class AugmentedRoadView(CameraView):
     self.driver_state_renderer = DriverStateRenderer(tap_to_toggle=True)
     self._lane_position = self._child(LanePositionControl())
     self._dev_hud = self._child(DeveloperHud())
+    self._can_signals = self._child(CanSignalsView())
     self._status_line = self._child(StatusLineView())
     self._phone_card = self._child(PhoneCard())
     self._navigation = NavigationPanel(self._phone_card.code.open)
@@ -130,7 +132,10 @@ class AugmentedRoadView(CameraView):
     (self._side_view_hud if self._side_view else self._hud_renderer).render(self._content_rect)
     if not self._side_view:  # it has these in its right rail
       self._status_line.render(self._content_rect)
-    self._dev_hud.render(dev_hud_rect(self._content_rect) if self._side_view else self._content_rect)
+    corner = dev_hud_rect(self._content_rect) if self._side_view else self._content_rect
+    self._dev_hud.render(corner)
+    if ui_state.can_signals:
+      self._can_signals.render(self._can_signals.place(corner, self._dev_hud.top if self._dev_hud.is_visible else None))
     navigation_rect = self._navigation.place(self._content_rect, below_lane_position=self._lane_position.is_visible)
     if not self._phone_card.is_visible:
       self._navigation.render(navigation_rect)

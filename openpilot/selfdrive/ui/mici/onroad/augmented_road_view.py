@@ -7,6 +7,7 @@ from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.selfdrive.ui.lib.calm_screen import CalmScreen
 from openpilot.selfdrive.ui.mici.onroad import SIDE_PANEL_WIDTH
 from openpilot.selfdrive.ui.mici.onroad.alert_renderer import AlertRenderer, is_banner
+from openpilot.selfdrive.ui.mici.onroad.can_signals import MiciCanSignalsView
 from openpilot.selfdrive.ui.mici.onroad.dev_hud import DeveloperHud
 from openpilot.selfdrive.ui.mici.onroad.own_speed import OwnSpeed
 from openpilot.selfdrive.ui.mici.onroad.status_line import MiciStatusLineView
@@ -188,6 +189,7 @@ class AugmentedRoadView(CameraView):
     self._alert_renderer = AlertRenderer()
     self._driver_state_renderer = DriverStateRenderer(background=False, tap_to_toggle=True)
     self._dev_hud = DeveloperHud()
+    self._can_signals = MiciCanSignalsView()
     self._status_line = MiciStatusLineView()
     self._own_speed = OwnSpeed(self._hud_renderer)
     self._status = StatusFade(0.1)
@@ -293,10 +295,13 @@ class AugmentedRoadView(CameraView):
                                                              alert_to_render.visual_alert == VisualAlert.steerRequired)
     self._hud_renderer.set_wheel_critical_icon(warning and event not in DM_ALERTS)
     self._driver_state_renderer.set_warning(warning and event in DM_ALERTS and (ui_state.status != UIStatus.DISENGAGED or ui_state.always_on_dm))
-    self._dev_hud.render(self._content_rect)
+    if not ui_state.can_signals:  # there is only room for one of the two
+      self._dev_hud.render(self._content_rect)
     self._status_line.render(self._content_rect)
     self._alert_renderer.render(self._content_rect)
     self._hud_renderer.render(self._content_rect)
+    if ui_state.can_signals:  # over the steering bar, so that they can be read
+      self._can_signals.render(self._can_signals.place(self._content_rect))
     self._own_speed.render(self._content_rect)
 
     self._confidence_ball.set_hidden(show_navigation or (alert_to_render is not None and not not_animating_out))

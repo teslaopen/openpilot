@@ -1501,3 +1501,13 @@ SpeedLimitMap `stopSpeed @8`, `stopDistance @9`, `lightDistance @10`. In files o
 - `.github/workflows/speed-limit-map.yaml` on master is unchanged. It takes `make_tiles.py` from preapone, so what is here decides the next map.
 - For the drive logs: `speedLimitMap.lightDistance` and `stopDistance` say where the map has a light or a sign. A stop of the car there without
   `longitudinalPlan.preapStopAhead` is one that the camera missed.
+
+## Car signals on the driving screen (2026-12-29, Claude, DONE, not tried in a car)
+
+Asked for by the owner. How it works: `docs-nap/can-signals.md`. New keys `NAPCanSignals` (off) and `NAPCanSignalList` (which ones). Only the screens and
+settings, no schema numbers, panda unchanged. `ui/lib/can_signals.py` reads `can` in the UI process, and only while it is switched on.
+
+- **Bus 1 of the harness is for listening to the car's powertrain bus now.** Please send nothing there on a pre-AP car. `car_helpers.py` keeps the questions
+  at the start off it. The radar option is the one thing that still sends there.
+- A new signal is one line in `SIGNALS`. Take its layout from a source that can be named, and let what makes no sense be "no value".
+- On the comma 4 there is room for one of three at the bottom: these signals, the developer display, the status line. In that order.

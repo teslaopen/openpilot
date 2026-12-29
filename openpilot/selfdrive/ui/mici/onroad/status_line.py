@@ -10,14 +10,16 @@ RIGHT = 44   # the confidence ball
 
 
 class MiciStatusLineView(StatusLineView):
-  """The comma 4's: along the bottom of the picture. The developer display is there and says the same."""
+  """The comma 4's: along the bottom of the picture. The developer display is there and says the same.
+  The car signals are there too, and take its place."""
 
   size, height, padding, between, roundness = 23, 34, 12, 14, 0.5
   labels = ("STEER", "FOLLOW", "GAP")
 
   def __init__(self):
     super().__init__()
-    self.set_visible(lambda: status_line_on() and not ui_state.developer_hud and not is_banner(ui_state.sm['selfdriveState'].alertType))
+    self.set_visible(lambda: status_line_on() and not ui_state.developer_hud and not ui_state.can_signals and
+                     not is_banner(ui_state.sm['selfdriveState'].alertType))
 
   def room(self, content: rl.Rectangle) -> float:
     return content.width - LEFT - RIGHT

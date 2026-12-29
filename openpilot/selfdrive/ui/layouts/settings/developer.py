@@ -1,6 +1,7 @@
 from openpilot.common.params import Params
 from openpilot.selfdrive.navigation.phone_code import PARAM_ON, switch
 from openpilot.selfdrive.ui.layouts.settings.abs_sniff import AbsEventPage, AbsSniffPage, DiscWipePage
+from openpilot.selfdrive.ui.layouts.settings.can_signals import CanSignalsPage
 from openpilot.selfdrive.ui.layouts.settings.speed_tests import SpeedTestsPage
 from openpilot.selfdrive.ui.widgets.connect_phone import ConnectPhonePage
 from openpilot.selfdrive.ui.widgets.ssh_key import ssh_key_item
@@ -134,6 +135,20 @@ class DeveloperLayout(Widget):
       initial_state=self._params.get_bool("NAPDeveloperHud"),
       callback=lambda state: self._params.put_bool("NAPDeveloperHud", state, block=True),
     )
+    self._can_signals_toggle = toggle_item(
+      lambda: tr("Car signals on the driving screen"),
+      description=lambda: tr("Off by default. Up to six of the car's own signals in small text, for diagnosis. It only listens and sends nothing to the car. " +
+                             "A signal that the comma can't hear says \"not heard\"."),
+      initial_state=self._params.get_bool("NAPCanSignals"),
+      callback=lambda state: self._params.put_bool("NAPCanSignals", state, block=True),
+    )
+    self._can_signals_btn = button_item(
+      lambda: tr("Choose the car signals"),
+      lambda: tr("CHOOSE"),
+      description=lambda: tr("Motor torque, battery current, cell capacity (CAC), cell voltages, isolation and more, each with what the car says right now. " +
+                             "The battery's signals need two more wires on this car (docs-nap/can-signals.md)."),
+      callback=lambda: gui_app.push_widget(CanSignalsPage()),
+    )
     self._navigation_toggle = toggle_item(
       lambda: tr("Navigation (alpha)"),
       description=lambda: tr(DESCRIPTIONS["navigation"]),
@@ -242,6 +257,8 @@ class DeveloperLayout(Widget):
       self._connect_phone_btn,
       self._ui_debug_toggle,
       self._dev_hud_toggle,
+      self._can_signals_toggle,
+      self._can_signals_btn,
       self._history_btn,
     ], line_separator=True, spacing=0)
 
@@ -295,6 +312,7 @@ class DeveloperLayout(Widget):
       (PARAM_ON, self._phone_page_toggle),
       ("ShowDebugInfo", self._ui_debug_toggle),
       ("NAPDeveloperHud", self._dev_hud_toggle),
+      ("NAPCanSignals", self._can_signals_toggle),
     ):
       item.action_item.set_state(self._params.get_bool(key))
 

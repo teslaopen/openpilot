@@ -81,12 +81,31 @@ def can_fingerprint(can_recv: CanRecvCallable) -> tuple[str | None, dict[int, di
 
 
 # **** for use live only ****
+def _preap_opt_in() -> bool:
+  try:
+    from openpilot.common.params import Params
+    return Params().get_bool("NAPForcePreAP")
+  except Exception:
+    return False
+
+
+def _keep_off_bus(can_send: CanSendCallable, bus: int) -> CanSendCallable:
+  """The questions that find out which car it is go to all buses. On a pre-AP car bus 1 has nobody who answers them. Once the
+  powertrain bus is wired to it to read the battery (docs-nap/can-signals.md), they would ask the motor and battery computers."""
+  def send(msgs):
+    if msgs := [m for m in msgs if m[2] != bus]:
+      can_send(msgs)
+  return send
+
+
 def fingerprint(can_recv: CanRecvCallable, can_send: CanSendCallable, set_obd_multiplexing: ObdCallback,
                 cached_params: CarParamsT | None) -> tuple[str | None, dict, str, list[CarParams.CarFw], CarParams.FingerprintSource, bool]:
   fixed_fingerprint = os.environ.get('FINGERPRINT', "")
   skip_fw_query = os.environ.get('SKIP_FW_QUERY', False)
   disable_fw_cache = os.environ.get('DISABLE_FW_CACHE', False)
   ecu_rx_addrs = set()
+  if _preap_opt_in():
+    can_send = _keep_off_bus(can_send, 1)
 
   start_time = time.monotonic()
   if not skip_fw_query:
@@ -147,12 +166,7 @@ def fingerprint(can_recv: CanRecvCallable, can_send: CanSendCallable, set_obd_mu
   # that positively identifies as something else is never overridden, and
   # a bus missing required pre-AP messages is never forced (fail closed).
   if car_fingerprint is None and not fixed_fingerprint:
-    try:
-      from openpilot.common.params import Params
-      opt_in = Params().get_bool("NAPForcePreAP")
-    except Exception:
-      opt_in = False
-    if opt_in:
+    if opt_in := _preap_opt_in():
       from opendbc.car.tesla.preap.recognition import decide_forced_preap, preap_can_sanity, wait_for_late_messages
       _, late = preap_can_sanity(finger.get(0, {}))
       if late:

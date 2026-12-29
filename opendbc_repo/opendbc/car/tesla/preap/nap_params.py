@@ -199,6 +199,10 @@ def clamp_steering_pause_speed(value) -> int:
   return int(max(STEERING_PAUSE_SPEED_MIN, min(STEERING_PAUSE_SPEED_MAX, round(value))))
 
 
+# The owner's favorites for diagnosis (2026-12-29), in the order in which the driving screen shows them
+CAN_SIGNALS_DEFAULT = "motor_torque,battery_current,cac,cell_min,cell_max,isolation"
+
+
 class NAPParamKeys:
   # Longitudinal Control
   ADAPTIVE_ACCEL = "NAPAdaptiveAccel"
@@ -226,6 +230,8 @@ class NAPParamKeys:
   REGEN_ALARM = "NAPRegenAlarm"  # what is heard when regen won't be enough
   REGEN_ALARM_ACCEPTED = "NAPRegenAlarmAccepted"  # the choice whose safety warning was accepted. Never back up or restore
   DEVELOPER_HUD = "NAPDeveloperHud"
+  CAN_SIGNALS = "NAPCanSignals"  # both driving screens, see ui/lib/can_signals.py
+  CAN_SIGNAL_LIST = "NAPCanSignalList"  # which ones, up to six
   CURVE_SPEED = "NAPCurveSpeed"
   CURVE_SPEED_STRENGTH = "NAPCurveSpeedStrength"
   CURVE_SPEED_OFFSET = "NAPCurveSpeedOffset"  # percent, 0 to 30
@@ -311,6 +317,8 @@ DEFAULTS = {
   NAPParamKeys.REGEN_ALARM: REGEN_ALARM_LOUD,
   NAPParamKeys.REGEN_ALARM_ACCEPTED: REGEN_ALARM_LOUD,
   NAPParamKeys.DEVELOPER_HUD: False,
+  NAPParamKeys.CAN_SIGNALS: False,
+  NAPParamKeys.CAN_SIGNAL_LIST: CAN_SIGNALS_DEFAULT,
   NAPParamKeys.CURVE_SPEED: False,
   NAPParamKeys.CURVE_SPEED_STRENGTH: 1,
   NAPParamKeys.CURVE_SPEED_OFFSET: 0,

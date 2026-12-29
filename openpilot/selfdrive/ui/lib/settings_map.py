@@ -275,7 +275,13 @@ DEVICE = Group("Wi-Fi and device", "network, recording, power", (
   )),
 ))
 
-DEVELOPERS = Group(DEVELOPER, "access, tests, logs", (
+DEVELOPERS = Group(DEVELOPER, "access, signals, tests", (
+  Part("Car signals", (
+    Setting("Car signals while driving", "Up to six in small text on the driving screen. Listens only.", "Car signals on the driving screen",
+            "car signals while driving", K.CAN_SIGNALS, words="can bus battery bms current voltage torque diagnostic"),
+    Setting("Choose the car signals", "Motor, battery current, CAC, cells, isolation.", "Choose the car signals", "choose the car signals",
+            needs="Car signals while driving", words="can bus battery bms cac cell isolation torque diagnostic"),
+  )),
   Part("Access", (
     Setting("Enable SSH", "Log in to the comma with your key.", "Enable SSH", "enable SSH", "SshEnabled", words="remote terminal"),
     Setting("SSH keys", "Whose GitHub keys may log in. Only ever your own.", "SSH Keys", "ssh keys", words="github username"),

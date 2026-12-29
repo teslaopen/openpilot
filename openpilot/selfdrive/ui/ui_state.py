@@ -11,6 +11,7 @@ from openpilot.common.realtime import drop_realtime
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.ui.lib.prime_state import PrimeState
 from openpilot.selfdrive.ui.lib.calm import clamp_screen_colors
+from openpilot.selfdrive.ui.lib.can_signals import read_choice
 from openpilot.selfdrive.ui.lib.notifications import Notifications
 from openpilot.selfdrive.ui.lib.screen_dim import night_dim_factor
 from openpilot.system.ui.lib.application import gui_app
@@ -100,6 +101,7 @@ class UIState:
     self.always_on_dm: bool = self.driver_monitoring_enabled and self.params.get_bool("AlwaysOnDM")
     self.navigation_enabled: bool = self.params.get_bool("NavigationEnabled")
     self.developer_hud: bool = self.params.get_bool("NAPDeveloperHud")
+    self.can_signals: tuple[str, ...] = ()  # which of the car's signals the driving screen shows, none while that is off
     self.rainbow_path: bool = self.params.get_bool("NAPRainbowPath")
     self.theme: int = self.params.get("NAPTheme", return_default=True) or 0
     self.speed_limit_assist: bool = self.params.get_bool("NAPSpeedLimitAssist")
@@ -309,6 +311,7 @@ class UIState:
     self.personality_param = self.params.get("LongitudinalPersonality", return_default=True)
     self.navigation_enabled = self.params.get_bool("NavigationEnabled")
     self.developer_hud = self.params.get_bool("NAPDeveloperHud")
+    self.can_signals = read_choice(self.params) if self.params.get_bool("NAPCanSignals") else ()
     self.rainbow_path = self.params.get_bool("NAPRainbowPath")
     self.theme = self.params.get("NAPTheme", return_default=True) or 0
     self.quick_controls = self.params.get_bool("NAPQuickControls")

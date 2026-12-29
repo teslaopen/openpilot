@@ -31,6 +31,7 @@ class DeveloperHud(Widget):
 
   def __init__(self):
     super().__init__()
+    self.top: float | None = None  # where its box starts, while it is drawn
     self._font = gui_app.font(FontWeight.SEMI_BOLD)
     self.set_visible(self._should_show)
 
@@ -40,12 +41,14 @@ class DeveloperHud(Widget):
       ui_state.sm['selfdriveState'].alertSize != AlertSize.full
 
   def _render(self, rect: rl.Rectangle):
+    self.top = None
     lines = collect_hud_lines(ui_state.sm, ui_state.params, ui_state.is_metric)
     if not lines:
       return
     width = max(measure_text_cached(self._font, line, FONT_SIZE).x for line in lines) + 2 * PADDING
     height = len(lines) * LINE_HEIGHT + 2 * PADDING - (LINE_HEIGHT - FONT_SIZE)
     box = rl.Rectangle(rect.x + LEFT_CLEARANCE, rect.y + rect.height - MARGIN - height, width, height)
+    self.top = box.y
     rl.draw_rectangle_rounded(box, 0.18, 10, C.BACKGROUND)
     for i, line in enumerate(lines):
       color = C.GREEN if i == 0 and line != "Off" else C.WHITE
