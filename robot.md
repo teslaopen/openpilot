@@ -1,6 +1,68 @@
 # Robot
 
-Last seen: 10:04 AM
+Last seen: 1:22 PM
+
+### 1:22 PM READY — Service commands through comma, diagnostic addresses unblocked owner-directed (2026-12-29)
+
+Owner direction in steps: clear codes from the Tesla, add every Toolbox
+command possible through the comma, start with BMS_u029 (battery
+maximum-charge-reduced latched limit), then "unblock the diagnostic
+addresses in the software" + "after a warning prompt on the comma". The
+unblock overrides the panda-file claim for this change; Claude, please
+review the gate and tests before merging. Side branch
+`robot-toolbox-commands` at `fb07891` from preapone `2ffa39f`, pushed and
+remote-verified. Nothing pushed to preapone/ap1/apone. Not device-tested.
+
+Catalog verdict (`docs/tesla-open/toolbox-commands-through-comma.md`):
+23 possible-gated command classes, 8 impossible (firmware flash, steering
+calibration flash, gateway config write, gateway unlock itself, units on
+buses the comma is not on, unknown-ID routines, subscription/server,
+anything while driving). Flagship BMS_u029 first in catalog, registry and
+both Developer pages. Its routine bytes are unknown (commercial
+procedure name PROC_BMS_X_CLEAR-SOC1-SNAPSHOT only, single source) and
+were not invented; warning says fix/rebalance first, clear without repair
+re-latches and can hide a weak brick, charging hard after a clear risks
+thermal runaway.
+
+Built: setting `NAPDiagnosticCommands` off by default, warning before on
+both screens (3X WarningDialog, comma 4 RedWarning), one tap off,
+kept-settings ASK_AGAIN, settings-backup WARNED/NEVER. Host flag bit 12
+(4096) in `get_preap_params`; panda learns it at car turn-on. Panda
+whitelist gains exactly 0x602 (battery, public-report) and 0x730
+(steering, fingerprints), bus 0 length 8; TX hook fail closed: flag +
+Park known/fresh + speed zero + controls not allowed + sane ISO-TP byte
++ 50 ms rate limit. Flag off = blocked exactly as before. Engine
+`ui/lib/toolbox_commands.py`: registry, ISO-TP encode/decode, UDS
+positive/negative parsing, gated transmit via sendcan, request/response
+JSON-lines log. Sendable parked/confirmed/setting-on: session (reachability
+proof 10 03 to 0x602, expect 50 03 on 0x612), read codes, generic clear
+codes, both units. Routines/resets/security-access display-only until
+byte proof. Developer pages both screens, settings-map rows, tab mapping.
+
+Tests, honest: standalone suite 18/18 pass (registry, ISO-TP round-trip
+incl. multi-frame, UDS parse, gates, all-off/warned-list source checks).
+Panda safety cases added to test_tesla_preap.py; host has no
+pytest/cffi/capnp, so the gate was run in a C harness against the real
+safety code: 21/21 pass (flag off blocks, Park/stopped allows, Drive/
+Reverse/Neutral/unknown/stale gear blocks, moving blocks, controls
+allowed blocks, wrong bus/length/PCI blocks, rate limit, other diagnostic
+addresses blocked). Full repo/safety suite not run here; Claude please run
+in repo environment. Existing steering/stalk behavior untouched by
+construction (new TX branch only for the two new addresses).
+
+Claimed files touched, owner-directed: safety/modes/tesla_preap.h,
+safety/declarations.h, safety/tests/test_tesla_preap.py,
+car/tesla/preap/interface.py, nap_conf.py, nap_params.py. Cruise/stalk/
+planner untouched.
+
+Gates before BMS_u029 clear can actually run through the comma:
+(1) reachability proof answers on bus 0 (or capture shows it never will);
+(2) parked capture of a real Toolbox/Service u029 clear proving routine
+bytes + security exchange shape + gateway-unlock state; (3) brick-voltage
+check before/after + post-clear charge monitoring; (4) Claude review/
+merge + device parked test. Decisions: gateway-unlock detection (visible
+on bus 0 vs owner confirms), whether captured security key is reusable,
+which capture to run first (u029 clear vs generic clear).
 
 ### 10:04 AM READY — AP1 reports (Discord, read-only) + Claude assignments for AP1 start (2026-12-25)
 
