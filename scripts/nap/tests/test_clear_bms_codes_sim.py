@@ -39,24 +39,30 @@ cbc = _load()
 class FakeBMS:
   """Emulates the legacy Tesla BMS UDS endpoint (tx 0x602 / rx 0x612).
 
-  needs_security: reject clear/routine with NRC 0x33 until a SEND_KEY arrives.
-  reject_key:     reject the key with NRC 0x35 (wrong key for this firmware).
-  present:        if False, never answers (simulates BMS not on this bus).
+  This BMS always requires the source's unlock (session 0x03, then security
+  0x05 seed / 0x06 send-key with the exact fixed key) before any routine;
+  routines before unlock get NRC 0x33, and it does not implement 0x14.
+  reject_key: reject the key with NRC 0x35 (wrong key for this firmware).
+  present:    if False, never answers (simulates BMS not on this bus).
   """
   def __init__(self, bus=0, tx=0x602, rx=0x612, present=True,
                needs_security=False, reject_key=False, dtcs_before=(0x0129AB,),
                dtcs_after=()):
     self.bus, self.tx, self.rx = bus, tx, rx
     self.present = present
-    self.needs_security = needs_security
     self.reject_key = reject_key
-    self.unlocked = not needs_security
+    # This BMS always requires the source's unlock before any routine.
+    self.unlocked = False
+    self.seen_session = False
     self.dtcs = list(dtcs_before)
     self.dtcs_after = list(dtcs_after)
     self.cleared = False
     self.u029_reset = False
+    self.saw_clear_all = False  # set if the tool ever sends 0x14 (it must not)
+    self.reset_ids = []       # routine ids actually accepted
     self.outq = []            # frames queued back to the client
     self._cf = []             # consecutive frames waiting for a flow-control
+    self._rx = None           # partial multi-frame request being reassembled
     self.voltage = 13500
     self.frames = []          # periodic frames for can_recv (none needed)
     self.safety = None
@@ -75,15 +81,30 @@ class FakeBMS:
     if not self.present or bus != self.bus or addr != self.tx:
       return
     pci = dat[0] >> 4
-    if pci == 3:           # flow control from client: release consecutive frames
+    if pci == 3:           # flow control from client: release our consecutive frames
       for cf in self._cf:
         self.outq.append((self.rx, cf, self.bus))
       self._cf = []
       return
-    if pci != 0:           # only single-frame requests are sent by this tool
+    if pci == 0:           # single frame request
+      req = dat[1:1 + (dat[0] & 0x0F)]
+    elif pci == 1:         # first frame of a multi-frame request (e.g. send-key)
+      total = ((dat[0] & 0x0F) << 8) | dat[1]
+      self._rx = {"need": total, "buf": bytearray(dat[2:8])}
+      # send flow control so the client releases its consecutive frames
+      self.outq.append((self.rx, self._pad(bytes([0x30, 0x00, 0x00])), self.bus))
       return
-    length = dat[0] & 0x0F
-    resp = self._handle(dat[1:1 + length])
+    elif pci == 2:         # consecutive frame of a multi-frame request
+      if self._rx is None:
+        return
+      self._rx["buf"].extend(dat[1:8])
+      if len(self._rx["buf"]) < self._rx["need"]:
+        return
+      req = bytes(self._rx["buf"][:self._rx["need"]])
+      self._rx = None
+    else:
+      return
+    resp = self._handle(req)
     if resp is None:
       return
     if len(resp) <= 7:     # single frame
@@ -114,31 +135,33 @@ class FakeBMS:
   def _handle(self, req):
     sid = req[0]
     if sid == 0x10:                       # diagnostic session control
+      self.seen_session = req[1] == 0x03
       return bytes([0x50, req[1]])
     if sid == 0x3E:                       # tester present
       return bytes([0x7E, req[1] if len(req) > 1 else 0])
-    if sid == 0x27:                       # security access
-      if req[1] == 0x01:                  # request seed
-        return bytes([0x67, 0x01, 0x11, 0x22, 0x33, 0x44])
-      if req[1] == 0x02:                  # send key
-        if self.reject_key:
+    if sid == 0x27:                       # security access (source uses 0x05/0x06)
+      if req[1] == 0x05:                  # request seed
+        return bytes([0x67, 0x05, 0x11, 0x22, 0x33, 0x44])
+      if req[1] == 0x06:                  # send key (level 0x06, fixed key)
+        key = req[2:]
+        if self.reject_key or key != cbc.BMS_STATIC_KEY:
           return self._nrc(0x27, 0x35)    # invalidKey
         self.unlocked = True
-        return bytes([0x67, 0x02])
-    if sid == 0x14:                       # clear diagnostic information
-      if self.needs_security and not self.unlocked:
-        return self._nrc(0x14, 0x33)
-      self.cleared = True
-      self.dtcs = list(self.dtcs_after)
-      return bytes([0x54])
+        return bytes([0x67, 0x06])
+      return self._nrc(0x27, 0x12)        # subFunctionNotSupported (e.g. 0x01/0x02)
     if sid == 0x31:                       # routine control
-      if self.needs_security and not self.unlocked:
-        return self._nrc(0x31, 0x33)
+      if not self.unlocked:
+        return self._nrc(0x31, 0x33)      # securityAccessDenied
       rid = (req[2] << 8) | req[3]
+      self.reset_ids.append(rid)
+      self.cleared = True
       if rid == cbc.U029_RESET_ROUTINE:
         self.u029_reset = True
         self.dtcs = [d for d in self.dtcs if d != 0x0129AB]
       return bytes([0x71, req[1], req[2], req[3]])
+    if sid == 0x14:                       # clearDiagnosticInformation: source has none
+      self.saw_clear_all = True
+      return self._nrc(0x14, 0x11)        # serviceNotSupported
     if sid == 0x19:                       # read DTC information
       body = bytes([0xFF])
       for d in self.dtcs:
@@ -211,32 +234,33 @@ def test_read_stored_dtcs():
   assert (0x0129AB, 0x08) in parsed and (0x000444, 0x08) in parsed
 
 
-def test_clear_no_security():
+def test_clear_u029_unlocks_with_source_sequence():
   bms = FakeBMS(bus=0, dtcs_before=(0x0129AB, 0x000444), dtcs_after=(0x000444,))
   _, client = cbc.probe_bms(bms, [0], 0x602, 0x612, timeout_s=0.3)
-  rec = {}
-  steps = cbc.do_clear(client, rec)
-  assert bms.cleared and bms.u029_reset
+  steps = cbc.do_clear(client, {}, [(cbc.U029_RESET_ROUTINE, "BMS_u029")])
+  assert bms.seen_session and bms.unlocked and bms.u029_reset
+  assert bms.reset_ids == [cbc.U029_RESET_ROUTINE]   # only u029 by default
+  assert not bms.saw_clear_all                        # never sends 0x14
   assert all(res == "ok" for _, res in steps), steps
   after, _, _ = cbc.read_stored_dtcs(client)
-  assert all(d != 0x0129AB for d, _ in after)   # u029's DTC gone
+  assert all(d != 0x0129AB for d, _ in after)
 
 
-def test_clear_with_security_fallback():
-  bms = FakeBMS(bus=0, needs_security=True)
+def test_clear_all_codes_runs_full_source_list_in_order():
+  bms = FakeBMS(bus=0)
   _, client = cbc.probe_bms(bms, [0], 0x602, 0x612, timeout_s=0.3)
-  cbc.do_clear(client, {})
-  assert bms.unlocked and bms.cleared and bms.u029_reset
+  cbc.do_clear(client, {}, cbc.BMS_RESET_ROUTINES)
+  assert bms.reset_ids == [rid for rid, _ in cbc.BMS_RESET_ROUTINES]
+  assert bms.unlocked and not bms.saw_clear_all
 
 
-def test_clear_security_denied_is_reported_not_silent():
-  bms = FakeBMS(bus=0, needs_security=True, reject_key=True)
+def test_clear_wrong_key_is_reported_and_nothing_reset():
+  # firmware for which the fixed key is wrong: unlock fails, no routines sent
+  bms = FakeBMS(bus=0, reject_key=True)
   _, client = cbc.probe_bms(bms, [0], 0x602, 0x612, timeout_s=0.3)
-  rec = {}
-  steps = cbc.do_clear(client, rec)
-  # security denied -> clear/routine rejected, surfaced in the steps
-  assert any("rejected" in res or "denied" in res for _, res in steps), steps
-  assert not bms.cleared and not bms.u029_reset
+  steps = cbc.do_clear(client, {}, [(cbc.U029_RESET_ROUTINE, "BMS_u029")])
+  assert any("rejected" in res for _, res in steps), steps
+  assert not bms.unlocked and not bms.u029_reset and bms.reset_ids == []
 
 
 # --------------------------------------------------------------------------- #

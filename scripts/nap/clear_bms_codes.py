@@ -13,10 +13,15 @@ What this does, in order:
      what it would take instead.
   4. Reads and SAVES the stored codes (and the 12 V reading) to a file, before
      and after, so you have a record for diagnosing the battery.
-  5. Only with --clear (and an explicit risk acknowledgement) does it clear:
-     a standard "clear all stored codes" request, then the specific BMS_u029
-     reset routine. It then reads the codes back and reports, honestly, what
-     cleared and what came back or was rejected.
+  5. Only with --clear (and an explicit risk acknowledgement) does it clear.
+     It unlocks the BMS with the source's exact sequence (extended session,
+     then security level 0x05/0x06 with the source's fixed key), then runs the
+     BMS_u029 reset routine (0x040C). With --all-codes it instead runs every
+     per-code reset routine the source defines, in order; those include
+     protection-related fault (f-code) resets, so they are opt-in, never the
+     default. It then reads the codes back and reports, honestly, what cleared
+     and what came back or was rejected. It sends no generic
+     clearDiagnosticInformation (0x14): the source has none for this BMS.
 
 What this deliberately does NOT do: it never resets contactors, the isolation
 monitor, cell-balancing, HVIL, or any protection. Clearing a code removes the
@@ -29,9 +34,12 @@ Sources for the BMS request details (tagged in the report):
     the BMS_u029 reset routine 0x040C: dalathegreat/Battery-Emulator,
     Software/src/battery/TESLA-LEGACY-BATTERY.cpp (open-source battery-reuse
     firmware for legacy Tesla packs). [Likely]
-  - Tesla UDS security-access seed->key algorithm: scripts/nap/flash_epas.py
-    in this repo (same algorithm the EPAS tool uses; the BMS may use a
-    different key for your firmware, in which case this tool says so). [Likely]
+  - BMS security unlock (session 0x10 0x03, then security level 0x05 seed /
+    0x06 send-key with a fixed 16-byte key, sent without parsing the seed):
+    same TESLA-LEGACY-BATTERY.cpp. This is NOT the EPAS tool's 0x01/0x02 +
+    computed-key scheme. If the fixed key is wrong for your firmware, the BMS
+    rejects it and this tool stops (it never retries a key, which could lock
+    the ECU out). [Likely]
 
 Run it ON the car, parked. Nothing is sent to the car from anywhere else.
 
@@ -46,7 +54,6 @@ Usage (over SSH on the comma, in /data/openpilot):
 import argparse
 import datetime
 import os
-import struct
 import sys
 import time
 
@@ -63,6 +70,34 @@ BMS_TX_ADDR = 0x602          # request id to the legacy Tesla BMS
 BMS_RX_ADDR = 0x612          # response id from the legacy Tesla BMS
 U029_RESET_ROUTINE = 0x040C  # routineControl id that resets BMS_u029
 PROBE_BUSES = (0, 1, 2)      # the comma's panda exposes up to three buses
+
+# The legacy Tesla BMS unlocks with security level 0x05 (request seed) / 0x06
+# (send key), and a FIXED 16-byte key sent without parsing the seed. All taken
+# verbatim from dalathegreat/Battery-Emulator TESLA-LEGACY-BATTERY.cpp. This is
+# NOT the 0x01/0x02 + computed-key scheme the EPAS tool uses. [Likely]
+BMS_SEED_LEVEL = 0x05
+BMS_KEY_LEVEL = 0x06
+BMS_STATIC_KEY = bytes.fromhex("35343736313033323D3C3F3E39383B3A")
+
+# Every per-code reset routine from the source's state machine, in order, with
+# its label. These reset latched FAULT RECORDS, not just warnings: the f-codes
+# are protection-related faults (isolation, cell, etc.) whose individual
+# meaning this one source does not spell out, so running them is Evan's choice
+# (--all-codes), never the default. None of them resets contactors, the
+# isolation monitor, balancing or HVIL; the non-legacy driver uses separate
+# routines for those, which this tool never sends.
+BMS_RESET_ROUTINES = [
+  (0x0401, "BMS_w026"),
+  (0x040A, "BMS_f026"),
+  (0x0402, "BMS_f023"),
+  (0x0404, "BMS_f152"),
+  (0x040D, "BMS_f107"),
+  (0x0406, "BMS_w161 (stress)"),
+  (0x0405, "BMS_f153"),
+  (0x0402, "BMS_f163"),
+  (0x0407, "BMS WOT"),
+  (0x040C, "BMS_u029"),
+]
 
 # ---- 12 V interlock (same window the EPAS tool uses) -------------------------
 MIN_12V_MV = 11500
@@ -83,38 +118,6 @@ PANDA_CONNECT_DELAY = 2.0
 def p(msg="", end="\n"):
   """Print with flush so a live console (SSH or ScriptRunner) shows it at once."""
   print(msg, end=end, flush=True)
-
-
-# =============================================================================
-# Tesla UDS security-access algorithm (from scripts/nap/flash_epas.py).
-# Used only if the BMS rejects a clear with "security access denied".
-# =============================================================================
-def get_security_access_key(seed):
-  key = 0xc541a9
-
-  mask = struct.unpack('<I', seed.ljust(4, b'\x00'))[0] | 0x20000000
-  for _i in range(32):
-    msb = key & 1 ^ mask & 1
-    mask = mask >> 1
-    key = key >> 1
-    if msb != 0:
-      key = (key | msb << 0x17) ^ 0x109028
-
-  mask = 0x55f222f9
-  for _i in range(32):
-    msb = key & 1 ^ mask & 1
-    mask = mask >> 1
-    key = key >> 1
-    if msb != 0:
-      key = (key | msb << 0x17) ^ 0x109028
-
-  key = bytes([
-    (key & 0xff0) >> 4,
-    (key & 0xf000) >> 8 | (key & 0xf00000) >> 20,
-    (key & 0xf0000) >> 16 | (key & 0xf) << 4,
-  ])
-
-  return key
 
 
 # =============================================================================
@@ -253,19 +256,15 @@ def read_stored_dtcs(client):
     return None, None, str(e)
 
 
-def do_clear(client, record):
-  """Clear all stored codes, then run the BMS_u029 reset routine.
+def unlock_bms(client, steps):
+  """Run the source's exact unlock: extended session, then security level
+  0x05 (seed) / 0x06 (fixed key). Returns True if the BMS accepted the key.
 
-  Tries without security access first; only if the BMS rejects with "security
-  access denied" does it attempt the Tesla seed->key algorithm and retry.
-  Records every step's result honestly.
+  The key is static and sent without using the seed, exactly as the source
+  does. On rejection we DO NOT retry: a wrong key can lock an ECU out for a
+  while. If this key isn't right for your firmware, the tool stops honestly.
   """
-  from opendbc.car.uds import (
-    SESSION_TYPE, ACCESS_TYPE, ROUTINE_CONTROL_TYPE, DTC_GROUP_TYPE,
-    NegativeResponseError, MessageTimeoutError,
-  )
-
-  steps = []
+  from opendbc.car.uds import SESSION_TYPE, NegativeResponseError, MessageTimeoutError
 
   def run(label, fn):
     try:
@@ -282,53 +281,46 @@ def do_clear(client, record):
       steps.append((label, f"timeout: {e}"))
       return False
 
-  # Make sure we are in the extended session (the probe may have found the ECU
-  # via a negative response).
-  run("extended diagnostic session", lambda: client.diagnostic_session_control(SESSION_TYPE.EXTENDED_DIAGNOSTIC))
+  if not run("extended diagnostic session (0x10 0x03)",
+             lambda: client.diagnostic_session_control(SESSION_TYPE.EXTENDED_DIAGNOSTIC)):
+    return False
+  # request seed (level 0x05); the response is ignored, as in the source
+  if not run("security access: request seed (0x27 0x05)",
+             lambda: client.security_access(BMS_SEED_LEVEL)):
+    return False
+  # send the fixed key (level 0x06); single attempt only
+  return run("security access: send fixed key (0x27 0x06)",
+             lambda: client.security_access(BMS_KEY_LEVEL, BMS_STATIC_KEY))
 
-  def try_security():
-    p("  BMS asked for security access; trying the Tesla seed->key algorithm...")
-    seed = client.security_access(ACCESS_TYPE.REQUEST_SEED)
-    p(f"    seed: 0x{seed.hex()}")
-    if seed and not any(seed):
-      p("    already unlocked")
-      return True
-    key = get_security_access_key(seed)
-    p(f"    key:  0x{key.hex()}")
-    try:
-      client.security_access(ACCESS_TYPE.SEND_KEY, key)
-      p("    security access granted")
-      steps.append(("security access", "ok"))
-      return True
-    except NegativeResponseError as e:
-      p(f"    security access DENIED ({e}); this tool does not have the BMS key for your firmware")
-      steps.append(("security access", f"denied: {e}"))
-      return False
 
-  def clear_all():
-    try:
-      client.clear_diagnostic_information(DTC_GROUP_TYPE.ALL)
-    except NegativeResponseError as e:
-      if e.error_code == 0x33:  # securityAccessDenied
-        if try_security():
-          client.clear_diagnostic_information(DTC_GROUP_TYPE.ALL)
-          return
-      raise
+def do_clear(client, record, routines):
+  """Unlock the BMS (source's 0x05/0x06 + fixed key), then run the given reset
+  routines in order. `routines` is a list of (routine_id, label). Records every
+  step's result honestly. Sends no clearDiagnosticInformation(0x14): the source
+  has no such step for this BMS, so there is nothing to base it on.
+  """
+  from opendbc.car.uds import ROUTINE_CONTROL_TYPE, NegativeResponseError, MessageTimeoutError
 
-  def reset_u029():
-    try:
-      client.routine_control(ROUTINE_CONTROL_TYPE.START, U029_RESET_ROUTINE)
-    except NegativeResponseError as e:
-      if e.error_code == 0x33:
-        if try_security():
-          client.routine_control(ROUTINE_CONTROL_TYPE.START, U029_RESET_ROUTINE)
-          return
-      raise
-
-  run("clear all stored codes (0x14, group 0xFFFFFF)", clear_all)
-  run(f"BMS_u029 reset routine (0x31 start 0x{U029_RESET_ROUTINE:04X})", reset_u029)
-
+  steps = []
   record["clear_steps"] = steps
+
+  if not unlock_bms(client, steps):
+    p("  Unlock failed; sending no reset routines. Nothing on the battery was")
+    p("  changed. The fixed key may be wrong for your BMS firmware.")
+    return steps
+
+  for rid, label in routines:
+    name = f"{label} reset (0x31 start 0x{rid:04X})"
+    try:
+      client.routine_control(ROUTINE_CONTROL_TYPE.START, rid)
+      p(f"  {name}: OK")
+      steps.append((name, "ok"))
+    except NegativeResponseError as e:
+      p(f"  {name}: rejected by BMS ({e})")
+      steps.append((name, f"rejected: {e}"))
+    except MessageTimeoutError as e:
+      p(f"  {name}: no answer ({e})")
+      steps.append((name, f"timeout: {e}"))
   return steps
 
 
@@ -383,6 +375,8 @@ def parse_args(cli_args=None):
   ap.add_argument("--buses", type=str, default=",".join(map(str, PROBE_BUSES)), help="comma-separated buses to probe (default 0,1,2)")
   ap.add_argument("--preflight-bus", type=int, default=0, help="bus the car's chassis messages are on (default 0)")
   ap.add_argument("--timeout", type=float, default=1.0, help="UDS response timeout seconds")
+  ap.add_argument("--all-codes", action="store_true",
+                  help="With --clear: run ALL of the source's per-code reset routines, including protection-related f-code fault resets, not just BMS_u029.")
   ap.add_argument("--debug", action="store_true")
   return ap.parse_args(cli_args)
 
@@ -399,10 +393,22 @@ def main(cli_args=None):
   p("This tool reads, and optionally clears, the battery's stored codes,")
   p("including BMS_u029. The car must be parked and stopped. It never")
   p("touches contactors, isolation, balancing, or any protection.")
+  routines = BMS_RESET_ROUTINES if args.all_codes else [(U029_RESET_ROUTINE, "BMS_u029")]
   if args.clear:
     p("")
     p("CLEARING: this removes the warning, not its cause. A real cell or")
     p("isolation fault will set the code again after the battery re-tests.")
+    if args.all_codes:
+      p("")
+      p("--all-codes: running every per-code reset routine from the source,")
+      p("in order. The f-codes reset latched PROTECTION-related fault records")
+      p("(isolation, cell, etc.) whose exact meaning the source doesn't spell")
+      p("out. You're choosing to reset all of these:")
+      for rid, label in routines:
+        p(f"    0x{rid:04X}  {label}")
+    else:
+      p("Clearing BMS_u029 only. Use --all-codes to also reset the other")
+      p("battery fault records (your choice; see the report).")
   p("=" * 64)
 
   if args.clear and not args.accept_risk:
@@ -457,8 +463,10 @@ def main(cli_args=None):
       p("\nThe battery computer did not answer on any bus the comma can reach.")
       p("On a pre-AP Model S the comma is wired to the chassis bus, and the")
       p("BMS is likely on a separate bus the comma isn't connected to.")
-      p("Nothing was sent to the battery. This tool cannot clear the code")
-      p("from the comma as wired. Cheapest route that would work:")
+      p("No clear or reset was sent: the only thing sent was a UDS diagnostic-")
+      p("session request (a 'hello') on each bus, and nothing answered.")
+      p("This tool cannot clear the code from the comma as wired. Cheapest")
+      p("routes that would work:")
       p("  - a USB-CAN adapter (~$30, e.g. CANable) on the pack's diagnostic")
       p("    bus, running this same 0x602/0x612 sequence, or")
       p("  - re-pinning the comma harness onto the powertrain bus (no new")
@@ -485,7 +493,8 @@ def main(cli_args=None):
       return 0
 
     p("\nClearing...")
-    do_clear(client, record)
+    record["routines"] = [(f"0x{r:04X}", lbl) for r, lbl in routines]
+    do_clear(client, record, routines)
 
     p("\nReading the stored codes (after)...")
     after, after_hex, err2 = read_stored_dtcs(client)
