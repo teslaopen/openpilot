@@ -17,6 +17,7 @@ PREAP_FLAG_STALK_ACC = 8
 PREAP_FLAG_AUTO_WIPE = 64
 PREAP_FLAG_AUTO_BEAM = 128
 PREAP_STALK_PUSH_SHIFT = 8  # bits 8 to 11: the NAPStalkPush setting
+PREAP_FLAG_DIAGNOSTIC_TX = 4096  # bit 12: parked diagnostic commands, owner-directed 2026-12-29
 from opendbc.car.tesla.preap.constants import (
   ACCEL_PREAP_BP, ACCEL_PREAP_PROFILES,
   PEDAL_LONG_K_BP, PEDAL_LONG_KI_V,
@@ -79,6 +80,8 @@ def get_preap_params(ret, fingerprint):
     flags |= PREAP_FLAG_AUTO_WIPE
   if nap_conf.auto_beams:
     flags |= PREAP_FLAG_AUTO_BEAM
+  if nap_conf.diagnostic_commands:
+    flags |= PREAP_FLAG_DIAGNOSTIC_TX
 
   ret.safetyConfigs = [
     get_safety_config(structs.CarParams.SafetyModel.tesla, int(flags)),

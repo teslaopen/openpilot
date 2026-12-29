@@ -20,6 +20,7 @@ FLAG_RADAR = 2
 FLAG_STALK_ACC = 8
 FLAG_WIPE = 64
 FLAG_BEAM = 128
+FLAG_DIAGNOSTIC = 4096  # bit 12: parked diagnostic commands
 FLAG_PUSH = 256  # times the NAPStalkPush choice
 PUSH_CHOICES = (
   1,
@@ -1287,6 +1288,91 @@ class TestTeslaPreapGtwFlagOff(common.SafetyTestBase):
     self._rx(ignition_msg(True, 1))
     self._rx(msg(0x108, 0, bytes(8)))
     self.assertEqual(0, self.safety.get_tesla_preap_gtw_tx_count())
+
+
+class TestTeslaPreapDiagnosticTx(common.SafetyTestBase):
+  """Parked diagnostic TX (owner-directed 2026-12-29): 0x602/0x730 only,
+  flag + Park fresh + stopped + controls off + bus 0 + len 8 + rate limit."""
+  SAFETY_MODEL = CarParams.SafetyModel.tesla
+  SAFETY_PARAM = FLAG_PREAP | FLAG_DIAGNOSTIC
+
+  def _park(self, t=1_000_000):
+    self.safety.set_timer(t)
+    self._rx(gear_msg(PARK))
+    self._rx(msg(0x155, 0, [0] * 8))  # speed zero
+
+  def _diag(self, addr=0x602, bus=0, dat=(0x02, 0x10, 0x03, 0, 0, 0, 0, 0)):
+    return msg(addr, bus, list(dat))
+
+  def test_flag_on_park_stopped_allows(self):
+    self._park()
+    self.assertTrue(self._tx(self._diag(0x602)))
+    self.safety.set_timer(1_000_000 + 60_000)
+    self._rx(gear_msg(PARK))
+    self.assertTrue(self._tx(self._diag(0x730)))
+
+  def test_rate_limit_blocks_burst(self):
+    self._park()
+    self.assertTrue(self._tx(self._diag()))
+    self.safety.set_timer(1_000_000 + 10_000)  # 10 ms later: too soon
+    self._rx(gear_msg(PARK))
+    self.assertFalse(self._tx(self._diag()))
+    self.safety.set_timer(1_000_000 + 60_000)
+    self._rx(gear_msg(PARK))
+    self.assertTrue(self._tx(self._diag()))
+
+  def test_wrong_gear_blocks(self):
+    for gear in (REVERSE, NEUTRAL, DRIVE, 0, 7):
+      self.safety.set_timer(1_000_000)
+      self._rx(gear_msg(gear))
+      self._rx(msg(0x155, 0, [0] * 8))
+      self.assertFalse(self._tx(self._diag()), gear)
+
+  def test_stale_gear_blocks(self):
+    self._park()
+    self.safety.set_timer(1_000_000 + 600_000)  # gear 600 ms old
+    self.assertFalse(self._tx(self._diag()))
+
+  def test_moving_blocks(self):
+    self._park()
+    self._rx(msg(0x155, 0, [0] * 5 + [36, 0, 0]))  # about 92 km/h
+    self.assertFalse(self._tx(self._diag()))
+
+  def test_controls_allowed_blocks(self):
+    self.safety.set_timer(1_000_000)
+    self._rx(gear_msg(PARK))
+    self._rx(stalk_msg(0, 1))
+    self._rx(stalk_msg(2, 2))  # pull: engage (works in Park)
+    self.assertTrue(self.safety.get_controls_allowed())
+    self._rx(msg(0x155, 0, [0] * 8))
+    self.assertFalse(self._tx(self._diag()))
+
+  def test_wrong_bus_length_and_pci_block(self):
+    self._park()
+    self.assertFalse(self._tx(self._diag(bus=1)))
+    self.assertFalse(self._tx(self._diag(bus=2)))
+    self.assertFalse(self._tx(msg(0x602, 0, [0x02, 0x10, 0x03])))  # len 3
+    self.assertFalse(self._tx(self._diag(dat=(0x40, 0, 0, 0, 0, 0, 0, 0))))  # bad ISO-TP type
+    self.assertFalse(self._tx(self._diag(dat=(0x00, 0, 0, 0, 0, 0, 0, 0))))  # empty single frame
+
+  def test_other_diagnostic_addresses_still_blocked(self):
+    self._park()
+    for addr in (0x612, 0x7DF, 0x6F1, 0x244):
+      self.assertFalse(self._tx(self._diag(addr)), hex(addr))
+
+
+class TestTeslaPreapDiagnosticTxFlagOff(common.SafetyTestBase):
+  """All-off equivalence: without the flag, diagnostic TX is blocked
+  exactly as before this change, even parked and stopped."""
+  SAFETY_MODEL = CarParams.SafetyModel.tesla
+  SAFETY_PARAM = FLAG_PREAP
+
+  def test_flag_off_blocks(self):
+    self.safety.set_timer(1_000_000)
+    self._rx(gear_msg(PARK))
+    self._rx(msg(0x155, 0, [0] * 8))
+    for addr in (0x602, 0x730):
+      self.assertFalse(self._tx(msg(addr, 0, [0x02, 0x10, 0x03, 0, 0, 0, 0, 0])), hex(addr))
 
 
 class TestTeslaModernNoGtw(common.SafetyTestBase):

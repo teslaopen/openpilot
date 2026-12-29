@@ -300,6 +300,14 @@ DEVELOPERS = Group(DEVELOPER, "access, tests, logs", (
     Setting("Diagnostic bleed log", "While a service tool runs the bleed.", "Diagnostic bleed sniff (passive only)", "bleed sniff passive only"),
     Setting("True ABS stop test", "Optional. Closed area only.", "True ABS stop test (optional)", "true abs stop optional"),
   )),
+  Part("Service commands", (
+    Setting("Service commands, parked diagnostics", "Read and clear fault codes, parked. Warning first.",
+            "Service commands, parked diagnostics (experimental)", "service commands parked diagnostics",
+            K.DIAGNOSTIC_COMMANDS, experimental=True, asks=True, words="toolbox diagnostic clear codes dtc bms u029"),
+    Setting("Service commands page", "Every Toolbox-style command, what can send and why not.",
+            "Service commands (Toolbox through comma)", "service commands toolbox",
+            words="toolbox diagnostic clear codes dtc bms u029"),
+  )),
 ))
 
 # The ten things people change most: what drivers of three forks ask to have at hand (docs/tesla-open/MENUS.md).

@@ -227,6 +227,23 @@ AUTO_BEAMS_DESCRIPTION = " ".join((
 # speed control and steering stays, subject to the brake behaviour choice
 # below it. Off: the brake turns steering and speed control off. Switching
 # it back on shows its warning.
+# Service commands through the comma (parked diagnostics, toolbox_commands.py).
+# Owner-directed 2026-12-29: unblock the diagnostic addresses after this warning.
+DIAGNOSTIC_WARNING = "Service commands can clear latched fault limits, including the battery charge limit (BMS_u029)."
+DIAGNOSTIC_WARNING_WHY = ("Clearing without repairing the cause re-latches and can hide a weak battery group; "
+                          "charging hard after a clear can overheat it. Parked only: the safety board blocks "
+                          "these frames unless the gear is Park, the car is stopped and driving control is off. "
+                          "To stop: turn this setting off. The stalk does nothing here. "
+                          "Starts the next time you turn the car on.")
+DIAGNOSTIC_DESCRIPTION = " ".join((
+  "Experimental, off by default. Lets the Service commands page (Settings, Developer) send parked diagnostic",
+  "requests to the battery and steering units: open a session, read fault codes, clear fault codes.",
+  "Each command still needs its own confirmation, parked, gear in Park. Routines and the BMS_u029 clear",
+  "cannot send until their exact bytes are proven by capturing a real Toolbox clear.",
+  "The safety board learns this setting the next time you turn the car on. Turning it off stops sends at once.",
+))
+
+
 STEERING_STAYS_ON_WARNING = "The brake will not turn steering off."
 STEERING_STAYS_ON_WARNING_WHY = "The stalk or firm steering turns it off."
 STEERING_STAYS_ON_DESCRIPTION = " ".join((

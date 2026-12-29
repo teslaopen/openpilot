@@ -43,6 +43,8 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   STEERING_BRAKE_BEHAVIOR_LABELS,
   STEERING_STAYS_ON_WARNING,
   STEERING_STAYS_ON_WARNING_WHY,
+  DIAGNOSTIC_WARNING,
+  DIAGNOSTIC_WARNING_WHY,
   TURN_WARNING,
   TURN_WARNING_WHY,
   lane_change_delay_label,
@@ -172,6 +174,18 @@ class SignalPauseControl(WarnedParamControl):
     super().__init__("pause steering\nwhile signalling", NAPParamKeys.SIGNAL_PAUSE,
                      description="Off by default. For turning by hand:\nwhile you signal at low speed\nthe car does not steer.\n" +
                                  "Steering returns when the signal\nis off and the wheel is straight.\nNo effect while steer turns is on.")
+
+
+class DiagnosticControl(WarnedParamControl):
+  """Parked service commands. Off by default, warning before on."""
+  WARNING = (DIAGNOSTIC_WARNING, DIAGNOSTIC_WARNING_WHY)
+
+  def __init__(self):
+    super().__init__("service commands\nparked diagnostics", NAPParamKeys.DIAGNOSTIC_COMMANDS,
+                     description="Experimental, off by default.\nParked only, gear in Park:\n"
+                                 "read and clear fault codes\nfrom the Developer page.\n"
+                                 "Clearing can hide a weak\nbattery group. Fix first.\n"
+                                 "Starts next time the car\nis turned on.")
 
 
 class SteeringStaysOnControl(WarnedParamControl):
@@ -604,6 +618,7 @@ class NAPLayoutMici(NavScroller):
       decel_btn,
       wipers_btn,
       beams_btn,
+      DiagnosticControl(),
       rainbow_btn,
       lead_chime_btn,
       light_chime_btn,

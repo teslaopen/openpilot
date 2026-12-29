@@ -175,6 +175,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPSignalLaneChangeDelay", {PERSISTENT, INT, "15"}},  // tenths of a second after the turn signal, 0-50
     {"NAPAutoWipers", {PERSISTENT, BOOL}},  // pre-AP: single wipes when the camera sees rain
     {"NAPAutoBeams", {PERSISTENT, BOOL}},  // pre-AP: low beams while other cars' lamps are in view
+    {"NAPDiagnosticCommands", {PERSISTENT, BOOL}},  // pre-AP: parked diagnostic commands (Toolbox through comma), off until warning accepted; panda learns at car turn-on
     {"NAPTurnSteering", {PERSISTENT, BOOL}},  // pre-AP turns steered by the car, experimental: off until its warning is accepted
     // Driving-enjoyment mods (2026-12-24): every one off by default, stock behaviour until enabled.
     // Steering stays on is not a new option: it is how this car always worked, so it is on.

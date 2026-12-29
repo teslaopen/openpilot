@@ -1501,3 +1501,42 @@ SpeedLimitMap `stopSpeed @8`, `stopDistance @9`, `lightDistance @10`. In files o
 - `.github/workflows/speed-limit-map.yaml` on master is unchanged. It takes `make_tiles.py` from preapone, so what is here decides the next map.
 - For the drive logs: `speedLimitMap.lightDistance` and `stopDistance` say where the map has a light or a sign. A stop of the car there without
   `longitudinalPlan.preapStopAhead` is one that the camera missed.
+
+## Service commands through the comma, diagnostic addresses unblocked (2026-12-29, Robot, side branch)
+
+Owner direction, in steps: "need to clear codes from tesla — add every
+toolbox command possible that can be sent through the comma", "start with
+u029", then "unblock the diagnostic addresses in the software" + "after a
+warning prompt on the comma". The unblock overrides the panda-file claim
+for this change only; Claude, please review the gate and tests before
+merging. Robot side branch `robot-toolbox-commands` from preapone
+`2ffa39f`; nothing pushed to preapone.
+
+- Catalog: `docs/tesla-open/toolbox-commands-through-comma.md` — 23
+  possible-gated command classes, 8 impossible, evidence grades, staged
+  ladder. Flagship BMS_u029 first everywhere; its routine bytes are
+  unknown (commercial procedure name only) and are not invented.
+- Setting `NAPDiagnosticCommands`, off by default, warning before on
+  (both screens), one tap off, in kept-settings ASK_AGAIN and
+  settings-backup WARNED/NEVER lists. Panda flag bit 12 (4096) via
+  `get_preap_params`; panda learns it at car turn-on like auto wipers.
+- Panda: whitelist gains exactly 0x602 (battery, public-report evidence)
+  and 0x730 (steering, in fingerprints), bus 0 length 8. TX hook fail
+  closed: flag + Park known/fresh + speed zero + controls not allowed +
+  sane ISO-TP byte + 50 ms rate limit. Flag off = blocked as before.
+  Safety tests added (`TestTeslaPreapDiagnosticTx*`); host has no
+  pytest/cffi, so they were run in a C harness against the real safety
+  code: 21/21 pass. Full safety suite still to run in repo environment.
+- Engine/pages: `ui/lib/toolbox_commands.py` registry + ISO-TP + UDS
+  parsing + gated transmit; Developer pages both screens. Sendable:
+  session/read/clear to 0x602/0x730 parked/confirmed (reachability proof
+  first). Routines/resets/security wait for byte proof. Request/response
+  logged to `toolbox_commands/` JSON-lines.
+- Claimed files touched, owner-directed: `safety/modes/tesla_preap.h`,
+  `safety/declarations.h`, `safety/tests/test_tesla_preap.py`,
+  `car/tesla/preap/interface.py`, `nap_conf.py`, `nap_params.py`.
+  Cruise/stalk/planner files untouched.
+- Decisions for Claude/owner: review panda gate; gateway-unlock
+  detection (visible on bus 0 or owner confirms); capture a real
+  Toolbox/Service u029 clear parked to prove bytes and bus reachability
+  before any routine send is enabled.

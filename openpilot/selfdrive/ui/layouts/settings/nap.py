@@ -51,6 +51,9 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   STEERING_STAYS_ON_DESCRIPTION,
   STEERING_STAYS_ON_WARNING,
   STEERING_STAYS_ON_WARNING_WHY,
+  DIAGNOSTIC_DESCRIPTION,
+  DIAGNOSTIC_WARNING,
+  DIAGNOSTIC_WARNING_WHY,
   TURN_DESCRIPTION,
   TURN_WARNING,
   TURN_WARNING_WHY,
@@ -358,6 +361,15 @@ class NAPLayout(Widget):
     self._all_items.append(section_header_item("Wipers and lights"))
     self._add_toggle(NAPParamKeys.AUTO_WIPERS, "Automatic wipers", AUTO_WIPERS_DESCRIPTION)
     self._add_toggle(NAPParamKeys.AUTO_BEAMS, "Dip high beams for other cars", AUTO_BEAMS_DESCRIPTION)
+
+    self._all_items.append(section_header_item("Service commands (experimental)"))
+    self._diagnostic_item = toggle_item(
+      "Service commands, parked diagnostics (experimental)", description=DIAGNOSTIC_DESCRIPTION,
+      initial_state=self._params.get_bool(NAPParamKeys.DIAGNOSTIC_COMMANDS),
+      callback=self._on_diagnostic_toggle,
+    )
+    self._toggle_map[NAPParamKeys.DIAGNOSTIC_COMMANDS] = self._diagnostic_item
+    self._all_items.append(self._diagnostic_item)
 
     self._all_items.append(section_header_item("Fun"))
     self._add_toggle(
@@ -729,6 +741,10 @@ class NAPLayout(Widget):
 
     dialog = MultiOptionDialog("Full stalk push", list(names.values()), names[now], callback=picked)
     gui_app.push_widget(dialog)
+
+  def _on_diagnostic_toggle(self, state: bool):
+    self._toggle_behind_warning(NAPParamKeys.DIAGNOSTIC_COMMANDS, state,
+                                DIAGNOSTIC_WARNING, DIAGNOSTIC_WARNING_WHY)
 
   def _on_steering_stays_on_toggle(self, state: bool):
     self._toggle_behind_warning(NAPParamKeys.STEERING_STAYS_ON, state,

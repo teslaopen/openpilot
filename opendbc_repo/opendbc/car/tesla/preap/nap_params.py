@@ -258,6 +258,7 @@ class NAPParamKeys:
   # Wipers and high beams from the camera (body.py)
   AUTO_WIPERS = "NAPAutoWipers"
   AUTO_BEAMS = "NAPAutoBeams"
+  DIAGNOSTIC_COMMANDS = "NAPDiagnosticCommands"  # parked service commands, off until warning accepted, see ui/lib/toolbox_commands.py
 
   # Pedal Hardware
   PEDAL_PROFILE = "NAPPedalProfile"
@@ -340,6 +341,7 @@ DEFAULTS = {
   NAPParamKeys.CLOSED_COURSE_JOYSTICK: False,
   NAPParamKeys.AUTO_WIPERS: False,
   NAPParamKeys.AUTO_BEAMS: False,
+  NAPParamKeys.DIAGNOSTIC_COMMANDS: False,
   NAPParamKeys.PEDAL_PROFILE: 4,
   NAPParamKeys.PEDAL_CAN_BUS: 2,
   NAPParamKeys.PEDAL_CALIB_DONE: False,

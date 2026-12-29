@@ -36,6 +36,7 @@ ASK_AGAIN = {
   K.REGEN_ALARM: "When regen isn't enough",
   K.STALK_PUSH: "Full stalk push",
   K.CRUISE_TUNE: "TUNE",
+  K.DIAGNOSTIC_COMMANDS: "Service commands (parked diagnostics)",
 }
 # Neither: hardware, setup, tests, driver monitoring, and what goes with another setting
 LEFT_ALONE = frozenset({

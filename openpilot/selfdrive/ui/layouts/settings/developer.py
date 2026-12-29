@@ -2,6 +2,7 @@ from openpilot.common.params import Params
 from openpilot.selfdrive.navigation.phone_code import PARAM_ON, switch
 from openpilot.selfdrive.ui.layouts.settings.abs_sniff import AbsEventPage, AbsSniffPage, DiscWipePage
 from openpilot.selfdrive.ui.layouts.settings.speed_tests import SpeedTestsPage
+from openpilot.selfdrive.ui.layouts.settings.toolbox_commands import ToolboxCommandsPage
 from openpilot.selfdrive.ui.widgets.connect_phone import ConnectPhonePage
 from openpilot.selfdrive.ui.widgets.ssh_key import ssh_key_item
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -222,7 +223,17 @@ class DeveloperLayout(Widget):
       callback=lambda: gui_app.push_widget(AbsEventPage("abs_stop")),
     )
 
+    self._toolbox_btn = button_item(
+      lambda: tr("Service commands (Toolbox through comma)"),
+      lambda: tr("OPEN"),
+      description=lambda: tr("Parked diagnostic commands, flagship first: clear the battery maximum-charge-reduced limit (BMS_u029). "
+                             "Needs the Service commands setting on after its warning. Read/clear commands with known bytes send parked, "
+                             "gear in Park, each confirmed; routines wait for byte proof from a captured Toolbox run."),
+      callback=lambda: gui_app.push_widget(ToolboxCommandsPage()),
+    )
+
     self._scroller = Scroller([
+      self._toolbox_btn,
       self._abs_sniff_btn,
       self._disc_wipe_btn,
       self._hill_hold_btn,

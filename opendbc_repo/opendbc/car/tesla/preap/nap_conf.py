@@ -42,6 +42,7 @@ DEFAULT_CONFIG = {
   'pull_answer': False,
   'auto_wipers': False,
   'auto_beams': False,
+  'diagnostic_commands': False,
   'steering_stays_on': True,
   'steering_brake_behavior': 0,
   'steering_pause_speed': 15,
@@ -243,6 +244,10 @@ class NAPConf:
   @property
   def auto_beams(self):
     return self._get_param_bool(NAPParamKeys.AUTO_BEAMS, 'auto_beams')
+
+  @property
+  def diagnostic_commands(self):
+    return self._get_param_bool(NAPParamKeys.DIAGNOSTIC_COMMANDS, 'diagnostic_commands')
 
   @property
   def steering_stays_on(self):

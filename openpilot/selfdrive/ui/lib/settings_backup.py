@@ -52,6 +52,7 @@ NEVER_BACKUP = frozenset({
   "NAPSignalLaneChange", "NAPTurnSteering", "NAPClosedCourseJoystick", "NAPRegenAlarm",
   "NAPRegenAlarmAccepted", "NAPStalkPush", "NAPStalkPushAccepted", "NAPSignalPause",
   "NAPShortGapAccepted",  # without it a gap under 2 s from a copy counts as 2 s
+  "NAPDiagnosticCommands",  # parked diagnostic transmit: warning must be accepted in person
 })
 
 # Options that may only be turned on after accepting their warning on the
@@ -60,6 +61,7 @@ WARNED_KEYS = frozenset({
   "NAPSignalLaneChange", "NAPTurnSteering", "NAPClosedCourseJoystick", "NAPRegenAlarm",
   "NAPRegenAlarmAccepted", "NAPStalkPush", "NAPStalkPushAccepted", "NAPSignalPause",
   "NAPShortGapAccepted",  # without it a gap under 2 s from a copy counts as 2 s
+  "NAPDiagnosticCommands",
 })
 
 

@@ -399,6 +399,8 @@ typedef struct {
   bool tesla_preap_wiped;
   uint32_t tesla_preap_last_beam_us;        // last allowed 0x3E9 frame
   bool tesla_preap_beam_sent;
+  uint32_t tesla_preap_last_diag_tx_us;  // last allowed diagnostic TX (rate limit)
+  bool tesla_preap_diag_tx_seen;
   uint32_t tesla_preap_gtw_tx_count;
   uint32_t tesla_preap_gtw_last_addr;
 
@@ -454,6 +456,7 @@ typedef struct {
   bool tesla_preap_auto_wipe;
   int tesla_preap_stalk_push;  // the driver's NAPStalkPush choice, 0 off
   bool tesla_preap_auto_beam;
+  bool tesla_preap_diagnostic_tx;  // parked diagnostic commands (owner-directed 2026-12-29)
   int tesla_preap_radar_position;
   int tesla_preap_radar_epas_type;
 

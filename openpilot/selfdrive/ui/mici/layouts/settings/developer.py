@@ -8,6 +8,7 @@ from openpilot.selfdrive.ui.mici.widgets.dialog import BigDialog, BigInputDialog
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.ui.layouts.settings.common import restart_needed_callback
 from openpilot.selfdrive.ui.mici.layouts.settings.abs_sniff import AbsEventLayoutMici, AbsSniffLayoutMici, DiscWipeLayoutMici
+from openpilot.selfdrive.ui.mici.layouts.settings.toolbox_commands import ToolboxCommandsLayoutMici
 from openpilot.selfdrive.ui.mici.layouts.settings.speed_tests import SpeedTestsLayoutMici
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.widgets.ssh_key import SshKeyFetcher
@@ -103,6 +104,12 @@ class DeveloperLayoutMici(NavScroller):
                                               toggle_callback=lambda checked: (gui_app.set_show_touches(checked), gui_app.set_show_fps(checked)),
                                               description="Show touch locations and the UI frame rate.")
 
+    toolbox_btn = BigButton("service commands\ntoolbox through comma", "parked diagnostics",
+                            description="Flagship first: clear the battery charge limit (BMS_u029). "
+                                        "Needs the Service commands setting on after its warning. "
+                                        "Read/clear send parked in Park, confirmed; routines wait for byte proof.")
+    toolbox_btn.set_click_callback(lambda: gui_app.push_widget(ToolboxCommandsLayoutMici()))
+
     abs_sniff_btn = BigButton("abs sniff test\n1-5 mph", "staged, listen-only",
                               description="Parked, then 1, 2, 3, 4, 5 mph brake tests, then a no-brake control run. "
                                           "Each stage unlocks only after you confirm the last one completed safely. Never sends CAN messages.")
@@ -142,6 +149,7 @@ class DeveloperLayoutMici(NavScroller):
     speed_tests_btn.set_click_callback(lambda: gui_app.push_widget(speed_tests_panel))
 
     self._scroller.add_widgets([
+      toolbox_btn,
       abs_sniff_btn,
       disc_wipe_btn,
       hill_hold_btn,

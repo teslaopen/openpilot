@@ -59,6 +59,11 @@ void can_set_checksum(CANPacket_t *packet);
 #define PREAP_FLAG_AUTO_BEAM              128U
 // Bits 8 to 11 are the NAPStalkPush setting. 0: the maximum moves by 1 or 5 per press, as the car does.
 #define PREAP_STALK_PUSH_SHIFT            8U
+// Bit 12: parked diagnostic commands (Toolbox through comma). Owner-directed
+// 2026-12-29: unblock the diagnostic addresses after a warning prompt on the
+// comma. The TX hook below is the real gate; this flag alone allows nothing.
+#define PREAP_FLAG_DIAGNOSTIC_TX          4096U
+#define PREAP_DIAG_TX_GAP_US              50000U  // min 50 ms between diagnostic frames
 #define PREAP_STALK_PUSH_MASK             15U
 // stalk_push.py has 450 ms here, between two frames of the stalk. Its clock and this one differ a little, so
 // each direction has the side that leaves the higher maximum
@@ -874,6 +879,28 @@ static bool preap_beam_frame_ok(const CANPacket_t *msg, uint32_t now_us) {
   return ok && ((msg->data[6] & 0x0FU) == 0U) && (msg->data[7] == preap_byte_sum_checksum(msg));
 }
 
+// Diagnostic requests (UDS over ISO-TP): battery unit 0x602 (public-report
+// evidence: drivetrain-bus diagnostic address, reachability from bus 0 is
+// what the parked reachability stage proves) and steering unit 0x730 (in
+// this repo's fingerprints). No other diagnostic address is whitelisted.
+// Fail closed: flag set, gear Park known and fresh, speed zero, controls
+// not allowed, bus 0, length 8, sane ISO-TP first byte, rate limited.
+static bool preap_diagnostic_frame_ok(const CANPacket_t *msg, uint32_t now_us) {
+  const uint8_t pci = msg->data[0] >> 4;  // ISO-TP frame type
+  bool ok = safety_setup.tesla_preap_diagnostic_tx && (msg->bus == 0U) && (GET_LEN(msg) == 8U) &&
+            !safety.controls_allowed &&
+            safety.tesla_preap_gear_seen && (safety.tesla_preap_gear == PREAP_GEAR_PARK) &&
+            (safety_get_ts_elapsed(now_us, safety.tesla_preap_gear_ts) < PREAP_GEAR_FRESH_US) &&
+            (vehicle_speed_ms(safety.vehicle_speed.values[0]) == 0.0f) &&
+            (pci <= 3U) &&  // single / first / consecutive / flow-control only
+            (!safety.tesla_preap_diag_tx_seen ||
+             (safety_get_ts_elapsed(now_us, safety.tesla_preap_last_diag_tx_us) >= PREAP_DIAG_TX_GAP_US));
+  if ((pci == 0U) && ((msg->data[0] & 0x0FU) == 0U)) {
+    ok = false;  // single frame must carry 1..7 payload bytes
+  }
+  return ok;
+}
+
 static bool tesla_preap_tx_hook(const CANPacket_t *msg) {
   const AngleSteeringLimits PREAP_STEERING_LIMITS = {
     .max_angle = 3600,  // 360 deg, EPAS faults above this
@@ -1030,6 +1057,14 @@ static bool tesla_preap_tx_hook(const CANPacket_t *msg) {
         violation = true;
       }
     }
+  } else if ((msg->addr == 0x602U) || (msg->addr == 0x730U)) {  // diagnostic requests, parked only
+    const uint32_t now_us = microsecond_timer_get();
+    if (preap_diagnostic_frame_ok(msg, now_us)) {
+      safety.tesla_preap_last_diag_tx_us = now_us;
+      safety.tesla_preap_diag_tx_seen = true;
+    } else {
+      violation = true;
+    }
   } else {
     // Anything else (including DAS_control 0x2B9, which pre-AP must never
     // send: there is no DAS ECU and no AEB/longitudinal command path)
@@ -1063,6 +1098,7 @@ static safety_config tesla_preap_init(uint16_t param) {
   safety_setup.tesla_preap_stalk_acc = GET_FLAG(param, PREAP_FLAG_STALK_ACC);
   safety_setup.tesla_preap_auto_wipe = GET_FLAG(param, PREAP_FLAG_AUTO_WIPE);
   safety_setup.tesla_preap_auto_beam = GET_FLAG(param, PREAP_FLAG_AUTO_BEAM);
+  safety_setup.tesla_preap_diagnostic_tx = GET_FLAG(param, PREAP_FLAG_DIAGNOSTIC_TX);
   // Only for following by stalk steps: nothing else goes by the latched maximum
   safety_setup.tesla_preap_stalk_push = safety_setup.tesla_preap_stalk_acc ? (int)((param >> PREAP_STALK_PUSH_SHIFT) & PREAP_STALK_PUSH_MASK) : 0;
   safety_setup.tesla_preap_radar_position = safety_setup.tesla_preap_radar_behind_nosecone ? 1 : 0;
@@ -1127,6 +1163,8 @@ static safety_config tesla_preap_init(uint16_t param) {
   safety.tesla_preap_wiped = false;
   safety.tesla_preap_last_beam_us = 0U;
   safety.tesla_preap_beam_sent = false;
+  safety.tesla_preap_last_diag_tx_us = 0U;
+  safety.tesla_preap_diag_tx_seen = false;
   safety.tesla_preap_gtw_tx_count = 0U;
   safety.tesla_preap_gtw_last_addr = 0U;
 
@@ -1137,6 +1175,8 @@ static safety_config tesla_preap_init(uint16_t param) {
     {0x551, 2, 6, .check_relay = false, .disable_static_blocking = true},  // pedal (bus restricted in tx hook)
     {0x45,  0, 8, .check_relay = false, .disable_static_blocking = true},  // STW_ACTN_RQ stalk spoof
     {0x3E9, 0, 8, .check_relay = false, .disable_static_blocking = true},  // DAS_bodyControls, dipped beams only
+    {0x602, 0, 8, .check_relay = false, .disable_static_blocking = true},  // BMS diagnostic request (parked gate in TX hook)
+    {0x730, 0, 8, .check_relay = false, .disable_static_blocking = true},  // EPS diagnostic request (parked gate in TX hook)
   };
 
   // 0x370 checksum+counter enforced; other messages ignore checksum/counter

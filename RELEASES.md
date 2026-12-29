@@ -1,5 +1,6 @@
 Version 1.0-preap (unreleased, BLOCKED / experimental, informed testers)
 ========================
+* Service commands (Toolbox through comma), experimental, off by default behind a safety warning: a Developer page listing every Toolbox-style command, flagship first (clear the battery maximum-charge-reduced limit, BMS_u029). Parked, gear in Park, each command confirmed, session/read/clear requests to the battery and steering units can send; the safety board blocks them unless Park, stopped, controls off. Routines and the BMS_u029 clear wait for byte proof from a captured Toolbox run (docs/tesla-open/toolbox-commands-through-comma.md, not tried on a car)
 * Software settings, both screens: "Check for updates" is always shown (disabled while the car is on, with the car-off download warning), its state says checking / update available / up to date / failed in plain words, and the full software branch name is shown without being cut off; picking a branch checks that branch right away
 * Pre-AP port onto upstream openpilot 1.0 (Scarab model, comma four UI)
 * BLOCKED for general use, not a hard do-not-install: informed testers only, parked checks first, report back (docs-nap/preap-1.0-adoption.md). Not validated on a car
