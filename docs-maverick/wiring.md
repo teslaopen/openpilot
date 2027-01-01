@@ -41,6 +41,8 @@ Box plug, Molex 501646-1800: pins 13 and 15 are joined by a 40 mm loop, 3, 5, 10
 | Its terminals, 22-26 AWG | Molex 501647-1000 | [WM6057CT-ND](https://www.digikey.com/en/products/detail/molex/5016471000/1787757) | 14 x $0.10 | DigiKey lists it for this plug. It takes the same 22 AWG wire as the TE terminals. comma uses 501648-1000, WM6845CT-ND, which is for 26-28 AWG only |
 | Comma power extension, plug | Molex 206461-0400 | [WM26543-ND](https://www.digikey.com/en/products/detail/molex/2064610400/10209700) | 1 x $0.43 | Only to build the extension yourself |
 | Its terminals, 20-24 AWG | Molex 206460-0021 | [WM26579CT-ND](https://www.digikey.com/en/products/detail/molex/2064600021/10209736) | 4 x $0.18 | Only to build the extension yourself |
+| Hyundai car end: part that the white plug goes into | Molex 501645-1220 | [WM6073-ND](https://www.digikey.com/en/products/detail/molex/5016451220/1787774) | 1 x $1.10 | A straight 12-pin header. Molex and DigiKey both list it as the mate of 501646-1200. Only for the splice |
+| Hyundai car end: the white plug itself, 12 pin | Molex 501646-1200 | [WM6059-ND](https://www.digikey.com/en/products/detail/molex/5016461200/1787760) | 1 x $0.52 | Same plug as on your harness. One more goes onto the adapter board, see the splice. Takes the same WM6057CT-ND terminals as the box plug, 22-26 AWG |
 | Truck-side half, 20 pin | DJ7201T-0.7-11, pins DJ614-0.64*0.6A (comma's drawing) | not found | | TE's board headers 1438988-1 and 1776669-1 give no result at DigiKey either |
 
 So the kit from comma ($99, free with a comma four) plus its power extender ($20) is the cheapest way that has every part. The 9.5 ft cable was too short for one Maverick owner, who added a 3.3 ft USB4 extension.
@@ -51,6 +53,8 @@ Keep the box. Its plugs fit nothing on the truck, and it has 7 wires where the F
 
 - **Fastest, $90:** comma's [harness connector](https://comma.ai/shop/harness-connector) in the Ford Q4 version ($50, 18-pin box only) on the box you have, plus the long cable ($20) and the power extender ($20). The pins are the table above.
 - **Cheapest, about $40:** splice it in. Cut truck wires 7 and 8 and run them through the box, tap 9 and 11. My own design from comma's drawings; nobody has built it on a Maverick. A bad joint takes out automatic emergency braking and lane keeping.
+- **Keep the Hyundai harness uncut, about $2 more:** the white car plug goes onto a Molex 501645-1220 header (DigiKey WM6073-ND, $1.10) soldered to the truck's wires: 1 to C242B 9, 2 to 11, 4 to 7, 6 to 8. The adapter board from the heat-shrink goes into the grey camera plug, and a second 501646-1200 plug (WM6059-ND, $0.52, terminals WM6057CT-ND) onto that board: 4 to 7 and 6 to 8, module halves, all other holes empty. Pin numbers are from comma's Sonata adapter board file. That your board is the same one is inferred, so check every line with a meter.
+- **Not at DigiKey:** the camera plug, KET MG656971-5.
 
 | Hyundai wire | End | Signal | Box pin, 18-pin plug | Box pin, 26-pin plug | C242B pin | What to do | Truck use |
 |---|---|---|---|---|---|---|---|
