@@ -44,3 +44,29 @@ Box plug, Molex 501646-1800: pins 13 and 15 are joined by a 40 mm loop, 3, 5, 10
 | Truck-side half, 20 pin | DJ7201T-0.7-11, pins DJ614-0.64*0.6A (comma's drawing) | not found | | TE's board headers 1438988-1 and 1776669-1 give no result at DigiKey either |
 
 So the kit from comma ($99, free with a comma four) plus its power extender ($20) is the cheapest way that has every part. The 9.5 ft cable was too short for one Maverick owner, who added a 3.3 ft USB4 extension.
+
+## With a Hyundai A harness
+
+Keep the box. Its plugs fit nothing on the truck, and it has 7 wires where the Ford one has 18.
+
+- **Fastest, $90:** comma's [harness connector](https://comma.ai/shop/harness-connector) in the Ford Q4 version ($50, 18-pin box only) on the box you have, plus the long cable ($20) and the power extender ($20). The pins are the table above.
+- **Cheapest, about $40:** splice it in. Cut truck wires 7 and 8 and run them through the box, tap 9 and 11. My own design from comma's drawings; nobody has built it on a Maverick. A bad joint takes out automatic emergency braking and lane keeping.
+
+| Hyundai wire | End | Signal | Box pin, 18-pin plug | Box pin, 26-pin plug | C242B pin | What to do | Truck use |
+|---|---|---|---|---|---|---|---|
+| green | car | CAN0_L | 6 | 6 | 7, truck half | Cut the truck's wire. Solder to the half that runs into the truck | inferred |
+| orange | car | CAN0_H | 4 | 4 | 8, truck half | The same | inferred |
+| black | car | GND | 1 | 1 | 9 | Tap. The truck's wire stays whole | confirmed |
+| brown | car | IGN | 2 | 2 | 11 | Tap. 12 V when the truck is on. Measure it first | inferred |
+| blue | car | CAN1_L | 7 | 10 | 19, not needed | Tape off. The Maverick software doesn't read this pair | confirmed |
+| pink | car | CAN1_H | 8 | 8 | 20, not needed | Tape off, the same | confirmed |
+| green | camera | CAN2_L | 18 | 24 | 7, module half | Solder to the half that runs into the camera module | inferred |
+| orange | camera | CAN2_H | 16 | 22 | 8, module half | The same | inferred |
+| brown | camera | IGN | 14 | 16 | none | Tape off on its own. The box makes it live: 12 V |  |
+| black | camera | GND | 17 | 26 | none | Tape off |  |
+| blue | camera | CAN1_L | 11 | 20 | none | Tape off |  |
+| pink | camera | CAN1_H | 9 | 18 | none | Tape off |  |
+| purple | both | PT4 | not in the box | 7 and 21 | none | Cut short and tape off. comma's Ford harness uses purple for pin 2, a radar ground, so don't go by color |  |
+| grey loop | box plug | resistor | 3 and 5, move to 13 and 15 | 3 and 5, move to 23 and 25 | none | Move it. The Hyundai needs it on the car side, the Ford on the camera side |  |
+
+12 V dangers: the camera-end brown wire is live whenever the truck is on, box pins 10 and 12 carry 12 V, and truck pins 11, 14, 17 and 18 carry or may carry 12 V. Box pins are from comma's drawings [Hyundai_A_Harness](https://github.com/commaai/hardware/blob/master/harness/v3/Hyundai_A_Harness.pdf) and [Sonata_Harness](https://github.com/commaai/hardware/blob/master/harness/v1/Sonata_Harness.sch.pdf).
