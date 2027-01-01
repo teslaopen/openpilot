@@ -1,6 +1,6 @@
 import raylib_nb as rl
 from openpilot.cereal import log
-from openpilot.common.options import is_ap1
+from openpilot.common.options import is_maverick
 from openpilot.selfdrive.controls.lib.driving_prefs import (
   LANE_OFFSET_MAX_CM, LANE_OFFSET_STEP_CM, PARAM_LANE_OFFSET_CM, clamp_lane_offset_cm,
 )
@@ -58,7 +58,7 @@ class LanePositionControl(Widget):
   @staticmethod
   def _should_show() -> bool:
     # controlsd only applies the offset on this car, and a full screen alert covers the corner
-    return is_ap1(ui_state.CP) and ui_state.sm['selfdriveState'].alertSize != AlertSize.full
+    return is_maverick(ui_state.CP) and ui_state.sm['selfdriveState'].alertSize != AlertSize.full
 
   def show_event(self):
     super().show_event()

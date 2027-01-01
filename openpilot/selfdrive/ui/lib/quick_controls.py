@@ -60,7 +60,7 @@ class QuickSettings:
 
 
 def _with_openpilot_speed() -> bool:
-  """With Tesla's own cruise these do nothing."""
+  """With the truck's own cruise these do nothing."""
   return ui_state.has_longitudinal_control
 
 

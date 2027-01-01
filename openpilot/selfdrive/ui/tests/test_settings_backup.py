@@ -19,7 +19,7 @@ _PARAMS_KEYS_H = pathlib.Path(__file__).resolve().parents[3] / "common" / "param
 DECLARED_KEYS = frozenset(re.findall(r'\{"([A-Za-z0-9_]+)",', _PARAMS_KEYS_H.read_text()))
 
 KEYS = ["NAPNewMenus", "NAPFollowDistance", "DrivingAccelProfile", "DrivingLaneOffsetCm",
-        "AlphaLongitudinalEnabled", "TeslaStockAebEnabled", "AP1SomethingWarned",
+        "AlphaLongitudinalEnabled", "MAVSomethingWarned",
         BACKUP_PARAM]
 WHEN = datetime.datetime(2026, 12, 24, 16, 30, tzinfo=datetime.UTC)
 
@@ -57,7 +57,7 @@ class TestSettingsBackup(unittest.TestCase):
 
   def test_round_trip_restores_only_allowlisted(self):
     source = FakeParams({"NAPNewMenus": True, "NAPFollowDistance": 2,
-                         "AlphaLongitudinalEnabled": False, "AP1SomethingWarned": True})
+                         "AlphaLongitudinalEnabled": False, "MAVSomethingWarned": True})
     backup = make_backup(source, KEYS, now=WHEN, version="test")
     self.assertEqual(backup["settings"], {"NAPNewMenus": True, "NAPFollowDistance": 2})
     parsed, errors = parse_backup(backup_to_text(backup))
@@ -76,12 +76,11 @@ class TestSettingsBackup(unittest.TestCase):
   def test_hand_edited_backup_cannot_smuggle_safety_state(self):
     backup = {"format": "teslaopen-settings-backup", "version": 1, "saved_at": "x",
               "settings": {"AlphaLongitudinalEnabled": False,
-                           "TeslaStockAebEnabled": True,
                            "NAPNewMenus": True, "SomethingElse": 1}}
     target = FakeParams({"AlphaLongitudinalEnabled": True})
     result = apply_backup(target, backup, KEYS)
     self.assertEqual(result["applied"], ["NAPNewMenus"])
-    self.assertEqual(sorted(result["ignored"]), ["AlphaLongitudinalEnabled", "SomethingElse", "TeslaStockAebEnabled"])
+    self.assertEqual(sorted(result["ignored"]), ["AlphaLongitudinalEnabled", "SomethingElse"])
     self.assertTrue(target.values["AlphaLongitudinalEnabled"])
 
   def test_damaged_backup_changes_nothing(self):
@@ -104,7 +103,7 @@ class TestSettingsBackup(unittest.TestCase):
 
   def test_warned_features_never_restored(self):
     # Off until their warning is accepted in person; a restore is not that.
-    self.assertEqual(allowed_keys(["AP1SignalLaneChange", "AP1Whatever"]), [])
+    self.assertEqual(allowed_keys(["MAVSignalLaneChange", "MAVThisIsAMaverick"]), [])
     self.assertFalse([k for k in option_keys() if behind_a_warning(k)])
 
   def test_every_option_is_one_the_real_store_has(self):

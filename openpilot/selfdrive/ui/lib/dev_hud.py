@@ -21,6 +21,7 @@ BLOCKER_PLAIN = {
   "belowEngageSpeed": "Too slow to engage",
   "belowSteerSpeed": "Too slow to steer",
   "laneOffsetUnavailable": "Lane position off, driving in the middle",
+  "vehicleSensorsInvalid": "The truck is still finding its steering angle",
   "preapNotSteering": "The wheel doesn't go where it was sent",
   "calibrationIncomplete": "Camera calibration not finished",
   "steerSaturated": "Steering at its limit",
@@ -48,9 +49,9 @@ def blocker_plain(event_names, alert_text=""):
 
 
 def engagement_plain(enabled, lat_active, speed_by):
-  """speed_by: "openpilot", "Tesla" or "" """
+  """speed_by: "openpilot", "Ford" or "" """
   if not enabled:
-    return "Off" if not speed_by else "Off, Tesla cruise on"
+    return "Off" if not speed_by else "Off, Ford cruise on"
   if not lat_active:
     return f"Speed by {speed_by}, not steering" if speed_by else "On, waiting"
   return f"Steering, speed by {speed_by}" if speed_by else "Steering only"
@@ -112,7 +113,7 @@ def collect_hud_lines(sm, params, openpilot_speed, is_metric=False):
   if openpilot_speed:
     speed_by = "openpilot" if cc.longActive else ""
   else:
-    speed_by = "Tesla" if cs.cruiseState.enabled else ""
+    speed_by = "Ford" if cs.cruiseState.enabled else ""
   # the gap that was chosen counts only while openpilot controls the speed
   set_gap_s = follow_seconds(params.get(PARAM_FOLLOW_DISTANCE, return_default=True)) if openpilot_speed else 0.0
   limit = {}

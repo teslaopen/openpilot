@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Would "Warn when the car isn't steering" (NAPSteerCheck) have warned on the drives this comma has recorded?
 
-On the comma, with the car off:  /usr/local/venv/bin/python3 /data/openpilot/tools/scripts/ap1_steer_log.py
+On the comma, with the car off:  /usr/local/venv/bin/python3 /data/openpilot/tools/scripts/steer_log.py
 It only reads. It prints times and numbers, no places. Every line under "WOULD HAVE WARNED" is either a false
 alarm, or the car really did not steer. The small logs (10 times a second) are read first, and the full log of
 a minute (100 times a second) only where the wheel was off by more than half of what is allowed.
@@ -23,14 +23,9 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, "opendbc_repo"), os.path.join(ROOT, "ms
 import zstandard as zstd
 
 from openpilot.cereal import log
-from openpilot.selfdrive.selfdrived.steer_check import SteerCheck, allowed_error
+from openpilot.selfdrive.selfdrived.steer_check import CURVATURE_TO_WHEEL, SteerCheck, allowed_error
 
 LOGS = "/data/media/0/realdata"
-EPAS = 0x370
-# EPAS_eacErrorCode, as the driver would say it. The rest has no meaning to a driver.
-REASONS = {1: "too slow", 2: "too fast", 3: "hands on the wheel", 4: "temporary fault", 5: "angle refused", 6: "angle refused", 7: "angle refused",
-           8: "angle refused", 9: "angle refused", 10: "motor force", 11: "force at the wheel", 12: "low steering assist", 13: "sensors differ",
-           14: "parking brake"}
 CLOSE = 0.5   # share of the allowed error
 
 
@@ -56,7 +51,7 @@ def read(path: str) -> Iterator:
 def check(messages: Iterator, dt: float) -> Minute:
   minute, steer_check = Minute(), SteerCheck(dt)
   active = enabled = warned = False
-  sent, reason, start = 0.0, 0, None
+  sent, wheel, start = 0.0, 0.0, None
   for m in messages:
     which = m.which()
     start = start or m.logMonoTime
@@ -65,23 +60,21 @@ def check(messages: Iterator, dt: float) -> Minute:
     elif which == "selfdriveState":
       enabled = m.selfdriveState.enabled
     elif which == "carOutput":
-      sent = m.carOutput.actuatorsOutput.steeringAngleDeg
+      sent = m.carOutput.actuatorsOutput.curvature * CURVATURE_TO_WHEEL
     elif which == "wideRoadCameraState":
       minute.exposures.append(m.wideRoadCameraState.exposureValPercent)
-    elif which == "can":
-      for c in m.can:
-        if c.address == EPAS and c.src == 0 and len(c.dat) >= 7:
-          reason = c.dat[2] >> 4
+    elif which == "controlsState":
+      wheel = m.controlsState.curvature * CURVATURE_TO_WHEEL
     elif which == "carState":
       cs = m.carState
-      on = steer_check.update(enabled and active, sent, cs.steeringAngleDeg, cs.steeringPressed, cs.vEgo)
+      on = steer_check.update(enabled and active, sent, wheel, cs.steeringPressed, cs.vEgo)
       minute.steering_s += dt if enabled and active else 0.0
       if len(steer_check.sent) == steer_check.sent.maxlen and steer_check.free_s >= 1.0 and cs.vEgo > 5.0:
-        off = max(min(steer_check.sent) - cs.steeringAngleDeg, cs.steeringAngleDeg - max(steer_check.sent), 0.0)
+        off = max(min(steer_check.sent) - wheel, wheel - max(steer_check.sent), 0.0)
         minute.worst = max(minute.worst, off / allowed_error(cs.vEgo))
       if on and not warned:
         minute.warnings.append(f"second {(m.logMonoTime - start) / 1e9:4.1f}, {cs.vEgo * 2.237:.0f} mph: sent {sent:.1f} deg, wheel at " +
-                               f"{cs.steeringAngleDeg:.1f} deg" + (f", steering unit says: {REASONS.get(reason, f'code {reason}')}" if reason else ""))
+                               f"{wheel:.1f} deg" + (", the truck reports a steering fault" if cs.steerFaultTemporary or cs.steerFaultPermanent else ""))
       warned = on
   return minute
 

@@ -13,7 +13,7 @@ from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer
 from openpilot.selfdrive.ui.onroad.lane_position import LanePositionControl
 from openpilot.selfdrive.ui.onroad.mark_key import MarkKey
 from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer
-from openpilot.selfdrive.ui.onroad.navigation import NavigationPanel
+from openpilot.selfdrive.ui.onroad.navigation import NavigationPanel, PhoneCard, PhoneKey
 from openpilot.selfdrive.ui.onroad.quick_controls import BOTTOM, QuickControlsPanel
 from openpilot.selfdrive.ui.onroad.cameraview import CameraView
 from openpilot.selfdrive.ui.onroad.side_view import SideViewHud, on_a_rail, road_rect, side_view_on
@@ -68,7 +68,9 @@ class AugmentedRoadView(CameraView):
     self._lane_position = self._child(LanePositionControl())
     self._dev_hud = self._child(DeveloperHud())
     self._status_line = self._child(StatusLineView())
-    self._navigation = NavigationPanel()
+    self._phone_card = self._child(PhoneCard())
+    self._navigation = NavigationPanel(self._phone_card.code.open)
+    self._phone_key = PhoneKey(self._phone_card.code.open)
     self._speed_limit = self._child(SpeedLimitButton())
     self.mark_key = self._child(MarkKey())
     self._quick_controls = self._child(QuickControlsPanel())
@@ -119,18 +121,22 @@ class AugmentedRoadView(CameraView):
       self._status_line.render(self._content_rect)
     self._dev_hud.render(dev_hud_rect(self._content_rect) if self._side_view else self._content_rect)
     navigation_rect = self._navigation.place(self._content_rect, below_lane_position=self._lane_position.is_visible)
-    self._navigation.render(navigation_rect)
+    if not self._phone_card.is_visible:
+      self._navigation.render(navigation_rect)
     self.alert_renderer.render(self._content_rect)
     self.driver_state_renderer.render(self._content_rect)
     with calm.fading(calm.controls):
       self.mark_key.render(self.mark_key.place(self._content_rect, self.driver_state_renderer.is_rhd))
-      self._lane_position.render(self._lane_position.place(self._content_rect))
-      below = navigation_rect if self._navigation.is_visible else None
-      self._quick_controls.render(self._quick_controls.place(self._content_rect, below, QUICK_BOTTOM if self._side_view else BOTTOM))
+      if not self._phone_card.is_visible:  # it covers these, and they would still take the taps
+        self._phone_key.render(self._phone_key.place(self._content_rect, self._road_rect))
+        self._lane_position.render(self._lane_position.place(self._content_rect))
+        below = navigation_rect if self._navigation.is_visible else None
+        self._quick_controls.render(self._quick_controls.place(self._content_rect, below, QUICK_BOTTOM if self._side_view else BOTTOM))
     self._speed_limit.render(self._speed_limit.place(below_speed(self._content_rect) if self._side_view else self._content_rect))
 
     # Custom UI extension point - add custom overlays here
     # Use self._content_rect for positioning within camera bounds
+    self._phone_card.render(self._phone_card.place(self._content_rect))
 
     # End clipping region
     rl.end_scissor_mode()
@@ -144,6 +150,9 @@ class AugmentedRoadView(CameraView):
       self._lane_position,
       self._quick_controls,
       self._speed_limit,
+      self._navigation,
+      self._phone_key,
+      self._phone_card,
     )
     if any(control.owns_touch(mouse_pos) for control in controls):
       return  # their tap: the side bar stays closed

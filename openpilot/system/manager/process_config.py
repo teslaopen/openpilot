@@ -5,7 +5,7 @@ import platform
 from opendbc.car.structs import car
 from openpilot.common.params import Params
 from openpilot.common.hardware import PC, COMMA_HARDWARE, HARDWARE
-from openpilot.common.options import OptionKeys, is_ap1
+from openpilot.common.options import OptionKeys, is_maverick
 from openpilot.selfdrive.speedlimit import maps_folder
 from openpilot.system.manager.process import PythonProcess, NativeProcess, DaemonProcess
 
@@ -70,7 +70,7 @@ def phone_page(started: bool, params: Params, CP: car.CarParams) -> bool:
 
 def speed_limit(started: bool, params: Params, CP: car.CarParams) -> bool:
   # Tesla Open: the limit from the map, for speed limit assist and its box. Nothing to do without a map unless the assist is on
-  return started and is_ap1(CP) and (params.get_bool(OptionKeys.SPEED_LIMIT_ASSIST) or (CP.openpilotLongitudinalControl and os.path.isdir(maps_folder())))
+  return started and is_maverick(CP) and (params.get_bool(OptionKeys.SPEED_LIMIT_ASSIST) or (CP.openpilotLongitudinalControl and os.path.isdir(maps_folder())))
 
 def speed_limit_map(started: bool, params: Params, CP: car.CarParams) -> bool:
   # also in a drive: that is when a phone's hotspot is there. A whole state's map waits until the car is parked (map_download.py)
@@ -80,7 +80,7 @@ def only_offroad(started: bool, params: Params, CP: car.CarParams) -> bool:
   return not started
 
 def updates(started: bool, params: Params, CP: car.CarParams) -> bool:
-  return only_offroad(started, params, CP) and not params.get_bool("DisableUpdates")
+  return (only_offroad(started, params, CP) or params.get_bool("UpdateWhileOn")) and not params.get_bool("DisableUpdates")
 
 def livestream(started: bool, params: Params, CP: car.CarParams) -> bool:
   return params.get_bool("IsLiveStreaming")

@@ -1,19 +1,19 @@
-"""The options that Tesla Open adds, for a Model S with first-generation Autopilot (AP1, hardware 1).
+"""The options that Tesla Open adds, here for a 2025-26 Ford Maverick.
 
 Here are their saved names, their values as installed and their limits, for what drives, what draws and the settings pages.
-What each one does is said where it is used. An option that the pre-AP branch has too keeps its name (NAP...), so that work on
-one branch fits the other. Two do not: they change how the car steers behind a warning, and an answer that was given
-in another car must not count here, also when the same comma moves over (AP1...).
+What each one does is said where it is used. An option that the Tesla branches have too keeps its name (NAP...), so that work on
+one branch fits the other. What counts only behind a warning does not (MAV...): an answer that was given in another car must
+not count here, also when the same comma moves over.
 """
 import math
 
 from openpilot.common.constants import CV
 
-AP1_CAR = "TESLA_MODEL_S_HW1"
+MAVERICK = "FORD_MAVERICK_MK1_5"  # as opendbc calls it
 
 
-def is_ap1(CP) -> bool:
-  return CP is not None and CP.carFingerprint == AP1_CAR
+def is_maverick(CP) -> bool:
+  return CP is not None and CP.carFingerprint == MAVERICK
 
 
 class OptionKeys:
@@ -39,8 +39,9 @@ class OptionKeys:
   ROUTINE_ALERT_VOLUME = "NAPRoutineAlertVolume"  # 0-3: 25, 50, 75, 100%, see ui/lib/alert_volumes.py
   STEER_CHECK = "NAPSteerCheck"  # warn when the wheel doesn't follow, see selfdrived/steer_check.py
 
-  # Steering. Each counts only after its warning
-  SIGNAL_LANE_CHANGE = "AP1SignalLaneChange"  # lane changes on the turn signal alone, see controls/lib/desire_helper.py
+  # Each counts only after its warning
+  THIS_IS_A_MAVERICK = "MAVThisIsAMaverick"  # for a comma that does not recognize the truck, see selfdrive/car/card.py
+  SIGNAL_LANE_CHANGE = "MAVSignalLaneChange"  # lane changes on the turn signal alone, see controls/lib/desire_helper.py
   SIGNAL_LANE_CHANGE_DELAY = "NAPSignalLaneChangeDelay"  # tenths of a second, 0-50
 
   # Speed limits (selfdrive/speedlimit)
@@ -73,6 +74,7 @@ DEFAULTS = {
   K.GREEN_LIGHT_ALERT: False,
   K.ROUTINE_ALERT_VOLUME: 3,
   K.STEER_CHECK: False,
+  K.THIS_IS_A_MAVERICK: False,
   K.SIGNAL_LANE_CHANGE: False,
   K.SIGNAL_LANE_CHANGE_DELAY: LANE_CHANGE_DELAY_DEFAULT,
   K.SPEED_LIMIT_ASSIST: False,
@@ -105,4 +107,4 @@ DRIVING_FEEL = ("DrivingLaneOffsetCm", "NAPFollowDistance", "DrivingAccelProfile
 
 def behind_a_warning(key: str) -> bool:
   """Counts only after its safety warning was accepted, in this car."""
-  return key.startswith("AP1")
+  return key.startswith("MAV")

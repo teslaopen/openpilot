@@ -2,14 +2,18 @@
 
 The steering unit can stop obeying without reporting a fault. What counts is the wheel: it
 stays away from every angle it was sent to lately, although nobody holds it.
+
+Ford is sent a curve, not an angle. Both curves, the sent one and the driven one, are turned into degrees at the wheel here.
 """
 import math
 from collections import deque
 
 MIN_SPEED = 5.0          # m/s
 LAT_ACCEL = 0.4          # m/s^2: this much less or more than asked for is not normal lag
-ANGLE_MIN, ANGLE_MAX = 2.0, 6.0  # degrees at the steering wheel
-CURVATURE_TO_WHEEL = math.degrees(1.0) * 15.0 * 2.96  # steering ratio, wheelbase
+# Degrees at the steering wheel. Above 9 m/s openpilot never asks for more than 0.002 1/m (6 degrees) beside the curve that the
+# truck drives (CURVATURE_ERROR in opendbc), so the most that may be missing has to be less
+ANGLE_MIN, ANGLE_MAX = 2.0, 5.0
+CURVATURE_TO_WHEEL = math.degrees(1.0) * 17.0 * 3.076  # steering ratio, wheelbase
 SETTLE_S = 0.5           # after steering came on
 HANDS_S = 1.0            # after the driver let go
 LAG_S = 0.5              # the wheel may be anywhere that it was sent to in this time

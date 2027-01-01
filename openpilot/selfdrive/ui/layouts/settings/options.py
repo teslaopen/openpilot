@@ -91,6 +91,9 @@ class OptionsLayout(Widget):
     self._refreshers.append(lambda: stepper.set_value(saved()))
     self._items.append(stepper_item(title, description, stepper))
 
+  def _only_with_openpilot_speed(self):
+    """The last row does nothing while the truck's own cruise controls the speed."""
+    self._items[-1].set_visible(lambda: ui_state.has_longitudinal_control)
 
   def _on_phone_page(self, on: bool):
     switch(self._params, on)
@@ -99,6 +102,8 @@ class OptionsLayout(Widget):
 
   def _build(self):
     self._toggle(K.NEW_MENUS, "New menus", text.NEW_MENUS)
+    self._toggle(K.THIS_IS_A_MAVERICK, "This is a 2025-26 Maverick", text.MAVERICK, (text.MAVERICK_WARNING, text.MAVERICK_WARNING_WHY),
+                 enabled=ui_state.is_offroad)
 
     self._toggle(K.SIGNAL_LANE_CHANGE, "Lane changes on the signal alone", text.LANE_CHANGE, (text.LANE_CHANGE_WARNING, text.LANE_CHANGE_WARNING_WHY))
     self._stepper(K.SIGNAL_LANE_CHANGE_DELAY, "Wait after the signal", text.LANE_CHANGE_DELAY, clamp_lane_change_delay, text.lane_change_delay_label,
@@ -110,14 +115,17 @@ class OptionsLayout(Widget):
     low, high = text.SPEED_LIMIT_OFFSETS
     self._stepper(K.SPEED_LIMIT_OFFSET, "Speed limit offset", text.SPEED_LIMIT_OFFSET, lambda v: clamp_int(v, low, high, 0),
                   lambda v: text.speed_limit_offset_label(v, ui_state.is_metric), low, high)
+    self._only_with_openpilot_speed()
     self._choice(K.SPEED_LIMIT_UNKNOWN, "Where the limit isn't known", text.SPEED_LIMIT_UNKNOWN, list(text.SPEED_LIMIT_UNKNOWN_LABELS),
                  lambda v: clamp_int(v, 0, 1, 0), 380)
+    self._only_with_openpilot_speed()
     speed_limit_map = button_item("Speed limit map", "Get now", text.SPEED_LIMIT_MAP, callback=lambda: request_map(self._params),
                                   enabled=lambda: can_request_map(read_map_status(self._params), ui_state.started))
     speed_limit_map.action_item.set_value(lambda: map_status_text(read_map_status(self._params), ui_state.speed_limit_assist, ui_state.started))
     self._items.append(speed_limit_map)
 
     self._toggle(K.WHY_SLOWER, "Say why it goes slower than MAX", text.WHY_SLOWER)
+    self._only_with_openpilot_speed()
 
     self._toggle(K.LEAD_DEPARTED_ALERT, "Chime when the car ahead drives off", text.LEAD_DEPARTED)
     self._toggle(K.GREEN_LIGHT_ALERT, "Chime to check the light", text.GREEN_LIGHT)

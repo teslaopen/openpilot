@@ -4,7 +4,7 @@ import time
 import openpilot.cereal.messaging as messaging
 from opendbc.car import gen_empty_fingerprint
 from opendbc.car.car_helpers import interfaces
-from opendbc.car.tesla.values import CAR
+from opendbc.car.ford.values import CAR
 from openpilot.common.params import Params
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.selfdrive.controls.controlsd import Controls
@@ -31,8 +31,8 @@ class TestControlsd(OpenpilotTestCase):
   def setUp(self):
     super().setUp()
     fingerprint = gen_empty_fingerprint()
-    fingerprint[2][0x488] = 4
-    CP = interfaces[CAR.TESLA_MODEL_S_HW1].get_params(CAR.TESLA_MODEL_S_HW1, fingerprint, [], False, False, False)
+    fingerprint[2][0x3d6] = 16
+    CP = interfaces[CAR.FORD_MAVERICK_MK1_5].get_params(CAR.FORD_MAVERICK_MK1_5, fingerprint, [], False, False, False)
     Params().put("CarParams", CP.to_bytes(), block=True)
     self.controls = Controls()
 

@@ -12,7 +12,7 @@ import numpy as np
 import zstandard as zstd
 
 from openpilot.cereal import messaging
-from tools.scripts import ap1_drive_report
+from tools.scripts import drive_report
 
 MPH = 0.44704
 
@@ -52,8 +52,8 @@ class TestDriveReport(unittest.TestCase):
       with open(os.path.join(folder, "0000--a--0", "rlog.zst"), "wb") as f:
         f.write(zstd.compress(drive(**kwargs)))
       out = io.StringIO()
-      with mock.patch.object(sys, "argv", ["ap1_drive_report.py", folder]), contextlib.redirect_stdout(out):
-        ap1_drive_report.main()
+      with mock.patch.object(sys, "argv", ["drive_report.py", folder]), contextlib.redirect_stdout(out):
+        drive_report.main()
       return out.getvalue()
 
   def test_a_good_drive(self):
@@ -89,5 +89,5 @@ class TestDriveReport(unittest.TestCase):
     with tempfile.TemporaryDirectory() as folder:
       out = io.StringIO()
       with mock.patch.object(sys, "argv", ["x", folder]), contextlib.redirect_stdout(out):
-        ap1_drive_report.main()
+        drive_report.main()
     assert "No drives found" in out.getvalue()

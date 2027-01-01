@@ -11,7 +11,7 @@ from openpilot.cereal.visionipc import VisionStreamType
 from msgq.visionipc import VisionIpcClient
 
 
-from openpilot.common.options import OptionKeys, is_ap1
+from openpilot.common.options import OptionKeys, is_maverick
 from openpilot.common.params import Params
 from openpilot.common.realtime import config_realtime_process, Priority, Ratekeeper, DT_CTRL
 from openpilot.common.swaglog import cloudlog
@@ -20,11 +20,12 @@ from openpilot.common.gps import get_gps_location_service
 from openpilot.selfdrive.car.car_events import CarEvents
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
 from openpilot.selfdrive.selfdrived.chimes import ChimeDetector
+from openpilot.selfdrive.selfdrived.lane_call import LaneCallAlert
 from openpilot.selfdrive.selfdrived.events import Events, ET
 from openpilot.selfdrive.controls.lib.driving_prefs import OneTimeAlert
 from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
 from openpilot.selfdrive.selfdrived.state import StateMachine
-from openpilot.selfdrive.selfdrived.steer_check import SteerCheck
+from openpilot.selfdrive.selfdrived.steer_check import CURVATURE_TO_WHEEL, SteerCheck
 from openpilot.selfdrive.selfdrived.alertmanager import AlertManager, set_offroad_alert
 
 from openpilot.common.version import get_build_metadata
@@ -86,7 +87,7 @@ class SelfdriveD:
     # TODO: de-couple selfdrived with card/conflate on carState without introducing controls mismatches
     self.car_state_sock = messaging.sub_sock('carState', timeout=20)
 
-    ignore = self.sensor_packets + self.gps_packets + ['alertDebug', 'lateralManeuverPlan']
+    ignore = self.sensor_packets + self.gps_packets + ['alertDebug', 'lateralManeuverPlan', 'navInstruction']
     if SIMULATION:
       ignore += ['cabinCameraState', 'managerState']
     if REPLAY:
@@ -96,7 +97,7 @@ class SelfdriveD:
                                    'carOutput', 'driverMonitoringState', 'longitudinalPlan', 'deviceMotion', 'lateralDelay',
                                    'managerState', 'vehicleParameters', 'radarState', 'lateralTorqueParameters',
                                    'controlsState', 'carControl', 'driverAssistance', 'alertDebug', 'userBookmark',
-                                   'lateralManeuverPlan'] + \
+                                   'lateralManeuverPlan', 'navInstruction'] + \
                                    self.camera_packets + self.sensor_packets + self.gps_packets,
                                   ignore_alive=ignore, ignore_avg_freq=ignore,
                                   ignore_valid=ignore, frequency=int(1/DT_CTRL))
@@ -110,6 +111,8 @@ class SelfdriveD:
     self.lead_departed_chime = self.params.get_bool(OptionKeys.LEAD_DEPARTED_ALERT)
     self.check_light_chime = self.params.get_bool(OptionKeys.GREEN_LIGHT_ALERT)
     self.chimes = ChimeDetector()
+    self.lane_call = LaneCallAlert(self.CP, DT_CTRL)
+    self.lane_call.by_itself = self.params.get_bool(OptionKeys.SIGNAL_LANE_CHANGE)
     self.chestnut_loading = self.params.get_bool("ChestnutLoading")
     self.chestnut_active = self.params.get("ChestnutActive")
     openpilot_enabled = self.params.get_bool("OpenpilotEnabledToggle")
@@ -346,10 +349,10 @@ class SelfdriveD:
                                                     LaneChangeState.laneChangeFinishing):
       self.events.add(EventName.laneChange)
 
-    # Option on the AP1 Model S: the car's steering stopped obeying without reporting a fault
-    if self.steer_check_on and is_ap1(self.CP):
-      if self.steer_check.update(self.enabled and self.sm['carControl'].latActive, self.sm['carOutput'].actuatorsOutput.steeringAngleDeg,
-                                 CS.steeringAngleDeg, CS.steeringPressed, CS.vEgo):
+    # Option: the truck's steering stopped obeying without reporting a fault
+    if self.steer_check_on and is_maverick(self.CP):
+      if self.steer_check.update(self.enabled and self.sm['carControl'].latActive, self.sm['carOutput'].actuatorsOutput.curvature * CURVATURE_TO_WHEEL,
+                                 self.sm['controlsState'].curvature * CURVATURE_TO_WHEEL, CS.steeringPressed, CS.vEgo):
         self.events.add(EventName.preapNotSteering)
 
     for i, pandaState in enumerate(self.sm['pandaStates']):
@@ -449,9 +452,7 @@ class SelfdriveD:
 
     if not REPLAY:
       # Check for mismatch between openpilot and the car's powertrain
-      # control module (PCM, the car's cruise computer). Pre-Autopilot
-      # Tesla manages cruiseState.enabled in software, so treat that the
-      # same as car cruise for this check.
+      # control module (PCM, the car's cruise computer).
       disabled_but_engaged = CS.cruiseState.enabled and not self.enabled
       cruise_mismatch = CS.cruiseState.enabled and (not self.enabled or not self.CP.pcmCruise)
       self.cruise_mismatch_counter = self.cruise_mismatch_counter + 1 if cruise_mismatch else 0
@@ -500,6 +501,10 @@ class SelfdriveD:
         self.chimes.done = True
     else:
       self.chimes.reset()
+
+    # The lane that the route needs soon: sound and text only
+    if self.lane_call.update(self.sm, CS.vEgo):
+      self.events.add(EventName.navLaneCall)
 
     # GPS checks
     gps_ok = self.sm.recv_frame[self.gps_location_service] > 0 and (self.sm.frame - self.sm.recv_frame[self.gps_location_service]) * DT_CTRL < 2.0
@@ -578,6 +583,7 @@ class SelfdriveD:
     pers = LONGITUDINAL_PERSONALITY_MAP[self.personality]
     alerts = self.events.create_alerts(self.state_machine.current_alert_types, [self.CP, CS, self.sm, self.is_metric,
                                                                                 self.state_machine.soft_disable_timer, pers])
+    self.lane_call.word(alerts, self.sm, self.is_metric)
     self.AM.add_many(self.sm.frame, alerts)
     self.AM.process_alerts(self.sm.frame, clear_event_types)
 
@@ -632,6 +638,7 @@ class SelfdriveD:
       self.steer_check_on = self.params.get_bool(OptionKeys.STEER_CHECK)
       self.lead_departed_chime = self.params.get_bool(OptionKeys.LEAD_DEPARTED_ALERT)
       self.check_light_chime = self.params.get_bool(OptionKeys.GREEN_LIGHT_ALERT)
+      self.lane_call.by_itself = self.params.get_bool(OptionKeys.SIGNAL_LANE_CHANGE)
       personality = self.params.get("LongitudinalPersonality", return_default=True)
       if personality != self._personality_param:
         self.personality = self._personality_param = personality

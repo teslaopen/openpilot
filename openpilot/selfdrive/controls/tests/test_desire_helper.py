@@ -1,9 +1,9 @@
-"""Lane changes: signal and a push on the wheel everywhere, and the signal alone as an extra on AP1."""
+"""Lane changes: signal and a push on the wheel everywhere, and the signal alone as an extra on the Maverick."""
 import random
 
 from opendbc.car.car_helpers import interfaces
 from opendbc.car.structs import car
-from opendbc.car.tesla.values import CAR as TESLA
+from opendbc.car.ford.values import CAR as FORD
 from openpilot.cereal import log
 from openpilot.common.options import DEFAULTS, OptionKeys, clamp_lane_change_delay
 from openpilot.common.params import Params
@@ -18,8 +18,8 @@ CHANGE_TIME = 4.0  # the pretend model needs this long for one change
 
 
 class Drive:
-  def __init__(self, on=True, delay=1.5, ap1=True):
-    self.dh = DesireHelper(signal_start=ap1)
+  def __init__(self, on=True, delay=1.5, maverick=True):
+    self.dh = DesireHelper(signal_start=maverick)
     self.dh.start_on_signal, self.dh.start_delay = on, delay
     self.t, self.starts, self.changing_since = 0.0, [], None
 
@@ -255,21 +255,21 @@ class TestPush(OpenpilotTestCase):
     """A steady signal gives exactly the stock answers."""
     rng = random.Random(1)
     for _ in range(100):
-      ap1, stock = Drive(on=False), Drive(on=False, ap1=False)
+      maverick, stock = Drive(on=False), Drive(on=False, maverick=False)
       for _ in range(15):
         side = rng.choice(("left", "right", None, None))
         step = {"seconds": rng.uniform(0.7, 4), "torque": rng.choice((0, 0, 2, -2)), "mph": rng.choice((60, 25)),
                 "active": rng.random() > 0.15, **({side: True} if side else {})}
-        for d in (ap1, stock):
+        for d in (maverick, stock):
           d.run(0.7, mph=step["mph"], active=step["active"]).run(**step)
-        assert (ap1.starts, ap1.state) == (stock.starts, stock.state), step
+        assert (maverick.starts, maverick.state) == (stock.starts, stock.state), step
 
 
 class TestMinimumSpeed(OpenpilotTestCase):
   """20 mph, as on other cars."""
   def test_below_it_nothing_starts(self):
-    for ap1 in (True, False):
-      d = Drive(ap1=ap1).run(1, mph=15).run(5, left=True, mph=15).run(1, left=True, mph=15, torque=2)
+    for maverick in (True, False):
+      d = Drive(maverick=maverick).run(1, mph=15).run(5, left=True, mph=15).run(1, left=True, mph=15, torque=2)
       assert not d.starts and d.state == State.off
 
   def test_a_signal_from_below_it_starts_nothing_when_faster(self):
@@ -309,15 +309,15 @@ class TestSetting(OpenpilotTestCase):
 
 class TestStock(OpenpilotTestCase):
   def test_other_cars_still_need_the_wheel(self):
-    d = Drive(ap1=False).run(1).run(30, left=True)
+    d = Drive(maverick=False).run(1).run(30, left=True)
     assert not d.starts and d.state == State.preLaneChange
     d.run(0.3, left=True, torque=2)
     assert len(d.starts) == 1
 
-  def test_only_ap1(self):
+  def test_only_maverick(self):
     for fingerprint in interfaces:
-      CP = car.CarParams.new_message(brand="tesla" if fingerprint in list(TESLA) else "other", carFingerprint=fingerprint)
-      assert has_signal_start(CP) == (fingerprint == "TESLA_MODEL_S_HW1"), fingerprint
+      CP = car.CarParams.new_message(brand="ford" if fingerprint in list(FORD) else "other", carFingerprint=fingerprint)
+      assert has_signal_start(CP) == (fingerprint == "FORD_MAVERICK_MK1_5"), fingerprint
 
 
 class TestAlerts(OpenpilotTestCase):

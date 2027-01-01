@@ -2,7 +2,7 @@
 """Bounded, yielding lateral-position-preference correction for e2e openpilot.
 
 Pure Python, no dependencies, unit-tested off-car. Wired into controlsd on
-the AP1 branch: controlsd instantiates LateralOffsetCorrector with
+this branch: controlsd instantiates LateralOffsetCorrector with
 centering_at_zero=False, so the default preference (DrivingLaneOffsetCm=0)
 produces exactly zero correction and current behaviour is unchanged; only a
 non-zero left/right preference engages the corrector, and only while
@@ -27,7 +27,7 @@ relative to the lane (obstacle / oncoming-traffic avoidance), low lane-line
 probability, a narrow or implausible lane, low speed, steering override, or
 high model lateral acceleration.
 
-Sign conventions (verified in this AP1 tree: camera.py device frame,
+Sign conventions (verified in this tree: camera.py device frame,
 ldw.py lane-line indices/signs, controlsd.py curvature negation)
 -------------------------------------------------------------
 * Device frame: x forward, **y to the right**, z down
@@ -62,7 +62,7 @@ PREF_MIN_CM = -60
 PREF_MAX_CM = 60
 PREF_STEP_CM = 10
 
-# Vehicle geometry (Tesla Model S body width ~1.96 m, mirrors excluded).
+# Half the width of a Model S. The Maverick is narrower, so a little more room is kept to the line than EDGE and LANE say.
 CAR_HALF_WIDTH_M = 0.98
 LANE_MARGIN_M = 0.20        # min gap kept between body side and lane line
 EDGE_MARGIN_M = 0.15        # min gap kept between body side and road edge

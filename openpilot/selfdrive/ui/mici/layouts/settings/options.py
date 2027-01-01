@@ -113,8 +113,10 @@ class SpeedLimitMapButton(BigButton):
 class OptionsLayoutMici(NavScroller):
   def __init__(self):
     super().__init__()
-    self._scroller.add_widgets([
+    widgets = [
       BigParamControl("new menus", K.NEW_MENUS, description="On by default. All settings\nin eight groups.\nOff: the old settings pages."),
+      WarnedParamControl("this is a\n2025-26 maverick", K.THIS_IS_A_MAVERICK, (text.MAVERICK_WARNING, text.MAVERICK_WARNING_WHY),
+                         "Off by default. Only if the comma says that it\ndoesn't recognize the car. Counts from the\ntruck's next start."),
       WarnedParamControl("lane change on\nsignal alone", K.SIGNAL_LANE_CHANGE, (text.LANE_CHANGE_WARNING, text.LANE_CHANGE_WARNING_WHY),
                          "Off: signal, then push the wheel gently toward the lane.\n" +
                          "On: above 20 mph the car also changes lanes by itself after you signal, even for an exit or a turn.\n" +
@@ -125,8 +127,8 @@ class OptionsLayoutMici(NavScroller):
                       description="Off by default. Experimental.\n\"Take control\" when the wheel stays\naway from where it was sent for\n" +
                                   "about a second. It can be wrong."),
       BigParamControl("speed limit assist", K.SPEED_LIMIT_ASSIST,
-                      description="Off by default. The road's limit from a\nmap on the comma. The car follows it\nonly while openpilot controls the\n" +
-                                  "speed, never above your MAX.\nLimits can be wrong."),
+                      description="Off by default. Shows the road's limit,\nfrom a map on the comma. Nothing\nfollows it: Ford's cruise keeps the\n" +
+                                  "speed you set. Limits can be wrong."),
       StepsButton("speed limit offset", K.SPEED_LIMIT_OFFSET, tuple(range(text.SPEED_LIMIT_OFFSETS[0], text.SPEED_LIMIT_OFFSETS[1] + 1, 5)),
                   lambda v: text.speed_limit_offset_label(v, ui_state.is_metric), lambda v: clamp_int(v, *text.SPEED_LIMIT_OFFSETS, 0),
                   "Added to the road's limit.\nNever above your MAX."),
@@ -166,7 +168,11 @@ class OptionsLayoutMici(NavScroller):
                       description="Off by default. Display only:\na fixed rainbow instead of green.\nIt hides that the path turns\nred as the car slows."),
       self._model_files(),
       *self._copies(),
-    ])
+    ]
+    for button in widgets:
+      if button.text in ("speed limit offset", "if the limit\nisn't known", "say why it's\nslower than MAX"):
+        button.set_visible(lambda: ui_state.has_longitudinal_control)  # the truck's own cruise doesn't know them
+    self._scroller.add_widgets(widgets)
 
   @staticmethod
   def _model_files() -> BigButton:

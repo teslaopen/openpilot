@@ -6,7 +6,7 @@ from unittest import mock
 import raylib_nb as rl
 
 from openpilot.cereal import log, messaging
-from openpilot.common.options import AP1_CAR
+from openpilot.common.options import MAVERICK
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.selfdrive.ui.onroad.lane_position import LanePositionControl
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -35,7 +35,7 @@ class TestLanePosition(OpenpilotTestCase):
     if not rl.is_window_ready():
       gui_app.init_window("test")
 
-  def control(self, saved=0, fingerprint=AP1_CAR, alert_size=AlertSize.none):
+  def control(self, saved=0, fingerprint=MAVERICK, alert_size=AlertSize.none):
     ss = messaging.new_message("selfdriveState").selfdriveState
     ss.alertSize = alert_size
     params = FakeParams(saved)

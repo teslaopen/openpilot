@@ -1,4 +1,4 @@
-"""openpilot's speed control follows the road's limit: never above the driver's speed, no effect without a limit or with Tesla's cruise.
+"""openpilot's speed control follows the road's limit: never above the driver's speed, no effect without a limit or with the car's own cruise.
 
 Also: the plan stays valid without a speed limit map, with the real SubMaster. An invalid plan keeps the car from engaging."""
 import time
@@ -6,7 +6,7 @@ from unittest import mock
 
 import openpilot.cereal.messaging as messaging
 from opendbc.car import gen_empty_fingerprint
-from opendbc.car.tesla.interface import CarInterface
+from opendbc.car.tesla.interface import CarInterface  # a car where openpilot can do gas and brake: on the Maverick it never does
 from openpilot.cereal.services import SERVICE_LIST
 from openpilot.common.constants import CV
 from openpilot.common.params import Params
@@ -70,7 +70,7 @@ class TestSpeedLimitCruise(OpenpilotTestCase):
     params = Params()
     params.put_bool("NAPSpeedLimitAssist", assist, block=True)
     params.put("NAPSpeedLimitOffset", offset, block=True)
-    CP = CarInterface.get_params("TESLA_MODEL_S_HW1", gen_empty_fingerprint(), [], speed_control, False, False)
+    CP = CarInterface.get_params("TESLA_MODEL_3", gen_empty_fingerprint(), [], speed_control, False, False)
     assert CP.openpilotLongitudinalControl == speed_control
     return LongitudinalPlanner(CP, init_v=20.0, params=params)
 
@@ -107,7 +107,7 @@ class TestSpeedLimitCruise(OpenpilotTestCase):
       with self.subTest(name):
         assert self.drive(**({"limit_mph": 35} | kw)) == base
 
-  def test_nothing_with_teslas_own_cruise(self):
+  def test_nothing_with_the_cars_own_cruise(self):
     p = self.planner(speed_control=False)
     sm = run(make_submaster(), 12, missing=(), each=p.update, limit=10 * MPH)
     assert p.speed_limit_enabled and p._speed_limit_cruise(sm, 30.0) == 30.0

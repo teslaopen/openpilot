@@ -1,21 +1,10 @@
-Version 1.0 teslaopen AP1 (unreleased)
+Version 1.0 teslaopen Maverick (unreleased)
 ========================
-* Software settings, both screens: "Check for updates" is always shown (disabled while the car is on, with the car-off download warning), its state says checking / update available / up to date / failed in plain words, and the full software branch name is shown without being cut off; picking a branch checks that branch right away
-* Tesla Model S HW1 (AP1) support on openpilot 1.0, thanks to JackStromberg's opendbc port
-* Default: Tesla cruise controls speed, openpilot only steers; openpilot Speed Control (gas + brake) is opt-in and off by default
-* Driving feel options: lane position (cm), following gap (s), acceleration/braking profiles; defaults are stock
-* Tesla Emergency Braking (AEB) option, on by default; see AP1.md
-* Comma 4 Driving settings: driving feel controls (lane/gap/accel/braking) now present
-* Known check: DI_state set-speed display unverified on HW1, see AP1.md first-drive check
-* Extra Cameras check in Device settings; update history in Developer settings
-* Lane position now moves the car. Before, the setting did nothing on this car
-* From the pre-AP branch, for both screens: new menus, calm screen colors and a darker screen at night, quick controls, status line, own speed and standing timer, a copy of your settings, chimes, a warning when the car isn't steering, lane changes on the signal alone, directions from a phone, speed limits from a map on the comma, and why the car goes slower than MAX. What is new and changes how the car drives is off until you switch it on. See docs-ap1/options.md
-* Owner's guide from the older ap1 branch: harness, mounting and what the messages on the screen mean. See docs-ap1/owners-guide.md
-* Small alerts show their second line on the comma 3X, and a program that crashed starts again
-* Blind spot: with a car there, as the Autopilot camera reports it, a lane change waits. Not seen on a car yet
-* A second steering unit firmware is recognised
-* Speed Control goes off when the comma comes from another car
-* With Autosteer on, the alert says to turn it off on the car's screen
+* Ford Maverick 2025-26 with adaptive cruise: openpilot steers, Ford's cruise does gas and brake. Never driven, see MAVERICK.md
+* The comma can't switch Ford's cruise off. When openpilot ends by itself, the truck keeps its speed until you brake or cancel
+* Recognized by its VIN over the OBD port. If that fails: Settings, Car and updates, "This is a 2025-26 Maverick"
+* From the Tesla branches: new menus, calm colors, darker screen at night, quick controls, status line, own speed and standing timer, a copy of your settings, chimes, a warning when the truck isn't steering, lane position, lane changes on the signal alone, directions from a phone with the lane for the next exit, and the road's speed limit from a map. See docs-maverick/what-came-over.md
+* Settings for openpilot's own gas and brake are hidden
 
 Version 1.0 (2026-12-15)
 ========================

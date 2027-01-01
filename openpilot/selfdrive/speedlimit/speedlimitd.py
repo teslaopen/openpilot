@@ -86,7 +86,7 @@ def main():
     source = latest_gps_source(sm)
     fix = sm[source] if source is not None else None
     limit.update(now, fix)
-    # with Tesla's own cruise nothing follows the limit, so there is nothing to hold: the screen shows what the map says
+    # with the truck's own cruise nothing follows the limit, so there is nothing to hold: the screen shows what the map says
     enabled = CP.openpilotLongitudinalControl and params.get_bool(PARAM_ASSIST) and params.get(PARAM_UNKNOWN, return_default=True) == HOLD_LAST
     offset = clamp_speed_limit_offset_mph(params.get(PARAM_OFFSET, return_default=True)) * CV.MPH_TO_MS
     status, speed = hold.update(limit.status, limit.limit, enabled, offset, driver_now(sm, taps))

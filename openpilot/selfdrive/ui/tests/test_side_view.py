@@ -4,7 +4,7 @@ from unittest import mock
 
 import raylib_nb as rl
 
-from openpilot.common.options import AP1_CAR
+from openpilot.common.options import MAVERICK
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.selfdrive.ui.lib.side_view import OFF, ON, PAUSED, UNKNOWN, car_ahead, cruise_state, fresh, speed_text, steering_state
 from openpilot.selfdrive.ui.onroad import side_view
@@ -108,7 +108,7 @@ class TestWhereItIs(OpenpilotTestCase):
       assert len(opened) == 1
 
   def test_only_on_this_car_and_switched_on(self):
-    for on, fingerprint, shows in ((True, AP1_CAR, True), (False, AP1_CAR, False), (True, 'TESLA_MODEL_3', False)):
+    for on, fingerprint, shows in ((True, MAVERICK, True), (False, MAVERICK, False), (True, 'TESLA_MODEL_3', False)):
       with mock.patch.object(ui_state, "new_look", on), mock.patch.object(ui_state, "CP", SimpleNamespace(carFingerprint=fingerprint)):
         assert side_view.side_view_on() is shows
     assert not ui_state.new_look

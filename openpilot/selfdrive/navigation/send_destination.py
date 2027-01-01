@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Set the navigation destination from a phone, over SSH. See docs-ap1/navigation.md for the iPhone Shortcut.
+"""Set the navigation destination from a phone, over SSH. See docs-maverick/navigation.md for the iPhone Shortcut.
 
 Reads one shared place from standard input: an Apple Maps or Google Maps link, "latitude, longitude", an address,
 or "stop". Prints one line for the phone to show.

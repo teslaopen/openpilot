@@ -22,7 +22,7 @@ class TestSpeedLimitButton(OpenpilotTestCase):
     if not rl.is_window_ready():
       gui_app.init_window("test")
     self.params = Params()
-    cp = car.CarParams.new_message(carFingerprint='TESLA_MODEL_S_HW1', openpilotLongitudinalControl=True)
+    cp = car.CarParams.new_message(carFingerprint='FORD_MAVERICK_MK1_5', openpilotLongitudinalControl=True)
     for name, value in {"params": self.params, "CP": cp, "has_longitudinal_control": True, "speed_limit_assist": False, "speed_limit_offset": 0}.items():
       p = mock.patch.object(ui_state, name, value)
       p.start()
@@ -52,7 +52,7 @@ class TestSpeedLimitButton(OpenpilotTestCase):
     self._show(45, "known", alert=AlertSize.full)
     assert not self.button.is_visible and not self.button.owns_touch(middle)
 
-  def test_with_teslas_cruise_it_only_shows_the_number(self):
+  def test_with_the_trucks_cruise_it_only_shows_the_number(self):
     middle = MousePos(self.rect.x + 80, self.rect.y + 90)
     with mock.patch.object(ui_state, "has_longitudinal_control", False):
       assert self._show(45, "known") == [] and not self.button.is_visible  # off: nothing

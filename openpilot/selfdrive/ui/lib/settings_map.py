@@ -49,12 +49,10 @@ MOST_USED = "Most used"
 DEVELOPER = "Developer"
 OTHER = "Not sorted yet"
 
-SPEED = Group("Speed", "gap, limits", (
+SPEED = Group("Speed", "limits", (
   Part("Following", (
-    Setting("Speed control with gas and brake", "Off: Tesla's own cruise sets the speed.", "openpilot Speed Control (gas + brake)",
+    Setting("Speed control with gas and brake", "Off: Ford's own cruise sets the speed.", "openpilot Speed Control (gas + brake)",
             "alpha longitudinal", "AlphaLongitudinalEnabled", experimental=True, asks=True, words="longitudinal alpha tacc autospeed"),
-    Setting("Tesla emergency braking", "On is normal. Only counts while openpilot controls speed.", "Tesla Emergency Braking (AEB)", "",
-            "TeslaStockAebEnabled", asks=True, needs="Speed control with gas and brake", words="aeb automatic stop collision"),
     Setting("Following gap", "Time to the car in front.", "Following Gap", "following gap", PARAM_FOLLOW_DISTANCE,
             needs="Speed control with gas and brake", words="distance closer farther tailgate seconds"),
     Setting("Acceleration", "How eagerly it speeds up.", "Acceleration", "acceleration", PARAM_ACCEL_PROFILE,
@@ -68,7 +66,7 @@ SPEED = Group("Speed", "gap, limits", (
   )),
   Part("Speed limits", (
     Setting("Speed limit map", "For the area around you.", "Speed limit map", "speed limit map", words="download openstreetmap"),
-    Setting("Speed limit assist", "openpilot slows to the road's limit. Not with Tesla's own cruise.", "Speed limit assist", "speed limit assist",
+    Setting("Speed limit assist", "Shows the road's limit. Ford's cruise keeps the speed you set.", "Speed limit assist", "speed limit assist",
             K.SPEED_LIMIT_ASSIST, words="sign map"),
     Setting("Speed limit offset", "Added to the road's limit.", "Speed limit offset", "speed limit offset", K.SPEED_LIMIT_OFFSET,
             needs="Speed limit assist", words="over under plus"),
@@ -156,17 +154,19 @@ SCREEN = Group("Screen", "view, colors, units", (
 CAR = Group("Car and updates", "updates, faults, setup", (
   Part("Faults and updates", (
     Setting("Faults and notices", "What the comma reports while parked.", "Faults and notices", "faults and notices", words="alert error problem"),
-    Setting("Updates only download while the car is off", "Switch the car off to check or to install.",
-            "Updates are only downloaded while the car is off.", ""),
-    Setting("Check for updates", "Downloads only while the car is off.", "Check for updates", "check for updates", words="software version new"),
+    Setting("The comma thinks that the car is on", "When it is parked, you can still press Check.",
+            "By itself the comma only updates while the car is off.", ""),
+    Setting("Check for updates", "Looks for a new version and downloads it.", "Check for updates", "check for updates", words="software version new"),
     Setting("Install update", "The comma restarts.", "Install Update", "install update", words="software"),
     Setting("Current version", "Tap for what is new in it.", "Current Version", "version", words="software release notes"),
     Setting("Update history", "The last few updates in short.", "Update history", "", words="release notes changes"),
-    Setting("Branch", "Which software it downloads.", "Branch", "branch", words="software ap1 apone"),
+    Setting("Branch", "Which software it downloads.", "Branch", "branch", words="software maverick"),
     Setting("Driving model files", "Were the driving models really downloaded?", "Driving model files", "driving model files",
             words="check path missing"),
   )),
   Part("Setup", (
+    Setting("This is a 2025-26 Maverick", "Only if the comma doesn't recognize the truck.", "This is a 2025-26 Maverick",
+            "this is a 2025-26 maverick", K.THIS_IS_A_MAVERICK, asks=True, words="unrecognized fingerprint ford vin"),
     Setting("Reset calibration", "After you moved the comma on the windshield.", "Reset Calibration", "reset calibration",
             words="camera mount angle"),
     Setting("Cabin camera", "See what driver monitoring sees. Car off.", "Cabin Camera", "driver camera preview", words="face preview driver"),
@@ -230,20 +230,20 @@ DEVELOPERS = Group(DEVELOPER, "access, tests, logs", (
   )),
 ))
 
-# The things people change most, first what counts with Tesla's own cruise too. In a fixed order, so that a finger learns where they are.
+# The things people change most. In a fixed order, so that a finger learns where they are.
 MOST_USED_NAMES = (
   "Lane position",
   "Lane changes on the signal alone",
   "Quick controls",
   "Screen at night",
   "Speed limit map",
-  "Wi-Fi and network", "Check for updates", "Speed control with gas and brake", "Following gap",
+  "Say what is on", "Wi-Fi and network", "Check for updates",
 )
 
 GROUPS: tuple[Group, ...] = (SPEED, STEERING, WARNINGS, SCREEN, CAR, DEVICE, DEVELOPERS)
 SETTINGS: tuple[Setting, ...] = tuple(s for group in GROUPS for s in group.settings)
 BY_NAME = {s.name: s for s in SETTINGS}
-MOST_USED_GROUP = Group(MOST_USED, "gap, lane, limits", (Part("", tuple(BY_NAME[name] for name in MOST_USED_NAMES)),))
+MOST_USED_GROUP = Group(MOST_USED, "lane, screen, limits", (Part("", tuple(BY_NAME[name] for name in MOST_USED_NAMES)),))
 MENU: tuple[Group, ...] = (MOST_USED_GROUP, *GROUPS)
 GROUP_OF = {s.name: group for group in GROUPS for s in group.settings}
 _BY_BIG = {s.big: s for s in SETTINGS if s.big}

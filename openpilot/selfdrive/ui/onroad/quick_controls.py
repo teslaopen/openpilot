@@ -2,7 +2,7 @@ import time
 
 import raylib_nb as rl
 from openpilot.cereal import log
-from openpilot.common.options import is_ap1
+from openpilot.common.options import is_maverick
 from openpilot.selfdrive.ui.lib.calm import KEY, LINE, Palette
 from openpilot.selfdrive.ui.lib.quick_controls import Item, QuickControls
 from openpilot.selfdrive.ui.onroad.hud_renderer import LIVE_COLORS as COLORS
@@ -91,7 +91,7 @@ class QuickControlsPanel(Widget):
   def _should_show() -> bool:
     chosen = ui_state.quick_controls or ui_state.new_look  # the side view always has it
     # the larger alerts cover it
-    return chosen and is_ap1(ui_state.CP) and ui_state.sm['selfdriveState'].alertSize in (AlertSize.none, AlertSize.small)
+    return chosen and is_maverick(ui_state.CP) and ui_state.sm['selfdriveState'].alertSize in (AlertSize.none, AlertSize.small)
 
   def _look_what_counts(self):
     """Who controls the speed is known once the car is on."""

@@ -36,7 +36,7 @@ class DrivingLayoutMici(NavScroller):
 
     # Driving feel (parity with 3X toggles; same params/defaults).
     # Tap a multi button to cycle. Lane position applies whenever
-    # openpilot steers; speed prefs preset experimental speed control.
+    # openpilot steers, the speed ones only while openpilot controls the speed.
     params = Params()
     lane_values = list(range(-60, 61, 10))
     lane_labels = ["Center" if v == 0 else f"{abs(v)} cm {'right' if v > 0 else 'left'}" for v in lane_values]
@@ -56,6 +56,9 @@ class DrivingLayoutMici(NavScroller):
                                     description="How eagerly the car speeds up. Never beyond today's limit.")
     decel_btn = BigMultiParamToggle("braking feel", PARAM_DECEL_PROFILE, ["Smooth", "Standard", "Firm"],
                                     description="How firmly the car slows for traffic. Only Smooth limits comfort braking; Standard and Firm do not. Never less when close, stopping, or slowing for a curve.")
+
+    for button in (gap_btn, accel_btn, decel_btn, self._personality_toggle):
+      button.set_visible(lambda: ui_state.has_longitudinal_control)
 
     self._scroller.add_widgets([
       lane_btn,
@@ -104,9 +107,6 @@ class DrivingLayoutMici(NavScroller):
   def _update_toggles(self):
     ui_state.update_params()
     self._initial_cruise_speed.refresh()
-
-    if ui_state.CP is not None:
-      self._personality_toggle.set_visible(ui_state.has_longitudinal_control)
 
     # Refresh toggles from params to mirror external changes
     for key, item in self._refresh_toggles:

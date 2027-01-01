@@ -31,9 +31,8 @@ DESCRIPTIONS = {
   'RecordFront': tr_noop("Upload data from the cabin camera and help improve the driver monitoring algorithm."),
   "IsMetric": tr_noop("Display speed in km/h instead of mph."),
   "RecordAudio": tr_noop("Record and store microphone audio while driving. The audio will be included in the dashcam video in comma connect."),
-  # Driving feel. On AP1, stock Tesla cruise (TACC) normally controls speed
-  # and openpilot only steers, so the longitudinal prefs honestly do nothing
-  # unless experimental openpilot speed control is on.
+  # Driving feel. Ford's cruise controls the speed on this truck, so what
+  # belongs to openpilot's own gas and brake is hidden.
   "DrivingLaneOffsetCm": tr_noop(
     "Prefer driving left or right of lane centre while openpilot steers. "
     "Center is exactly the current behaviour. The preference is gentle and "
@@ -41,17 +40,17 @@ DESCRIPTIONS = {
   ),
   "NAPFollowDistance": tr_noop(
     "Following gap in seconds. Applies only when openpilot controls speed "
-    "(experimental); stock Tesla cruise keeps its own following settings."
+    "(experimental); the truck's own cruise keeps its own following settings."
   ),
   "DrivingAccelProfile": tr_noop(
     "How eagerly openpilot accelerates. Applies only when openpilot "
-    "controls speed (experimental); stock Tesla cruise is unchanged. "
+    "controls speed (experimental); the truck's own cruise is unchanged. "
     "Brisk never exceeds the current maximum acceleration."
   ),
   "DrivingDecelProfile": tr_noop(
     "How firmly openpilot brakes for comfort. Only Smooth limits comfort "
     "braking; Standard and Firm do not. Applies only when openpilot "
-    "controls speed (experimental); stock Tesla cruise is unchanged. "
+    "controls speed (experimental); the truck's own cruise is unchanged. "
     "Emergency braking, model-requested stops and curve slowing always "
     "keep full authority."
   ),
@@ -129,9 +128,8 @@ class TogglesLayout(Widget):
     )
     self._initial_cruise_speed.set_visible(lambda: ui_state.CP is not None and ui_state.has_longitudinal_control and not ui_state.CP.pcmCruise)
 
-    # Driving feel controls. Shown always: lane position applies whenever
-    # openpilot steers, and the speed prefs can be preset before enabling
-    # experimental openpilot speed control (descriptions say so honestly).
+    # Driving feel controls. Lane position applies whenever openpilot
+    # steers, the others only while openpilot controls the speed.
     self._lane_offset_setting = ListItem(
       title=lambda: tr("Lane Position"),
       description=lambda: tr(DESCRIPTIONS["DrivingLaneOffsetCm"]),
@@ -162,6 +160,8 @@ class TogglesLayout(Widget):
       selected_index=clamp_profile(self._params.get("DrivingDecelProfile", return_default=True)),
       icon="speed_limit.png",
     )
+    for item in (self._long_personality_setting, self._follow_distance_setting, self._accel_profile_setting, self._decel_profile_setting):
+      item.set_visible(lambda: ui_state.has_longitudinal_control)
     self._locked_toggles = set()
     for param, (title, desc, icon, needs_restart) in self._toggle_defs.items():
       toggle = toggle_item(

@@ -44,7 +44,6 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"DriverTooDistracted", {CLEAR_ON_MANAGER_START | CLEAR_ON_IGNITION_ON, BOOL}},
     {"DriverLockoutCount", {CLEAR_ON_MANAGER_START | CLEAR_ON_IGNITION_ON, INT, "0"}},
     {"AlphaLongitudinalEnabled", {PERSISTENT | DEVELOPMENT_ONLY, BOOL}},
-    {"TeslaStockAebEnabled", {PERSISTENT, BOOL, "1"}},  // HW1: keep stock Tesla AEB (default on); see selfdrive/car/tesla_aeb.py
     {"FirmwareQueryDone", {CLEAR_ON_MANAGER_START | CLEAR_ON_ONROAD_TRANSITION | CLEAR_ON_OFFROAD_TRANSITION, BOOL}},
     {"ForcePowerDown", {PERSISTENT, BOOL}},
     {"GitBranch", {PERSISTENT, STRING}},
@@ -96,9 +95,11 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NavigationEnabled", {PERSISTENT, BOOL, "0"}},
     {"NavDestination", {CLEAR_ON_MANAGER_START | CLEAR_ON_OFFROAD_TRANSITION, JSON}},
     {"NavDestinationSaved", {PERSISTENT | DONT_LOG, JSON}},  // written by navigation/send_destination.py; navd resumes it after a stop
-    {"NavPhoneAddress", {CLEAR_ON_MANAGER_START | DONT_LOG, JSON}},  // this and the next four: navigation/phone_page.py
+    {"NavPhoneAddress", {CLEAR_ON_MANAGER_START | DONT_LOG, JSON}},  // the NavPhone* and NavPlaces: navigation/phone_page.py
     {"NavPhoneCode", {CLEAR_ON_MANAGER_START | DONT_LOG, JSON}},
     {"NavPhonePage", {PERSISTENT, BOOL, "0"}},
+    {"NavPhoneRoute", {CLEAR_ON_MANAGER_START | CLEAR_ON_OFFROAD_TRANSITION | DONT_LOG, JSON}},  // this and the next: navigation/phone_route.py
+    {"NavPhoneRouteId", {CLEAR_ON_MANAGER_START | CLEAR_ON_OFFROAD_TRANSITION | DONT_LOG, STRING}},
     {"NavPhones", {PERSISTENT | DONT_LOG, JSON}},
     {"NavPlaces", {PERSISTENT | DONT_LOG, JSON}},
     {"NetworkMetered", {PERSISTENT, BOOL}},
@@ -140,6 +141,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"SshEnabled", {PERSISTENT, BOOL}},
     {"UbloxAvailable", {PERSISTENT, BOOL}},
     {"UpdateAvailable", {CLEAR_ON_MANAGER_START | CLEAR_ON_ONROAD_TRANSITION, BOOL}},
+    {"UpdateWhileOn", {CLEAR_ON_MANAGER_START | CLEAR_ON_ONROAD_TRANSITION | CLEAR_ON_OFFROAD_TRANSITION, BOOL}},  // system/updated/while_on.py
     {"UpdateFailedCount", {CLEAR_ON_MANAGER_START, INT}},
     {"UpdaterAvailableBranches", {PERSISTENT, STRING}},
     {"UpdaterCurrentDescription", {CLEAR_ON_MANAGER_START, STRING}},
@@ -175,7 +177,8 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPLeadDepartedAlert", {PERSISTENT, BOOL}},  // chime when the car ahead drives off (selfdrived/chimes.py)
     {"NAPGreenLightAlert", {PERSISTENT, BOOL}},  // chime to check the light
     {"NAPRoutineAlertVolume", {PERSISTENT, INT, "3"}},  // 0-3: 25, 50, 75, 100% (ui/lib/alert_volumes.py), warnings keep their volume
-    {"AP1SignalLaneChange", {PERSISTENT, BOOL}},  // lane changes without a push on the wheel: off until the crash warning is accepted
+    {"MAVThisIsAMaverick", {PERSISTENT, BOOL}},  // the truck doesn't say what it is: take the driver's word for it (car/card.py)
+    {"MAVSignalLaneChange", {PERSISTENT, BOOL}},  // lane changes without a push on the wheel: off until the crash warning is accepted
     {"NAPSignalLaneChangeDelay", {PERSISTENT, INT, "15"}},  // tenths of a second after the turn signal, 0-50
     {"NAPSpeedLimitAssist", {PERSISTENT, BOOL}},  // the map's speed limit + offset, never above the set maximum. Sets a speed only with openpilot longitudinal
     {"NAPSpeedLimitOffset", {PERSISTENT, INT, "0"}},  // mph, -10..15

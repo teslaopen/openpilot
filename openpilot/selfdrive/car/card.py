@@ -8,6 +8,7 @@ import openpilot.cereal.messaging as messaging
 from openpilot.cereal import log
 from opendbc.car.structs import car
 
+from openpilot.common.options import MAVERICK, OptionKeys
 from openpilot.common.params import Params
 from openpilot.common.realtime import config_realtime_process, Priority, Ratekeeper
 from openpilot.common.swaglog import cloudlog, ForwardingHandler
@@ -20,8 +21,6 @@ from opendbc.car.car_helpers import get_car, interfaces
 from opendbc.car.interfaces import CarInterfaceBase, RadarInterfaceBase
 from openpilot.selfdrive.pandad import can_capnp_to_list, can_list_to_can_capnp
 from openpilot.selfdrive.car.cruise import VCruiseHelper
-from openpilot.selfdrive.car.speed_control import off_after_another_car
-from openpilot.selfdrive.car.tesla_aeb import apply_stock_aeb_option, stock_aeb_enabled
 
 REPLAY = "REPLAY" in os.environ
 
@@ -100,8 +99,12 @@ class Car:
         with car.CarParams.from_bytes(cached_params_raw) as _cached_params:
           cached_params = _cached_params
 
+      if self.params.get_bool(OptionKeys.THIS_IS_A_MAVERICK):
+        # No VIN came over the truck's OBD port. Ford's interface still checks the camera's messages and stays a dashcam if they don't fit
+        cloudlog.warning("the driver says that this is a Maverick")
+        os.environ['FINGERPRINT'] = MAVERICK
+
       self.CI = get_car(*self.can_callbacks, obd_callback(self.params), alpha_long_allowed, is_release, cached_params)
-      self.CI = off_after_another_car(self.params, self.CI)
       self.RI = interfaces[self.CI.CP.carFingerprint].RadarInterface(self.CI.CP)
       self.CP = self.CI.CP
 
@@ -113,12 +116,6 @@ class Car:
       self.RI = RI
 
     self.CP.alternativeExperience = 0
-    # HW1 stock AEB option (default on = stock). Sets/clears the panda
-    # safety bit deterministically so cached CarParams cannot carry a
-    # stale AEB-off state into a stock-TACC drive. See tesla_aeb.py.
-    aeb_disabled = apply_stock_aeb_option(self.CP, stock_aeb_enabled(self.params))
-    if aeb_disabled:
-      cloudlog.warning("Tesla HW1 stock AEB forwarding disabled by user option (Speed Control on)")
     openpilot_enabled_toggle = self.params.get_bool("OpenpilotEnabledToggle")
     controller_available = self.CI.CC is not None and openpilot_enabled_toggle and not self.CP.dashcamOnly
     self.CP.passive = not controller_available or self.CP.dashcamOnly

@@ -21,15 +21,16 @@ MAX_BYTES = 256 * 1024
 PUT_BACK = (*(key for key in DEFAULTS if not behind_a_warning(key)), *DRIVING_FEEL, K.SETTINGS_BACKUP)
 # Not put back, with the name the settings give it
 ASK_AGAIN: dict[str, str] = {
+  K.THIS_IS_A_MAVERICK: "This is a 2025-26 Maverick",
   K.SIGNAL_LANE_CHANGE: "Lane changes on the signal alone",
 }
 ALERT = "Offroad_SettingsPutBack"
 
 
 def _path(params) -> str:
-  """Its own file: a comma that moves here from the pre-AP car brings that one's along."""
+  """Its own file: a comma that moves here from a Tesla brings that one's along."""
   folder = params.get_param_path().rstrip("/")
-  return os.path.join(os.path.dirname(folder), f"kept_settings_ap1_{os.path.basename(folder)}.json")
+  return os.path.join(os.path.dirname(folder), f"kept_settings_maverick_{os.path.basename(folder)}.json")
 
 
 def _load(params) -> dict:

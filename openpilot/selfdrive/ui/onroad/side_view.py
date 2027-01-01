@@ -3,7 +3,7 @@ import time
 import numpy as np
 import raylib_nb as rl
 from openpilot.cereal import log
-from openpilot.common.options import is_ap1
+from openpilot.common.options import is_maverick
 from openpilot.selfdrive.ui.lib.calm import LINE, RAIL, RAIL_ALPHA, Palette, calm, with_alpha
 from openpilot.selfdrive.ui.lib.side_view import (CAR_MAX_AGE_S, OFF, ON, RADAR_MAX_AGE_S, UNKNOWN, car_ahead, cruise_state, fresh,
                                                   speed_text, steering_state)
@@ -37,7 +37,7 @@ C = Palette(
 
 
 def side_view_on() -> bool:
-  return ui_state.new_look and is_ap1(ui_state.CP)
+  return ui_state.new_look and is_maverick(ui_state.CP)
 
 
 def road_rect(content: rl.Rectangle) -> rl.Rectangle:

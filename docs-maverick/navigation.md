@@ -1,6 +1,6 @@
 # Navigation from a phone, without comma prime
 
-Directions only: nothing here steers, slows or changes lanes. `navInstruction` and `navRoute` are read by the screen and the map picture, not by the driving model or controls.
+Directions only: nothing here steers, slows or changes lanes. `navInstruction` and `navRoute` are read by the screen, the map picture and the alerts, not by the driving model or controls.
 
 ## What it does
 
@@ -9,12 +9,42 @@ Directions only: nothing here steers, slows or changes lanes. `navInstruction` a
 - **Comma 4:** the next turn, its distance, the road, and the time and distance left. The map picture comes from comma's servers; without it the road's name takes its place.
 - **3X:** the same in a box under the lane position control, without a map. Alerts are drawn over it, and a full screen alert hides it.
 
+## The lane for an exit
+
+Before a freeway exit, or where a freeway splits, the screen says which side or lane the route needs. **The driver changes lanes**, by hand or with the turn signal and the lane change openpilot already has. The car never starts one because of the route.
+
+- **When:** a sound and a message with 30 s plus 20 s for each lane there may be to cross (1 to 2.2 miles, 1.6 miles at 65 mph with three lanes), and once more at about half of that. In the last 8 seconds it says nothing about changing lanes: missing the exit is the safer way then, and the comma finds a new route.
+- **What the map knows:** the side comes with nearly every exit. The lanes are drawn on the map for about half of the exits of US interstates (a random third of OpenStreetMap, December 2026: 2,459 of 4,756). Then the box shows an arrow for each lane, green where the route goes. Without them it says **Keep right, lane not on the map**. If the route, the angle of the roads and the lanes contradict each other, two of them decide, and with one against one it says that the map doesn't say.
+- **More than one lane to cross:** "Up to 3 lanes right" counts from the lane that is farthest away, because the comma doesn't know which lane the car is in. One signal is one lane.
+- **The right lane leaves earlier:** where the map shows that the outer lane goes off at an exit before, the message waits until that exit is passed, and the box says **Not the next exit**. While the route stays on the freeway, a lane that leaves is shown as **Right lane exits**.
+- **No route, no message:** off the route, 5 s without GPS, or without navd there is no message. The same exit on a new route is not announced twice.
+- **Already in the outer lane:** if the camera sees the edge of the road right there, it doesn't ask for a signal and leaves out the second message.
+
+`navigation/lanes.py` reads the lanes and times the message, `navigation/lane_words.py` has the words, `selfdrived/lane_call.py` the alert (`navLaneCall`, lowest priority, volume with the routine sounds). A phone that sends its own route has to send `maneuver` and `intersections` of each step too, else only the side is known.
+
+### Changing lanes without the driver's signal: not built
+
+`navInstruction.laneCall` has all that `DesireHelper` would need: side, distance, lanes to cross, and whether the outermost lane is right. What is missing isn't code:
+
+- **Nothing sees the lane beside the car.** This car has no blind spot sensor that openpilot can read, and in a simulation the driving model moved into a lane with a car and a caravan alongside. The road cameras look forward.
+- **The comma doesn't know its own lane**, only whether an edge of the road is close. It could count one change too many.
+- **Nothing here can switch on the car's turn signal**, so nobody around would be warned.
+
+It would need a confirmation by the driver for each change, or a sensor to the side.
+
+## After a missed turn
+
+- **It notices** within about 4 seconds: 25 m off the route, or driving along it the wrong way. The screen then says **Finding new route** instead of the old next turn.
+- **Without internet** it keeps the old route and asks again every 5 seconds. If the car gets back onto any later part of the route, the directions go on from there.
+- **Near the destination** it finds a new way too. The directions end when the car drives away after it stood there, or when it is switched off. Driving slowly within 150 m, to park, asks for nothing.
+- **With the iPhone app** the phone works out the route and each new one, and sends them (`navigation/phone_route.py`). If it stays quiet for 8 seconds after a missed turn, the comma finds its own route.
+
 ## Who sees what
 
 - The Valhalla server gets the car's position, its heading when it moves, and the destination, for every new route.
 - A place that arrives without coordinates, as Google Maps links often do, is looked up at OpenStreetMap's address search (Nominatim).
 
-Both services allow light use: at most one request a second, a client name (`openpilot-navd`), and credit to OpenStreetMap, whose map can be corrected at [openstreetmap.org/fixthemap](https://www.openstreetmap.org/fixthemap). navd asks once per route, and waits 10 s, then 20, 40 and 80 s between failed tries. Valhalla asks whoever publishes an app that uses its server to say so in its GitHub Discussions first.
+Both services allow light use: at most one request a second, a client name (`openpilot-navd`), and credit to OpenStreetMap, whose map can be corrected at [openstreetmap.org/fixthemap](https://www.openstreetmap.org/fixthemap). navd asks once per route, and waits 10 s, then 20, 40 and 80 s between tries that the server refused. Valhalla asks whoever publishes an app that uses its server to say so in its GitHub Discussions first.
 
 ## Destinations and stops
 
@@ -30,11 +60,20 @@ Off by default. On the comma: Settings, Screen, Directions. Turn on **Navigation
 - **Address:** `comma-4.local:8080` and `comma-3x.local:8080`, whatever number the network hands out. `navigation/local_name.py` answers for that name (multicast DNS). If something else has the name, the comma takes `comma-4-2.local` and so on. The code opens the page by number, and the page moves to the name if the phone can reach it.
 - **Two commas:** each has its own page, places and phones. The icons are green for the comma 4 and blue for the 3X.
 
+### On the driving screen
+
+While Navigation is on and there is no route yet, the driving screen has a key for the same code:
+
+- **3X:** the **Waiting for route** box, or **Send a place** at the top while no destination is set. The code comes up over the right part of the screen.
+- **comma 4:** **Connect a phone** under Waiting for route, or the small code sign at the top while no destination is set. The code takes the place of the directions.
+
+A tap on the code closes it, and it goes away by itself after 2 minutes or once a phone is connected. An alert always comes first and hides it. If **Send places from a phone** is off, it says so and asks before it switches that on. Let a passenger scan it, or do it while you stand.
+
 ### Who gets in
 
 - Only devices on the Wi-Fi network the comma is on. Nothing over a SIM card, nothing from beyond the network.
 - Only phones connected with the 6 digits on the comma's screen. A code ends after 10 minutes, after 10 wrong tries, or when the screen closes. The comma keeps only hashes of the phones' keys, at most 8 phones.
-- A connected phone can search, set or end the destination, keep places and read the directions. The page imports nothing that reaches the car, the settings, files or a shell, and a test compares all settings before and after.
+- A connected phone can search, set or end the destination, send the route to it, keep places and read the directions. A route is checked, and only what the directions on the screen need is kept. The page imports nothing that reaches the car, the settings, files or a shell, and a test compares all settings before and after.
 - Other web pages open on the phone can't use it: it only answers to its own address, only to its own page, and the key isn't sent along from other sites.
 - Switching **Send places from a phone** off forgets every phone.
 - Not encrypted: phones only accept a certificate for a public name. Somebody who knows the Wi-Fi's password and records its traffic could read places and a phone's key, and with that send places. Use it on your own hotspot or home Wi-Fi.
@@ -54,7 +93,7 @@ Sharing the text `stop` ends the directions. The link can send places to that on
 
 ### For another program
 
-`POST /api/pair` with `{"code": "123456", "app": true}` answers with a key. Send it as `X-Phone-Key`. `GET /hello` says which comma it is, `GET /api/status` what it is doing. `POST /api/go`, `share`, `stop`, `search`, `save` and `forget` take JSON; `ACTIONS` in `phone_page.py` is the whole list.
+`POST /api/pair` with `{"code": "123456", "app": true}` answers with a key. Send it as `X-Phone-Key`. `GET /hello` says which comma it is, `GET /api/status` what it is doing. `POST /api/go`, `route`, `share`, `stop`, `search`, `save` and `forget` take JSON; `ACTIONS` in `phone_page.py` is the whole list.
 
 ## iPhone Shortcut over SSH
 

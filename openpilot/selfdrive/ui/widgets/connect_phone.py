@@ -2,6 +2,7 @@ import raylib_nb as rl
 
 from openpilot.common.qrcode import make_texture
 from openpilot.selfdrive.navigation.phone_code import CODE_S, ConnectPhone
+from openpilot.selfdrive.ui.lib.warning_gate import driving_alert
 from openpilot.selfdrive.ui.ui_state import device, ui_state
 from openpilot.system.ui.lib.application import FontWeight, gui_app
 from openpilot.system.ui.lib.wrap_text import wrap_text
@@ -40,6 +41,9 @@ class ConnectPhonePage(Widget):
     self._texture = None
 
   def _update_state(self):
+    if driving_alert() and gui_app.get_active_widget() is self:
+      gui_app.pop_widget()  # it covers the whole screen
+      return
     if self._phone.update():
       self._drop_texture()
       if self._phone.link is not None:

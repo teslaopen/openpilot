@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The page on the comma that a phone opens to send it a place, and the same for the share button in the phone's maps.
 
-What it can do is in ACTIONS and nothing else: search a place, set or end the destination, keep a list of places, say what the
-directions are doing. It imports nothing that reaches the car, the settings, files or a shell. Guide: docs-ap1/navigation.md.
+What it can do is in ACTIONS and nothing else: search a place, set or end the destination, take the route to it from the phone,
+keep a list of places, say what the directions are doing. It imports nothing that reaches the car, the settings, files or a shell.
+Guide: docs-maverick/navigation.md.
 
 Who gets in:
 - Only devices on the Wi-Fi network the comma is on. Never over a SIM card's connection.
@@ -38,6 +39,7 @@ from openpilot.selfdrive.navigation import send_destination
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
 from openpilot.selfdrive.navigation.local_name import LocalName, neighbor
 from openpilot.selfdrive.navigation.phone_code import PARAM_ADDRESS, PARAM_CODE, PARAM_PHONES
+from openpilot.selfdrive.navigation.phone_route import PARAM_ROUTE, PARAM_ROUTE_ID, BadRoute, read_steps
 from openpilot.selfdrive.navigation.route import local_meters
 
 PARAM_PLACES = 'NavPlaces'         # {home, work, saved: [], recent: []}
@@ -46,6 +48,7 @@ PORT = 8080
 MAX_PHONES = 8
 MAX_SAVED, MAX_RECENT = 30, 8
 MAX_BODY = 8192
+MAX_ROUTE_BODY = 1_500_000  # only for a phone that is connected
 MAX_CONNECTIONS = 8
 MAX_WRONG = 10
 COOKIE = 'phone'
@@ -53,6 +56,7 @@ COOKIE_DAYS = 400  # as long as browsers keep one, counted from the last visit
 NEAR_KM = 80
 SEARCH_BOX = 0.7   # degrees around the car that the search prefers
 OLD_NS = 3e9
+OFF_ROUTE = 'off route'  # as in navd.py
 
 DEVICES = {'mici': ('comma 4', 'comma-4'), 'tizi': ('comma 3X', 'comma-3x'), 'tici': ('comma 3', 'comma-3')}
 
@@ -203,20 +207,41 @@ class Navigation:
 
   # *** directions ***
 
-  def go(self, place) -> dict:
+  def go(self, place, plans: bool = False) -> dict:
+    """plans: this phone sends the route itself, see route()."""
     place = read_place(place)
     destination = {'latitude': place['latitude'], 'longitude': place['longitude']}
     with self._changes:
       places = self._read_places()
       places['recent'] = [place, *(p for p in places['recent'] if p['id'] != place['id'])][:MAX_RECENT]
       self.params.put(PARAM_PLACES, places, block=True)
+      self._forget_route()
       # This order: navd drops a saved destination that isn't the current one
-      self.params.put('NavDestination', destination, block=True)
+      self.params.put('NavDestination', destination | ({'phone': True} if plans else {}), block=True)
       self.params.put('NavDestinationSaved', destination | {'time': time.time()}, block=True)  # noqa: TID251 - compared across restarts
     return place
 
+  def route(self, place, steps):
+    """The way there as the phone worked it out, for the current destination only."""
+    place = read_place(place)
+    try:
+      steps = read_steps(steps)
+    except BadRoute as e:
+      raise Refused('That is not a route.') from e
+    with self._changes:
+      current = self.params.get('NavDestination')
+      if current is None or read_place(current)['id'] != place['id']:
+        raise Refused(f'The {self.device} is going somewhere else.', HTTPStatus.CONFLICT)
+      self.params.put(PARAM_ROUTE, {'latitude': current['latitude'], 'longitude': current['longitude'], 'steps': steps}, block=True)
+      self.params.put(PARAM_ROUTE_ID, secrets.token_hex(8), block=True)
+
+  def _forget_route(self):
+    self.params.remove(PARAM_ROUTE_ID)
+    self.params.remove(PARAM_ROUTE)
+
   def stop(self):
     with self._changes:
+      self._forget_route()
       self.params.remove('NavDestination')
       self.params.remove('NavDestinationSaved')
 
@@ -255,6 +280,7 @@ class Navigation:
       started = now - sm.logMonoTime['deviceState'] < OLD_NS and sm['deviceState'].started
       fresh = started and sm.valid['navInstruction'] and now - sm.logMonoTime['navInstruction'] < OLD_NS
       instruction = sm['navInstruction'].as_builder().to_dict() if fresh else None
+      lost = started and now - sm.logMonoTime['navInstruction'] < OLD_NS and sm['navInstruction'].maneuverType == OFF_ROUTE
     if destination is None and not started:  # the car is off: the next drive goes on to it, see navd
       saved = self.params.get('NavDestinationSaved')
       destination = saved if saved and time.time() - saved['time'] < 4 * 3600 else None  # noqa: TID251 - compared across restarts
@@ -263,9 +289,10 @@ class Navigation:
     place = read_place(destination)
     places = self._read_places()
     place = next((p for p in (*places['recent'], places['home'], places['work'], *places['saved']) if p and p['id'] == place['id']), place)
-    going = {'name': place['name'], 'turn': None}
+    going = {'name': place['name'], 'latitude': place['latitude'], 'longitude': place['longitude'], 'turn': None,
+             'route': self.params.get(PARAM_ROUTE_ID) is not None}  # a phone that plans the route sends it again when this is False
     if instruction is None:
-      return going | {'state': 'Finding the route.' if started else 'The comma has it. Directions start with the car.'}
+      return going | {'state': 'Finding a new route.' if lost else 'Finding the route.' if started else 'The comma has it. Directions start with the car.'}
     metric = self.params.get_bool('IsMetric')
     way = 'there' if instruction['maneuverType'] == 'arrive' else instruction['maneuverModifier']
     going['turn'] = {'way': way, 'text': instruction['maneuverPrimaryText'], 'distance': say_distance(max(0, instruction['maneuverDistance']), metric)}
@@ -388,12 +415,12 @@ class Handler(BaseHTTPRequestHandler):
   def _asked_by_own_address(self) -> bool:
     return (self.headers.get('Host') or '').lower() in self.server.own_hosts(self.connection)
 
-  def _body(self) -> str:
+  def _body(self, longest: int = MAX_BODY) -> str:
     try:
       length = int(self.headers.get('Content-Length') or 0)
     except ValueError:
       length = -1
-    if not 0 <= length <= MAX_BODY:
+    if not 0 <= length <= longest:
       raise Refused('Too long.', HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
     return self.rfile.read(length).decode(errors='replace')
 
@@ -460,7 +487,8 @@ class Handler(BaseHTTPRequestHandler):
     self._line(navigation.share(text))
 
   def _post(self, path: str):
-    navigation, body = self.server.navigation, self._body()
+    navigation = self.server.navigation
+    body = self._body(MAX_ROUTE_BODY if path == '/api/route' and navigation.knows(self._key()) else MAX_BODY)
     if path.startswith('/s/'):
       return self._shared(path, body)
     # A browser says which page asks, and asks first before another site's page may send JSON, which is never allowed here
@@ -498,7 +526,12 @@ def _search(navigation: Navigation, data: dict, language: str) -> dict:
 
 
 def _go(navigation: Navigation, data: dict, _) -> dict:
-  navigation.go(data.get('place'))
+  navigation.go(data.get('place'), plans=data.get('plans') is True)
+  return navigation.status()
+
+
+def _route(navigation: Navigation, data: dict, _) -> dict:
+  navigation.route(data.get('place'), data.get('steps'))
   return navigation.status()
 
 
@@ -521,7 +554,7 @@ def _forget(navigation: Navigation, data: dict, _) -> dict:
   return {'places': navigation.places()}
 
 
-ACTIONS = {'search': _search, 'go': _go, 'share': _share, 'stop': _stop, 'save': _save, 'forget': _forget}
+ACTIONS = {'search': _search, 'go': _go, 'route': _route, 'share': _share, 'stop': _stop, 'save': _save, 'forget': _forget}
 
 
 class PhonePage(ThreadingHTTPServer):

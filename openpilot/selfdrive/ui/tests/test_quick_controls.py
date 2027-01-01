@@ -4,7 +4,7 @@ from unittest import mock
 import raylib_nb as rl
 
 from opendbc.car.structs import car
-from openpilot.common.options import AP1_CAR
+from openpilot.common.options import MAVERICK
 from openpilot.common.options import OptionKeys as K
 from openpilot.common.params import Params
 from openpilot.common.test import OpenpilotTestCase
@@ -118,7 +118,7 @@ class TestQuickControls(OpenpilotTestCase):
         assert item.on() and self.params.get(key)
 
   def test_only_what_counts(self):
-    """With Tesla's own cruise the gap and speeding up would do nothing."""
+    """With the truck's own cruise the gap and speeding up would do nothing."""
     ui_state.has_longitudinal_control = False
     c = self.controls()
     assert not {"FOLLOWING", "SPEEDING UP", "LIMIT OFFSET"} & {item.label for item in c.items}
@@ -191,7 +191,7 @@ class TestQuickControls(OpenpilotTestCase):
       assert panel._page == page
 
   def test_only_when_switched_on_and_not_under_an_alert(self):
-    CP = car.CarParams.new_message(carFingerprint=AP1_CAR)
+    CP = car.CarParams.new_message(carFingerprint=MAVERICK)
     for on, size, kind, shown in ((False, Size.none, "", False), (True, Size.none, "", True), (True, Size.small, "x/warning", True),
                                   (True, Size.mid, "x/warning", False), (True, Size.full, "x/warning", False)):
       sm = {"selfdriveState": log.SelfdriveState.new_message(alertSize=size, alertType=kind)}

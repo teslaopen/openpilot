@@ -1,6 +1,6 @@
 import raylib_nb as rl
 from openpilot.cereal import log
-from openpilot.common.options import is_ap1
+from openpilot.common.options import is_maverick
 from openpilot.selfdrive.ui.lib.calm import ACCENT, KEY, Palette, calm, with_alpha
 from openpilot.selfdrive.ui.lib.speed_limit import is_held, limit_number, offset_text, road_limit, toggle_assist
 from openpilot.selfdrive.ui.onroad.hud_renderer import LIVE_COLORS as COLORS, UI_CONFIG
@@ -29,7 +29,7 @@ C = Palette(
 
 
 class SpeedLimitButton(Widget):
-  """The road's speed limit. With Tesla's own cruise it only shows the number, and only while "Speed limit assist" is on.
+  """The road's speed limit. With the truck's own cruise it only shows the number, and only while "Speed limit assist" is on.
 
   While openpilot controls the speed, a tap switches following it on or off: the same saved setting.
 
@@ -46,7 +46,7 @@ class SpeedLimitButton(Widget):
   @staticmethod
   def _should_show() -> bool:
     # a full screen alert covers the corner
-    return (is_ap1(ui_state.CP) and (ui_state.has_longitudinal_control or ui_state.speed_limit_assist) and
+    return (is_maverick(ui_state.CP) and (ui_state.has_longitudinal_control or ui_state.speed_limit_assist) and
             ui_state.sm['selfdriveState'].alertSize != AlertSize.full)
 
   def place(self, content_rect: rl.Rectangle) -> rl.Rectangle:

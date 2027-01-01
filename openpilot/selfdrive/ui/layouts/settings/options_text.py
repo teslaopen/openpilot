@@ -16,6 +16,15 @@ NEW_MENUS = " ".join((
 ))
 
 
+MAVERICK = " ".join((
+  "Off by default, for a comma that says it doesn't recognize the car. The truck is normally recognized by its VIN, which comes over the",
+  "OBD port: plug in the comma power first. Counts from the truck's next start. If the camera's messages are not a 2025-26 Ford's,",
+  "the comma still only records.",
+))
+MAVERICK_WARNING = "Only in a 2025-26 Ford Maverick."
+MAVERICK_WARNING_WHY = "The comma takes your word for it, and switch it off before you move the comma to another car."
+
+
 # Both screens show the warning, and the switch goes on only once the driver has accepted it. Signal, then a push on the
 # wheel, always works
 LANE_CHANGE_WARNING = "You will crash if you do not ensure a clear lane."
@@ -23,11 +32,12 @@ LANE_CHANGE_WARNING_WHY = "Check your blind spot yourself."
 LANE_CHANGE = " ".join((
   "Off: signal, then push the wheel gently toward the lane. On: above 20 mph the car also changes lanes by itself after you signal,",
   "even for an exit or a turn. A push on the wheel starts it sooner. Where the camera sees the edge of the road right beside you,",
-  "it waits for that push. Check your blind spot yourself: Tesla's own warning holds a change back, but only if your car sends it.",
+  "it waits for that push. Check your blind spot yourself: Ford's own warning (BLIS) holds a change back, but only if your truck has it.",
 ))
 LANE_CHANGE_DELAY = " ".join((
   "How long the signal is on before the car changes lanes by itself. Turn the signal off within that time to cancel.",
-  "At 0 there is no time to cancel. Light taps flash three times, about 2 seconds: for a longer wait, use the full lever.",
+  "At 0 there is no time to cancel. The truck most likely reports the lever and not the lights, so a light tap is over before the wait is:",
+  "use the full lever.",
 ))
 
 
@@ -43,11 +53,9 @@ STEER_CHECK = " ".join((
 
 
 SPEED_LIMIT = " ".join((
-  "Off by default. The LIMIT box on the driving screen shows the road's limit. While openpilot controls the speed (Speed control with",
-  "gas and brake), the car also follows it, plus your offset, down and back up, never above your MAX. With Tesla's own cruise",
-  "nothing changes: you set the speed. The limits come from a free map kept on the comma, so it needs no internet while driving.",
+  "Off by default. The LIMIT box on the driving screen shows the road's limit. Nothing follows it: Ford's cruise keeps the speed that",
+  "you set. The limits come from a free map kept on the comma, so it needs no internet while driving.",
   "The map can be wrong or out of date, and it doesn't know school zones, road works or signs that change.",
-  "It starts to slow at the sign, not before it.",
 ))
 SPEED_LIMIT_OFFSET = "Added to the road's speed limit. Never above your MAX."
 SPEED_LIMIT_UNKNOWN_LABELS = ["Hold last limit", "Go to my MAX"]
@@ -70,7 +78,7 @@ def speed_limit_offset_label(mph: int, is_metric: bool) -> str:
 
 WHY_SLOWER = " ".join((
   "Off by default. Under MAX, while openpilot controls the speed: \"traffic\", \"curve\", \"limit\" or \"stop\", whichever holds the car",
-  "back. Text only, the speed stays the same. It can't tell you what Tesla's own cruise is doing.",
+  "back. Text only, the speed stays the same. It can't tell you what Ford's own cruise is doing.",
 ))
 
 

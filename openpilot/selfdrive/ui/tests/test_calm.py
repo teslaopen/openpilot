@@ -4,7 +4,7 @@ from unittest import mock
 import raylib_nb as rl
 
 from openpilot.cereal import log
-from openpilot.common.options import AP1_CAR
+from openpilot.common.options import MAVERICK
 from openpilot.common.params import Params
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.selfdrive.ui.lib import calm as module
@@ -136,7 +136,7 @@ class TestCalmScreen(OpenpilotTestCase):
     assert needs_the_driver(Alert(size=Size.full, status=Status.normal))
 
   def test_only_on_this_car(self):
-    for fingerprint, colors, calm in ((AP1_CAR, CALM, True), (AP1_CAR, BRIGHT, False), ("HONDA_CIVIC", CALM, False)):
+    for fingerprint, colors, calm in ((MAVERICK, CALM, True), (MAVERICK, BRIGHT, False), ("HONDA_CIVIC", CALM, False)):
       with mock.patch.object(ui_state, "CP", SimpleNamespace(carFingerprint=fingerprint)), mock.patch.object(ui_state, "screen_colors", colors):
         assert calm_screen.screen_colors_calm() == calm
     with mock.patch.object(ui_state, "CP", None):

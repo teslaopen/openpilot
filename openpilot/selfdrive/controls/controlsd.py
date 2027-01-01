@@ -57,7 +57,7 @@ class Controls:
     # stock behaviour is unchanged until the driver picks a side. A non-zero
     # preference is a bounded (<=0.15 m/s^2), yielding bias -- see
     # lateral_offset.py. It applies whenever openpilot steers, including
-    # stock Tesla Traffic-Aware Cruise Control (TACC) speed control, unlike the longitudinal prefs.
+    # Ford's own cruise, unlike the longitudinal prefs.
     self.lateral_offset = LateralOffsetCorrector(centering_at_zero=False)
     self.lane_offset_cm = 0  # kept up to date by params_thread
     self._lane_offset_failed = False

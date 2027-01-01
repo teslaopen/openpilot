@@ -73,11 +73,8 @@ class LongitudinalPlanner:
       self.speed_limit_offset = clamp_speed_limit_offset_mph(self._params.get(OptionKeys.SPEED_LIMIT_OFFSET, return_default=True))
       self.slower.enabled = self.CP.openpilotLongitudinalControl and self._params.get_bool(OptionKeys.WHY_SLOWER)
     self._prefs_read_counter += 1
-    # First-generation Autopilot honesty: stock Tesla Traffic-Aware Cruise
-    # Control (TACC) normally controls speed and openpilot only steers.
-    # Speed preferences apply only when openpilot speed control is active
-    # (experimental Autospeed); with stock Tesla cruise the planner output
-    # is exactly as before and stock cruise keeps its own settings.
+    # With the truck's own adaptive cruise the planner output is exactly as
+    # before, and that cruise keeps its own settings.
     return self._prefs if self.CP.openpilotLongitudinalControl else None
 
   def update(self, sm):
@@ -191,7 +188,7 @@ class LongitudinalPlanner:
     """The speed cruise aims for: the driver's, or the road's limit plus the offset where that is lower.
 
     One target for both, so that slowing down for a limit and going back to the driver's speed can't work against each
-    other. Cruise asks for A_CRUISE_MIN at most, so a mere speed limit never brakes hard. With Tesla's own cruise, which
+    other. Cruise asks for A_CRUISE_MIN at most, so a mere speed limit never brakes hard. With the truck's own cruise, which
     sets the speed by itself, this does nothing."""
     if not self.speed_limit_enabled or not self.CP.openpilotLongitudinalControl:
       return v_cruise

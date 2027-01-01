@@ -5,7 +5,7 @@ from openpilot.common.test import OpenpilotTestCase
 
 EVENTS = {
   "laneOffsetUnavailable": 115, "preapLeadDeparted": 141, "preapCheckTheLight": 142, "preapSignalPaused": 143, "preapSignalPauseOver": 144,
-  "preapNotSteering": 147, "preapNotAnswering": 148,
+  "preapNotSteering": 147, "preapNotAnswering": 148, "navLaneCall": 149,
 }
 FIELDS = {
   "event": (log.Event, {"speedLimitMap": 108}),
@@ -24,7 +24,7 @@ class TestSharedNumbers(OpenpilotTestCase):
   def test_events(self):
     enumerants = log.OnroadEvent.EventName.schema.enumerants
     assert {name: enumerants[name] for name in EVENTS} == EVENTS
-    assert max(enumerants.values()) == 148, "a new event: take a number that the pre-AP branch doesn't have either"
+    assert max(enumerants.values()) == 149, "a new event: take a number that the pre-AP branch doesn't have either"
 
   def test_fields(self):
     for where, (struct, fields) in FIELDS.items():

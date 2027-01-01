@@ -13,11 +13,12 @@ SPEED_SIZE = 90
 
 
 class WarningDialog(ConfirmDialog):
-  def __init__(self, warning: str, why: str, decline: str, callback: Callable[[DialogResult], None], accept: str = "I accept"):
+  def __init__(self, warning: str, why: str, decline: str, callback: Callable[[DialogResult], None], accept: str = "I accept",
+               gate: WarningGate | None = None):
     def answered(result: DialogResult):
       callback(result if may_accept() else DialogResult.CANCEL)
     super().__init__(f"<h1>{warning}</h1><br><p>{why}</p>", accept, cancel_text=decline, rich=True, callback=answered)
-    self._gate = WarningGate()
+    self._gate = gate or WarningGate()
     self._speed_font = gui_app.font(FontWeight.BOLD)
 
   def _update_state(self):

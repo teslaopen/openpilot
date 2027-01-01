@@ -15,13 +15,12 @@ aggressive value), accel/jerk factors are 1.0, and lane offset 0 produces
 exactly zero lateral correction (see lateral_offset.py, integrated with
 centering_at_zero=False).
 
-First-generation Autopilot (AP1) honesty note: on this branch stock Tesla
-Traffic-Aware Cruise Control (TACC) normally controls speed and openpilot
-only steers. The longitudinal (speed) preferences below are therefore only
-applied by the planner when openpilot speed control is active
-(CP.openpilotLongitudinalControl, the experimental Autospeed mode); they do
-nothing to stock Tesla cruise, which keeps its own settings. The lane
-offset applies whenever openpilot steers.
+On the 2025-26 Maverick Ford's adaptive cruise controls the speed and
+openpilot only steers: the truck rejects speed commands that Ford's camera
+did not sign. The longitudinal (speed) preferences below are therefore only
+applied by the planner when CP.openpilotLongitudinalControl is set, which
+never happens on this truck, and their rows are hidden. The lane offset
+applies whenever openpilot steers.
 
 Safety bounds, by construction:
   * Accel factor scales the positive accel clip bound but is capped at the

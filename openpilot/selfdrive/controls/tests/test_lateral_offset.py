@@ -4,7 +4,7 @@ prototype). Run: python3 -m unittest
 openpilot.selfdrive.controls.tests.test_lateral_offset
 The module under test is loaded by file path so no cereal imports are needed.
 Sign conventions: device frame y right-positive, laneLines[1]=left,
-[2]=right, desiredCurvature > 0 = right (verified in this AP1 tree)."""
+[2]=right, desiredCurvature > 0 = right (verified in this tree)."""
 import importlib.util
 import math
 import os

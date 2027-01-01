@@ -1,6 +1,6 @@
 from openpilot.cereal import log
 from openpilot.common.constants import CV
-from openpilot.common.options import is_ap1
+from openpilot.common.options import is_maverick
 from openpilot.common.realtime import DT_MDL
 
 LaneChangeState = log.LaneChangeState
@@ -10,7 +10,7 @@ LANE_CHANGE_SPEED_MIN = 20 * CV.MPH_TO_MS
 LANE_CHANGE_TIME_MAX = 10.
 LANE_CHANGE_START_TIME = 0.5
 
-# The car's signal status may go dark between flashes. Dark for longer than this
+# A car's signal status may go dark between flashes (Ford reports the lever, which doesn't). Dark for longer than this
 # means the signal is off. A change never starts while it reads dark.
 SIGNAL_FLASH_GAP = 0.6
 
@@ -22,7 +22,7 @@ EDGE_TIME = 0.5            # s
 
 def has_signal_start(CP) -> bool:
   """Cars with the option to start a lane change on the turn signal, without a push on the wheel."""
-  return CP.brand == "tesla" and is_ap1(CP)
+  return is_maverick(CP)
 
 
 class SignalPull:
@@ -75,7 +75,7 @@ class EdgeWatch:
 class DesireHelper:
   """Signal, then a push on the wheel toward the lane, starts a lane change.
 
-  On an AP1 Model S (`signal_start`) the driver can also switch on `start_on_signal`:
+  On the Maverick (`signal_start`) the driver can also switch on `start_on_signal`:
   a pull of the turn signal then starts the change by itself after `start_delay` seconds.
   A push on the wheel still starts it sooner. One pull starts one change: a signal that
   was on before steering started, came on during a change, came on below the minimum
@@ -83,7 +83,7 @@ class DesireHelper:
 
   Where the model sees the edge of the road right there (EdgeWatch), it waits for a push too.
   A car in the blind spot, where the car reports one, holds every change back, and one that would start by itself then waits for a
-  push also after that car is gone. Whether an AP1 car reports it is unproven: the driver has to look.
+  push also after that car is gone. Only a truck with Ford's blind spot radars reports one: the driver has to look.
   """
   def __init__(self, signal_start=False):
     self.signal_start = signal_start

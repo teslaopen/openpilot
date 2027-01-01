@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""What the recorded drives say about steering: where in the lane, weaving, curves and the steering warning. For an AP1 Model S.
+"""What the recorded drives say about steering: where in the lane, weaving, curves and the steering warning.
 
-On the comma, with the car off:  /usr/local/venv/bin/python3 /data/openpilot/tools/scripts/ap1_drive_report.py
-Or on a computer with a built openpilot:  ap1_drive_report.py <folder with the drives>
+On the comma, with the car off:  /usr/local/venv/bin/python3 /data/openpilot/tools/scripts/drive_report.py
+Or on a computer with a built openpilot:  drive_report.py <folder with the drives>
 It only reads. It prints numbers and times, no places. The full logs (rlog) are used where they are there, they say more.
 Cruise and the set speed are not in it.
 """
@@ -19,7 +19,7 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, "opendbc_repo"), os.path.join(ROOT, "ms
 
 import numpy as np
 
-from tools.scripts.ap1_steer_log import CLOSE, LOGS, check, newest, read
+from tools.scripts.steer_log import CLOSE, LOGS, check, newest, read
 
 MPH = 0.44704
 STRAIGHT = 1 / 1500      # 1/m

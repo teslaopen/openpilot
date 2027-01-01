@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from openpilot.cereal import log, messaging
-from openpilot.common.options import AP1_CAR
+from openpilot.common.options import MAVERICK
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.selfdrive.ui.lib.side_view import OFF, ON, PAUSED, UNKNOWN
 from openpilot.selfdrive.ui.lib.status_line import NO_CAR, status_line_on, status_parts
@@ -26,7 +26,7 @@ class TestStatusLine(OpenpilotTestCase):
     self.sm = Messages()
     self.patches = [mock.patch.object(ui_state, "sm", self.sm), mock.patch.object(ui_state, "status_line", True),
                     mock.patch.object(ui_state, "is_metric", False),
-                    mock.patch.object(ui_state, "CP", SimpleNamespace(carFingerprint=AP1_CAR)), mock.patch.object(ui_state, "has_longitudinal_control", False)]
+                    mock.patch.object(ui_state, "CP", SimpleNamespace(carFingerprint=MAVERICK)), mock.patch.object(ui_state, "has_longitudinal_control", False)]
     for p in self.patches:
       p.start()
 

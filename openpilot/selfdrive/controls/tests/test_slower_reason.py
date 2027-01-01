@@ -3,7 +3,7 @@ import unittest
 from unittest import mock
 
 from opendbc.car import gen_empty_fingerprint
-from opendbc.car.tesla.interface import CarInterface
+from opendbc.car.tesla.interface import CarInterface  # a car where openpilot can do gas and brake: on the Maverick it never does
 from openpilot.cereal import log
 from openpilot.common.params import Params
 from openpilot.common.realtime import DT_MDL
@@ -64,7 +64,7 @@ class TestInThePlanner(OpenpilotTestCase):
     params = Params()
     params.put_bool("NAPWhySlower", on, block=True)
     params.put_bool("NAPSpeedLimitAssist", True, block=True)
-    CP = CarInterface.get_params("TESLA_MODEL_S_HW1", gen_empty_fingerprint(), [], speed_control, False, False)
+    CP = CarInterface.get_params("TESLA_MODEL_3", gen_empty_fingerprint(), [], speed_control, False, False)
     p, sent = LongitudinalPlanner(CP, init_v=20.0, params=params), []
 
     def each(sm):

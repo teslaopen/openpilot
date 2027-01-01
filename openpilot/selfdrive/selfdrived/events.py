@@ -10,7 +10,6 @@ from opendbc.car.structs import car
 import openpilot.cereal.messaging as messaging
 from openpilot.common.constants import CV
 from openpilot.common.git import get_short_branch
-from openpilot.common.options import is_ap1
 from openpilot.common.realtime import DT_CTRL
 from openpilot.selfdrive.locationd.calibrationd import MIN_SPEED_FILTER
 from openpilot.common.hardware import HARDWARE
@@ -386,7 +385,7 @@ def personality_changed_alert(CP: car.CarParams, CS: car.CarState, sm: messaging
 def invalid_lkas_setting_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
   text = "Toggle stock LKAS on or off to engage"
   if CP.brand == "tesla":
-    text = "Turn off Autosteer on the car's screen" if is_ap1(CP) else "Switch to Traffic-Aware Cruise Control to engage"
+    text = "Switch to Traffic-Aware Cruise Control to engage"
   elif CP.brand == "mazda":
     text = "Enable your car's LKAS to engage"
   elif CP.brand == "nissan":
@@ -477,11 +476,11 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
   EventName.cruiseMismatch: {
     # The car still thinks cruise is engaged but openpilot is not steering
     # (for example after the steering process restarted). Say so plainly,
-    # once, and tell the driver how to re-engage: push cancel first so the
-    # next stalk pull is a fresh engage.
+    # once: on the 2025-26 Maverick openpilot can't switch the truck's cruise
+    # off, so the truck keeps its speed until the driver brakes or cancels.
     ET.PERMANENT: Alert(
-      "Not steering",
-      "Push cancel, then pull stalk to re-engage",
+      "Not steering, cruise still on",
+      "Brake or press cancel. Then set cruise again",
       AlertStatus.userPrompt, AlertSize.mid,
       Priority.HIGH, VisualAlert.steerRequired, AudibleAlert.prompt, 4.),
   },
@@ -1060,6 +1059,15 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
 
   EventName.personalityChanged: {
     ET.WARNING: personality_changed_alert,
+  },
+
+  # The lane for the next freeway exit or split. lane_call.py puts the real words on it. Every other alert comes first
+  EventName.navLaneCall: {
+    ET.PERMANENT: Alert(
+      "Exit Right In 1.5 mi",
+      "Up to 3 lanes right. Signal and nudge for each when clear",
+      AlertStatus.normal, AlertSize.mid,
+      Priority.LOWEST, VisualAlert.none, AudibleAlert.preAlert, .2),
   },
 
   EventName.userBookmark: {

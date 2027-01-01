@@ -175,6 +175,7 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     preapPullAnswer @146;  # why a stalk pull gave steering alone, or nothing
     preapNotSteering @147;  # the wheel doesn't go where it was sent
     preapNotAnswering @148;  # the car's cruise doesn't take the steps of stalk following
+    navLaneCall @149;  # the side or lane that the route needs soon
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;
@@ -2521,6 +2522,35 @@ struct NavInstruction {
   speedLimitSign @11 :SpeedLimitSign;
 
   allManeuvers @12 :List(Maneuver);
+
+  # The next exit or split that needs a lane, only while it is near (navigation/lanes.py). `lanes` are its lanes, from the left
+  laneCall @13 :LaneCall;
+
+  struct LaneCall {
+    stage @0 :Stage;
+    kind @1 :Kind;
+    side @2 :Direction;  # left, right, or none: the map doesn't say
+    distance @3 :Float32;  # m
+    outerLane @4 :Bool;  # the outermost lane on that side goes there
+    lanesToCross @5 :UInt8;  # at most, 0: the map doesn't name the lanes
+    earlierExits @6 :UInt8;  # on the same side, before this one
+    thenSide @7 :Direction;  # another choice right after this one
+    number @8 :UInt32;  # goes up with each stage that is to be heard
+
+    enum Stage {
+      none @0;
+      shown @1;  # on the screen only
+      early @2;
+      now @3;
+    }
+
+    enum Kind {
+      exit @0;
+      split @1;
+      ramp @2;  # a fork on a ramp
+      passed @3;  # lanes that leave the route
+    }
+  }
 
   struct Lane {
     directions @0 :List(Direction);

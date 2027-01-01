@@ -1,7 +1,7 @@
 """The quick controls on the comma 4: pages between the home page and the road. Swipe right on the road for the first one.
 The same settings, limits and warnings as on the comma 3X (ui/lib/quick_controls.py). Off by default (NAPQuickControls)."""
 import raylib_nb as rl
-from openpilot.common.options import is_ap1
+from openpilot.common.options import is_maverick
 from openpilot.selfdrive.ui.lib.quick_controls import Item, QuickControls
 from openpilot.selfdrive.ui.lib.warning_gate import driving_alert
 from openpilot.selfdrive.ui.mici.widgets.red_warning import RedWarning
@@ -159,7 +159,7 @@ class QuickPages:
 
   @staticmethod
   def allowed() -> bool:
-    return ui_state.quick_controls and not ui_state.is_body and is_ap1(ui_state.CP)
+    return ui_state.quick_controls and not ui_state.is_body and is_maverick(ui_state.CP)
 
   @property
   def shown(self) -> bool:

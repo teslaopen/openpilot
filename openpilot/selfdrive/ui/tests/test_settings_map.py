@@ -5,7 +5,7 @@ from unittest import mock
 import raylib_nb as rl
 
 from opendbc.car.structs import car
-from openpilot.common.options import AP1_CAR, DEFAULTS, OptionKeys as K
+from openpilot.common.options import MAVERICK, DEFAULTS, OptionKeys as K
 from openpilot.common.params import Params
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.selfdrive.ui.layouts.settings import menu as menu_3x
@@ -67,7 +67,8 @@ class WithScreen(OpenpilotTestCase):
   def setUp(self):
     super().setUp()
     self.params = Params()
-    CP = car.CarParams.new_message(carFingerprint=AP1_CAR, brand="tesla", openpilotLongitudinalControl=True, alphaLongitudinalAvailable=True)
+    # with openpilot's speed control, which this truck never has, so that every row shows
+    CP = car.CarParams.new_message(carFingerprint=MAVERICK, brand="ford", openpilotLongitudinalControl=True, alphaLongitudinalAvailable=True)
     self.params.put("CarParamsPersistent", CP.to_bytes(), block=True)
     for key in self.params.all_keys():
       if (default := self.params.get_default_value(key)) is not None:
@@ -168,7 +169,7 @@ class TestComma3X(WithScreen):
   def test_warnings_stay_with_their_rows(self):
     """The rows are the old ones, so that switching something on asks what it always asked."""
     options = self.page._panels[PanelType.OPTIONS].instance
-    behind_a_warning = [s for s in SETTINGS if s.key in DEFAULTS and s.key.startswith("AP1")]
+    behind_a_warning = [s for s in SETTINGS if s.key in DEFAULTS and s.key.startswith("MAV")]
     for setting in behind_a_warning:
       row = self.menu._rows[setting.name]
       assert setting.asks and row.item in options._scroller._items

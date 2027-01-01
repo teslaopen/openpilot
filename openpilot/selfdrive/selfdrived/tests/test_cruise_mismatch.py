@@ -12,7 +12,7 @@ class TestCruiseMismatch(OpenpilotTestCase):
 
   def setUp(self):
     super().setUp()
-    CP = car.CarParams.new_message(carFingerprint="TESLA_MODEL_S_HW1", brand="tesla", pcmCruise=True, steerControlType="angle")
+    CP = car.CarParams.new_message(carFingerprint="FORD_MAVERICK_MK1_5", brand="ford", pcmCruise=True, steerControlType="angle")
     self.sd = SelfdriveD(CP=CP)
     self.sd.initialized = True
     self.frame = 0

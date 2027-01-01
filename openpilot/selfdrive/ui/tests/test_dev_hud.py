@@ -16,8 +16,8 @@ class TestDevHud(OpenpilotTestCase):
 
   def test_engagement_plain(self):
     assert engagement_plain(False, True, "") == "Off"
-    assert engagement_plain(False, False, "Tesla") == "Off, Tesla cruise on"
-    assert engagement_plain(True, True, "Tesla") == "Steering, speed by Tesla"
+    assert engagement_plain(False, False, "Ford") == "Off, Ford cruise on"
+    assert engagement_plain(True, True, "Ford") == "Steering, speed by Ford"
     assert engagement_plain(True, True, "") == "Steering only"
     assert engagement_plain(True, False, "openpilot") == "Speed by openpilot, not steering"
     assert engagement_plain(True, False, "") == "On, waiting"
@@ -49,7 +49,7 @@ class TestDevHud(OpenpilotTestCase):
     sm["onroadEvents"][0].name = "seatbeltNotLatched"
     sm["carState"].cruiseState.enabled = True
     params = Params()
-    assert collect_hud_lines(sm, params, False) == ["Off, Tesla cruise on", "No car ahead", "Seatbelt not latched"]
+    assert collect_hud_lines(sm, params, False) == ["Off, Ford cruise on", "No car ahead", "Seatbelt not latched"]
     assert collect_hud_lines(sm, params, True) == ["Off", "No car ahead", "Set gap 1.45 s", "Seatbelt not latched"]
 
 

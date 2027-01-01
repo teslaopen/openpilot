@@ -27,7 +27,7 @@ def steering_state(known: bool, lat_active: bool) -> str:
 
 
 def cruise_state(known: bool, openpilot_speed: bool, car_control, car_state) -> str:
-  """Tesla's own cruise, or openpilot's speed control where that is on. PAUSED while the driver's foot is on the accelerator."""
+  """The truck's own cruise, or openpilot's speed control where that is on. PAUSED while the driver's foot is on the accelerator."""
   if not known:
     return UNKNOWN
   if openpilot_speed:

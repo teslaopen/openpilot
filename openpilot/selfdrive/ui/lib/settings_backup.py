@@ -8,9 +8,9 @@ tap while parked.
 Safety rules, enforced here and not left to the screens:
 - Only an explicit allowlist of option keys is saved or restored. The
   caller passes the list; anything else in a backup file is ignored.
-- What counts only after a safety warning, who controls the speed and
-  Tesla's emergency braking are never saved or restored, even if a caller or
-  a damaged backup asks. The driver re-accepts warnings in person.
+- What counts only after a safety warning and who controls the speed are
+  never saved or restored, even if a caller or a damaged backup asks. The
+  driver re-accepts warnings in person.
 - Restore validates the whole backup before writing anything. A backup
   that fails validation changes nothing.
 - Values must be plain scalars (true/false, number, short text). Anything
@@ -35,7 +35,7 @@ MAX_BACKUP_BYTES = 65536
 MAX_TEXT_VALUE = 256
 
 # Never saved, never restored, whoever asks. An option behind a warning too: putting a copy back is not accepting a warning
-NEVER_BACKUP = frozenset({BACKUP_PARAM, "AlphaLongitudinalEnabled", "TeslaStockAebEnabled", "AlwaysOnDM"})
+NEVER_BACKUP = frozenset({BACKUP_PARAM, "AlphaLongitudinalEnabled", "AlwaysOnDM"})
 
 
 def option_keys() -> list:
@@ -157,11 +157,11 @@ def backup_summary(backup) -> str:
 
 # ---- To take along: a file and a code for a phone ----
 
-COPY_FILE = "my_settings_ap1.json"
+COPY_FILE = "my_settings_maverick.json"
 
 
 def copy_path() -> str:
-  """/data/media/0/my_settings_ap1.json, next to the drives. A factory reset deletes it too: copy it to a computer to keep it."""
+  """/data/media/0/my_settings_maverick.json, next to the drives. A factory reset deletes it too: copy it to a computer to keep it."""
   return os.path.join(os.path.dirname(Paths.log_root().rstrip("/")), COPY_FILE)
 
 

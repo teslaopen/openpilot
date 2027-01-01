@@ -6,6 +6,6 @@ WHY = {"traffic": "traffic", "curve": "curve", "limit": "limit", "stop": "stop",
 
 
 def why_slower(sm) -> str:
-  """What holds the car back, "" for nothing, a silent planner, Tesla's own cruise or NAPWhySlower off."""
+  """What holds the car back, "" for nothing, a silent planner, the truck's own cruise or NAPWhySlower off."""
   fresh = 0 <= time.monotonic() - sm.recv_time['longitudinalPlan'] <= PLAN_MAX_AGE_S
   return WHY.get(str(sm['longitudinalPlan'].preapSlower), "") if fresh else ""

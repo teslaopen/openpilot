@@ -2,7 +2,7 @@
 import time
 
 from openpilot.cereal import log
-from openpilot.common.options import is_ap1
+from openpilot.common.options import is_maverick
 from openpilot.selfdrive.ui.lib.calm import CALM, calm
 from openpilot.selfdrive.ui.onroad.alert_renderer import Alert, get_alert
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -13,7 +13,7 @@ AlertSize, AlertStatus = log.SelfdriveState.AlertSize, log.SelfdriveState.AlertS
 
 def screen_colors_calm() -> bool:
   """Only where the setting can be found: on this car."""
-  return ui_state.screen_colors == CALM and is_ap1(ui_state.CP)
+  return ui_state.screen_colors == CALM and is_maverick(ui_state.CP)
 
 
 def needs_the_driver(alert: Alert | None) -> bool:
