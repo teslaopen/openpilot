@@ -283,6 +283,19 @@ class PreAPEngagement:
     self.pending_enable = False
     self.pedal_speed_kph = 0.0
 
+  def go_after_stop(self, target_kph):
+    """Stop and go (stop_go.py): speed control back on after the driver's brake, with the maximum from before it."""
+    if not self.cruiseEnabled or self.preap_brake_pressed_prev:
+      return
+    self.enableLongControl = True
+    self.enableJustCC = False
+    self.pedal_speed_kph = float(target_kph)
+
+  def hold_off_for_brake(self):
+    """Stop and go: a pull while the driver still brakes waits for the foot to come off."""
+    if self.enableLongControl:
+      self._drop_longitudinal()
+
   def _disengage_all(self, curr_time_ms, di_cruise_state="OFF"):
     """Brake turned everything off. Keep the driver's maximum for a
     later pull, like a firm-steering disengage does."""

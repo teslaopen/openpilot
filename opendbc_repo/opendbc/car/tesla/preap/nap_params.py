@@ -268,6 +268,7 @@ class NAPParamKeys:
 
   # Pedal Hardware
   PEDAL_PROFILE = "NAPPedalProfile"
+  STOP_AND_GO = "NAPStopAndGo"  # pedal box only: speed control comes back after a stop, see stop_go.py
   PEDAL_CAN_BUS = "NAPPedalCanBus"
   PEDAL_CALIB_DONE = "NAPPedalCalibDone"
   PEDAL_CALIB_MIN = "NAPPedalCalibMin"
@@ -351,6 +352,7 @@ DEFAULTS = {
   NAPParamKeys.AUTO_WIPERS: False,
   NAPParamKeys.AUTO_BEAMS: False,
   NAPParamKeys.PEDAL_PROFILE: 4,
+  NAPParamKeys.STOP_AND_GO: False,
   NAPParamKeys.PEDAL_CAN_BUS: 2,
   NAPParamKeys.PEDAL_CALIB_DONE: False,
   NAPParamKeys.PEDAL_CALIB_MIN: -3.0,

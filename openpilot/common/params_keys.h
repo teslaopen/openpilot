@@ -234,6 +234,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NAPPedalCanBus", {CLEAR_ON_MANAGER_START, INT, "2"}},
     {"NAPAdaptiveAccel", {CLEAR_ON_MANAGER_START, BOOL, "1"}},
     {"NAPPedalEnabled", {CLEAR_ON_MANAGER_START, BOOL}},
+    {"NAPStopAndGo", {PERSISTENT, BOOL}},  // pedal box only: speed control comes back after a stop, off by default, behind a warning
     {"NAPPedalProfile", {PERSISTENT, INT, "4"}},
     {"NAPRadarBehindNosecone", {CLEAR_ON_MANAGER_START, BOOL}},
     {"NAPRadarEnabled", {CLEAR_ON_MANAGER_START, BOOL}},

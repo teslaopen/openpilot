@@ -36,7 +36,7 @@ All actual safety logic remains active:
 - Disengage on stalk cancel (with 600 ms echo filter)
 - AEB events blocked from openpilot
 - EPB `epasControl` mode validation
-- Pedal TX gated by `ENABLE_PEDAL` flag + `get_longitudinal_allowed()`
+- Pedal TX gated by `ENABLE_PEDAL` flag + `get_longitudinal_allowed()`, Drive, and the driver's brake being off
 
 ## Conditional RX checks
 

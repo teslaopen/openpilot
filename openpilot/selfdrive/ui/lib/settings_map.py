@@ -285,6 +285,8 @@ DEVELOPERS = Group(DEVELOPER, "access, signals, tests", (
   Part("Trying out", (
     Setting("Corner steering", "Makes up for a car that turns too much or too little.", "Corner steering", "corner steering", K.CORNER_STEERING,
             experimental=True, asks=True, words="understeer oversteer wide tight curve bend ratio"),
+    Setting("Stop and go", "Pulls away again after you braked to a stop. Needs a pedal box.", "Stop and go", "stop and go", K.STOP_AND_GO,
+            experimental=True, asks=True, words="traffic resume standstill creep queue jam hold 0 mph"),
   )),
   Part("Access", (
     Setting("Enable SSH", "Log in to the comma with your key.", "Enable SSH", "enable SSH", "SshEnabled", words="remote terminal"),

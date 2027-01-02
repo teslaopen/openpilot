@@ -107,6 +107,9 @@ class LongitudinalPlanner:
     self._brake_authority = bool(self._is_preap and (self._params.get_bool("NAPPedalEnabled") or self._params.get_bool("NAPiBoosterEnabled")))
     # Following by stepping stock cruise: the model may only slow it for a stop.
     self._stalk_following = self._is_preap and CP.openpilotLongitudinalControl and not self._params.get_bool("NAPPedalEnabled")
+    # A pedal box with stop and go (preap/stop_go.py) needs to know what is ahead
+    self._pedal = self._is_preap and CP.openpilotLongitudinalControl and not self._stalk_following
+    self._stop_and_go = self._pedal and self._params.get_bool("NAPStopAndGo")
     self.model_stop = ModelStop(dt)
     self.float_gap = FloatGap(dt)
     self.gap_lock = GapLock(dt)
@@ -148,6 +151,7 @@ class LongitudinalPlanner:
       # AlphaLongitudinalEnabled snapshotted at init (audit S1-3): no mid-drive switch-on
       self.nap_follow_dist = read_follow_step(self._params)
       self.nap_adaptive_accel = self._params.get_bool("NAPAdaptiveAccel")
+      self._stop_and_go = self._pedal and self._params.get_bool("NAPStopAndGo")
       self.driving_accel_profile = clamp_accel_profile(self._params.get("DrivingAccelProfile", return_default=True))
       self.driving_decel_profile = clamp_decel_profile(self._params.get("DrivingDecelProfile", return_default=True))
 
@@ -422,5 +426,7 @@ class LongitudinalPlanner:
       longitudinalPlan.preapFollowSpeed = float(self.lock_speed)
       longitudinalPlan.preapSlower = self.slower.reason
       longitudinalPlan.preapStopTargets = stop_targets(sm['modelV2'], sm['radarState'], self.model_stop.where)
+    elif self._stop_and_go:
+      longitudinalPlan.preapStopTargets = stop_targets(sm['modelV2'], sm['radarState'], False)
 
     pm.send('longitudinalPlan', plan_send)

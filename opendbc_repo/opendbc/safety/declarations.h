@@ -345,6 +345,7 @@ typedef struct {
   uint32_t tesla_preap_last_stalk_step_us;
   bool tesla_preap_last_step_five;  // that step was a 5-unit one
   int tesla_preap_pedal_can;
+  bool tesla_preap_driver_brake;
   int tesla_preap_gear;
   bool tesla_preap_gear_seen;
   uint32_t tesla_preap_gear_ts;

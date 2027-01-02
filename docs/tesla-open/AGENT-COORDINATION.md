@@ -1520,3 +1520,9 @@ panda and all steering limits unchanged. `controlsState.desiredCurvature` stays 
 
 - It measures while it is off too, on pre-AP cars only, and writes "corner steering off: the car turns 1.07 of what its wheel says" to the log about once a minute.
 - paramsd learns the same thing much more slowly and keeps it from drive to drive. Where it has, this has little left to do.
+
+## Stop and go with a pedal box (2027-01-02, Claude, ON A BRANCH, not on preapone, not tried in a car)
+
+Asked for by the owner: brake and resume from 0 mph. The car as built can't (`docs-nap/stop-and-go.md`). Built what a comma pedal box allows: `preap/stop_go.py`,
+called in `carcontroller.py`. New key `NAPStopAndGo` (off, asks for its warning, never in a backup). `longitudinalPlan.preapStopTargets` is also filled with a pedal box
+while it is on. No schema numbers. **Panda changed:** pedal power is blocked while the driver brakes.

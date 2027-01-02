@@ -13,6 +13,7 @@ from opendbc.car.tesla.preap.carcontroller import PreAPLongController, init_prea
 from opendbc.car.tesla.preap.stock_cc_spoofer import StockCCSpoofer
 from opendbc.car.tesla.preap import stalk_acc as _stalk_acc
 from opendbc.car.tesla.preap.stalk_acc import StalkACC
+from opendbc.car.tesla.preap.stop_go import StopGo
 from opendbc.car.tesla.preap.cruise_tune import calm
 from opendbc.car.tesla.preap.nap_params import STALK_PUSH_CALM
 from opendbc.car.tesla.preap.speed_test import SpeedTest
@@ -70,6 +71,9 @@ class CarController(CarControllerBase):
       self._body_failed = False
       self._auto_wipers = self._auto_beams = False
       self.stalk_acc = StalkACC(_nap_conf.cruise_tune)
+      self.stop_go = StopGo()
+      self._stop_go_on = False
+      self._stop_go_failed = False
       self.speed_test = SpeedTest(five_down=FIVE_DOWN_AVAILABLE)
       self._speed_test_request = None
       self._speed_test_failed = False
@@ -162,6 +166,29 @@ class CarController(CarControllerBase):
       carlog.warning("cruise tune changed: %s", tune)  # in the log next to what the car then did
       self.stalk_acc.follow_tune(tune)
 
+  def _update_stop_go(self, CC, CS):
+    """Pedal box only: speed control comes back after a stop (preap/stop_go.py)."""
+    if self._stop_go_failed:
+      return
+    try:
+      if self.frame % TUNE_READ_FRAMES == 0:
+        self._stop_go_on = _nap_conf.stop_and_go
+      self.stop_go.update(
+        on=self._stop_go_on, engaged=bool(CC.enabled and CS.cruiseEnabled), long_on=bool(CS.enableLongControl),
+        target_kph=float(CS.pedal_speed_kph), in_drive=bool(CS.preap_in_drive), brake=bool(CS.real_brake_pressed),
+        foot=bool(CS.out.gasPressed), v_ego=float(CS.out.vEgo), a_ego=float(CS.out.aEgo),
+        targets=_unpack_stop_targets(CC.preapStopTargets))
+      if self.stop_go.hold_off:
+        CS.engagement.hold_off_for_brake()
+      if self.stop_go.go:
+        carlog.warning("stop and go: back to %.0f km/h", self.stop_go.target_kph)
+        CS.engagement.go_after_stop(self.stop_go.target_kph)
+    except Exception:
+      # Never let this take steering down with it
+      carlog.exception("stop and go failed, off until the next start")
+      self._stop_go_failed = True
+      self.stop_go = StopGo()
+
   def _update_speed_test(self, CC, CS, units, to_units):
     """Open road speed test, armed from the settings page. Uses following's state of the last frame."""
     if self._speed_test_failed:
@@ -223,6 +250,9 @@ class CarController(CarControllerBase):
 
     if self.CP.openpilotLongitudinalControl:
       can_sends.extend(self.preap_long.update(CC, CS, self.frame, self.tesla_can, CANBUS.party))
+
+    if self.CP.openpilotLongitudinalControl and _nap_conf.use_pedal:
+      self._update_stop_go(CC, CS)
 
     # Stalk-emulated ACC (no pedal, follow-lead opt-in)
     CS.preap_acc_step_button = None
@@ -286,8 +316,8 @@ class CarController(CarControllerBase):
       self.stalk_acc.reset()
 
     CS.preap_push_status = self.stalk_acc.push_follow.status
-    CS.preap_brake_now = self.stalk_acc.brake_now
-    CS.preap_brake_soon = self.stalk_acc.brake_soon
+    CS.preap_brake_now = self.stalk_acc.brake_now or self.stop_go.brake_now
+    CS.preap_brake_soon = self.stalk_acc.brake_soon or self.stop_go.brake_soon
     CS.preap_cruise_dropped = self.stalk_acc.regen_drop
     CS.preap_not_answering = self.stalk_acc.not_answering
     CS.preap_cruise_failed = self.stalk_acc.cruise_failed

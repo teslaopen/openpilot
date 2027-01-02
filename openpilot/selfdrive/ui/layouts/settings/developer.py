@@ -3,6 +3,7 @@ from openpilot.selfdrive.navigation.phone_code import PARAM_ON, switch
 from openpilot.selfdrive.ui.layouts.settings.abs_sniff import AbsEventPage, AbsSniffPage, DiscWipePage
 from openpilot.selfdrive.ui.layouts.settings.can_signals import CanSignalsPage
 from openpilot.selfdrive.ui.layouts.settings.nap_content import CORNER_STEERING_DESCRIPTION, CORNER_STEERING_WARNING, CORNER_STEERING_WARNING_WHY
+from openpilot.selfdrive.ui.layouts.settings.nap_content import STOP_AND_GO_DESCRIPTION, STOP_AND_GO_WARNING, STOP_AND_GO_WARNING_WHY
 from openpilot.selfdrive.ui.layouts.settings.speed_tests import SpeedTestsPage
 from openpilot.selfdrive.ui.widgets.connect_phone import ConnectPhonePage
 from openpilot.selfdrive.ui.widgets.ssh_key import ssh_key_item
@@ -157,6 +158,12 @@ class DeveloperLayout(Widget):
       initial_state=self._params.get_bool("NAPCornerSteering"),
       callback=self._on_corner_steering,
     )
+    self._stop_and_go_toggle = toggle_item(
+      lambda: tr("Stop and go (experimental)"),
+      description=lambda: tr(STOP_AND_GO_DESCRIPTION),
+      initial_state=self._params.get_bool("NAPStopAndGo"),
+      callback=self._on_stop_and_go,
+    )
     self._navigation_toggle = toggle_item(
       lambda: tr("Navigation (alpha)"),
       description=lambda: tr(DESCRIPTIONS["navigation"]),
@@ -268,6 +275,7 @@ class DeveloperLayout(Widget):
       self._can_signals_toggle,
       self._can_signals_btn,
       self._corner_steering_toggle,
+      self._stop_and_go_toggle,
       self._history_btn,
     ], line_separator=True, spacing=0)
 
@@ -323,6 +331,7 @@ class DeveloperLayout(Widget):
       ("NAPDeveloperHud", self._dev_hud_toggle),
       ("NAPCanSignals", self._can_signals_toggle),
       ("NAPCornerSteering", self._corner_steering_toggle),
+      ("NAPStopAndGo", self._stop_and_go_toggle),
     ):
       item.action_item.set_state(self._params.get_bool(key))
 
@@ -339,6 +348,20 @@ class DeveloperLayout(Widget):
       self._corner_steering_toggle.action_item.set_state(self._params.get_bool("NAPCornerSteering"))
 
     gui_app.push_widget(WarningDialog(CORNER_STEERING_WARNING, CORNER_STEERING_WARNING_WHY, "Keep it off", answered))
+
+  def _on_stop_and_go(self, state: bool):
+    """Off is one tap. On only after the warning is accepted."""
+    if not state:
+      self._params.put_bool("NAPStopAndGo", False, block=True)
+      return
+    self._stop_and_go_toggle.action_item.set_state(False)
+
+    def answered(result: DialogResult):
+      if result == DialogResult.CONFIRM:
+        self._params.put_bool("NAPStopAndGo", True, block=True)
+      self._stop_and_go_toggle.action_item.set_state(self._params.get_bool("NAPStopAndGo"))
+
+    gui_app.push_widget(WarningDialog(STOP_AND_GO_WARNING, STOP_AND_GO_WARNING_WHY, "Keep it off", answered))
 
   def _on_phone_page(self, state: bool):
     switch(self._params, state)

@@ -408,6 +408,17 @@ class TestTeslaPreapPedal(common.SafetyTestBase):
     self.assertFalse(self._tx(self._pedal_cmd(2, True)))
 
 
+  def test_no_pedal_power_while_the_driver_brakes(self):
+    self._rx(gear_msg(DRIVE))
+    self._rx(msg(0x552, 2, [0x01, 0xC2, 0, 0, 0, 0]))
+    self.safety.set_controls_allowed(True)
+    for pressed in (False, True, True, False):
+      self._rx(brake_msg(pressed))
+      self.assertEqual(not pressed, self._tx(self._pedal_cmd(2, True)))
+      self.assertTrue(self._tx(self._pedal_cmd(2, False)))  # letting go is always allowed
+      self.assertTrue(self.safety.get_controls_allowed())  # the brake doesn't end steering
+
+
 class TestTeslaPreapPedalFlagOff(common.SafetyTestBase):
   SAFETY_MODEL = CarParams.SafetyModel.tesla
   SAFETY_PARAM = FLAG_PREAP

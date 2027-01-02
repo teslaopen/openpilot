@@ -39,6 +39,9 @@ from openpilot.selfdrive.ui.layouts.settings.nap_content import (
   CORNER_STEERING_DESCRIPTION,
   CORNER_STEERING_WARNING,
   CORNER_STEERING_WARNING_WHY,
+  STOP_AND_GO_DESCRIPTION,
+  STOP_AND_GO_WARNING,
+  STOP_AND_GO_WARNING_WHY,
   SIGNAL_PAUSE_WARNING,
   SIGNAL_PAUSE_WARNING_WHY,
   STALK_PUSH_TEXT,
@@ -149,6 +152,14 @@ class CornerSteeringControl(WarnedParamControl):
 
   def __init__(self):
     super().__init__("corner steering\n(experimental)", NAPParamKeys.CORNER_STEERING, description=CORNER_STEERING_DESCRIPTION)
+
+
+class StopAndGoControl(WarnedParamControl):
+  """Pedal box only: speed control comes back after a stop. Shown under Developer."""
+  WARNING = (STOP_AND_GO_WARNING, STOP_AND_GO_WARNING_WHY)
+
+  def __init__(self):
+    super().__init__("stop and go\n(experimental)", NAPParamKeys.STOP_AND_GO, description=STOP_AND_GO_DESCRIPTION)
 
 
 class LaneChangeControl(WarnedParamControl):

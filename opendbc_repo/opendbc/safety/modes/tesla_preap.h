@@ -664,7 +664,8 @@ static void tesla_preap_rx_hook(const CANPacket_t *msg) {
   // false so generic_rx_checks does not exit controls on brake alone.
   if (msg->addr == 0x20AU) {
     safety.brake_pressed = false;
-    preap_keep_max_waits(((msg->data[0] >> 2) & 0x03U) == 2U);  // driverBrakeStatus
+    safety.tesla_preap_driver_brake = ((msg->data[0] >> 2) & 0x03U) == 2U;  // driverBrakeStatus
+    preap_keep_max_waits(safety.tesla_preap_driver_brake);
   }
 
   // DI_state (0x368): cruise state for stalk-ACC TX gating + standstill.
@@ -1023,7 +1024,8 @@ static bool tesla_preap_tx_hook(const CANPacket_t *msg) {
       const bool pedal_enable = (msg->data[4] & 0x80U) != 0U;
       const int raw_gas_cmd = ((int)msg->data[0] << 8) | (int)msg->data[1];
       if (pedal_enable) {
-        if (!get_longitudinal_allowed() || (safety.tesla_preap_gear != PREAP_GEAR_DRIVE)) {
+        // Never power against the driver's brake. Python lets go of the pedal on the same press.
+        if (!get_longitudinal_allowed() || (safety.tesla_preap_gear != PREAP_GEAR_DRIVE) || safety.tesla_preap_driver_brake) {
           violation = true;
         }
       } else if (raw_gas_cmd > 500) {
@@ -1072,6 +1074,7 @@ static safety_config tesla_preap_init(uint16_t param) {
   safety.tesla_preap_last_stalk_step_us = 0U;
   safety.tesla_preap_last_step_five = false;
   safety.tesla_preap_pedal_can = -1;
+  safety.tesla_preap_driver_brake = false;
   safety.tesla_preap_gear = PREAP_GEAR_INVALID;  // unknown until DI_torque2 seen
   safety.tesla_preap_gear_seen = false;
   safety.tesla_preap_gear_ts = 0U;

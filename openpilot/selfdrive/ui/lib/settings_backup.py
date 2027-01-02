@@ -50,7 +50,7 @@ NEVER_BACKUP = frozenset({
   # restore must never turn them on. Every new warned option goes here;
   # test_settings_backup fails if a WARNED_KEYS entry is missing.
   "NAPSignalLaneChange", "NAPTurnSteering", "NAPClosedCourseJoystick", "NAPRegenAlarm",
-  "NAPRegenAlarmAccepted", "NAPStalkPush", "NAPStalkPushAccepted", "NAPSignalPause", "NAPCornerSteering",
+  "NAPRegenAlarmAccepted", "NAPStalkPush", "NAPStalkPushAccepted", "NAPSignalPause", "NAPCornerSteering", "NAPStopAndGo",
   "NAPShortGapAccepted",  # without it a gap under 2 s from a copy counts as 2 s
 })
 
@@ -58,7 +58,7 @@ NEVER_BACKUP = frozenset({
 # screen. Restoring a backup is not accepting a warning.
 WARNED_KEYS = frozenset({
   "NAPSignalLaneChange", "NAPTurnSteering", "NAPClosedCourseJoystick", "NAPRegenAlarm",
-  "NAPRegenAlarmAccepted", "NAPStalkPush", "NAPStalkPushAccepted", "NAPSignalPause", "NAPCornerSteering",
+  "NAPRegenAlarmAccepted", "NAPStalkPush", "NAPStalkPushAccepted", "NAPSignalPause", "NAPCornerSteering", "NAPStopAndGo",
   "NAPShortGapAccepted",  # without it a gap under 2 s from a copy counts as 2 s
 })
 

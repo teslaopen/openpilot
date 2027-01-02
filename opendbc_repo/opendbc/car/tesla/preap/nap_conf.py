@@ -195,6 +195,11 @@ class NAPConf:
     self._put_param_bool(NAPParamKeys.PEDAL_ENABLED, 'use_pedal', value)
 
   @property
+  def stop_and_go(self):
+    """Counts only with the pedal box: nothing else on this car can pull away from a stop."""
+    return self._get_param_bool(NAPParamKeys.STOP_AND_GO, 'stop_and_go') and self.use_pedal
+
+  @property
   def follow_lead_enabled(self):
     return self._get_param_bool(NAPParamKeys.FOLLOW_LEAD_ENABLED, 'follow_lead_enabled')
 

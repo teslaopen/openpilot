@@ -303,6 +303,14 @@ CORNER_STEERING_DESCRIPTION = " ".join((
   "turns, and the wheel is turned up to 15% more or less to make up for it. It starts over with every drive and needs a corner or two.",
   "It doesn't help when you are too fast for a corner or when the camera picks the wrong line.",
 ))
+STOP_AND_GO_WARNING = "The car can't brake or hold itself. You stop it."
+STOP_AND_GO_WARNING_WHY = "Experimental. Foot at the brake."
+STOP_AND_GO_DESCRIPTION = " ".join((
+  "Off by default, experimental, and only with a comma pedal box. This car has no brake that the comma can use: regen slows it to about",
+  "5 mph, you brake the rest and hold it. After that it pulls away by itself once your foot is off the brake and the car ahead drives off,",
+  "and goes back to your speed. With no car ahead, tap the accelerator or pull the stalk twice. It doesn't see lights or people.",
+  "Without a pedal box this does nothing.",
+))
 SIGNAL_PAUSE_SPEED_DESCRIPTION = "Steering waits while you signal below this speed."
 # What a full push of the cruise stalk can do: the name, a few words, and for an experimental choice what its
 # warning says. The warning has two lines on a comma 4, STALK_PUSH_WARNING_WHY one. In the order of the lists.
